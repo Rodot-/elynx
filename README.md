@@ -7,6 +7,7 @@ elynx builds a dataset modelled on the
 * every object observed by **Rubin, ZTF, Pan-STARRS1 and Roman** (survey-specific cadence and noise);
 * redshift **uniform in 0–4** (truncated at each class's a-priori detectability limit);
 * **true model fluxes** at each observation and on a **0.5-day grid** over the light curve;
+* objects kept when **LSST detects them** (ELAsTiCC-like; `--trigger-surveys any` for all surveys);
 * optional **pre-first / post-last detection** observation windows;
 * ELAsTiCC2-style outputs (SNANA HEAD/PHOT FITS + DUMP/LIST/README) **and Parquet**.
 
@@ -35,4 +36,6 @@ Input data must be downloaded first (see `data/README.md` and `docs/data.md`).
 | `docs/` | Sphinx documentation (`sphinx-build -b html docs docs/_build/html`) |
 | `.claude/` | planning notes |
 
-Full documentation: `docs/_build/html/index.html`.
+21 transient classes (the ELAsTiCC2 transient models) are available: `elynx list-classes`.
+
+Full documentation: `docs/_build/html/index.html` (build with `sphinx-build -b html docs docs/_build/html`).

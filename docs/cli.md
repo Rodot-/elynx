@@ -22,9 +22,18 @@
 | `--zmin`, `--zmax` | redshift range (before the detectability cut) |
 | `--no-zmax-cut` | disable the a-priori detectability cut |
 | `--pre-detection-days`, `--post-detection-days` | observation window around detections |
-| `--trigger-surveys`, `--min-detections` | trigger definition |
+| `--trigger-surveys LSST` / `any` / `LSST,ZTF` | surveys allowed to trigger (default `LSST`) |
+| `--min-detections N` | detections needed for the trigger (default 2) |
 | `--no-truegrid`, `--grid-step` | half-day truth grid controls |
 | `--genversion`, `--output/-o`, `--format fits/parquet/both` | outputs |
 | `--jobs` (<=16), `--batch-size`, `--seed` | execution |
 | `--time-shift random/fixed`, `--ps1-mode 3pi/mds` | survey options |
 | `--set key.sub=value` | any other configuration value |
+| `-v` | verbose logging |
+
+Other commands:
+
+* `elynx inspect DIR` prints, per model, the number of objects, mean and maximum redshift and the
+  fraction triggered by each survey, followed by `A_MODEL_SUMMARY.TXT`.
+* `elynx plot MODEL_DIR [--snid ID] [--out FILE]` writes a PNG with one panel per survey.
+* `elynx zmax [--class NAME] [--config FILE]` computes and caches the detectability limits.

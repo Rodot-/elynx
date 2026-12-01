@@ -18,4 +18,5 @@ sequentially, resumably and rate-limited.
 | Milky Way dust | SFD98 maps (sfddata mirror) | see `data/dustmaps/README.md` |
 | ELAsTiCC2 settings | public ELAsTiCC2 training-set READMEs | stored in `data/derived/elasticc2_readmes` |
 
-Total size of `data/` is about 12 GB.
+Total size of `data/` is about 13 GB (the SNDATA_ROOT archive accounts for 2.6 GB and can be
+deleted after extracting the V19 templates).

@@ -12,6 +12,9 @@ elynx generate --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5 
 # keep only observations from 30 days before the first detection to 60 days after the last
 elynx generate --class SNII-NMF --n 200 --pre-detection-days 30 --post-detection-days 60
 
+# accept objects detected by any survey instead of LSST only (Roman-dominated selection)
+elynx generate --class SNIa-SALT3 --n 100 --trigger-surveys any
+
 # the predefined test (100 per class) and final (10,000 per class) datasets
 elynx generate --config configs/runs/test_100.yaml
 elynx generate --config configs/runs/final_10k.yaml
@@ -32,7 +35,13 @@ d = "output/ELYNX_TEST_100/ELYNX_TEST_100_SNIa-SALT3/parquet/"
 head = pd.read_parquet(d + "ELYNX_TEST_100_SNIa-SALT3-0001_HEAD.parquet")
 phot = pd.read_parquet(d + "ELYNX_TEST_100_SNIa-SALT3-0001_PHOT.parquet")
 grid = pd.read_parquet(d + "ELYNX_TEST_100_SNIa-SALT3-0001_TRUEGRID.parquet")
-lc = phot[phot.SNID == head.SNID[0]]
+
+snid = head.SNID[0]
+lc = phot[phot.SNID == snid]                      # observations, all surveys
+lsst = lc[lc.SURVEY == "LSST"]
+
+from elynx.io import expand_grid                  # compact grid -> one row per 0.5-day step
+truth = expand_grid(grid[grid.SNID == snid])
 ```
 
 The FITS files can be read with any SNANA-aware reader, e.g. `sncosmo.read_snana_fits(head, phot)`.

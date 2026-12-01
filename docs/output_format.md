@@ -1,22 +1,135 @@
 # Output format
 
-```{include} ../src/elynx/output_format.txt
-```
+## Directory layout
 
-Directory layout (mirrors the ELAsTiCC2 training sample):
+The layout mirrors the ELAsTiCC2 training sample.  `GENVERSION` is the run name (e.g.
+`ELYNX_TRAIN_01`) and `MODEL` the class name (e.g. `SNIa-SALT3`).
 
-```
+```text
 <output_root>/<GENVERSION>/
-    A_FORMAT.TXT  A_MODEL_SUMMARY.TXT  classid_gentype_map.csv
-    <GENVERSION>_<MODEL>/
-        <GENVERSION>_<MODEL>-0001_HEAD.FITS.gz
-        <GENVERSION>_<MODEL>-0001_PHOT.FITS.gz
-        <GENVERSION>_<MODEL>-0001_TRUEGRID.FITS.gz
-        ...
-        <GENVERSION>_<MODEL>.DUMP  .LIST  .README
-        parquet/<GENVERSION>_<MODEL>-0001_{HEAD,PHOT,TRUEGRID}.parquet
+├── A_FORMAT.TXT                    column reference (plain text, also shown below)
+├── A_MODEL_SUMMARY.TXT             objects generated / written, efficiency, z range, run time
+├── A_MODEL_SUMMARY.json            same, machine readable (merged across runs)
+├── classid_gentype_map.csv         MODEL -> GENTYPE -> ELAsTiCC2 classId
+└── <GENVERSION>_<MODEL>/
+    ├── <GENVERSION>_<MODEL>-0001_HEAD.FITS.gz       one row per object
+    ├── <GENVERSION>_<MODEL>-0001_PHOT.FITS.gz       one row per observation
+    ├── <GENVERSION>_<MODEL>-0001_TRUEGRID.FITS.gz   half-day noiseless model fluxes
+    ├── ...                                          chunks -0002, -0003, ... (1000 objects each)
+    ├── <GENVERSION>_<MODEL>.DUMP                    truth table (SNANA DUMP style)
+    ├── <GENVERSION>_<MODEL>.LIST                    list of HEAD files
+    ├── <GENVERSION>_<MODEL>.README                  model, inputs and full run configuration (JSON)
+    └── parquet/
+        └── <GENVERSION>_<MODEL>-0001_{HEAD,PHOT,TRUEGRID}.parquet
 ```
 
-Differences from ELAsTiCC: PHOT contains several surveys (column `SURVEY`, with `BAND` the
-filter name within that survey) and the extra truth columns; the TRUEGRID files are new; no AVRO
-alert stream is produced.
+The FITS and Parquet files contain the same information.  The Parquet PHOT table has an `SNID`
+column and no `-777` separator rows; the FITS PHOT table follows the SNANA convention described
+below.
+
+## Conventions
+
+* **Flux units.**  `FLUXCAL` uses zero point 27.5: `mag = 27.5 - 2.5 log10(FLUXCAL)`.
+  One FLUXCAL unit is 36.31 nJy.
+* **Time.**  `MJD` is on the common time axis of the reference survey (Rubin by default).  Each
+  survey's own calendar date is `MJD_NATIVE = MJD + SIM_TSHIFT_<SURVEY>`.
+* **Surveys.**  `SURVEY` is one of `LSST`, `ZTF`, `PS1`, `ROMAN`; `BAND` is the filter name within
+  that survey (`u g r i z y`; `g r i`; `g r i z y`; `F062 F087 F106 F129 F158 F184`).
+* **SNANA pointers.**  In the FITS files `PTROBS_MIN` / `PTROBS_MAX` give the first and last
+  (1-indexed) PHOT row of each object, and a row with `MJD = -777` ends each light curve.
+* **Missing values** are `-9` (redshifts) or `-999` (host properties).
+
+## HEAD table (one row per object)
+
+| Column | Description |
+|---|---|
+| `SNID` | object identifier (string) |
+| `RA`, `DEC` | transient position [deg] |
+| `PTROBS_MIN`, `PTROBS_MAX` | first / last PHOT row of the object (FITS, 1-indexed) |
+| `MWEBV`, `MWEBV_ERR` | Milky Way E(B-V) (SFD98 x 0.86) and 16% uncertainty |
+| `REDSHIFT_HELIO`, `REDSHIFT_HELIO_ERR` | best redshift: host spec-z if available, else host photo-z |
+| `REDSHIFT_FINAL`, `REDSHIFT_FINAL_ERR` | same as `REDSHIFT_HELIO` (no CMB correction) |
+| `VPEC` | peculiar velocity (0) |
+| `HOSTGAL_OBJID` | COSMOS2020 id of the host (-999 if hostless) |
+| `HOSTGAL_RA`, `HOSTGAL_DEC` | host centre [deg] |
+| `HOSTGAL_SNSEP` | transient-host separation [arcsec] |
+| `HOSTGAL_DDLR` | separation in units of the host half-light radius |
+| `HOSTGAL_SPECZ`, `HOSTGAL_SPECZ_ERR` | host spectroscopic redshift (-9 if none) |
+| `HOSTGAL_PHOTOZ`, `HOSTGAL_PHOTOZ_ERR` | host photometric redshift and error |
+| `HOSTGAL_MAG_[ugrizY]`, `HOSTGAL_MAGERR_[ugrizY]` | host AB magnitudes at the transient redshift |
+| `HOSTGAL_LOGMASS`, `HOSTGAL_LOGSFR` | host log stellar mass [Msun] and log SFR [Msun/yr] |
+| `HOSTGAL_NMATCH`, `HOSTGAL_NMATCH2` | number of matched hosts (1, or 0 if hostless) |
+| `HOSTGAL_ZTRUE_LIB` | redshift of the library galaxy used as host |
+| `SIM_TYPE_INDEX` | ELAsTiCC2 GENTYPE (e.g. 10 = SNIa-SALT3) |
+| `SIM_CLASSID` | ELAsTiCC2 taxonomy class id (e.g. 2222 = Ia) |
+| `SIM_TYPE_NAME` | model name |
+| `SIM_REDSHIFT_CMB` | true redshift |
+| `SIM_DLMU` | true distance modulus |
+| `SIM_MWEBV` | true Milky Way E(B-V) |
+| `SIM_T0` | model reference time (SALT3: B-band peak; templates: phase 0) |
+| `SIM_PEAKMJD` | rest-frame B-band peak MJD |
+| `SIM_<par>` | class-specific true parameters, e.g. `SIM_x1`, `SIM_c`, `SIM_x0`, `SIM_mB` (SALT3); `SIM_selected_template`, `SIM_mag_offset`, `SIM_peak_absmag_B`, `SIM_host_ebv` and the template's physical parameters (template classes) |
+| `MJD_TRIGGER` | MJD at which the trigger condition was met |
+| `MJD_DETECT_FIRST`, `MJD_DETECT_LAST` | first / last detection in any survey |
+| `NOBS` | number of observations in PHOT (all surveys) |
+| `NOBS_<S>`, `NDET_<S>` | observations and detections per survey `S` |
+| `TRIGGER_<S>` | 1 if survey `S` alone satisfies the trigger condition |
+| `SIM_TSHIFT_<S>` | time shift: `MJD_NATIVE = MJD + SIM_TSHIFT_<S>` |
+| `SIM_FIELDGROUP_<S>` | tier of a location-free survey (Roman: `wide` or `deep`) |
+
+## PHOT table (one row per observation)
+
+| Column | Description |
+|---|---|
+| `MJD` | observation time on the common time axis (`-777` = end of light curve in FITS) |
+| `MJD_NATIVE` | observation time on the survey's own calendar |
+| `SURVEY`, `BAND` | survey and filter |
+| `PHOTFLAG` | bit mask: 4096 detection (S/N >= 5), 2048 first detection (so 6144), 1024 saturated |
+| `FLUXCAL`, `FLUXCALERR` | measured (noisy) flux and its uncertainty |
+| `SIM_FLUXCAL_TRUE` | noiseless model flux at this observation (includes Milky Way and host dust) |
+| `SIM_MAGOBS` | true model AB magnitude (99 if the true flux is <= 0) |
+| `PSF_SIG1` | PSF Gaussian sigma [pixels] |
+| `SKY_SIG` | sky noise per pixel [electrons] |
+| `ZEROPT` | AB magnitude producing one electron in the exposure |
+| `SNID` | object id (Parquet only) |
+
+## TRUEGRID table (one row per object, survey and band)
+
+The noiseless model flux on a regular 0.5-day grid that spans the light curve (first to last
+kept observation, all surveys), in every filter of every survey whose rest-frame wavelength range
+is covered by the model.
+
+| Column | Description |
+|---|---|
+| `SNID`, `SURVEY`, `BAND` | object, survey and filter |
+| `MJD_START`, `MJD_STEP`, `NGRID` | grid times are `MJD_START + MJD_STEP * k` for `k = 0 ... NGRID-1` |
+| `SIM_FLUXCAL_TRUE` | array of `NGRID` noiseless fluxes (FITS variable-length column) |
+
+To get one row per grid time:
+
+```python
+import pandas as pd
+from elynx.io import expand_grid
+
+grid = pd.read_parquet(".../parquet/ELYNX_TRAIN_01_SNIa-SALT3-0001_TRUEGRID.parquet")
+long = expand_grid(grid)          # columns: SNID, SURVEY, BAND, MJD, SIM_FLUXCAL_TRUE
+```
+
+## DUMP file
+
+Plain-text truth table (`VARNAMES:` header, one `SN:` line per object) with the main HEAD
+columns and every `SIM_*`, `NOBS_*`, `NDET_*` and `TRIGGER_*` column.
+
+## Differences from ELAsTiCC
+
+* PHOT contains several surveys (`SURVEY` column) and the extra truth columns.
+* The TRUEGRID files and Parquet copies are new.
+* No AVRO alert stream is produced.
+
+## A_FORMAT.TXT
+
+The plain-text column reference written into every dataset:
+
+```{literalinclude} ../src/elynx/output_format.txt
+:language: text
+```

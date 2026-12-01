@@ -31,8 +31,16 @@ taken from the public ELAsTiCC2 README files (`data/derived/elasticc2_readmes`).
 
 Classes using SIMSED libraries with `GENAV_WV07` in ELAsTiCC get host extinction from the
 Wood-Vasey et al. (2007)-like distribution (approximation: exponential tau=0.334 plus a
-half-Gaussian core).  ELAsTiCC's **KN_B19** (Bulla 2019 POSSIS grid) is not yet included: the
-POSSIS models are only distributed through a Google Drive folder.
+half-Gaussian core).
+
+**KN_B19** uses the public POSSIS 2019 grid (200 models x 11 viewing angles, uniform in
+cos(theta)), converted to SIMSED format with `scripts/convert_possis.py`.  ELAsTiCC2 used a
+related BNS 2-component grid that is not public.  The POSSIS grid ends 15 days after merger; later
+times decline at 0.3 mag/day.
+
+The peak absolute magnitudes produced by these settings agree with the luminosity functions they
+were tuned to, e.g. V19 classes (mean M_B): IIn -18.7, IIb -17.1, Ib -17.6, Ic -17.8
+(Richardson et al. 2014); SNIa-91bg -17.3; KN_B19 M_R -16.6 to -13.7.
 
 ## Adding a class
 

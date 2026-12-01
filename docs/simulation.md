@@ -4,7 +4,7 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
 
 1. **Detectability limit.**  `elynx.zmax.estimate_zmax` draws `zmax_samples` objects of the class
    (no dust) at a grid of redshifts, computes their noiseless peak magnitude in every filter of
-   *trigger* survey, and takes the brightest `zmax_bright_quantile` (1%).  The class is detectable at
+   every *trigger* survey (see step 5), and takes the brightest `zmax_bright_quantile` (1%).  The class is detectable at
    z if that bright tail is brighter than a filter's deep (95th percentile) single-epoch 5-sigma
    depth plus `zmax_margin_mag` (0.5 mag).  Depths come from each survey's own noise model.  The
    largest detectable z (grid + bisection) is cached in `data/derived/zmax_table.json`.

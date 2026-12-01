@@ -11,7 +11,10 @@ full truth information:
   detectability limit);
 * the **noiseless model flux** is given at every observation, and on a **0.5-day grid** over the
   whole light curve in every filter of every survey;
+* objects are kept if **LSST** detects them (ELAsTiCC-like selection; configurable);
 * outputs follow the ELAsTiCC2 training-sample layout (SNANA `HEAD`/`PHOT` FITS), plus Parquet.
+
+21 transient classes are available (the ELAsTiCC2 transient models); see {doc}`classes`.
 
 ```{toctree}
 :maxdepth: 2
@@ -32,6 +35,7 @@ surveys
 classes
 simulation
 output_format
+validation
 limitations
 api
 ```
