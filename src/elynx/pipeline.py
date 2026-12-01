@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import shutil
 import time
 from pathlib import Path
 
@@ -88,6 +89,19 @@ def generate(cfg: dict, log=print) -> list[dict]:
     for cname in classes:
         tc = time.time()
         ccfg = load_class_config(cname)
+        prefix = f"{genversion}_{cname}"
+        if cfg.get("resume", False) and (root / genversion / prefix / f"{prefix}.README").exists():
+            # Finished in an earlier, interrupted run: consume the same random draws and SNID
+            # range so the remaining classes match an uninterrupted run exactly.
+            if cfg["redshift"].get("zmax_cut", True):
+                seed_rng.integers(1 << 31)
+            seed_rng.integers(1 << 62)
+            id_start += 10_000_000
+            log(f"[{cname}] already complete, skipped (--resume)")
+            continue
+        if cfg.get("resume", False) and (root / genversion / prefix).exists():
+            shutil.rmtree(root / genversion / prefix)  # partial folder from the interrupted class
+            log(f"[{cname}] removed incomplete output from the interrupted run")
         spec = build_model(ccfg)
         zmin = max(ccfg.get("redshift", {}).get("min", cfg["redshift"]["min"]), 0.0)
         zmax = min(ccfg.get("redshift", {}).get("max", cfg["redshift"]["max"]), cfg["redshift"]["max"])
@@ -103,7 +117,6 @@ def generate(cfg: dict, log=print) -> list[dict]:
             if n_sim % (cfg.get("batch_size", 50) * 20) == 0:
                 log(f"  [{_c}] accepted {n_acc}/{cfg['n_per_class']} after {n_sim} simulated")
 
-        prefix = f"{genversion}_{cname}"
         writer = ModelWriter(root / genversion / prefix, prefix, cfg.get("format", "both"),
                              int(cfg.get("objects_per_file", 1000)))
         res = run_class(

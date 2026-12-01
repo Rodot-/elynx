@@ -47,6 +47,7 @@ def generate(
     seed: Optional[int] = typer.Option(None, help="Random seed."),
     time_shift: Optional[str] = typer.Option(None, help="random | fixed"),
     ps1_mode: Optional[str] = typer.Option(None, help="PS1 cadence: 3pi | mds"),
+    resume: bool = typer.Option(False, "--resume", help="Skip classes already complete in the output (interrupted run); same seeds/SNIDs as an uninterrupted run."),
     set_: Optional[List[str]] = typer.Option(None, "--set", help="Generic override KEY=VALUE (YAML value), repeatable."),
     verbose: bool = typer.Option(False, "-v", help="Verbose logging."),
 ):
@@ -80,6 +81,7 @@ def generate(
         "seed": seed,
         "time_shift": time_shift,
         "survey_overrides.ps1.mode": ps1_mode,
+        "resume": True if resume else None,
     }
     for item in set_ or []:
         k, _, v = item.partition("=")
