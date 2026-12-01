@@ -227,6 +227,12 @@ FORMAT_TEXT = (Path(__file__).parent / "output_format.txt").read_text()
 def write_top_level(out_root: Path, genversion: str, summary: list[dict], cfg: dict) -> None:
     d = out_root / genversion
     d.mkdir(parents=True, exist_ok=True)
+    # merge with models written by earlier runs into the same GENVERSION
+    jfile = d / "A_MODEL_SUMMARY.json"
+    merged = {s["model"]: s for s in (json.loads(jfile.read_text()) if jfile.exists() else [])}
+    merged.update({s["model"]: s for s in summary})
+    summary = sorted(merged.values(), key=lambda s: s["gentype"])
+    jfile.write_text(json.dumps(summary, indent=1, default=float))
     (d / "A_FORMAT.TXT").write_text(FORMAT_TEXT)
     lines = [
         f"# elynx {__version__}  GENVERSION {genversion}",

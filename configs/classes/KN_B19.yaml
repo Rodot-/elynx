@@ -1,0 +1,14 @@
+name: KN_B19
+gentype: 51
+classid: 2232
+category: transient
+host_weighting: mass
+window_rest: [-100, 400]   # ELAsTiCC2 GENRANGE_TREST (relative to merger time)
+model:
+  kind: simsed
+  # POSSIS grid of Bulla (2019) / Dhawan et al. (2019): Mej 0.01-0.1, phi 15-75 deg, T0 3000-9000 K,
+  # 11 viewing angles uniform in cos(theta) (= isotropic orientations). Converted with
+  # scripts/convert_possis.py.  ELAsTiCC2 used SIMSED.BULLA-BNS-M2-2COMP (not public).
+  path: sed_models/possis/SIMSED.KN-B19-POSSIS
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+time_extrapolation: {after_mag_per_day: 0.3}   # grid ends at 15 d; kilonovae fade ~0.3-0.5 mag/day
