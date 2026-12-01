@@ -4,7 +4,7 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
 
 1. **Detectability limit.**  `elynx.zmax.estimate_zmax` draws `zmax_samples` objects of the class
    (no dust) at a grid of redshifts, computes their noiseless peak magnitude in every filter of
-   every survey, and takes the brightest `zmax_bright_quantile` (1%).  The class is detectable at
+   *trigger* survey, and takes the brightest `zmax_bright_quantile` (1%).  The class is detectable at
    z if that bright tail is brighter than a filter's deep (95th percentile) single-epoch 5-sigma
    depth plus `zmax_margin_mag` (0.5 mag).  Depths come from each survey's own noise model.  The
    largest detectable z (grid + bisection) is cached in `data/derived/zmax_table.json`.
@@ -20,7 +20,11 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
 4. **Fluxes.**  `model.evaluate_bandfluxes` gives the noiseless flux (`SIM_FLUXCAL_TRUE`),
    including host and Milky Way dust; the survey noise model adds noise; saturation is flagged.
 5. **Detection & trigger.**  An epoch is a detection if S/N >= 5 (PHOTFLAG 4096).  An object is
-   kept if at least one survey (configurable) has >= 2 detections at least 0.02 d apart.  The
+   kept if a *trigger survey* has >= 2 detections at least 0.02 d apart.  The default trigger
+   survey is LSST (`trigger.surveys: [LSST]`), so the sample is ELAsTiCC-like; ZTF, PS1 and Roman
+   photometry is still recorded for every object.  `trigger.surveys: any` accepts objects detected
+   by any survey, which yields a Roman-dominated, high-redshift selection (Roman's location-free,
+   deep, 5-day cadence detects ~99% of objects).  The
    first detection carries PHOTFLAG 6144.  Objects that fail are counted in `NLC_GEN` only.
 6. **Windowing.**  With `--pre-detection-days X --post-detection-days Y` only observations in
    `[first detection - X, last detection + Y]` (all surveys, common time axis) are kept.

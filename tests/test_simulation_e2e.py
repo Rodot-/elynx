@@ -56,7 +56,7 @@ def ctx(toy_survey, toy_library, monkeypatch):
     ccfg = {"name": "TOY", "gentype": 99, "classid": 9999, "window_rest": [-40, 120],
             "model": {"kind": "simsed", "path": "unused"}, "host_dust": {"tau": 0.3}}
     spec = factory.build_model(ccfg)
-    cfg = load_config(overrides={"hosts.enabled": False, "sky.dec_min": -90, "sky.dec_max": 90})
+    cfg = load_config(overrides={"hosts.enabled": False, "sky.dec_min": -90, "sky.dec_max": 90, "trigger.surveys": "any"})
     return SimContext(ccfg, spec, [toy_survey], cfg, FlatLambdaCDM(70, 0.3), (0.01, 0.1))
 
 

@@ -33,3 +33,19 @@ def test_class_and_survey_configs_complete():
         assert {"gentype", "classid", "model", "window_rest"} <= set(cc), c
         assert cc["model"]["kind"] in {"salt3", "simsed", "non1a"}
         assert cc["window_rest"][0] < cc["window_rest"][1]
+
+
+def test_trigger_survey_selection():
+    import pytest
+
+    from elynx.pipeline import trigger_surveys
+
+    class S:
+        def __init__(self, name):
+            self.name = name
+
+    ss = [S("LSST"), S("ZTF"), S("ROMAN")]
+    assert [s.name for s in trigger_surveys({"trigger": {"surveys": ["LSST"]}}, ss)] == ["LSST"]
+    assert len(trigger_surveys({"trigger": {"surveys": "any"}}, ss)) == 3
+    with pytest.raises(ValueError):
+        trigger_surveys({"trigger": {"surveys": ["PS1"]}}, ss)

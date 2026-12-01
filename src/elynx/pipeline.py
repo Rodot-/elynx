@@ -40,6 +40,25 @@ def output_root(cfg) -> Path:
     return root if root.is_absolute() else PROJECT_ROOT / root
 
 
+def trigger_surveys(cfg, surveys) -> list:
+    """Surveys allowed to trigger (and therefore to set the detectability z_max)."""
+    sel = cfg.get("trigger", {}).get("surveys", "any")
+    if sel in (None, "any"):
+        return surveys
+    sel = [sel] if isinstance(sel, str) else list(sel)
+    out = [s for s in surveys if s.name in sel]
+    if not out:
+        raise ValueError(f"trigger.surveys {sel} matches none of {[s.name for s in surveys]}")
+    return out
+
+
+def zmax_cache_key(cfg) -> str:
+    return hashlib.md5(
+        json.dumps([cfg["surveys"], cfg.get("survey_overrides"), cfg["redshift"], cfg.get("min_band_coverage"),
+                    cfg.get("trigger", {}).get("surveys", "any")], sort_keys=True, default=str).encode()
+    ).hexdigest()[:10]
+
+
 def build_surveys(cfg) -> list:
     overrides = cfg.get("survey_overrides", {}) or {}
     return [build_survey(name, overrides.get(name)) for name in cfg["surveys"]]
@@ -59,10 +78,9 @@ def generate(cfg: dict, log=print) -> list[dict]:
     dust = MWDust(cfg.get("mw_dust", {}))
     hosts = HostLibrary(cfg["hosts"], cosmo) if cfg.get("hosts", {}).get("enabled", True) else None
 
-    survey_key = hashlib.md5(
-        json.dumps([cfg["surveys"], cfg.get("survey_overrides"), cfg["redshift"], cfg.get("min_band_coverage")],
-                   sort_keys=True, default=str).encode()
-    ).hexdigest()[:10]
+    survey_key = zmax_cache_key(cfg)
+    trig_surveys = trigger_surveys(cfg, surveys)
+    log(f"  trigger surveys: {[s.name for s in trig_surveys]}")
 
     summary = []
     seed_rng = np.random.default_rng(cfg.get("seed", 0))
@@ -74,7 +92,7 @@ def generate(cfg: dict, log=print) -> list[dict]:
         zmin = max(ccfg.get("redshift", {}).get("min", cfg["redshift"]["min"]), 0.0)
         zmax = min(ccfg.get("redshift", {}).get("max", cfg["redshift"]["max"]), cfg["redshift"]["max"])
         if cfg["redshift"].get("zmax_cut", True):
-            zdet = estimate_zmax(spec, surveys, cfg, cosmo, seed=int(seed_rng.integers(1 << 31)),
+            zdet = estimate_zmax(spec, trig_surveys, cfg, cosmo, seed=int(seed_rng.integers(1 << 31)),
                                  cache_key=f"{cname}|{survey_key}")
             zmax = min(zmax, zdet)
         zmin = min(zmin, zmax * 0.5)

@@ -8,3 +8,5 @@ batch_size: 50
 max_attempt_factor: 300
 objects_per_file: 1000
 format: both
+trigger:
+  surveys: [LSST]    # user choice 2026-12-01 (option 2); may be revisited

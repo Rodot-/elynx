@@ -147,22 +147,19 @@ def zmax(
     config: Optional[Path] = typer.Option(None, "--config", "-c"),
 ):
     """Compute (and cache) the a-priori detectability z_max for classes."""
-    import hashlib
-    import json
-
     from astropy.cosmology import FlatLambdaCDM
 
     from elynx.config import load_class_config, load_config
     from elynx.models.factory import build_model
-    from elynx.pipeline import build_surveys, resolve_classes
+    from elynx.pipeline import build_surveys, resolve_classes, trigger_surveys, zmax_cache_key
     from elynx.zmax import estimate_zmax
 
     warnings.filterwarnings("ignore")
     cfg = load_config(config, {"classes": list(classes) if classes else None})
     cosmo = FlatLambdaCDM(H0=cfg["cosmology"]["H0"], Om0=cfg["cosmology"]["Om0"])
     surveys = build_surveys(cfg)
-    key = hashlib.md5(json.dumps([cfg["surveys"], cfg.get("survey_overrides"), cfg["redshift"], cfg.get("min_band_coverage")],
-                                 sort_keys=True, default=str).encode()).hexdigest()[:10]
+    key = zmax_cache_key(cfg)
+    surveys = trigger_surveys(cfg, surveys)
     for c in resolve_classes(cfg.get("classes")):
         spec = build_model(load_class_config(c))
         typer.echo(f"{c:<24} z_max = {estimate_zmax(spec, surveys, cfg, cosmo, cache_key=f'{c}|{key}'):.3f}")

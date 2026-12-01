@@ -33,7 +33,9 @@ sky:
   min_abs_gal_lat: 0.0
 
 trigger:
-  surveys: any                   # "any" or a list, e.g. [LSST]
+  surveys: [LSST]                # "any" or a list of survey labels (LSST, ZTF, PS1, ROMAN).
+                                 # LSST-only keeps the sample ELAsTiCC-like; "any" gives a
+                                 # Roman-dominated (deep, high-z) selection.  z_max uses these surveys.
   require: any                   # any | all (of the listed surveys)
   min_detections: 2
   min_sep_days: 0.02             # ~30 min, as in ELAsTiCC
