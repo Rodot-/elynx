@@ -41,5 +41,9 @@ PHOT columns
   SIM_MAGOBS          true model AB magnitude (99 if flux <= 0)
   PSF_SIG1 [pix]  SKY_SIG [e-/pix]  ZEROPT [AB mag for 1 e-]
 
-TRUEGRID columns
-  SNID, SURVEY, BAND, MJD (0.5-day grid over the light-curve duration), SIM_FLUXCAL_TRUE
+TRUEGRID columns (one row per object, survey and band)
+  SNID, SURVEY, BAND
+  MJD_START, MJD_STEP, NGRID   grid times are MJD_START + MJD_STEP * k, k = 0..NGRID-1
+                               (0.5-day step spanning the first to last kept observation)
+  SIM_FLUXCAL_TRUE             array of NGRID noiseless fluxes (FITS variable-length column)
+  Helper: elynx.io.expand_grid(df) converts to one row per grid time.

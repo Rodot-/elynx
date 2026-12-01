@@ -14,7 +14,7 @@ from astropy.cosmology import FlatLambdaCDM
 from elynx import PROJECT_ROOT
 from elynx.config import available_classes, load_class_config
 from elynx.hosts import HostLibrary, MWDust
-from elynx.io import write_model_dir, write_top_level
+from elynx.io import ModelWriter, write_top_level
 from elynx.models.factory import build_model
 from elynx.simulate import SimContext, run_class
 from elynx.surveys import build_survey
@@ -85,6 +85,9 @@ def generate(cfg: dict, log=print) -> list[dict]:
             if n_sim % (cfg.get("batch_size", 50) * 20) == 0:
                 log(f"  [{_c}] accepted {n_acc}/{cfg['n_per_class']} after {n_sim} simulated")
 
+        prefix = f"{genversion}_{cname}"
+        writer = ModelWriter(root / genversion / prefix, prefix, cfg.get("format", "both"),
+                             int(cfg.get("objects_per_file", 1000)))
         res = run_class(
             ctx,
             n_target=int(cfg["n_per_class"]),
@@ -94,10 +97,10 @@ def generate(cfg: dict, log=print) -> list[dict]:
             max_factor=float(cfg.get("max_attempt_factor", 300)),
             id_start=id_start,
             progress=progress,
+            sink=writer.add,
         )
         id_start += 10_000_000  # disjoint SNID ranges per class
-        recs = res["records"]
-        prefix = f"{genversion}_{cname}"
+        n_written = res["n_accepted"]
         readme = {
             "model": cname,
             "gentype": ccfg.get("gentype"),
@@ -107,17 +110,16 @@ def generate(cfg: dict, log=print) -> list[dict]:
             "redshift_range": [zmin, zmax],
             "surveys": {s.name: s.meta.get("source") for s in surveys},
             "n_generated": res["n_sim"],
-            "n_written": len(recs),
+            "n_written": n_written,
             "run_config": cfg,
         }
-        write_model_dir(recs, root / genversion / prefix, prefix, cfg.get("format", "both"),
-                        int(cfg.get("objects_per_file", 1000)), readme)
+        writer.close(readme)
         summary.append({"model": cname, "gentype": ccfg.get("gentype", -9), "classid": ccfg.get("classid", -9),
-                        "n_gen": res["n_sim"], "n_write": len(recs), "zmin": zmin, "zmax": zmax,
+                        "n_gen": res["n_sim"], "n_write": n_written, "zmin": zmin, "zmax": zmax,
                         "seconds": time.time() - tc})
-        log(f"[{cname}] wrote {len(recs)} objects (simulated {res['n_sim']}, eff {len(recs) / max(res['n_sim'], 1):.3f}) "
+        log(f"[{cname}] wrote {n_written} objects (simulated {res['n_sim']}, eff {n_written / max(res['n_sim'], 1):.3f}) "
             f"in {(time.time() - tc) / 60:.1f} min")
-        if len(recs) < cfg["n_per_class"]:
-            log(f"  WARNING: only {len(recs)} of {cfg['n_per_class']} objects passed the trigger before the attempt cap")
+        if n_written < cfg["n_per_class"]:
+            log(f"  WARNING: only {n_written} of {cfg['n_per_class']} objects passed the trigger before the attempt cap")
         write_top_level(root, genversion, summary, cfg)
     return summary

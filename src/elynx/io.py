@@ -53,6 +53,42 @@ def _to_table(df: pd.DataFrame) -> Table:
     return t
 
 
+GRID_COLS = ["SNID", "SURVEY", "BAND", "MJD_START", "MJD_STEP", "NGRID", "SIM_FLUXCAL_TRUE"]
+
+
+def _grid_hdu(grid: pd.DataFrame) -> fits.BinTableHDU:
+    """TRUEGRID table with a variable-length float32 array column."""
+    cols = [
+        fits.Column("SNID", format=f"{max(len(x) for x in grid['SNID'])}A", array=grid["SNID"].astype(str).to_numpy().astype("S")),
+        fits.Column("SURVEY", format="8A", array=grid["SURVEY"].astype(str).to_numpy().astype("S")),
+        fits.Column("BAND", format="8A", array=grid["BAND"].astype(str).to_numpy().astype("S")),
+        fits.Column("MJD_START", format="D", array=grid["MJD_START"].to_numpy()),
+        fits.Column("MJD_STEP", format="E", array=grid["MJD_STEP"].to_numpy()),
+        fits.Column("NGRID", format="J", array=grid["NGRID"].to_numpy()),
+        fits.Column("SIM_FLUXCAL_TRUE", format="PE()", array=np.array(list(grid["SIM_FLUXCAL_TRUE"]), dtype=object)),
+    ]
+    return fits.BinTableHDU.from_columns(cols, name="TRUEGRID")
+
+
+def expand_grid(grid: pd.DataFrame) -> pd.DataFrame:
+    """Convert the compact TRUEGRID table to long format (one row per grid time)."""
+    out = []
+    for _, r in grid.iterrows():
+        n = int(r["NGRID"])
+        out.append(
+            pd.DataFrame(
+                {
+                    "SNID": r.get("SNID", ""),
+                    "SURVEY": r["SURVEY"],
+                    "BAND": r["BAND"],
+                    "MJD": r["MJD_START"] + r["MJD_STEP"] * np.arange(n),
+                    "SIM_FLUXCAL_TRUE": np.asarray(r["SIM_FLUXCAL_TRUE"], dtype=float)[:n],
+                }
+            )
+        )
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
+
+
 def head_dataframe(records: list[dict]) -> pd.DataFrame:
     head = pd.DataFrame([r["head"] for r in records])
     head["SNID"] = head["SNID"].astype(str)
@@ -77,7 +113,7 @@ def write_chunk(records: list[dict], out_dir: Path, stem: str, fmt: str = "both"
         phot_rows.append(pd.DataFrame([sep]))
         row += n + 1
         if r.get("grid") is not None:
-            grid_rows.append(r["grid"].assign(SNID=r["head"]["SNID"]))
+            grid_rows.append(r["grid"].assign(SNID=str(r["head"]["SNID"])))
     head.insert(3, "PTROBS_MIN", ptr_min)
     head.insert(4, "PTROBS_MAX", ptr_max)
     phot = pd.concat(phot_rows, ignore_index=True)
@@ -85,8 +121,7 @@ def write_chunk(records: list[dict], out_dir: Path, stem: str, fmt: str = "both"
     phot["SNID"] = phot["SNID"].astype(str)
     grid = pd.concat(grid_rows, ignore_index=True) if grid_rows else None
     if grid is not None:
-        grid["SNID"] = grid["SNID"].astype(str)
-        grid = grid[["SNID", "SURVEY", "BAND", "MJD", "SIM_FLUXCAL_TRUE"]]
+        grid = grid[GRID_COLS]
 
     written = {}
     if fmt in ("fits", "both"):
@@ -94,7 +129,7 @@ def write_chunk(records: list[dict], out_dir: Path, stem: str, fmt: str = "both"
             if df is None:
                 continue
             path = out_dir / f"{stem}_{kind}.FITS.gz"
-            hdu = fits.BinTableHDU(_to_table(df), name=kind)
+            hdu = _grid_hdu(df) if kind == "TRUEGRID" else fits.BinTableHDU(_to_table(df), name=kind)
             hdu.header["ELYNXVER"] = __version__
             fits.HDUList([fits.PrimaryHDU(), hdu]).writeto(path, overwrite=True)
             written[kind] = path.name
@@ -126,30 +161,57 @@ DUMP_COLS = [
 ]
 
 
-def write_model_dir(records, model_dir: Path, prefix: str, fmt: str, per_file: int, readme: dict) -> list[str]:
-    """Write all chunks for one model plus the DUMP/LIST/README files."""
-    model_dir.mkdir(parents=True, exist_ok=True)
-    heads = []
-    for k in range(0, max(len(records), 1), per_file):
-        chunk = records[k : k + per_file]
-        if not chunk:
-            break
-        stem = f"{prefix}-{k // per_file + 1:04d}"
-        w = write_chunk(chunk, model_dir, stem, fmt)
-        heads.append(w.get("HEAD", f"{stem}_HEAD.parquet"))
-    hdf = head_dataframe(records) if records else pd.DataFrame(columns=DUMP_COLS)
+class ModelWriter:
+    """Streams accepted records to chunk files (``per_file`` objects each) and keeps only HEAD rows."""
+
+    def __init__(self, model_dir: Path, prefix: str, fmt: str = "both", per_file: int = 1000):
+        self.model_dir, self.prefix, self.fmt, self.per_file = Path(model_dir), prefix, fmt, per_file
+        self.model_dir.mkdir(parents=True, exist_ok=True)
+        self.buffer, self.heads, self.files = [], [], []
+        self.n_written = 0
+
+    def add(self, records):
+        self.buffer.extend(records)
+        while len(self.buffer) >= self.per_file:
+            self._flush(self.buffer[: self.per_file])
+            self.buffer = self.buffer[self.per_file :]
+
+    def _flush(self, chunk):
+        chunk = sorted(chunk, key=lambda r: r["head"]["SNID"])
+        stem = f"{self.prefix}-{len(self.files) + 1:04d}"
+        w = write_chunk(chunk, self.model_dir, stem, self.fmt)
+        self.files.append(w.get("HEAD", f"{stem}_HEAD.parquet"))
+        self.heads.extend(r["head"] for r in chunk)
+        self.n_written += len(chunk)
+
+    def close(self, readme: dict):
+        if self.buffer:
+            self._flush(self.buffer)
+            self.buffer = []
+        write_dump_list_readme(self.heads, self.files, self.model_dir, self.prefix, readme)
+
+
+def write_dump_list_readme(heads, files, model_dir: Path, prefix: str, readme: dict):
+    hdf = pd.DataFrame(heads) if heads else pd.DataFrame(columns=DUMP_COLS)
     extra = [c for c in hdf.columns if c.startswith(("SIM_", "NOBS_", "NDET_", "TRIGGER_")) and c not in DUMP_COLS]
     cols = [c for c in DUMP_COLS if c in hdf.columns] + extra
     with open(model_dir / f"{prefix}.DUMP", "w") as fh:
         fh.write(f"# DUMP truth table for {prefix} (elynx {__version__})\n")
         fh.write("VARNAMES: " + " ".join(cols) + "\n")
-        for _, r in hdf[cols].iterrows():
-            fh.write("SN: " + " ".join(_fmt(v) for v in r.to_numpy()) + "\n")
-    (model_dir / f"{prefix}.LIST").write_text("\n".join(heads) + "\n")
+        for row in hdf[cols].itertuples(index=False):
+            fh.write("SN: " + " ".join(_fmt(v) for v in row) + "\n")
+    (model_dir / f"{prefix}.LIST").write_text("\n".join(files) + "\n")
     with open(model_dir / f"{prefix}.README", "w") as fh:
         fh.write(f"# {prefix}\n# generated {datetime.datetime.now().isoformat(timespec='seconds')} by elynx {__version__}\n")
         fh.write(json.dumps(readme, indent=2, default=str) + "\n")
-    return heads
+
+
+def write_model_dir(records, model_dir: Path, prefix: str, fmt: str, per_file: int, readme: dict) -> list[str]:
+    """Write all chunks for one model plus the DUMP/LIST/README files (non-streaming helper)."""
+    w = ModelWriter(model_dir, prefix, fmt, per_file)
+    w.add(records)
+    w.close(readme)
+    return w.files
 
 
 def _fmt(v):

@@ -24,6 +24,10 @@ def load_object(model_dir: Path, snid: str | None = None):
             phot = pd.read_parquet(pdir / f"{stem}_PHOT.parquet", filters=[("SNID", "==", str(snid))])
             gfile = pdir / f"{stem}_TRUEGRID.parquet"
             grid = pd.read_parquet(gfile, filters=[("SNID", "==", str(snid))]) if gfile.exists() else None
+            if grid is not None:
+                from elynx.io import expand_grid
+
+                grid = expand_grid(grid)
             return head[head["SNID"].astype(str) == str(snid)].iloc[0], phot, grid
     raise KeyError(f"SNID {snid} not found in {model_dir}")
 

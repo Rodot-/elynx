@@ -75,7 +75,10 @@ def test_batch_detections_and_truth(ctx):
     assert ((p["PHOTFLAG"] & 2048) > 0).sum() == 1
     assert (p.loc[p["PHOTFLAG"] >= 4096, "FLUXCAL"] / p.loc[p["PHOTFLAG"] >= 4096, "FLUXCALERR"]).min() >= 5.0 - 1e-9
     # half-day grid: spacing 0.5 d, spans the light curve, and agrees with flux_true at obs times
-    g = r["grid"]
+    from elynx.io import expand_grid
+
+    g = expand_grid(r["grid"])
+    assert len(r["grid"]) == 2  # one compact row per band
     gg = g[g["BAND"] == "g"]
     assert np.allclose(np.diff(gg["MJD"]), 0.5)
     assert gg["MJD"].min() <= p["MJD"].min() and gg["MJD"].max() >= p["MJD"].max()
@@ -137,5 +140,8 @@ def test_io_round_trip(ctx, tmp_path):
     assert len(pp) == hp["NOBS"].sum() and set(pp["SNID"]) == set(hp["SNID"])
     gp = pd.read_parquet(tmp_path / "M" / "parquet" / "V_M-0001_TRUEGRID.parquet")
     assert set(gp["BAND"]) == {"g", "r"}
+    assert all(len(a) == n for a, n in zip(gp["SIM_FLUXCAL_TRUE"], gp["NGRID"]))
+    gf = fits.getdata(str(heads[0]).replace("HEAD", "TRUEGRID"), 1)
+    assert len(gf["SIM_FLUXCAL_TRUE"][0]) == gf["NGRID"][0]
     assert (tmp_path / "M" / "V_M.DUMP").read_text().count("\nSN: ") == len(recs)
     assert np.isclose(NJY_TO_FLUXCAL * 10 ** (-0.4 * (27.5 - 31.4)), 1.0)

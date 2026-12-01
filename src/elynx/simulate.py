@@ -285,16 +285,20 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             else:
                 g0, g1 = phot["MJD"].min(), phot["MJD"].max()
             tgrid = np.arange(np.floor(g0 / step) * step, g1 + step, step)
-            parts = []
+            rows = []
             for s in surveys:
                 fl = [f for f in s.filter_names if band_valid[s.name].get(f)]
                 if not fl:
                     continue
                 tt = np.tile(tgrid, len(fl))
                 ff = np.repeat(np.array(fl), len(tgrid))
-                vals = spec.model.evaluate_bandfluxes(s.passbands, tt, ff, state) * NJY_TO_FLUXCAL
-                parts.append(pd.DataFrame({"SURVEY": s.name, "BAND": ff, "MJD": tt, "SIM_FLUXCAL_TRUE": vals.astype(np.float32)}))
-            grid = pd.concat(parts, ignore_index=True) if parts else None
+                vals = (spec.model.evaluate_bandfluxes(s.passbands, tt, ff, state) * NJY_TO_FLUXCAL).astype(np.float32)
+                vals = vals.reshape(len(fl), len(tgrid))
+                for k, f in enumerate(fl):
+                    rows.append({"SURVEY": s.name, "BAND": f, "MJD_START": float(tgrid[0]), "MJD_STEP": float(step),
+                                 "NGRID": len(tgrid), "SIM_FLUXCAL_TRUE": vals[k]})
+            # compact representation: one row per (survey, band) with an array of fluxes
+            grid = pd.DataFrame(rows) if rows else None
 
         # ---- HEAD record
         snid = id_offset + i
@@ -381,14 +385,19 @@ def _worker_batch(args):
 
 
 def run_class(ctx: SimContext, n_target: int, seed: int, jobs: int = 1, batch_size: int = 200, max_factor: float = 500.0,
-              id_start: int = 1, progress=None) -> dict:
-    """Simulate until ``n_target`` objects pass the trigger (or ``max_factor * n_target`` are tried)."""
+              id_start: int = 1, progress=None, sink=None) -> dict:
+    """Simulate until ``n_target`` objects pass the trigger (or ``max_factor * n_target`` are tried).
+
+    Accepted records are passed to ``sink(records)`` as batches complete (streaming); if no
+    sink is given they are collected and returned in ``result["records"]``.
+    """
     import multiprocessing as mp
     from concurrent.futures import ProcessPoolExecutor, as_completed
 
     rng = np.random.default_rng(seed)
     max_sim = int(max_factor * n_target)
-    accepted, n_sim = [], 0
+    collected = []
+    n_acc, n_sim = 0, 0
     next_id = id_start
     t0 = time.time()
 
@@ -398,34 +407,36 @@ def run_class(ctx: SimContext, n_target: int, seed: int, jobs: int = 1, batch_si
             yield (batch_size, int(rng.integers(0, 2**63 - 1)), next_id)
             next_id += batch_size
 
+    def take(out):
+        nonlocal n_acc, n_sim
+        recs = out["records"][: max(n_target - n_acc, 0)]
+        n_acc += len(recs)
+        n_sim += out["n_sim"]
+        if sink is not None:
+            sink(recs)
+        else:
+            collected.extend(recs)
+        if progress:
+            progress(n_acc, n_sim)
+
     gen = tasks()
+    _set_worker_ctx(ctx)  # inherited by forked workers (copy-on-write)
     if jobs <= 1:
-        _set_worker_ctx(ctx)
-        while len(accepted) < n_target and n_sim < max_sim:
-            out = _worker_batch(next(gen))
-            accepted.extend(out["records"])
-            n_sim += out["n_sim"]
-            if progress:
-                progress(len(accepted), n_sim)
+        while n_acc < n_target and n_sim < max_sim:
+            take(_worker_batch(next(gen)))
     else:
-        _set_worker_ctx(ctx)  # inherited by forked workers (copy-on-write)
         mpctx = mp.get_context("fork")
         with ProcessPoolExecutor(max_workers=jobs, mp_context=mpctx) as ex:
             futures = {ex.submit(_worker_batch, next(gen)) for _ in range(jobs * 2)}
             while futures:
                 done = next(as_completed(futures))
                 futures.remove(done)
-                out = done.result()
-                accepted.extend(out["records"])
-                n_sim += out["n_sim"]
-                if progress:
-                    progress(len(accepted), n_sim)
-                if len(accepted) < n_target and n_sim + len(futures) * batch_size < max_sim:
-                    futures.add(ex.submit(_worker_batch, next(gen)))
-                elif len(accepted) >= n_target:
+                take(done.result())
+                if n_acc >= n_target:
                     for f in futures:
                         f.cancel()
                     break
-    accepted.sort(key=lambda r: r["head"]["SNID"])
-    accepted = accepted[:n_target]
-    return {"records": accepted, "n_sim": n_sim, "seconds": time.time() - t0}
+                if n_sim + len(futures) * batch_size < max_sim:
+                    futures.add(ex.submit(_worker_batch, next(gen)))
+    collected.sort(key=lambda r: r["head"]["SNID"])
+    return {"records": collected, "n_sim": n_sim, "n_accepted": n_acc, "seconds": time.time() - t0}
