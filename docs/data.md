@@ -11,6 +11,7 @@ sequentially, resumably and rate-limited.
 | Roman cadence | synthetic HLTDS (see {doc}`surveys`) | automatic |
 | SED libraries | PLAsTiCC models, Zenodo 2612896 | `scripts/download_data.sh` |
 | V19 CC templates | SNANA `SNDATA_ROOT`, Zenodo 23934400 | `scripts/download_data.sh data/download_list_sndata.txt` then extract `models/NON1ASED/NON1ASED.V19_CC+HostXT` |
+| KN_B19 grid | POSSIS models (Bulla 2019), Google Drive folder linked from github.com/mbulla/kilonova_models | manual download to `data/sed_models/possis/`, then `python scripts/convert_possis.py data/sed_models/possis/2019_bulla data/sed_models/possis/SIMSED.KN-B19-POSSIS` |
 | SN Ia model | SALT3-NIR (Pierel et al. 2022) via sncosmo | automatic |
 | Host galaxies | COSMOS2020 Classic (Weaver et al. 2022), IRSA TAP | `python scripts/fetch_cosmos2020_hosts.py` |
 | Photo-z errors | LSST photo-z library of Graham et al. 2018 (PLAsTiCC Zenodo) | `scripts/download_data.sh` |

@@ -26,6 +26,7 @@ taken from the public ELAsTiCC2 README files (`data/derived/elasticc2_readmes`).
 | ILOT | 45 | 2244 | SIMSED MOSFiT ILOT | PLAsTiCC |
 | CART | 46 | 2245 | SIMSED MOSFiT CART | PLAsTiCC |
 | KN_K17 | 50 | 2232 | SIMSED Kasen et al. 2017 | PLAsTiCC |
+| KN_B19 | 51 | 2232 | POSSIS grid (Bulla 2019; Dhawan et al. 2019), isotropic viewing angles | POSSIS (Google Drive), converted |
 | PISN | 59 | 2246 | SIMSED MOSFiT PISN | PLAsTiCC |
 
 Classes using SIMSED libraries with `GENAV_WV07` in ELAsTiCC get host extinction from the

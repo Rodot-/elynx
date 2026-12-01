@@ -1,8 +1,8 @@
 # Limitations and deviations from ELAsTiCC
 
 * **Public inputs only.**  ELAsTiCC's NERSC-only inputs are replaced: cosmoDC2 HOSTLIB -> COSMOS2020
-  hosts; LSST `baseline_v2.0` SIMLIB -> OpSim `baseline_v5.3.7`.  The KN_B19 (POSSIS) model is
-  not yet included.
+  hosts; LSST `baseline_v2.0` SIMLIB -> OpSim `baseline_v5.3.7`; KN_B19 uses the public POSSIS
+  2019 grid instead of ELAsTiCC's BNS-M2-2COMP grid.
 * **PS1 and Roman cadences are synthetic** (statistically realistic, not real pointing logs).
 * **Time shifting** makes the four surveys observe each object simultaneously in the simulation even
   though they operate in different years.
