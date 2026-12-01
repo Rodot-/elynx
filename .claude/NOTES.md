@@ -33,7 +33,13 @@ See PLAN.md for the approved plan.  This file records decisions, substitutions a
 - [x] models: SALT3, SIMSED, NON1A; class configs for 14 classes
 - [x] simulate driver, io writers, zmax, pipeline, CLI, plotting
 - [x] unit tests (17 passing)
-- [ ] V19 (+HostXT) classes and KN_B19 from SNDATA_ROOT
-- [ ] docs (Sphinx), READMEs
-- [ ] 100/class test run -> report to user (checkpoint)
-- [ ] final 10k run (after user OK)
+- [x] V19 (+HostXT) classes (SNDATA_ROOT); KN_B19 from POSSIS grid supplied by user (Google Drive)
+- [x] docs (Sphinx), READMEs
+- [x] 100/class test run: output/ELYNX_TEST_100 (21 classes, 2100 objects, 498 MB, ~45 min)
+- [ ] user decision on trigger definition (Roman triggers ~99%, LSST ~20%)
+- [ ] final 10k run (after user OK) -> NVMe, budget 250 GB (user, 2026-12-01)
+
+## Test-run measurements (2026-12-01)
+- ~237 KB/object (TRUEGRID 2/3); 21 x 10k -> ~50-60 GB with fits+parquet.
+- Throughput ~1000 accepted objects/min (16 workers) for SALT3/templates; library loads 1-15 min (KN_K17 slowest).
+- Est. final run time ~4-6 h.
