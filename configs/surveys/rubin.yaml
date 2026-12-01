@@ -1,0 +1,8 @@
+# Rubin Observatory LSST, cadence from an OpSim baseline database (data/opsim/)
+label: LSST
+opsim_db: opsim/baseline_v5.3.7_10yrs.db
+sql_where: null            # optional SQL filter on the observations table
+detector_footprint: null   # e.g. "lsst-approx" for chip gaps (slower)
+snr_detect: 5.0
+min_visits: 10             # positions with fewer total visits are outside the footprint
+delta_wave: 10.0

@@ -1,0 +1,59 @@
+# ---------------------------------------------------------------------------
+# elynx default configuration.  Run files (configs/runs/*.yaml) and command-line
+# options override these values.
+# ---------------------------------------------------------------------------
+genversion: ELYNX_TEST           # output folder prefix (ELAsTiCC: ELASTICC2_TRAIN_02)
+output_root: output              # relative to project root, or absolute
+n_per_class: 100
+classes: transients              # "transients", "all", or a list of class names
+seed: 20261201
+jobs: 8                          # worker processes (capped at 16 = half the CPU threads)
+batch_size: 50
+max_attempt_factor: 300          # give up after simulating this many x n_per_class objects
+objects_per_file: 1000           # objects per HEAD/PHOT file pair (ELAsTiCC-style chunking)
+format: both                     # fits | parquet | both
+
+surveys: [rubin, ztf, ps1, roman]   # first survey = reference time axis
+survey_overrides: {}             # e.g. {ps1: {mode: mds}}
+time_shift: random               # random (per object) | fixed (one offset per survey)
+
+cosmology: {H0: 70.0, Om0: 0.315}
+
+redshift:
+  min: 0.0
+  max: 4.0
+  zmax_cut: true                 # truncate at the a-priori detectability limit
+  zmax_margin_mag: 0.5
+  zmax_bright_quantile: 0.01     # brightest 1% of the class population
+  zmax_samples: 400
+
+sky:
+  dec_min: -32.0                 # joint footprint of Rubin + ZTF + PS1-3pi
+  dec_max: 15.0
+  min_abs_gal_lat: 0.0
+
+trigger:
+  surveys: any                   # "any" or a list, e.g. [LSST]
+  require: any                   # any | all (of the listed surveys)
+  min_detections: 2
+  min_sep_days: 0.02             # ~30 min, as in ELAsTiCC
+
+window:
+  pre_detection_days: null       # e.g. 30 -> keep obs from first detection - 30 d
+  post_detection_days: null      # e.g. 100 -> keep obs until last detection + 100 d
+
+min_band_coverage: 0.95          # fraction of a passband that must lie in the model's rest-frame range
+
+truth:
+  grid: true
+  grid_step_days: 0.5
+  grid_span: lightcurve          # lightcurve (first..last kept obs) | model (class time window)
+
+mw_dust: {enabled: true, sfd_scale: 0.86}
+
+hosts:
+  enabled: true
+  library: hosts/cosmos2020_hostlib.parquet
+  photoz_library: hosts/LSST_photoz_G18.HOSTLIB.gz
+  dz: 0.02
+  specz: {mag_limit: 22.5, efficiency: 0.5}

@@ -1,0 +1,12 @@
+# Pan-STARRS1 -- SYNTHETIC cadence estimated from published survey statistics
+# (exposure-level PS1 metadata is not publicly queryable).
+label: PS1
+mode: 3pi                 # 3pi (spatial, dec > -30) or mds (Medium Deep, location free)
+cadence_seed: 2010
+field_spacing_deg: 2.65
+season_halfwidth: 75.0    # days either side of opposition
+pairs_per_year: 1.7       # TTI pairs per filter per year (~12 exposures/filter in total)
+depth_scatter: 0.25
+snr_detect: 5.0
+min_visits: 4
+delta_wave: 10.0

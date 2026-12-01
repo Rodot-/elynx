@@ -1,0 +1,8 @@
+# Test dataset: 100 objects per transient class, written inside the project.
+genversion: ELYNX_TEST_100
+output_root: output
+n_per_class: 100
+classes: transients
+jobs: 16
+batch_size: 25
+format: both

@@ -1,0 +1,431 @@
+"""Multi-survey simulation driver built on LightCurveLynx components.
+
+LightCurveLynx's ``simulate_lightcurves`` assumes one absolute time axis shared by all
+surveys.  Because Rubin, ZTF, PS1 and Roman observe in different years, this driver
+re-implements the (simple) per-object loop so that each object gets an independent
+time shift per survey, while still using LightCurveLynx for everything physical:
+models / effects (``evaluate_bandfluxes``), passbands, ObsTables (pointings, spatial
+search, noise columns, saturation) and noise models (``apply_noise``).
+
+Time conventions
+----------------
+* The *reference* survey (first in the list, normally Rubin) defines the common time
+  axis (``MJD`` in the outputs); its shift is 0.
+* For every other survey ``s`` and object, ``tshift_s = t0_native_s - t0``, i.e. native
+  survey MJD = ``MJD + tshift_s``.  Native MJDs are kept in the PHOT table
+  (``MJD_NATIVE``) and the shifts in HEAD (``SIM_TSHIFT_<SURVEY>``).
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+from astropy.cosmology import FlatLambdaCDM
+
+from elynx.models.factory import LABEL, ModelSpec
+
+logger = logging.getLogger(__name__)
+
+NJY_TO_FLUXCAL = 10 ** (-0.4 * (31.4 - 27.5))  # FLUXCAL has ZP = 27.5 (SNANA convention)
+PHOTFLAG_DETECT = 4096
+PHOTFLAG_TRIGGER = 2048
+PHOTFLAG_SATURATED = 1024
+
+
+@dataclass
+class SimContext:
+    """Everything a worker needs to simulate batches of one class."""
+
+    class_cfg: dict
+    spec: ModelSpec
+    surveys: list
+    cfg: dict
+    cosmo: FlatLambdaCDM
+    zrange: tuple
+    hosts: object = None
+    dust: object = None
+    band_ok_cache: dict = field(default_factory=dict)
+
+
+# ----------------------------------------------------------------------------- sky positions
+def sample_positions(ctx: SimContext, n: int, rng) -> tuple[np.ndarray, np.ndarray]:
+    sky = ctx.cfg.get("sky", {})
+    dmin, dmax = sky.get("dec_min", -90.0), sky.get("dec_max", 90.0)
+    min_b = sky.get("min_abs_gal_lat", 0.0)
+    ras, decs = [], []
+    need = n
+    for _ in range(200):
+        m = max(4 * need, 50)
+        ra = rng.uniform(0, 360, m)
+        dec = np.degrees(np.arcsin(rng.uniform(np.sin(np.radians(dmin)), np.sin(np.radians(dmax)), m)))
+        ok = np.ones(m, bool)
+        if min_b > 0:
+            from astropy.coordinates import SkyCoord
+
+            b = SkyCoord(ra=ra, dec=dec, unit="deg").galactic.b.deg
+            ok &= np.abs(b) >= min_b
+        for s in ctx.surveys:
+            if not s.location_free and ok.any():
+                cnt = np.zeros(m, int)
+                cnt[ok] = s.coverage_counts(ra[ok], dec[ok])
+                ok &= cnt >= s.min_visits
+        ras.append(ra[ok])
+        decs.append(dec[ok])
+        need = n - sum(len(r) for r in ras)
+        if need <= 0:
+            break
+    ra, dec = np.concatenate(ras)[:n], np.concatenate(decs)[:n]
+    if len(ra) < n:
+        raise RuntimeError("Could not find enough positions inside the joint survey footprint.")
+    return ra, dec
+
+
+# ----------------------------------------------------------------------------- helpers
+def passband_rest_ok(pb, z: float, wave_range: tuple, min_cov: float) -> bool:
+    """Fraction of the passband's transmission whose rest-frame wavelength is covered."""
+    waves = pb.waves
+    trans = pb.normalized_system_response[:, 1]
+    rest = waves / (1.0 + z)
+    inside = (rest >= wave_range[0]) & (rest <= wave_range[1])
+    tot = np.trapezoid(trans, waves)
+    return bool(tot > 0 and np.trapezoid(trans * inside, waves) / tot >= min_cov)
+
+
+def find_trigger(times, detected, min_det: int, min_sep: float):
+    """Return the MJD at which the trigger condition is first met (or None)."""
+    t = np.sort(times[detected])
+    if len(t) < min_det:
+        return None
+    if min_det <= 1:
+        return t[0]
+    for k in range(min_det - 1, len(t)):
+        if t[k] - t[0] >= min_sep:
+            # require min_det detections spanning at least min_sep days
+            return t[k]
+    return None
+
+
+def obs_zeropoint_mag(survey, idx):
+    """AB mag that gives 1 electron (SNANA-like ZEROPT) for the given observations."""
+    zp = survey.obstable.get_value_per_row("zp", indices=idx)
+    if survey.name.upper().startswith("ROMAN"):
+        zp = zp / survey.obstable.get_value_per_row("exptime", indices=idx)
+    return 31.4 - 2.5 * np.log10(zp)
+
+
+# ----------------------------------------------------------------------------- batch simulation
+def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
+    """Simulate ``n`` objects; return accepted records plus bookkeeping counts."""
+    rng = np.random.default_rng(seed)
+    spec, surveys, cfg = ctx.spec, ctx.surveys, ctx.cfg
+    trig = cfg.get("trigger", {})
+    win = cfg.get("window", {})
+    pre, post = win.get("pre_detection_days"), win.get("post_detection_days")
+    truth_cfg = cfg.get("truth", {})
+    min_cov = cfg.get("min_band_coverage", 0.95)
+    ref = surveys[0]
+
+    # ---- per-object global parameters
+    ra, dec = sample_positions(ctx, n, rng)
+    z = rng.uniform(ctx.zrange[0], ctx.zrange[1], n)
+    z = np.clip(z, 1e-3, None)
+    dist_pc = ctx.cosmo.luminosity_distance(z).to_value("pc")
+    distmod = 5 * np.log10(dist_pc / 10.0)
+    t_lo, t_hi = ref.time_range
+    t0 = rng.uniform(t_lo, t_hi, n)
+    mwebv = ctx.dust.ebv(ra, dec) if ctx.dust is not None else np.zeros(n)
+    class_par = spec.sample(n, z, rng, distmod)
+
+    # time shifts and location-free field groups
+    tshift = {}
+    fgroup = {}
+    for s in surveys:
+        if s is ref:
+            tshift[s.name] = np.zeros(n)
+        elif cfg.get("time_shift", "random") == "fixed":
+            tshift[s.name] = np.full(n, s.time_range[0] - t_lo)
+        else:
+            a, b = s.time_range
+            tshift[s.name] = rng.uniform(a, b, n) - t0
+        if s.location_free:
+            groups = list(s.field_weights)
+            w = np.array([s.field_weights[g] for g in groups], float)
+            fgroup[s.name] = np.array(groups)[rng.choice(len(groups), n, p=w / w.sum())]
+
+    given = {"ra": ra, "dec": dec, "redshift": z, "t0": t0, "distance": dist_pc, "mwebv": mwebv}
+    for k, v in class_par.items():
+        if k in spec.model.setters:
+            given[k] = np.asarray(v)
+    states = spec.model.sample_parameters(given_args={LABEL: given}, num_samples=n, rng_info=rng)
+
+    # ---- observation windows (common frame)
+    wb, wa = spec.window_rest
+    w_lo = t0 + wb * (1 + z) - (pre or 0.0)
+    w_hi = t0 + wa * (1 + z) + (post or 0.0)
+    matches = {}
+    for s in surveys:
+        if s.location_free:
+            continue
+        matches[s.name] = s.obstable.range_search(ra, dec, t_min=w_lo + tshift[s.name], t_max=w_hi + tshift[s.name])
+
+    records = []
+    n_trig_fail = 0
+    for i, state in enumerate(states):
+        params_i = {k: (v[i] if np.ndim(v) else v) for k, v in class_par.items()}
+        wr = spec.wave_range(params_i)
+        phot = []
+        band_valid = {}
+        for s in surveys:
+            # candidate observation indices for this survey
+            if s.location_free:
+                tt = s.times + 0.0
+                m = (s.field_groups() == fgroup[s.name][i]) & (tt >= w_lo[i] + tshift[s.name][i]) & (tt <= w_hi[i] + tshift[s.name][i])
+                idx = np.nonzero(m)[0]
+            else:
+                idx = np.asarray(matches[s.name][i], dtype=int)
+            valid = {f: passband_rest_ok(s.passbands[f], z[i], wr, min_cov) for f in s.filter_names}
+            band_valid[s.name] = valid
+            if len(idx) == 0:
+                continue
+            filt = s.filters[idx]
+            keep = np.array([valid.get(f, False) for f in filt])
+            idx, filt = idx[keep], filt[keep]
+            if len(idx) == 0:
+                continue
+            order = np.argsort(s.times[idx])
+            idx, filt = idx[order], filt[order]
+            t_native = s.times[idx]
+            t_common = t_native - tshift[s.name][i]
+            flux_true = spec.model.evaluate_bandfluxes(s.passbands, t_common, filt, state)
+            flux, err = s.noise_model.apply_noise(flux_true, obs_table=s.obstable, indices=idx, rng=rng)
+            flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
+            sat = np.asarray(sat, bool)
+            snr = flux / np.where(err > 0, err, np.inf)
+            det = snr >= s.snr_detect
+            psf = s.obstable.get_value_per_row("psf_footprint", indices=idx, default=np.nan)
+            if s.name.upper().startswith("ROMAN"):
+                psf = s.obstable.get_value_per_row("N_Eff_Pix", indices=idx)
+                sky = np.sqrt(
+                    s.obstable.calculate_skynoise(
+                        s.obstable.get_value_per_row("exptime", indices=idx),
+                        s.obstable.safe_get_survey_value("zodi_level"),
+                        s.obstable.get_value_per_row("zodi_countrate_min", indices=idx),
+                        s.obstable.get_value_per_row("thermal_countrate", indices=idx),
+                    )
+                )
+            else:
+                sky = np.sqrt(s.obstable.get_value_per_row("sky_bg_e", indices=idx, default=np.nan))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                magobs = np.where(flux_true > 0, 31.4 - 2.5 * np.log10(flux_true), 99.0)
+            phot.append(
+                pd.DataFrame(
+                    {
+                        "SURVEY": s.name,
+                        "MJD": t_common,
+                        "MJD_NATIVE": t_native,
+                        "BAND": filt.astype(str),
+                        "FLUXCAL": flux * NJY_TO_FLUXCAL,
+                        "FLUXCALERR": err * NJY_TO_FLUXCAL,
+                        "SIM_FLUXCAL_TRUE": flux_true * NJY_TO_FLUXCAL,
+                        "SIM_MAGOBS": magobs,
+                        "DETECT": det,
+                        "SATURATED": sat,
+                        "PSF_SIG1": np.sqrt(np.asarray(psf, float) / (4 * np.pi)),
+                        "SKY_SIG": np.asarray(sky, float),
+                        "ZEROPT": obs_zeropoint_mag(s, idx),
+                        "OBS_INDEX": idx,
+                    }
+                )
+            )
+        phot = pd.concat(phot, ignore_index=True) if phot else pd.DataFrame()
+
+        # ---- detections and trigger
+        trig_times = {}
+        for s in surveys:
+            if len(phot) == 0:
+                continue
+            p = phot[phot["SURVEY"] == s.name]
+            tt = find_trigger(
+                p["MJD"].to_numpy(), p["DETECT"].to_numpy(), trig.get("min_detections", 2), trig.get("min_sep_days", 0.02)
+            )
+            if tt is not None:
+                trig_times[s.name] = tt
+        trig_surveys = trig.get("surveys", "any")
+        eligible = [s.name for s in surveys] if trig_surveys == "any" else list(trig_surveys)
+        passed = [k for k in trig_times if k in eligible]
+        need_all = trig.get("require", "any") == "all"
+        accept = (len(passed) == len(eligible)) if need_all else (len(passed) > 0)
+        if not accept:
+            n_trig_fail += 1
+            continue
+
+        det_t = phot.loc[phot["DETECT"], "MJD"].to_numpy()
+        t_first, t_last = det_t.min(), det_t.max()
+        if pre is not None or post is not None:
+            lo = t_first - (pre if pre is not None else np.inf)
+            hi = t_last + (post if post is not None else np.inf)
+            phot = phot[(phot["MJD"] >= lo) & (phot["MJD"] <= hi)].reset_index(drop=True)
+        phot = phot.sort_values(["MJD", "SURVEY"]).reset_index(drop=True)
+        mjd_trigger = min(trig_times[k] for k in passed)
+        photflag = np.where(phot["DETECT"], PHOTFLAG_DETECT, 0) + np.where(phot["SATURATED"], PHOTFLAG_SATURATED, 0)
+        if phot["DETECT"].any():
+            photflag[np.argmax(phot["DETECT"].to_numpy())] |= PHOTFLAG_TRIGGER  # first detection (6144)
+        phot["PHOTFLAG"] = photflag.astype(np.int32)
+
+        # ---- truth: half-day grid over the light-curve duration
+        grid = None
+        if truth_cfg.get("grid", True) and len(phot):
+            step = truth_cfg.get("grid_step_days", 0.5)
+            if truth_cfg.get("grid_span", "lightcurve") == "model":
+                g0, g1 = w_lo[i], w_hi[i]
+            else:
+                g0, g1 = phot["MJD"].min(), phot["MJD"].max()
+            tgrid = np.arange(np.floor(g0 / step) * step, g1 + step, step)
+            parts = []
+            for s in surveys:
+                fl = [f for f in s.filter_names if band_valid[s.name].get(f)]
+                if not fl:
+                    continue
+                tt = np.tile(tgrid, len(fl))
+                ff = np.repeat(np.array(fl), len(tgrid))
+                vals = spec.model.evaluate_bandfluxes(s.passbands, tt, ff, state) * NJY_TO_FLUXCAL
+                parts.append(pd.DataFrame({"SURVEY": s.name, "BAND": ff, "MJD": tt, "SIM_FLUXCAL_TRUE": vals.astype(np.float32)}))
+            grid = pd.concat(parts, ignore_index=True) if parts else None
+
+        # ---- HEAD record
+        snid = id_offset + i
+        head = {
+            "SNID": snid,
+            "RA": ra[i],
+            "DEC": dec[i],
+            "MWEBV": mwebv[i],
+            "MWEBV_ERR": 0.16 * mwebv[i],
+            "REDSHIFT_HELIO": z[i],
+            "REDSHIFT_FINAL": z[i],
+            "VPEC": 0.0,
+            "SIM_TYPE_INDEX": ctx.class_cfg.get("gentype", -9),
+            "SIM_CLASSID": ctx.class_cfg.get("classid", -9),
+            "SIM_TYPE_NAME": ctx.class_cfg["name"],
+            "SIM_REDSHIFT_CMB": z[i],
+            "SIM_DLMU": distmod[i],
+            "SIM_MWEBV": mwebv[i],
+            "SIM_T0": t0[i],
+            "SIM_PEAKMJD": t0[i] + spec.meta.get("peak_phase_b", np.zeros(1))[int(params_i.get("selected_template", 0))] * (1 + z[i])
+            if "peak_phase_b" in spec.meta
+            else t0[i],
+            "MJD_TRIGGER": mjd_trigger,
+            "MJD_DETECT_FIRST": t_first,
+            "MJD_DETECT_LAST": t_last,
+            "NOBS": len(phot),
+        }
+        for k, v in params_i.items():
+            head[f"SIM_{k}"] = v
+        for s in surveys:
+            p = phot[phot["SURVEY"] == s.name]
+            head[f"NOBS_{s.name}"] = len(p)
+            head[f"NDET_{s.name}"] = int(p["DETECT"].sum())
+            head[f"TRIGGER_{s.name}"] = int(s.name in trig_times)
+            head[f"SIM_TSHIFT_{s.name}"] = tshift[s.name][i]
+            if s.location_free:
+                head[f"SIM_FIELDGROUP_{s.name}"] = fgroup[s.name][i]
+        records.append({"head": head, "phot": phot.drop(columns=["DETECT", "SATURATED"]), "grid": grid, "z": z[i]})
+
+    # host galaxies for accepted objects only
+    if records and ctx.hosts is not None:
+        zz = np.array([r["head"]["REDSHIFT_HELIO"] for r in records])
+        rr = np.array([r["head"]["RA"] for r in records])
+        dd = np.array([r["head"]["DEC"] for r in records])
+        hosts = ctx.hosts.draw(zz, rr, dd, rng, weighting=ctx.class_cfg.get("host_weighting", "mass"))
+        specz_cfg = cfg.get("hosts", {}).get("specz", {})
+        for j, r in enumerate(records):
+            h = hosts.iloc[j].to_dict()
+            r["head"].update(h)
+            mag_r = h.get("HOSTGAL_MAG_r", 99)
+            has_specz = (0 < mag_r < specz_cfg.get("mag_limit", 22.5)) and rng.uniform() < specz_cfg.get("efficiency", 0.5)
+            r["head"]["HOSTGAL_SPECZ"] = r["head"]["REDSHIFT_HELIO"] if has_specz else -9.0
+            r["head"]["HOSTGAL_SPECZ_ERR"] = 1e-4 if has_specz else -9.0
+            # SNANA convention: best redshift = specz, else photo-z
+            if not has_specz:
+                r["head"]["REDSHIFT_HELIO"] = h["HOSTGAL_PHOTOZ"]
+                r["head"]["REDSHIFT_FINAL"] = h["HOSTGAL_PHOTOZ"]
+                r["head"]["REDSHIFT_HELIO_ERR"] = h["HOSTGAL_PHOTOZ_ERR"]
+            else:
+                r["head"]["REDSHIFT_HELIO_ERR"] = 1e-4
+            r["head"]["REDSHIFT_FINAL_ERR"] = r["head"]["REDSHIFT_HELIO_ERR"]
+    else:
+        for r in records:
+            r["head"]["REDSHIFT_HELIO_ERR"] = r["head"]["REDSHIFT_FINAL_ERR"] = 0.0
+
+    return {"records": records, "n_sim": n, "n_trigger_fail": n_trig_fail}
+
+
+# ----------------------------------------------------------------------------- multiprocessing glue
+_WORKER_CTX: SimContext | None = None
+
+
+def _set_worker_ctx(ctx):
+    global _WORKER_CTX
+    _WORKER_CTX = ctx
+
+
+def _worker_batch(args):
+    n, seed, id_offset = args
+    t = time.time()
+    out = simulate_batch(_WORKER_CTX, n, seed, id_offset)
+    out["seconds"] = time.time() - t
+    return out
+
+
+def run_class(ctx: SimContext, n_target: int, seed: int, jobs: int = 1, batch_size: int = 200, max_factor: float = 500.0,
+              id_start: int = 1, progress=None) -> dict:
+    """Simulate until ``n_target`` objects pass the trigger (or ``max_factor * n_target`` are tried)."""
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    rng = np.random.default_rng(seed)
+    max_sim = int(max_factor * n_target)
+    accepted, n_sim = [], 0
+    next_id = id_start
+    t0 = time.time()
+
+    def tasks():
+        nonlocal next_id
+        while True:
+            yield (batch_size, int(rng.integers(0, 2**63 - 1)), next_id)
+            next_id += batch_size
+
+    gen = tasks()
+    if jobs <= 1:
+        _set_worker_ctx(ctx)
+        while len(accepted) < n_target and n_sim < max_sim:
+            out = _worker_batch(next(gen))
+            accepted.extend(out["records"])
+            n_sim += out["n_sim"]
+            if progress:
+                progress(len(accepted), n_sim)
+    else:
+        _set_worker_ctx(ctx)  # inherited by forked workers (copy-on-write)
+        mpctx = mp.get_context("fork")
+        with ProcessPoolExecutor(max_workers=jobs, mp_context=mpctx) as ex:
+            futures = {ex.submit(_worker_batch, next(gen)) for _ in range(jobs * 2)}
+            while futures:
+                done = next(as_completed(futures))
+                futures.remove(done)
+                out = done.result()
+                accepted.extend(out["records"])
+                n_sim += out["n_sim"]
+                if progress:
+                    progress(len(accepted), n_sim)
+                if len(accepted) < n_target and n_sim + len(futures) * batch_size < max_sim:
+                    futures.add(ex.submit(_worker_batch, next(gen)))
+                elif len(accepted) >= n_target:
+                    for f in futures:
+                        f.cancel()
+                    break
+    accepted.sort(key=lambda r: r["head"]["SNID"])
+    accepted = accepted[:n_target]
+    return {"records": accepted, "n_sim": n_sim, "seconds": time.time() - t0}

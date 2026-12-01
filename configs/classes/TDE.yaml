@@ -1,0 +1,10 @@
+name: TDE
+gentype: 42
+classid: 2243
+category: transient
+host_weighting: mass
+window_rest: [-100, 500]     # rest-frame days relative to template phase 0 (explosion for MOSFiT)
+model:
+  kind: simsed
+  path: sed_models/plasticc/SIMSED.TDE-MOSFIT
+host_dust: {tau: 0.4, av_max: 3.0, rv: 3.1}

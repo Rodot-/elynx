@@ -1,0 +1,16 @@
+name: SNIa-SALT3
+gentype: 10            # ELAsTiCC2 GENTYPE / SIM_TYPE_INDEX
+classid: 2222          # ELAsTiCC2 taxonomy
+category: transient
+host_weighting: mass+sfr
+window_rest: [-100, 300]  # ELAsTiCC2 GENRANGE_TREST (t0 = B-band peak)
+model:
+  kind: salt3
+  source: salt3-nir    # SALT3.P22-NIR (Pierel+2022), as used by ELAsTiCC2
+  MB: -19.365
+  alpha: 0.14
+  beta: 3.1
+  sigma_int: 0.10
+  # Scolnic & Kessler 2016 (G10, high-z) asymmetric Gaussians
+  x1: {peak: 0.973, sigma_minus: 1.472, sigma_plus: 0.222, range: [-3.0, 3.0]}
+  c:  {peak: -0.054, sigma_minus: 0.043, sigma_plus: 0.101, range: [-0.3, 0.5]}

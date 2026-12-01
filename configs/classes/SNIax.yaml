@@ -1,0 +1,10 @@
+name: SNIax
+gentype: 12
+classid: 2225
+category: transient
+host_weighting: sfr
+window_rest: [-100, 400]
+model:
+  kind: simsed
+  path: sed_models/plasticc/SIMSED.SNIax
+host_dust: {tau: 1.7, sigma: 0.6, ratio: 4.0, av_min: 0.001, av_max: 3.0, rv: 3.1}

@@ -1,0 +1,32 @@
+name: elynx
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.12
+  - lightcurvelynx=0.8.1
+  - sncosmo
+  - astropy
+  - numpy
+  - scipy
+  - pandas
+  - nested-pandas
+  - pyarrow
+  - fitsio
+  - dustmaps
+  - dust_extinction
+  - extinction
+  - synphot
+  - astroquery
+  - pyyaml
+  - typer
+  - matplotlib
+  - h5py
+  - tqdm
+  - pytest
+  - pytest-cov
+  - sphinx
+  - sphinx_rtd_theme
+  - myst-parser
+  - sphinx-autodoc-typehints
+  - pip

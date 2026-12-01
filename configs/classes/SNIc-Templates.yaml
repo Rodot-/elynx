@@ -1,0 +1,11 @@
+name: SNIc-Templates
+gentype: 25
+classid: 2223
+category: transient
+host_weighting: sfr
+window_rest: [-50, 300]
+model:
+  kind: non1a
+  path: sed_models/plasticc/NON1ASED.SNIbc-Templates
+  subtypes: [Ic]
+  non1a_offsets: {default: [1.48, 1.10]}

@@ -1,0 +1,11 @@
+name: SNII-Templates
+gentype: 31
+classid: 2224
+category: transient
+host_weighting: sfr
+window_rest: [-50, 300]
+model:
+  kind: non1a
+  path: sed_models/plasticc/NON1ASED.SNII-Templates
+  subtypes: [IIP]
+  non1a_offsets: {default: [1.50, 1.05]}

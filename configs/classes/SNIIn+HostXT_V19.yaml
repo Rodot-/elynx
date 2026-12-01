@@ -1,0 +1,22 @@
+name: SNIIn+HostXT_V19
+gentype: 36
+classid: 2224
+category: transient
+host_weighting: sfr
+window_rest: [-50, 300]
+model:
+  kind: non1a
+  path: sed_models/sndata_root/models/NON1ASED/NON1ASED.V19_CC+HostXT
+  # Vincenzi+2019 templates (host-extinction corrected); ELAsTiCC2 NON1A keys
+  # INDEX: [MAGOFF, MAGSMEAR, WGT]; templates not listed are not used.
+  non1a_offsets:
+    only_listed: true
+    by_index:
+      751: [-0.35, 1.15, 0.007841]
+      745: [-0.35, 1.15, 0.007841]
+      740: [-0.35, 1.15, 0.007841]
+      725: [-0.35, 1.15, 0.007841]
+      734: [-0.35, 1.15, 0.007841]
+      719: [-0.35, 1.15, 0.007841]
+# ELAsTiCC2 applied no additional host extinction for the +HostXT_V19 models.
+# To add host dust, e.g.:  host_dust: {wv07: true, av_max: 3.0, rv: 3.1}

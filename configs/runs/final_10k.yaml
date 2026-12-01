@@ -1,0 +1,10 @@
+# Final dataset: 10,000 objects per transient class on the NVMe drive.
+genversion: ELYNX_TRAIN_01
+output_root: /media/rodot/NVMe/SimulatedLightCurves
+n_per_class: 10000
+classes: transients
+jobs: 16
+batch_size: 50
+max_attempt_factor: 300
+objects_per_file: 1000
+format: both

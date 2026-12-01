@@ -1,0 +1,32 @@
+"""elynx: ELAsTiCC-like multi-survey transient light-curve simulations built on LightCurveLynx.
+
+Importing this package first redirects all library caches (LightCurveLynx, sncosmo,
+astropy, dustmaps) into the project's ``data/cache`` directory so that nothing is
+written outside the project folder.
+"""
+
+import os
+from pathlib import Path
+
+__version__ = "0.1.0"
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = Path(os.environ.get("ELYNX_DATA_DIR", PROJECT_ROOT / "data"))
+CONFIG_DIR = Path(os.environ.get("ELYNX_CONFIG_DIR", PROJECT_ROOT / "configs"))
+CACHE_DIR = DATA_DIR / "cache"
+
+_ENV_DEFAULTS = {
+    "LIGHTCURVELYNX_DATA_DIR": CACHE_DIR / "lightcurvelynx",
+    "SNCOSMO_DATA_DIR": CACHE_DIR / "sncosmo",
+    "XDG_CACHE_HOME": CACHE_DIR,
+    "XDG_CONFIG_HOME": CACHE_DIR / "config",
+    "DUSTMAPS_CONFIG_FNAME": CACHE_DIR / "dustmaps" / "dustmapsrc",
+    "OMP_NUM_THREADS": 1,
+    "MKL_NUM_THREADS": 1,
+    "OPENBLAS_NUM_THREADS": 1,
+    "XLA_PYTHON_CLIENT_MEM_FRACTION": 0.45,
+}
+for _key, _val in _ENV_DEFAULTS.items():
+    os.environ.setdefault(_key, str(_val))
+for _key in ("LIGHTCURVELYNX_DATA_DIR", "SNCOSMO_DATA_DIR", "XDG_CONFIG_HOME"):
+    Path(os.environ[_key]).mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,13 @@
+name: SNII-NMF
+gentype: 30
+classid: 2224
+category: transient
+host_weighting: sfr
+window_rest: [-100, 400]
+model:
+  kind: simsed
+  path: sed_models/plasticc/SIMSED.SNII-NMF
+  weights:
+    pc1: {mean: 0.0854, sigma: 0.075, range: [0.01, 0.5]}
+    pc2: {mean: 0.0199, sigma: 0.021, range: [0.001, 0.07]}
+    pc3: {mean: 0.0250, sigma: 0.017, range: [0.001, 0.07]}

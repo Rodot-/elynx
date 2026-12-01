@@ -1,0 +1,42 @@
+# Simulation method
+
+For each class the pipeline (`elynx.pipeline.generate`) does:
+
+1. **Detectability limit.**  `elynx.zmax.estimate_zmax` draws `zmax_samples` objects of the class
+   (no dust) at a grid of redshifts, computes their noiseless peak magnitude in every filter of
+   every survey, and takes the brightest `zmax_bright_quantile` (1%).  The class is detectable at
+   z if that bright tail is brighter than a filter's deep (95th percentile) single-epoch 5-sigma
+   depth plus `zmax_margin_mag` (0.5 mag).  Depths come from each survey's own noise model.  The
+   largest detectable z (grid + bisection) is cached in `data/derived/zmax_table.json`.
+2. **Population.**  Per object: position (joint footprint), z ~ U(z_min, min(4, z_max)),
+   luminosity distance (flat LCDM, H0=70, Om=0.315), t0 in the reference survey, per-survey time
+   shifts and Roman tier, Milky Way E(B-V) (SFD x 0.86), and the class parameters (template,
+   magnitude offset, SALT3 x1/c/x0, host A_V, ...).  All are passed to the LightCurveLynx model as
+   fixed graph parameters.
+3. **Observations.**  For every survey the pointings covering the object within the class's
+   rest-frame window `window_rest` (stretched by 1+z, widened by the pre/post-detection days) are
+   found.  Filters whose rest-frame wavelength coverage lies outside the model's SED range (less
+   than `min_band_coverage` = 95% of the transmission) are skipped for that object.
+4. **Fluxes.**  `model.evaluate_bandfluxes` gives the noiseless flux (`SIM_FLUXCAL_TRUE`),
+   including host and Milky Way dust; the survey noise model adds noise; saturation is flagged.
+5. **Detection & trigger.**  An epoch is a detection if S/N >= 5 (PHOTFLAG 4096).  An object is
+   kept if at least one survey (configurable) has >= 2 detections at least 0.02 d apart.  The
+   first detection carries PHOTFLAG 6144.  Objects that fail are counted in `NLC_GEN` only.
+6. **Windowing.**  With `--pre-detection-days X --post-detection-days Y` only observations in
+   `[first detection - X, last detection + Y]` (all surveys, common time axis) are kept.
+7. **Truth grid.**  The noiseless flux is evaluated every 0.5 days from the first to the last kept
+   observation (or over the full model window with `truth.grid_span: model`) in every valid
+   filter of every survey.
+8. **Host galaxy.**  A COSMOS2020 galaxy within |dz| < 0.02(1+z) is chosen with probability
+   proportional to stellar mass, SFR or the Sullivan et al. (2006) A+B rate (class setting); its
+   magnitudes are shifted to the object's distance; the transient is offset from the host
+   following an exponential disk with the galaxy's half-light radius.  Host photo-z and errors use
+   the LSST photo-z library of Graham et al. (2018).  A spectroscopic redshift is assigned with
+   50% probability for hosts with r < 22.5; `REDSHIFT_HELIO` is the spec-z if present, else the
+   photo-z.
+
+Model time extrapolation: zero flux before the first template phase; a linear-in-magnitude decline
+(0.025 mag/day) after the last phase (e.g. SALT3 beyond +50 days).
+
+Parallelism: batches of objects are simulated in forked worker processes (copy-on-write sharing
+of survey tables and SED libraries), capped at 16 processes.

@@ -1,0 +1,169 @@
+"""Common survey infrastructure.
+
+A :class:`SurveySetup` bundles everything the simulation driver needs for one survey:
+the LightCurveLynx ObsTable (pointings + noise columns), the PassbandGroup, the noise
+model, and a few flags (e.g. whether the survey is *location free*, meaning its
+pointing pattern is re-centred on every object, as for Roman HLTDS or PS1-MDS).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+from lightcurvelynx.astro_utils.mag_flux import mag2flux
+from lightcurvelynx.consts import GAUSS_EFF_AREA2FWHM_SQ
+from lightcurvelynx.obstable.obs_table import ObsTable
+
+
+@dataclass
+class SurveySetup:
+    """Everything needed to simulate one survey.
+
+    Attributes
+    ----------
+    name : str
+        Survey label used in outputs (e.g. ``"LSST"``, ``"ZTF"``, ``"PS1"``, ``"ROMAN"``).
+    obstable : ObsTable
+        LightCurveLynx ObsTable with ``time`` (native survey MJD), ``ra``, ``dec``,
+        ``filter`` and all columns needed by ``noise_model``.
+    passbands : PassbandGroup
+        Passbands, keyed by the same filter names used in ``obstable``.
+    noise_model : FluxNoiseModel
+        Noise model applied to noiseless band fluxes.
+    location_free : bool
+        If True the pointing positions are ignored and the object is placed in one of the
+        survey's ``field`` groups (column ``field_group``) chosen with ``field_weights``.
+    field_weights : dict
+        Relative weight of each ``field_group`` value (location-free surveys only).
+    snr_detect : float
+        S/N threshold that defines a detection (PHOTFLAG 4096).
+    min_visits : int
+        Minimum number of pointings (over the full survey) covering a position for it to
+        be considered inside the footprint (spatial surveys only).
+    """
+
+    name: str
+    obstable: ObsTable
+    passbands: object
+    noise_model: object
+    location_free: bool = False
+    field_weights: dict = field(default_factory=dict)
+    snr_detect: float = 5.0
+    min_visits: int = 1
+    meta: dict = field(default_factory=dict)
+
+    # ------------------------------------------------------------------ helpers
+    @property
+    def times(self) -> np.ndarray:
+        if "_times" not in self.meta:
+            self.meta["_times"] = self.obstable["time"].to_numpy(dtype=float)
+        return self.meta["_times"]
+
+    @property
+    def filters(self) -> np.ndarray:
+        if "_filters" not in self.meta:
+            self.meta["_filters"] = self.obstable["filter"].to_numpy(dtype=str)
+        return self.meta["_filters"]
+
+    @property
+    def time_range(self) -> tuple[float, float]:
+        return float(self.times.min()), float(self.times.max())
+
+    @property
+    def filter_names(self) -> list[str]:
+        return list(self.passbands.filters)
+
+    def depth_per_filter(self, quantile: float = 0.95) -> dict:
+        """Single-epoch 5-sigma depth per filter (the given quantile, i.e. deep end)."""
+        if "maglim" in self.obstable:
+            maglim = self.obstable["maglim"].to_numpy(dtype=float)
+        else:
+            maglim = self.meta.get("maglim_estimate")
+        out = {}
+        for f in np.unique(self.filters):
+            m = maglim[self.filters == f]
+            m = m[np.isfinite(m)]
+            if len(m):
+                out[f] = float(np.quantile(m, quantile))
+        return out
+
+    def field_groups(self) -> np.ndarray:
+        return self.obstable["field_group"].to_numpy(dtype=str)
+
+    def coverage_counts(self, ra: np.ndarray, dec: np.ndarray) -> np.ndarray:
+        """Number of pointings (whole survey) whose field of view covers each position."""
+        if self.location_free:
+            return np.full(len(ra), len(self.obstable))
+        from lightcurvelynx.astro_utils.coordinate_utils import ra_dec_to_cartesian
+
+        x, y, z = ra_dec_to_cartesian(np.asarray(ra, float), np.asarray(dec, float))
+        radius = self.obstable.radius
+        adjusted = 2.0 * np.sin(0.5 * np.radians(radius))
+        return np.asarray(
+            self.obstable._spatial_data.query_ball_point(np.array([x, y, z]).T, adjusted, return_length=True)
+        )
+
+
+class MaglimObsTable(ObsTable):
+    """ObsTable for surveys described by per-exposure 5-sigma limiting magnitudes.
+
+    Required columns: ``time``, ``ra``, ``dec``, ``filter``, ``maglim`` (5 sigma, AB),
+    ``seeing`` (PSF FWHM, arcsec) and ``exptime`` (s).  Survey values must include
+    ``pixel_scale`` (arcsec/pix), ``read_noise`` (e-), ``dark_current`` (e-/s/pix) and
+    ``zp_per_sec`` (dict: AB mag giving 1 e-/s per filter).
+
+    The noise columns needed by LightCurveLynx's ``PoissonFluxNoiseModel`` are derived as:
+
+    * ``zp``  : nJy per electron for the exposure, from ``zp_per_sec`` and ``exptime``.
+    * ``psf_footprint`` : effective PSF area in pixels (Gaussian PSF).
+    * ``sky_bg_e`` : sky electrons per pixel chosen so that a point source at ``maglim``
+      has S/N = 5 exactly (background + read + dark + source Poisson noise).
+    """
+
+    _default_survey_values = {
+        **ObsTable._default_survey_values,
+        "nexposure": 1,
+        "zp_err_mag": 0.0,
+    }
+
+    def _derive_noise_columns(self):
+        if "zp" in self and "sky_bg_e" in self and "psf_footprint" in self:
+            return
+        filters = self._table["filter"].astype(str).to_numpy()
+        exptime = np.broadcast_to(np.asarray(self["exptime"], dtype=float), (len(self._table),))
+        zp_per_sec = self.survey_values["zp_per_sec"]
+        zp_mag_e = np.array([zp_per_sec[f] for f in filters], dtype=float) + 2.5 * np.log10(exptime)
+        zp_njy_per_e = mag2flux(zp_mag_e)
+        self.add_column("zp_mag_e", zp_mag_e, overwrite=True)
+        self.add_column("zp", zp_njy_per_e, overwrite=True)
+
+        n_eff = GAUSS_EFF_AREA2FWHM_SQ * (self._table["seeing"].to_numpy(float) / self.survey_values["pixel_scale"]) ** 2
+        self.add_column("psf_footprint", n_eff, overwrite=True)
+
+        f5 = 10.0 ** (-0.4 * (self._table["maglim"].to_numpy(float) - zp_mag_e))  # electrons
+        read = self.survey_values["read_noise"] ** 2
+        dark = self.survey_values["dark_current"] * exptime
+        sky = (f5**2 / 25.0 - f5) / n_eff - read - dark
+        self.add_column("sky_bg_e", np.clip(sky, 1e-3, None), overwrite=True)
+
+
+def fibonacci_sphere(spacing_deg: float, dec_min: float = -90.0, dec_max: float = 90.0):
+    """Quasi-uniform field centres on the sphere with approximately the given spacing."""
+    n = int(round(41253.0 / spacing_deg**2))
+    i = np.arange(n) + 0.5
+    dec = np.degrees(np.arcsin(1 - 2 * i / n))
+    ra = np.degrees(np.mod(np.pi * (1 + 5**0.5) * i, 2 * np.pi))
+    keep = (dec >= dec_min) & (dec <= dec_max)
+    return pd.DataFrame({"ra": ra[keep], "dec": dec[keep]})
+
+
+def sun_ra_deg(mjd):
+    """Approximate right ascension of the Sun (deg) at the given MJD (low-precision)."""
+    n = np.asarray(mjd) - 51544.5
+    L = np.radians((280.460 + 0.9856474 * n) % 360)
+    g = np.radians((357.528 + 0.9856003 * n) % 360)
+    lam = L + np.radians(1.915) * np.sin(g) + np.radians(0.020) * np.sin(2 * g)
+    eps = np.radians(23.439)
+    return np.degrees(np.arctan2(np.cos(eps) * np.sin(lam), np.cos(lam))) % 360

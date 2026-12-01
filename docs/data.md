@@ -1,0 +1,20 @@
+# Input data
+
+All inputs are public and are stored under `data/` (see `data/README.md`).  Downloads are made
+sequentially, resumably and rate-limited.
+
+| Input | Source | Fetch |
+|---|---|---|
+| Rubin cadence | OpSim `baseline_v5.3.7_10yrs.db` (Rubin sim-data, SLAC) | `scripts/download_data.sh` |
+| ZTF cadence | IRSA `ztf.ztf_current_meta_sci` aggregated to one row per exposure (2019-2021) | `python scripts/fetch_ztf_obslog.py` |
+| PS1 cadence | synthetic (see {doc}`surveys`) | automatic |
+| Roman cadence | synthetic HLTDS (see {doc}`surveys`) | automatic |
+| SED libraries | PLAsTiCC models, Zenodo 2612896 | `scripts/download_data.sh` |
+| V19 CC templates | SNANA `SNDATA_ROOT`, Zenodo 23934400 | `scripts/download_data.sh data/download_list_sndata.txt` then extract `models/NON1ASED/NON1ASED.V19_CC+HostXT` |
+| SN Ia model | SALT3-NIR (Pierel et al. 2022) via sncosmo | automatic |
+| Host galaxies | COSMOS2020 Classic (Weaver et al. 2022), IRSA TAP | `python scripts/fetch_cosmos2020_hosts.py` |
+| Photo-z errors | LSST photo-z library of Graham et al. 2018 (PLAsTiCC Zenodo) | `scripts/download_data.sh` |
+| Milky Way dust | SFD98 maps (sfddata mirror) | see `data/dustmaps/README.md` |
+| ELAsTiCC2 settings | public ELAsTiCC2 training-set READMEs | stored in `data/derived/elasticc2_readmes` |
+
+Total size of `data/` is about 12 GB.

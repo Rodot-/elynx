@@ -1,0 +1,4 @@
+# scripts
+- `download_data.sh [list]`: polite sequential resumable downloader (lists in data/download_list*.txt).
+- `fetch_ztf_obslog.py`: ZTF per-exposure log from IRSA TAP (weekly chunks).
+- `fetch_cosmos2020_hosts.py`: COSMOS2020 host library from IRSA TAP.

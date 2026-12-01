@@ -1,0 +1,13 @@
+name: SNIa-91bg
+gentype: 11
+classid: 2226
+category: transient
+host_weighting: mass
+window_rest: [-100, 400]
+model:
+  kind: simsed
+  path: sed_models/plasticc/SIMSED.SNIa-91bg
+  # ELAsTiCC2 SIMSED_PARAM distributions
+  weights:
+    stretch: {mean: 0.975, sigma: 0.096, range: [0.65, 1.25]}
+    color: {mean: 0.557, sigma: 0.175, range: [0.0, 1.0]}

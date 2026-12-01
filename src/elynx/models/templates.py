@@ -1,0 +1,205 @@
+"""Loading of SNANA SED libraries (SIMSED and NON1ASED) into LightCurveLynx models.
+
+Both formats store, per template, a 3-column table (rest-frame phase [days], rest-frame
+wavelength [A], F_lambda).  SIMSED libraries list templates and their physical
+parameters in ``SED.INFO`` (with a global ``FLUX_SCALE``); NON1ASED libraries list
+templates and their sub-type in ``NON1A.LIST``.
+
+Parsing hundreds of gzipped ASCII files is slow, so each library is cached once as a
+compressed ``.npz`` in ``data/derived/sedcache``.
+"""
+
+from __future__ import annotations
+
+import gzip
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import sncosmo
+from astropy import units as u
+from lightcurvelynx.astro_utils.unit_utils import flam_to_fnu
+from lightcurvelynx.models.sed_template_model import MultiSEDTemplateModel, SEDTemplate
+
+from elynx import DATA_DIR
+
+logger = logging.getLogger(__name__)
+
+_C_AA_S = 2.99792458e18  # speed of light in Angstrom / s
+
+
+@dataclass
+class TemplateLibrary:
+    """A set of SED templates (rest frame, F_lambda at 10 pc after ``flux_scale``)."""
+
+    name: str
+    phases: list  # list of 1-D arrays
+    waves: list  # list of 1-D arrays
+    fluxes: list  # list of 2-D arrays (phase x wave)
+    params: pd.DataFrame
+    flux_scale: float = 1.0
+    peak_absmag_b: np.ndarray = field(default=None)
+    peak_phase_b: np.ndarray = field(default=None)
+
+    def __len__(self):
+        return len(self.fluxes)
+
+    @property
+    def wave_range(self):
+        return float(min(w[0] for w in self.waves)), float(max(w[-1] for w in self.waves))
+
+    def sed_templates(self) -> list[SEDTemplate]:
+        out = []
+        for ph, wv, fl in zip(self.phases, self.waves, self.fluxes, strict=True):
+            out.append(SEDTemplate.from_components(ph, wv, fl, interpolation_type="linear", periodic=False))
+        return out
+
+    def compute_peak_absmag(self, band: str = "bessellb") -> None:
+        """Peak rest-frame AB magnitude (at 10 pc, after flux_scale) in ``band`` per template."""
+        bp = sncosmo.get_bandpass(band)
+        mags, phs = [], []
+        for ph, wv, fl in zip(self.phases, self.waves, self.fluxes, strict=True):
+            trans = np.interp(wv, bp.wave, bp.trans, left=0.0, right=0.0)
+            num = np.trapezoid(fl * self.flux_scale * trans * wv, wv, axis=1)
+            den = np.trapezoid(trans * _C_AA_S / wv, wv)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                m = -2.5 * np.log10(num / den) - 48.6
+            m[~np.isfinite(m)] = 99.0
+            k = int(np.argmin(m))
+            mags.append(m[k])
+            phs.append(ph[k])
+        self.peak_absmag_b = np.array(mags)
+        self.peak_phase_b = np.array(phs)
+
+
+def _read_table(path: Path) -> np.ndarray:
+    if not path.exists() and path.with_suffix(path.suffix + ".gz").exists():
+        path = path.with_suffix(path.suffix + ".gz")
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt") as fh:
+        data = np.loadtxt(fh, comments="#", usecols=(0, 1, 2))
+    return data
+
+
+def _to_grid(data: np.ndarray):
+    phases = np.unique(data[:, 0])
+    waves = np.unique(data[:, 1])
+    grid = np.zeros((len(phases), len(waves)))
+    ip = np.searchsorted(phases, data[:, 0])
+    iw = np.searchsorted(waves, data[:, 1])
+    grid[ip, iw] = data[:, 2]
+    return phases, waves, grid
+
+
+def _parse_simsed_info(path: Path):
+    files, rows, flux_scale, parnames = [], [], 1.0, None
+    with open(path) as fh:
+        for line in fh:
+            line = line.split("#")[0].strip()
+            if not line:
+                continue
+            key, _, rest = line.partition(":")
+            key = key.strip().upper()
+            toks = rest.split()
+            if key == "FLUX_SCALE":
+                flux_scale = float(toks[0])
+            elif key == "PARNAMES":
+                parnames = toks
+            elif key == "SED":
+                files.append(toks[0])
+                rows.append([float(t) for t in toks[1:]])
+    ncol = max(len(r) for r in rows) if rows else 0
+    if parnames is None or len(parnames) != ncol:
+        parnames = (parnames or []) + [f"PAR{i}" for i in range(len(parnames or []), ncol)]
+        parnames = parnames[:ncol]
+    params = pd.DataFrame(rows, columns=parnames)
+    params.insert(0, "file", files)
+    return files, params, flux_scale
+
+
+def _parse_non1a_list(path: Path):
+    files, rows = [], []
+    with open(path) as fh:
+        for line in fh:
+            toks = line.split()
+            if len(toks) >= 4 and toks[0].upper().startswith("NON1A"):
+                files.append(toks[3])
+                rows.append({"file": toks[3], "index": int(toks[1]), "subtype": toks[2]})
+    return files, pd.DataFrame(rows), 1.0
+
+
+def load_library(rel_path: str, kind: str = "simsed", use_cache: bool = True) -> TemplateLibrary:
+    """Load (and cache) an SNANA SED library located at ``data/<rel_path>``."""
+    lib_dir = DATA_DIR / rel_path
+    name = lib_dir.name
+    cache = DATA_DIR / "derived" / "sedcache" / f"{name}.npz"
+    if kind == "simsed":
+        files, params, flux_scale = _parse_simsed_info(lib_dir / "SED.INFO")
+    elif kind == "non1a":
+        files, params, flux_scale = _parse_non1a_list(lib_dir / "NON1A.LIST")
+    else:
+        raise ValueError(f"Unknown library kind {kind}")
+
+    if use_cache and cache.exists():
+        z = np.load(cache, allow_pickle=False)
+        n = int(z["n"])
+        phases = [z[f"p{i}"] for i in range(n)]
+        waves = [z[f"w{i}"] for i in range(n)]
+        fluxes = [z[f"f{i}"] for i in range(n)]
+    else:
+        phases, waves, fluxes = [], [], []
+        for i, f in enumerate(files):
+            p, w, g = _to_grid(_read_table(lib_dir / f))
+            phases.append(p)
+            waves.append(w)
+            # apply FLUX_SCALE before down-casting (raw MOSFiT values overflow float32)
+            fluxes.append((g * flux_scale).astype(np.float32))
+            if (i + 1) % 100 == 0:
+                logger.info(f"{name}: parsed {i + 1}/{len(files)} templates")
+        if use_cache:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            arrays = {"n": len(files)}
+            for i in range(len(files)):
+                arrays[f"p{i}"], arrays[f"w{i}"], arrays[f"f{i}"] = phases[i], waves[i], fluxes[i]
+            np.savez_compressed(cache, **arrays)
+
+    # fluxes are stored already multiplied by FLUX_SCALE
+    lib = TemplateLibrary(name, phases, waves, [f.astype(float) for f in fluxes], params, 1.0)
+    lib.raw_flux_scale = flux_scale
+    lib.compute_peak_absmag()
+    return lib
+
+
+class ScaledTemplateModel(MultiSEDTemplateModel):
+    """SED-template model with a per-object magnitude offset.
+
+    Template fluxes are rest-frame F_lambda at 10 pc (times the library ``flux_scale``).
+    Per-object parameters (all normally supplied by :mod:`elynx.population`):
+
+    * ``selected_template`` : template index
+    * ``mag_offset``        : magnitudes added to the template (0 = physical library value)
+    * ``distance``          : luminosity distance [pc]
+    * ``redshift``, ``t0``, ``ra``, ``dec``
+
+    ``t0`` corresponds to template phase 0.
+    """
+
+    def __init__(self, library: TemplateLibrary, **kwargs):
+        self.library_name = library.name
+        self.flux_scale = library.flux_scale
+        super().__init__(library.sed_templates(), **kwargs)
+        self.add_parameter("mag_offset", 0.0, allow_gradient=False, description="Magnitude offset.")
+
+    def compute_sed(self, times, wavelengths, graph_state):
+        flam = super().compute_sed(times, wavelengths, graph_state)
+        dist = self.get_param(graph_state, "distance")
+        scale = self.flux_scale * 10 ** (-0.4 * self.get_param(graph_state, "mag_offset")) * (10.0 / dist) ** 2
+        return flam_to_fnu(
+            flux_flam=flam * scale,
+            wavelengths=wavelengths,
+            wave_unit=u.AA,
+            flam_unit=u.erg / u.s / u.cm**2 / u.AA,
+            fnu_unit=u.nJy,
+        )

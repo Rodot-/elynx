@@ -1,0 +1,13 @@
+# Roman High Latitude Time Domain Survey -- SYNTHETIC reference design (Rose+2021),
+# location free: pointing pattern is re-centred on each object.
+label: ROMAN
+cadence_seed: 2027
+start_mjd: 61406.0
+duration_days: 730.0
+cadence_days: 5.0
+missed_visit_fraction: 0.05
+tiers:
+  wide: {area_deg2: 19.04, filters: {F062: 160.0, F087: 100.0, F106: 100.0, F129: 100.0}}
+  deep: {area_deg2: 4.20, filters: {F106: 300.0, F129: 300.0, F158: 300.0, F184: 900.0}}
+snr_detect: 5.0
+delta_wave: 20.0

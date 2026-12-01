@@ -1,0 +1,45 @@
+elynx data format (ELAsTiCC-like, extended for multiple surveys)
+==================================================================
+Files per model directory <GENVERSION>_<MODEL>/ (chunks -0001, -0002, ...):
+  *_HEAD.FITS.gz      one row per object (SNANA HEAD convention)
+  *_PHOT.FITS.gz      one row per observation; an MJD = -777 row ends each light curve
+  *_TRUEGRID.FITS.gz  noiseless model flux on a 0.5-day grid, every filter of every survey
+  parquet/            the same three tables as Parquet (PHOT without -777 rows, with SNID)
+  *.DUMP              truth table (SNANA DUMP style)   *.LIST  list of HEAD files
+  *.README            model, inputs and configuration used
+
+Fluxes: FLUXCAL with zero point 27.5 (mag = 27.5 - 2.5 log10 FLUXCAL); 1 FLUXCAL = 36.31 nJy.
+
+HEAD columns
+  SNID                object id (string); PTROBS_MIN/MAX: 1-indexed rows in PHOT
+  RA, DEC             transient position [deg]
+  MWEBV, MWEBV_ERR    Milky Way E(B-V) (SFD x 0.86)
+  REDSHIFT_HELIO(_ERR), REDSHIFT_FINAL(_ERR)
+                      best redshift: host spec-z if available else host photo-z
+  VPEC                peculiar velocity (0)
+  HOSTGAL_*           host properties: OBJID, RA, DEC, SNSEP [arcsec], DDLR, SPECZ(_ERR),
+                      PHOTOZ(_ERR), MAG_[ugrizY], MAGERR_[ugrizY], LOGMASS, LOGSFR,
+                      NMATCH, NMATCH2, ZTRUE_LIB (library galaxy's own redshift)
+  SIM_TYPE_INDEX      ELAsTiCC2 GENTYPE;  SIM_CLASSID: ELAsTiCC2 taxonomy class id
+  SIM_TYPE_NAME       model name;  SIM_REDSHIFT_CMB: true redshift;  SIM_DLMU: distance modulus
+  SIM_T0              model reference time (SALT3: B max; templates: phase 0)
+  SIM_PEAKMJD         rest-frame B-band peak MJD
+  SIM_<par>           class-specific true parameters (x1, c, x0, selected_template, ...)
+  MJD_TRIGGER, MJD_DETECT_FIRST, MJD_DETECT_LAST
+  NOBS                observations in PHOT (all surveys)
+  NOBS_<S>, NDET_<S>, TRIGGER_<S>   per survey S in {LSST, ZTF, PS1, ROMAN}
+  SIM_TSHIFT_<S>      native survey MJD = MJD + SIM_TSHIFT_<S>
+  SIM_FIELDGROUP_<S>  tier/field group for location-free surveys (ROMAN: wide|deep)
+
+PHOT columns
+  MJD                 common (reference-survey) time axis
+  MJD_NATIVE          MJD on the survey's own calendar
+  SURVEY              LSST | ZTF | PS1 | ROMAN;  BAND: filter name within that survey
+  PHOTFLAG            4096 detection (S/N >= 5), 2048 first detection (=> 6144), 1024 saturated
+  FLUXCAL, FLUXCALERR noisy flux and its uncertainty
+  SIM_FLUXCAL_TRUE    noiseless model flux at this observation (incl. MW and host dust)
+  SIM_MAGOBS          true model AB magnitude (99 if flux <= 0)
+  PSF_SIG1 [pix]  SKY_SIG [e-/pix]  ZEROPT [AB mag for 1 e-]
+
+TRUEGRID columns
+  SNID, SURVEY, BAND, MJD (0.5-day grid over the light-curve duration), SIM_FLUXCAL_TRUE

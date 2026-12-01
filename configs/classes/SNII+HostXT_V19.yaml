@@ -1,0 +1,40 @@
+name: SNII+HostXT_V19
+gentype: 32
+classid: 2224
+category: transient
+host_weighting: sfr
+window_rest: [-50, 300]
+model:
+  kind: non1a
+  path: sed_models/sndata_root/models/NON1ASED/NON1ASED.V19_CC+HostXT
+  # Vincenzi+2019 templates (host-extinction corrected); ELAsTiCC2 NON1A keys
+  # INDEX: [MAGOFF, MAGSMEAR, WGT]; templates not listed are not used.
+  non1a_offsets:
+    only_listed: true
+    by_index:
+      701: [-0.4, 0.4, 0.033563]
+      735: [-0.4, 0.4, 0.033563]
+      744: [-0.4, 0.4, 0.033563]
+      717: [-0.4, 0.4, 0.033563]
+      737: [-0.4, 0.4, 0.033563]
+      739: [-0.4, 0.4, 0.033563]
+      731: [-0.4, 0.4, 0.033563]
+      752: [-0.4, 0.4, 0.033563]
+      711: [-0.4, 0.4, 0.033563]
+      708: [-0.4, 0.4, 0.033563]
+      756: [-0.4, 0.4, 0.033563]
+      757: [-0.4, 0.4, 0.033563]
+      761: [-0.4, 0.4, 0.033563]
+      766: [-0.4, 0.4, 0.033563]
+      767: [-0.4, 0.4, 0.033563]
+      764: [-0.4, 0.4, 0.033563]
+      755: [-0.4, 0.4, 0.033563]
+      743: [-0.35, 0.65, 0.011297]
+      702: [-0.35, 0.65, 0.011297]
+      724: [-0.35, 0.65, 0.011297]
+      763: [-0.35, 0.65, 0.011297]
+      760: [-0.35, 0.65, 0.011297]
+      738: [-0.35, 0.65, 0.011297]
+      758: [-0.35, 0.65, 0.011297]
+# ELAsTiCC2 applied no additional host extinction for the +HostXT_V19 models.
+# To add host dust, e.g.:  host_dust: {wv07: true, av_max: 3.0, rv: 3.1}

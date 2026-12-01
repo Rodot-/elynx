@@ -1,0 +1,10 @@
+name: SLSN-I
+gentype: 40
+classid: 2242
+category: transient
+host_weighting: sfr
+window_rest: [-100, 500]     # rest-frame days relative to template phase 0 (explosion for MOSFiT)
+model:
+  kind: simsed
+  path: sed_models/plasticc/SIMSED.SLSN-I-MOSFIT
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}

@@ -1,0 +1,7 @@
+# Zwicky Transient Facility, real per-exposure public observation log (IRSA)
+label: ZTF
+obslog: ztf/ztf_obslog_2019-01-01_2022-01-01.parquet
+filters: [g, r, i]
+snr_detect: 5.0
+min_visits: 10
+delta_wave: 10.0
