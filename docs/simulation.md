@@ -8,7 +8,10 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    z if that bright tail is brighter than a filter's deep (95th percentile) single-epoch 5-sigma
    depth plus `zmax_margin_mag` (0.5 mag).  Depths come from each survey's own noise model.  The
    largest detectable z (grid + bisection) is cached in `data/derived/zmax_table.json`.
-2. **Population.**  Per object: position (joint footprint), z ~ U(z_min, min(4, z_max)),
+0. **Class sizes.**  In `rate` mode a pilot run per class measures the trigger efficiency and
+   `n_total` is split by the expected observed yields (see {doc}`rates`).
+2. **Population.**  Per object: position (joint footprint), z from the class's rate distribution
+   `R(z)/(1+z) dV/dz` (or uniform) on [z_min, min(4, z_max)],
    luminosity distance (flat LCDM, H0=70, Om=0.315), t0 in the reference survey, per-survey time
    shifts and Roman tier, Milky Way E(B-V) (SFD x 0.86), and the class parameters (template,
    magnitude offset, SALT3 x1/c/x0, host A_V, ...).  All are passed to the LightCurveLynx model as
@@ -26,11 +29,13 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    by any survey, which yields a Roman-dominated, high-redshift selection (Roman's location-free,
    deep, 5-day cadence detects ~99% of objects).  The
    first detection carries PHOTFLAG 6144.  Objects that fail are counted in `NLC_GEN` only.
+5b. **Follow-up.**  Follow-up surveys (JWST) observe objects after the trigger of their
+   `trigger_survey` at fixed delays; they never influence the trigger.
 6. **Windowing.**  With `--pre-detection-days X --post-detection-days Y` only observations in
    `[first detection - X, last detection + Y]` (all surveys, common time axis) are kept.
 7. **Truth grid.**  The noiseless flux is evaluated every 0.5 days from the first to the last kept
    observation (or over the full model window with `truth.grid_span: model`) in every valid
-   filter of every survey.
+   filter of every survey, including follow-up and truth-only bands (Euclid, JWST).
 8. **Host galaxy.**  A COSMOS2020 galaxy within |dz| < 0.02(1+z) is chosen with probability
    proportional to stellar mass, SFR or the Sullivan et al. (2006) A+B rate (class setting); its
    magnitudes are shifted to the object's distance; the transient is offset from the host

@@ -1,4 +1,6 @@
 # configs/runs
-- `test_100.yaml`: 100 per transient class -> output/ELYNX_TEST_100
-- `final_10k.yaml`: 10,000 per transient class -> /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_01
+Every run needs `--output-dir DIR` (see docs/datasets.md).
+- `test_100.yaml`: 100 per transient class (e.g. -o output/ELYNX_TEST_100)
+- `final_10k.yaml`: ELYNX_TRAIN_01, 21 ELAsTiCC2 classes x 10,000, uniform z, 4 surveys (frozen)
+- `train_02.yaml`: ELYNX_TRAIN_02, all classes, 200,000 objects split by expected rates, rate-based z, 6 surveys
 - `example_snia_rubin_lowz.yaml`: 400 SNe Ia, Rubin only, 0.1<z<0.5, 30/100-day windows

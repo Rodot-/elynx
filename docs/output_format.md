@@ -2,14 +2,17 @@
 
 ## Directory layout
 
-The layout mirrors the ELAsTiCC2 training sample.  `GENVERSION` is the run name (e.g.
-`ELYNX_TRAIN_01`) and `MODEL` the class name (e.g. `SNIa-SALT3`).
+The layout mirrors the ELAsTiCC2 training sample.  The dataset directory is given with
+`--output-dir`; `GENVERSION` is its name by default (e.g. `ELYNX_TRAIN_02`) and `MODEL` the class
+name (e.g. `SNIa-SALT3`).
 
 ```text
-<output_root>/<GENVERSION>/
+<output-dir>/                       (= <GENVERSION>)
 ├── A_FORMAT.TXT                    column reference (plain text, also shown below)
-├── A_MODEL_SUMMARY.TXT             objects generated / written, efficiency, z range, run time
+├── A_MODEL_SUMMARY.TXT             objects generated / written, efficiency, z range, run time, RUN_ID, APPENDED
 ├── A_MODEL_SUMMARY.json            same, machine readable (merged across runs)
+├── A_DATASET.json                  creation date, config fingerprint, SNID blocks, list of runs
+├── A_HISTORY.TXT                   run log (create / overwrite / append / resume)
 ├── classid_gentype_map.csv         MODEL -> GENTYPE -> ELAsTiCC2 classId
 └── <GENVERSION>_<MODEL>/
     ├── <GENVERSION>_<MODEL>-0001_HEAD.FITS.gz       one row per object
@@ -33,8 +36,12 @@ below.
   One FLUXCAL unit is 36.31 nJy.
 * **Time.**  `MJD` is on the common time axis of the reference survey (Rubin by default).  Each
   survey's own calendar date is `MJD_NATIVE = MJD + SIM_TSHIFT_<SURVEY>`.
-* **Surveys.**  `SURVEY` is one of `LSST`, `ZTF`, `PS1`, `ROMAN`; `BAND` is the filter name within
-  that survey (`u g r i z y`; `g r i`; `g r i z y`; `F062 F087 F106 F129 F158 F184`).
+* **Surveys.**  `SURVEY` is one of `LSST`, `ZTF`, `PS1`, `ROMAN`, `EUCLID`, `JWST`; `BAND` is the
+  filter name within that survey (`u g r i z y`; `g r i`; `g r i z y`;
+  `F062 F087 F106 F129 F158 F184`; `VIS Y J H`; `F070W ... F444W`).  JWST rows are follow-up
+  observations (`MJD_NATIVE = MJD`).
+* **Provenance.**  FITS headers and Parquet metadata carry `ELYNXVER`, `ELYNXGIT`, `RUN_ID`,
+  `RUN_DATE`, `APPENDED` (plus the append date for appended files); see {doc}`datasets`.
 * **SNANA pointers.**  In the FITS files `PTROBS_MIN` / `PTROBS_MAX` give the first and last
   (1-indexed) PHOT row of each object, and a row with `MJD = -777` ends each light curve.
 * **Missing values** are `-9` (redshifts) or `-999` (host properties).
@@ -75,7 +82,11 @@ below.
 | `NOBS_<S>`, `NDET_<S>` | observations and detections per survey `S` |
 | `TRIGGER_<S>` | 1 if survey `S` alone satisfies the trigger condition |
 | `SIM_TSHIFT_<S>` | time shift: `MJD_NATIVE = MJD + SIM_TSHIFT_<S>` |
-| `SIM_FIELDGROUP_<S>` | tier of a location-free survey (Roman: `wide` or `deep`) |
+| `FOLLOWUP_<S>` | 1 if follow-up survey `S` (JWST) observed the object |
+| `SIM_RATE_WEIGHT` | p_rate(z)/p_generated(z): 1 for rate-based z, the reweighting factor for uniform z |
+| `SIM_RUN_ID` | run that produced the object (see `A_HISTORY.TXT`) |
+| `SIM_lens_*` | lensed classes: number of images, total and per-image magnification, delays [d] |
+| `SIM_FIELDGROUP_<S>` | tier of a location-free survey (Roman: `wide`/`deep`; Euclid: `wide_NNNNN`/`deep`/`none`) |
 
 ## PHOT table (one row per observation)
 
@@ -123,6 +134,7 @@ columns and every `SIM_*`, `NOBS_*`, `NDET_*` and `TRIGGER_*` column.
 ## Differences from ELAsTiCC
 
 * PHOT contains several surveys (`SURVEY` column) and the extra truth columns.
+* Run provenance (`A_DATASET.json`, `A_HISTORY.TXT`, `SIM_RUN_ID`, header keys) is new.
 * The TRUEGRID files and Parquet copies are new.
 * No AVRO alert stream is produced.
 

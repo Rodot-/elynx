@@ -38,6 +38,43 @@ cos(theta)), converted to SIMSED format with `scripts/convert_possis.py`.  ELAsT
 related BNS 2-component grid that is not public.  The POSSIS grid ends 15 days after merger; later
 times decline at 0.3 mag/day.
 
+## Model-variant classes (not in ELAsTiCC2)
+
+Alternative models of populations already covered, for model-systematics studies.  GENTYPEs are
+100+ and `classid` is the closest ELAsTiCC2 taxonomy node.
+
+| Class | GENTYPE | classId | Model | Luminosity / population |
+|---|---|---|---|---|
+| SNIa-SALT2 | 110 | 2222 | SALT2 (`salt2`, K21 retraining; sncosmo) | as SNIa-SALT3 |
+| SNIa-BayeSN | 111 | 2222 | BayeSN M20 (LightCurveLynx `BayesnModel`) | theta ~ N(0,1), A_V ~ Exp(0.252), R_V = 2.9, M_B = -19.6 +- 0.1 |
+| SNIa-Hsiao | 112 | 2222 | Hsiao et al. 2007 template (sncosmo `hsiao`) | M_B ~ N(-19.6, 0.15), A_V ~ Exp(0.25), R_V = 2 |
+| SNIa-91T-Nugent | 113 | 2222 | Nugent `nugent-sn91t` | M_B ~ N(-19.6, 0.2); rate 9% of SN Ia |
+| SNIa-91bg-Nugent | 114 | 2226 | Nugent `nugent-sn91bg` | M_B ~ N(-17.4, 0.4) |
+| SNIbc-Nugent | 120 | 2223 | Nugent `nugent-sn1bc` | M_B ~ N(-17.5, 0.8), WV07 host dust |
+| SNIcBL-Nugent | 121 | 2223 | Nugent `nugent-hyper` | M_B ~ N(-18.3, 0.6) |
+| SNIIP-Nugent | 130 | 2224 | Nugent `nugent-sn2p` | M_B ~ N(-16.75, 0.9) |
+| SNIIL-Nugent | 131 | 2224 | Nugent `nugent-sn2l` | M_B ~ N(-17.6, 0.8) |
+| SNIIn-Nugent | 132 | 2224 | Nugent `nugent-sn2n` | M_B ~ N(-18.5, 1.0) |
+| SNIa-Lensed | 150 | 2222 | SALT3 + strong lensing (unresolved images) | see below |
+
+The luminosity functions follow Richardson et al. (2014)-like values (configurable via
+`normalize`).  BayeSN's amplitude is calibrated numerically against the model's own rest-frame
+B-band peak; the BayeSN and Hsiao means are set to the median brightness of the SALT3 population
+(-19.365 - alpha<x1> + beta<c>).  elynx evaluates BayeSN's Hsiao-template spline with a cached,
+vectorised (numerically identical) version of the LightCurveLynx code (~70x faster).
+BayeSN is only evaluated inside `model.phase_range` (default -10 to +40 rest-frame days, the M20
+W-spline knots).  LightCurveLynx's own range (-20 to +85 d) extrapolates the W spline, which
+diverges in the blue (fluxes > 1e40 nJy below ~3500 A after +60 d) and made distant BayeSN objects
+spuriously detectable; outside the range the class `time_extrapolation` (0.3 mag/day rise before
+-10 d, 0.025 mag/day decline after +40 d) is used instead.
+
+**Lensed SNe Ia.**  `lensing:` in a class config multiplies the light curve into `lens_nimg`
+images (80% doubles, 20% quads) with magnifications `lens_mu1..4` (total log-normal, median 8,
+0.25 dex, >= 2) and delays `lens_dt1..4` (doubles: log-normal median 20 d, 0.4 dex; quads:
+U(0, dt_max), dt_max median 8 d).  Images are unresolved, so the observed flux is
+`sum_k mu_k F(t - dt_k)`.  All values are recorded as `SIM_lens_*`.  Lensing can be switched on
+for any class.
+
 The peak absolute magnitudes produced by these settings agree with the luminosity functions they
 were tuned to, e.g. V19 classes (mean M_B): IIn -18.7, IIb -17.1, Ib -17.6, Ic -17.8
 (Richardson et al. 2014); SNIa-91bg -17.3; KN_B19 M_R -16.6 to -13.7.
@@ -54,14 +91,21 @@ category: transient            # or e.g. "variable" (not selected by `classes: t
 host_weighting: sfr            # mass | sfr | mass+sfr | none
 window_rest: [-50, 300]        # rest-frame days around t0 to simulate
 model:
-  kind: simsed                 # salt3 | simsed | non1a
+  kind: simsed                 # salt3 | salt2 | simsed | non1a | sncosmo_templates | bayesn
   path: sed_models/<library>   # relative to data/
   weights: {PARAM: {mean: 0.0, sigma: 1.0, range: [-2, 2]}}   # optional SIMSED weights
   normalize: {mean: -17.0, sigma: 1.0}   # optional: rescale to a peak-M_B Gaussian
 host_dust: {tau: 0.3, rv: 3.1}           # optional host extinction
-time_extrapolation: {after_mag_per_day: 0.025}
+time_extrapolation: {after_mag_per_day: 0.025}   # before_mag_per_day: 0 (= zero flux before the model)
+rate: {model: cc_s15, scale: 0.05}       # volumetric rate (see Rates); group: ... to share
+lensing: {enabled: false}                # optional strong lensing
 ```
 
-New model *kinds* (e.g. LightCurveLynx wrappers for redback, PyLIMA or LCLIB light-curve
+`kind: sncosmo_templates` takes `sources: [name, ...]` (any sncosmo `TimeSeriesSource`, e.g. the
+SNANA, s11 or v19 template sets) and draws one per object; `normalize` sets the luminosity
+function because these templates have arbitrary amplitudes.
+
+Still to come: a `redback` kind (FBOT/LFBOT, CSM-interacting Ibn/Icn, magnetar SLSNe, shock
+cooling, GRB afterglows) and non-transient classes.  New model *kinds* (e.g. LightCurveLynx wrappers for redback, PyLIMA or LCLIB light-curve
 libraries for non-transient classes) are added by registering a builder in
 `elynx/models/factory.py`.

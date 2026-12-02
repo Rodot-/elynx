@@ -4,12 +4,13 @@
 |---|---|
 | `__init__.py` | project paths; redirects library caches into `data/cache` |
 | `config.py` | YAML config loading/merging, class & survey config lookup |
-| `surveys/` | survey builders (Rubin OpSim, ZTF log, synthetic PS1, synthetic Roman HLTDS) |
+| `surveys/` | survey builders (Rubin OpSim, ZTF log, synthetic PS1, Roman HLTDS, Euclid; JWST follow-up; truth-only bands) |
 | `models/` | SED library loading and LightCurveLynx model factories per class |
 | `hosts.py` | COSMOS2020 host galaxies, photo-z, SFD Milky Way dust |
 | `simulate.py` | per-object multi-survey simulation driver (time shifts, noise, trigger, truth grid) |
+| `rates.py` | volumetric rates, rate-based redshift sampling, expected yields, class-size allocation |
 | `zmax.py` | a-priori detectability redshift limit per class |
-| `io.py` | SNANA FITS / Parquet / DUMP / README writers; `output_format.txt` column reference |
-| `pipeline.py` | config -> surveys -> classes -> files |
+| `io.py` | SNANA FITS / Parquet / DUMP / README writers with provenance metadata; `output_format.txt` column reference |
+| `pipeline.py` | config -> surveys -> class sizes -> classes -> files; run modes (create/overwrite/append/resume), A_DATASET.json, A_HISTORY.TXT |
 | `cli.py` | `elynx` command-line interface |
 | `plotting.py` | quick-look light-curve plots |

@@ -1,6 +1,7 @@
 """Lensing wrapper, JWST follow-up and truth-only bands on the toy survey."""
 
 import numpy as np
+import pytest
 import pandas as pd
 
 from elynx.models.factory import sample_lens
@@ -53,3 +54,23 @@ def test_jwst_followup_and_truth_bands(ctx):
         assert {"TOY", "JWST", "EUCLID"} <= set(g["SURVEY"])
         assert "NOBS_EUCLID" not in h
         assert isinstance(pj, pd.DataFrame)
+
+
+@pytest.mark.slow
+def test_bayesn_phase_range_no_divergence():
+    """LightCurveLynx's BayeSN evaluates its W spline to phase 85, far past the M20 knots
+    (-10..40), where the blue SED diverges (>1e40 nJy).  The elynx wrapper clamps the phase
+    range and lets the time extrapolation fade the flux instead."""
+    from elynx.config import load_class_config
+    from elynx.models.factory import build_model
+
+    spec = build_model(load_class_config("SNIa-BayeSN"))
+    m = spec.model
+    assert (m.minphase(), m.maxphase()) == (-10.0, 40.0)
+    st = m.sample_parameters(given_args={"src": {"redshift": 1.1, "t0": 0.0, "Amplitude": 1e-9, "theta": 0.0, "Av": 0.0}},
+                             num_samples=1)
+    w = np.array([3000.0, 3600.0, 5000.0])
+    f = m.compute_sed_with_extrapolation(np.array([0.0, 40.0, 60.0, 85.0, 200.0]), w, st)
+    assert np.all(np.isfinite(f)) and np.all(f >= 0)
+    assert np.all(f[2:] <= f[1] * 1.0001)  # monotonic fade after the last phase
+    assert np.all(f[3:] < f[1])

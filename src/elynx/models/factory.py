@@ -62,13 +62,17 @@ def _time_extrapolation(cfg: dict):
 
     Default: zero flux before the first phase and a linear-in-magnitude decline after the
     last phase (``after_mag_per_day``, ~0.02-0.03 mag/day as in the ELAsTiCC late-time model).
+    ``before_mag_per_day`` (optional, default 0 = zero padding) instead fades the flux
+    linearly in magnitude *backwards* from the first phase, i.e. a smooth pre-phase rise.
     """
     from lightcurvelynx.utils.extrapolate import LinearDecayOnMag, ZeroPadding
 
     tcfg = cfg.get("time_extrapolation", {}) or {}
     rate = tcfg.get("after_mag_per_day", 0.025)
     after = LinearDecayOnMag(decay_rate=rate) if rate and rate > 0 else ZeroPadding()
-    return (ZeroPadding(), after)
+    brate = tcfg.get("before_mag_per_day", 0.0)
+    before = LinearDecayOnMag(decay_rate=brate) if brate and brate > 0 else ZeroPadding()
+    return (before, after)
 
 
 def _wave_extrapolation():
@@ -323,13 +327,28 @@ def build_bayesn(cfg: dict) -> ModelSpec:
     Per object: ``theta`` ~ N(0, 1), host ``Av`` ~ Exp(tau_A) (truncated), fixed ``Rv``, and
     the amplitude set from ``M_B`` ~ N(MB, sigma_int) (rest-frame Bessell-B AB peak at theta=0,
     Av=0), calibrated numerically against the model itself.
+
+    ``model.phase_range`` (default [-10, 40], the M20 W-spline knot range) is the rest-frame
+    phase range in which the SED is evaluated; outside it the class ``time_extrapolation``
+    applies.  LightCurveLynx's own range (-20, 85) extrapolates the W spline, which diverges
+    in the blue (fluxes > 1e40 nJy at phase ~85 below 3500 A).
     """
     import sncosmo
     from lightcurvelynx.models.bayesn import BayesnModel
 
+    mcfg = cfg["model"]
+    ph_lo, ph_hi = map(float, mcfg.get("phase_range", [-10.0, 40.0]))
+
     class CachedBayesnModel(BayesnModel):
-        """BayesnModel with the (parameter-independent) Hsiao-template spline derivatives cached:
-        upstream recomputes them on every call (~0.9 s per band evaluation)."""
+        """BayesnModel with the (parameter-independent) Hsiao-template spline derivatives cached
+        (upstream recomputes them on every call, ~0.9 s per band evaluation) and the phase
+        range restricted to ``phase_range``."""
+
+        def minphase(self, **kwargs):
+            return ph_lo
+
+        def maxphase(self, **kwargs):
+            return ph_hi
 
         def compute_2d_second_derivatives(self, x, y, z):
             cache = self.__dict__.setdefault("_d2_cache", {})
@@ -360,7 +379,6 @@ def build_bayesn(cfg: dict) -> ModelSpec:
             my0, my1 = My[X0, Y0], My[X0, Y1]
             return (ay**3 * my0 + by**3 * my1) * hy / 6 + (ay * (f0 - my0 * hy**2 / 6) + by * (f1 - my1 * hy**2 / 6))
 
-    mcfg = cfg["model"]
     model = CachedBayesnModel(theta=0.0, Av=0.0, Rv=float(mcfg.get("Rv", 2.9)), t0=0.0, Amplitude=1.0, ra=0.0, dec=0.0,
                         redshift=0.1, node_label=LABEL, time_extrapolation=_time_extrapolation(cfg))
     _add_dust_effects(model, host_dust=None)
@@ -392,7 +410,7 @@ def build_bayesn(cfg: dict) -> ModelSpec:
         wave_range=lambda p: (3000.0, 18500.0),  # BayeSN M20 spline knots
         window_rest=tuple(cfg.get("window_rest", [-30, 120])),
         param_names=["theta", "Av", "Amplitude", "MB_abs", "dM_int"],
-        meta={"model": "BayeSN M20", "m_ref_B": float(m_ref)},
+        meta={"model": "BayeSN M20", "m_ref_B": float(m_ref), "phase_range": [ph_lo, ph_hi]},
     )
 
 

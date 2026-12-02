@@ -43,3 +43,46 @@ See PLAN.md for the approved plan.  This file records decisions, substitutions a
 - ~237 KB/object (TRUEGRID 2/3); 21 x 10k -> ~50-60 GB with fits+parquet.
 - Throughput ~1000 accepted objects/min (16 workers) for SALT3/templates; library loads 1-15 min (KN_K17 slowest).
 - Est. final run time ~4-6 h.
+
+## 2026-12-01 Final run PAUSED (user request)
+- Run started at commit in /media/rodot/NVMe/SimulatedLightCurves/ELYNX_GIT_COMMIT.txt; stopped after SNII-NMF.
+- Complete (8/21): CART, ILOT, KN_B19, KN_K17, PISN, SLSN-I, SNII+HostXT_V19, SNII-NMF (17 GB). Empty SNII-Templates folder removed.
+- Added `--resume` (skips classes whose README exists, consumes identical seed draws / SNID ranges, deletes partial class folders).
+- Resume command:
+  (time ./env/bin/elynx generate --config configs/runs/final_10k.yaml --resume) >> output/final_10k_run.log 2>&1
+
+## 2026-12-01 23:26 ELYNX_TRAIN_01 COMPLETE
+- 21 classes x 10,000 = 210,000 objects, 1,644,350 simulated; 36 GB on NVMe.
+- First segment (8 classes) at commit in ELYNX_GIT_COMMIT.txt, resumed segment at 4e67972 (--resume, identical seeds).
+- Resumed segment wall time 3h08m (13 classes). Efficiencies 0.04 (KN_K17) - 0.48 (PISN); see A_MODEL_SUMMARY.TXT.
+
+## 2026-12-01/02 overnight: future features implemented (user away 11 h, "choose reasonable options, keep them configurable")
+Commit 2dd09c0 (+ docs commit).  Implemented FUTURE_FEATURES.md E0-E3; E4 (redback) and E5 (D items) NOT yet.
+Choices made autonomously (all configurable, documented in docs/*.md):
+- --output-dir required (CLI); genversion defaults to dir name. Modes create/overwrite/append/resume; --force-append.
+  Provenance: A_DATASET.json, A_HISTORY.TXT, SIM_RUN_ID, FITS/parquet keys, README APPEND block, summary RUN_ID/RUN_DATE/APPENDED.
+- Seeds now per (seed, class) hash -> TRAIN_01 not bit-reproducible with new code (noted in final_10k.yaml).
+- SNID blocks stored in A_DATASET.json (10M per class).
+- Rates from ELAsTiCC2 DNDZ; PISN approximated by MD14 x 6.6e-10 (PLK12 not implemented); TDE R0 10^(-5z/6).
+  Ia rate POWERLAW2 extended past z=3 (last term continues).
+- Rate groups: SNIa-normal = SALT3+SALT2+BayeSN+Hsiao share Ia rate equally; SNIa-91bg + Nugent 91bg share.
+  Nugent CC variants carry full subtype rate (ELAsTiCC convention for model variants), IIP 0.25 / IIL 0.075 of CC_S15 (sum = V19 II 0.325).
+- class_sizes: rate mode, n_total 200000, min 100, pilot_n 3000 (cache data/derived/pilot_cache.json).
+- Euclid: location-free tiers wide(single visit, 2000 sub-fields)/deep(EDF, 55 d cadence)/none; wide weight 0.45.
+  Depths VIS 25.9, Y 24.3, J 24.5, H 24.4 per visit (approx).
+- JWST: follow-up of 100% LSST-triggered objects (fraction configurable), delays 7/21/45/90/180 d (+U(0,3)),
+  F115W-F444W 1 ks; all 8 NIRCam wide bands on TRUEGRID. Truth-only configs euclid_truth/jwst_truth/miri_truth.
+- New classes (GENTYPE 110-150): SNIa-SALT2, SNIa-BayeSN, SNIa-Hsiao, SNIa-91T-Nugent, SNIa-91bg-Nugent, SNIbc-Nugent,
+  SNIcBL-Nugent, SNIIP/IIL/IIn-Nugent, SNIa-Lensed. Whalen sncosmo models are Pop III CCSNe (not PISN) -> not used.
+  snana-* sncosmo templates ~ duplicates of PLAsTiCC Templates -> not added (kind supports them).
+- BayeSN: cached + vectorised Hsiao spline (identical numerics, 0.9 s -> 0.013 s per band eval).
+- BayeSN/Hsiao MB -19.6 to match median SALT3 population brightness.
+
+## 2026-12-02 pre-TRAIN_02 checks
+- Pilot yields showed SNIa-BayeSN eff 0.40 vs 0.145 for SALT2/3 (same rate group). Cause: LCLynx BayesnModel
+  maxphase = 85 but M20 W-spline knots end at +40; spline extrapolation diverges in the blue (1e44 nJy),
+  so z~1-2 objects triggered on late-time garbage. Fix: model.phase_range (default [-10, 40]) + class
+  time_extrapolation (new option before_mag_per_day=0.3, after 0.025). After fix eff 0.093, fixed-z trigger
+  fractions match SALT3/SALT2/Hsiao/91T (z=0.2: ~0.7, 0.5: ~0.4, 0.8: ~0.15, 1.1: 0).
+- zmax cache key now includes a hash of the class config (stale zmax after model edits was possible).
+- TRAIN_02 sizes (n_total 200000, min 100): see output/train_02_yields2.log. Est. ~30 h, ~63 GB.

@@ -6,7 +6,7 @@ in the `surveys` list is the *reference survey* whose MJDs define the common tim
 
 ## Time shifting
 
-Rubin, ZTF, PS1 and Roman observe(d) in different years.  For every object, the peak/reference
+Rubin, ZTF, PS1, Roman and Euclid observe(d) in different years.  For every object, the peak/reference
 time `t0` is drawn uniformly inside the reference survey's time range.  For every other survey
 an independent native time `t0_s` is drawn uniformly within that survey's own time range and the
 object is observed with that survey's real (or synthetic) pointings around `t0_s`.  The shift
@@ -19,7 +19,7 @@ survey is used instead.
 Positions are drawn uniformly on the sphere within `sky.dec_min < dec < sky.dec_max`
 (default -32 to +15 deg, the joint Rubin/ZTF/PS1 footprint) and are kept only if every
 *spatial* survey covers them with at least `min_visits` pointings over its lifetime.
-*Location-free* surveys (Roman HLTDS, PS1-MDS) ignore position: their small fields are
+*Location-free* surveys (Roman HLTDS, Euclid, PS1-MDS) ignore position: their small fields are
 re-centred on each object.
 
 ## Rubin (LSST)
@@ -61,3 +61,34 @@ estimated from published survey statistics (Chambers et al. 2016):
   to area.
 * Noise: LightCurveLynx Roman model (zodiacal + thermal background, zero points and PSF areas
   from the public Roman technical information, MultiAccum read noise of Rose et al. 2025).
+
+## Euclid (synthetic)
+
+* Location free with three tiers chosen per object: **wide** (one visit at a random epoch of the
+  6-year Wide survey from 2024-02-14; 2,000 sub-fields with one visit each), **deep** (Euclid Deep
+  Fields, a visit every ~55 days) and **none** (outside the Euclid footprint).  Default weights:
+  wide 0.45 (fraction of the simulated sky band in the Wide footprint), deep 53 deg^2 / sky-band
+  area, rest none (`tier_weights` overrides).
+* Each visit: VIS and NISP Y, J, H within ~1.2 h; per-visit 5-sigma point-source depths
+  25.9 / 24.3 / 24.5 / 24.4 (scatter 0.15), exposure 2264 s (VIS) and 349 s (NISP).  Noise via
+  `MaglimObsTable` (approximate published depths and zero points; configurable).
+* Filters from the SVO Filter Profile Service (`Euclid/VIS.vis`, `Euclid/NISP.Y/J/H`), cached in
+  `data/passbands/svo`.
+
+## JWST (follow-up)
+
+* JWST has no transient survey, so it is simulated as **follow-up triggered by LSST**: for a
+  fraction `fraction` (default 1) of the objects that pass the LSST trigger, NIRCam imaging is
+  taken `delays_days` = 7, 21, 45, 90, 180 days (+ U(0, 3) d) after `MJD_TRIGGER` in F115W, F150W,
+  F200W, F277W, F356W, F444W.  `FOLLOWUP_JWST` in HEAD flags these objects.
+* 1 ks per filter and epoch; 5-sigma depths from the NIRCam sensitivity table (10 sigma in
+  10 ks) scaled to 1 ks: 27.5-28.5 mag.  All eight wide filters (F070W-F444W) are on the TRUEGRID.
+* Follow-up observations never affect the trigger; they count for `MJD_DETECT_LAST`.
+
+## Truth-only bands
+
+`euclid_truth`, `jwst_truth` and `miri_truth` add noiseless TRUEGRID fluxes in those filters
+without simulated observations (use them *instead of* `euclid` / `jwst`).  Any SVO filters can be
+added with a YAML file containing `builder: truth`, `label` and `svo: {band: SVO id}`.  Bands are
+only filled where the model covers >= 95% of the band in the rest frame; most SED libraries end at
+1-2.5 um, so MIRI is only filled at high redshift.

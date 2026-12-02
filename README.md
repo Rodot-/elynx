@@ -4,20 +4,24 @@ elynx builds a dataset modelled on the
 [ELAsTiCC](https://portal.nersc.gov/cfs/lsst/DESC_TD_PUBLIC/ELASTICC/) challenge using
 [LightCurveLynx](https://lightcurvelynx.readthedocs.io/), with these extensions:
 
-* every object observed by **Rubin, ZTF, Pan-STARRS1 and Roman** (survey-specific cadence and noise);
-* redshift **uniform in 0–4** (truncated at each class's a-priori detectability limit);
+* every object observed by **Rubin, ZTF, Pan-STARRS1, Roman and Euclid** (survey-specific cadence
+  and noise) plus **JWST** follow-up after the LSST trigger;
+* redshifts from each class's **volumetric rate** (default) or **uniform in 0–4**, truncated at the
+  a-priori detectability limit; class sizes from **relative expected rates** (default) or fixed;
 * **true model fluxes** at each observation and on a **0.5-day grid** over the light curve;
 * objects kept when **LSST detects them** (ELAsTiCC-like; `--trigger-surveys any` for all surveys);
 * optional **pre-first / post-last detection** observation windows;
-* ELAsTiCC2-style outputs (SNANA HEAD/PHOT FITS + DUMP/LIST/README) **and Parquet**.
+* ELAsTiCC2-style outputs (SNANA HEAD/PHOT FITS + DUMP/LIST/README) **and Parquet**, with run
+  provenance (`--overwrite`, `--append`, `--resume`).
 
 ## Quick start
 
 ```bash
 conda env create -p ./env -f environment.yml && conda activate ./env && pip install -e . --no-deps
 elynx list-classes
-elynx generate --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5
-elynx generate --config configs/runs/test_100.yaml        # 100 per transient class
+elynx generate -o output/MY_SNIA --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5
+elynx generate -c configs/runs/test_100.yaml -o output/ELYNX_TEST_100     # 100 per transient class
+elynx yields -c configs/runs/train_02.yaml                                # rate-based class sizes
 elynx inspect output/ELYNX_TEST_100
 ```
 
@@ -36,6 +40,8 @@ Input data must be downloaded first (see `data/README.md` and `docs/data.md`).
 | `docs/` | Sphinx documentation (`sphinx-build -b html docs docs/_build/html`) |
 | `.claude/` | planning notes |
 
-21 transient classes (the ELAsTiCC2 transient models) are available: `elynx list-classes`.
+33 transient classes (the 21 ELAsTiCC2 transient models + 12 model variants) are available:
+`elynx list-classes`.  Datasets: ELYNX_TRAIN_01 (21 x 10,000, uniform z) and ELYNX_TRAIN_02
+(rate-based); see `docs/datasets.md`.
 
 Full documentation: `docs/_build/html/index.html` (build with `sphinx-build -b html docs docs/_build/html`).
