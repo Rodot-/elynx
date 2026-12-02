@@ -257,3 +257,7 @@ Do NOT start until ELYNX_TRAIN_02 has finished (no code changes during productio
      Smith+20); all configurable (fields, cadence, depths, seasons, or an external obs-log file).
    - Not a trigger survey.  Time shift random like ZTF/PS1.
 3. Apply to ELYNX_TRAIN_02 with add-survey; add decam to train_02.yaml-derived configs for future runs.
+
+### Status F (2026-12-02)
+- Done: `elynx add-survey` (commit dc2e426) and DECam (DES-like SN fields + Wide). Applied to ELYNX_TRAIN_02
+  (log output/train_02_decam.log). Follow-up and truth-only surveys are supported by add-survey too.

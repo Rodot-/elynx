@@ -52,11 +52,37 @@ _CTX: dict | None = None
 
 
 # ----------------------------------------------------------------------------- model state from HEAD
+# SIM_* HEAD columns written before the class parameters (a parameter with one of these names
+# overwrote the column in datasets made before simulate.param_column existed)
+_RESERVED = {"TYPE_INDEX", "CLASSID", "TYPE_NAME", "REDSHIFT_CMB", "DLMU", "MWEBV", "T0", "PEAKMJD", "RATE_WEIGHT"}
+
+
 def object_params(spec, head: pd.DataFrame) -> dict:
     """Per-object class parameters (as ``simulate_batch``'s ``class_par``) from SIM_* columns."""
     names = set(spec.param_names) | set(spec.model.setters) | {"lens_dt_max"}
     skip = {"redshift", "t0", "ra", "dec", "distance", "mwebv"}
-    return {k: head[f"SIM_{k}"].to_numpy() for k in sorted(names - skip) if f"SIM_{k}" in head.columns}
+    out = {}
+    for k in sorted(names - skip):
+        col = f"SIM_PAR_{k}" if f"SIM_PAR_{k}" in head.columns else f"SIM_{k}"
+        if col in head.columns:
+            out[k] = head[col].to_numpy()
+    return out
+
+
+def explosion_time(spec, head: pd.DataFrame, par: dict) -> np.ndarray:
+    """Model t0 of each object.
+
+    Datasets made before ``simulate.param_column`` stored a library parameter named ``T0``
+    (POSSIS kilonova temperature, class KN_B19) in ``SIM_T0``; t0 is then recovered exactly from
+    ``SIM_PEAKMJD = t0 + peak_phase_B[template] * (1 + z)``.
+    """
+    legacy = [k for k in spec.param_names if k in _RESERVED and f"SIM_PAR_{k}" not in head.columns]
+    if not legacy:
+        return head["SIM_T0"].to_numpy(float)
+    if legacy != ["T0"] or "peak_phase_b" not in spec.meta:
+        raise ValueError(f"class parameters {legacy} overwrote HEAD columns; the objects cannot be rebuilt")
+    ppb = np.asarray(spec.meta["peak_phase_b"], float)[np.asarray(par.get("selected_template", 0), int)]
+    return head["SIM_PEAKMJD"].to_numpy(float) - ppb * (1 + head["SIM_REDSHIFT_CMB"].to_numpy(float))
 
 
 def rebuild_states(spec, head: pd.DataFrame, cosmo) -> tuple[list, list[dict]]:
@@ -65,7 +91,7 @@ def rebuild_states(spec, head: pd.DataFrame, cosmo) -> tuple[list, list[dict]]:
     z = head["SIM_REDSHIFT_CMB"].to_numpy(float)
     par = object_params(spec, head)
     given = {"ra": head["RA"].to_numpy(float), "dec": head["DEC"].to_numpy(float), "redshift": z,
-             "t0": head["SIM_T0"].to_numpy(float), "distance": cosmo.luminosity_distance(z).to_value("pc"),
+             "t0": explosion_time(spec, head, par), "distance": cosmo.luminosity_distance(z).to_value("pc"),
              "mwebv": head["SIM_MWEBV"].to_numpy()}
     for k, v in par.items():
         if k in spec.model.setters:
@@ -141,11 +167,12 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
     min_cov = cfg.get("min_band_coverage", 0.95)
     wb, wa = spec.window_rest
     states, params = rebuild_states(spec, head, cosmo)
+    t0s = explosion_time(spec, head, object_params(spec, head))
     new_phot, new_grid = [], []
     cols = {}
     n_obs = 0
     for i, h in enumerate(head.to_dict("records")):
-        snid, z, t0 = str(h["SNID"]), float(h["SIM_REDSHIFT_CMB"]), float(h["SIM_T0"])
+        snid, z, t0 = str(h["SNID"]), float(h["SIM_REDSHIFT_CMB"]), float(t0s[i])
         state, p_i = states[i], params[i]
         wr = spec.wave_range(p_i)
         w_lo = t0 + wb * (1 + z) - (pre or 0.0)

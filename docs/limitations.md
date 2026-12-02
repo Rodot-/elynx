@@ -23,3 +23,10 @@
 * **Rubin AVRO alerts, DIA source/forced-source schema and the non-transient classes** are not
   produced (the class/model design supports adding LCLIB-based variable classes later).
 * **Roman noise** follows LightCurveLynx's implementation of Rose et al. (2025).
+* **Known issue in ELYNX_TRAIN_01 and ELYNX_TRAIN_02, class KN_B19:** the POSSIS grid parameter
+  `T0` (ejecta temperature, 3000-9000 K) overwrote the HEAD column `SIM_T0` (model explosion
+  time).  Light curves, `SIM_PEAKMJD` and all other columns are correct; the explosion time is
+  `SIM_PEAKMJD - peak_phase_B(template) * (1 + SIM_REDSHIFT_CMB)` (used by `elynx add-survey`).
+  Fixed for new runs: colliding parameter names are written as `SIM_PAR_<name>` (e.g. `SIM_PAR_T0`).
+* **DECam** (DES-like) cadence/depths are approximate and tiers are assigned independently of sky
+  position (as for Euclid).

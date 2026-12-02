@@ -161,6 +161,14 @@ def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.
     )
 
 
+def param_column(name: str, head: dict) -> str:
+    """HEAD column for class parameter ``name``: ``SIM_<name>``, or ``SIM_PAR_<name>`` if that would
+    overwrite a column already in ``head`` (e.g. the POSSIS kilonova temperature ``T0`` vs the
+    explosion time ``SIM_T0``; datasets made before this fix have the parameter in ``SIM_T0``)."""
+    col = f"SIM_{name}"
+    return f"SIM_PAR_{name}" if col in head else col
+
+
 def followup_observations(s, spec, state, params_i, t_tr, z, valid: dict, rng) -> pd.DataFrame | None:
     """Triggered follow-up photometry (survey kind ``followup``) after trigger time ``t_tr``.
 
@@ -373,7 +381,7 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             "SIM_RATE_WEIGHT": float(rate_w[i]),
         }
         for k, v in params_i.items():
-            head[f"SIM_{k}"] = v
+            head[param_column(k, head)] = v
         for s in surveys:
             if s.kind == "truth":
                 continue

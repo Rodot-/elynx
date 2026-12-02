@@ -98,3 +98,7 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - DECam (synthetic DES): 10 SN fields (8 shallow / 2 deep, griz ~7 d, 5 seasons) + DES Wide (grizY, ~10 epochs/band,
   6 seasons), location free; default weights by area (SN 0.17%, Wide 12%). Choices: realistic weights for TRAIN_02
   (tier_weights override available); decam added to default.yaml surveys for future datasets.
+- BUG found by add-survey verification: KN_B19 POSSIS param `T0` (temperature) overwrote HEAD SIM_T0 (explosion
+  time) in TRAIN_01 and TRAIN_02 (only class affected; light curves and SIM_PEAKMJD fine). Fixed for new runs
+  (simulate.param_column -> SIM_PAR_<name>); add-survey recovers t0 = SIM_PEAKMJD - ppb*(1+z) (verified exact).
+  Existing datasets NOT patched (TRAIN_01 frozen; promise of unchanged values) -- documented in limitations.md.

@@ -75,3 +75,22 @@ def test_read_chunk_fits_only(ctx, tmp_path):
     assert len(ch["phot"]) == ch["head"]["NOBS"].sum() and ch["provenance"]["RUN_ID"] == 1
     states, params = rebuild_states(ctx.spec, ch["head"], ctx.cosmo)
     assert len(states) == len(recs) and "selected_template" in params[0]
+
+
+def test_param_name_collision():
+    """A class parameter named like a reserved HEAD column (POSSIS 'T0') goes to SIM_PAR_<name>;
+    for older datasets (parameter stored in SIM_T0) t0 is recovered from SIM_PEAKMJD."""
+    from types import SimpleNamespace
+
+    from elynx.augment import explosion_time
+    from elynx.simulate import param_column
+
+    assert param_column("T0", {"SIM_T0": 1.0}) == "SIM_PAR_T0"
+    assert param_column("MEJ", {"SIM_T0": 1.0}) == "SIM_MEJ"
+    spec = SimpleNamespace(param_names=["selected_template", "T0"], meta={"peak_phase_b": np.array([1.0, 2.0])})
+    head = pd.DataFrame({"SIM_T0": [9000.0, 3000.0], "SIM_PEAKMJD": [60002.2, 61004.0],
+                         "SIM_REDSHIFT_CMB": [0.1, 1.0]})
+    t0 = explosion_time(spec, head, {"selected_template": np.array([1, 1])})
+    assert np.allclose(t0, [60002.2 - 2.2, 61004.0 - 4.0])
+    head2 = head.assign(SIM_PAR_T0=[9000.0, 3000.0], SIM_T0=[60000.0, 61000.0])
+    assert np.allclose(explosion_time(spec, head2, {}), [60000.0, 61000.0])
