@@ -339,14 +339,24 @@ def write_dump(hdf: pd.DataFrame, model_dir: Path, prefix: str):
             fh.write("SN: " + " ".join(_fmt(v) for v in row) + "\n")
 
 
-def annotate_readme(model_dir: Path, prefix: str, entry: dict):
-    """Record an added survey in a model README (comment line + ``added_surveys`` list)."""
+def annotate_readme(model_dir: Path, prefix: str, entry: dict, data_changed: bool = True):
+    """Record an added survey in a model README (comment line + ``added_surveys`` list).
+
+    A resumed run replaces its earlier entry (same label and run_id); the earlier git hash is kept
+    when no chunk was rewritten (``data_changed=False``).
+    """
     path = Path(model_dir) / f"{prefix}.README"
     lines = path.read_text().splitlines() if path.exists() else []
     k = next((i for i, ln in enumerate(lines) if ln.startswith("{")), len(lines))
     comments, body = lines[:k], "\n".join(lines[k:])
     readme = json.loads(body) if body.strip() else {}
-    readme.setdefault("added_surveys", []).append(entry)
+    entries = readme.get("added_surveys", [])
+    same = [e for e in entries if (e["label"], e["run_id"]) == (entry["label"], entry["run_id"])]
+    if same and not data_changed:
+        entry = {**entry, "git": same[-1]["git"]}
+    readme["added_surveys"] = [e for e in entries if e not in same] + [entry]
+    comments = [c for c in comments if not (c.startswith(f"# ADDED SURVEY {entry['label']} ")
+                                            and f"(run {entry['run_id']}, git " in c)]
     comments.append(f"# ADDED SURVEY {entry['label']} {entry['date']} (run {entry['run_id']}, git {entry['git']}): "
                     f"{entry['n_objects']} objects, {entry['n_obs']} new observations")
     path.write_text("\n".join(comments) + "\n" + json.dumps(readme, indent=2, default=str) + "\n")

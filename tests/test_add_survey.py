@@ -1,13 +1,14 @@
 """`elynx add-survey`: rebuild objects from HEAD and observe them with a new survey (toy setup)."""
 
 import dataclasses
+import json
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from elynx.augment import augment_chunk, rebuild_states, verify_class
-from elynx.io import read_chunk, write_chunk
+from elynx.io import annotate_readme, read_chunk, write_chunk
 from elynx.simulate import simulate_batch
 from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
@@ -94,3 +95,23 @@ def test_param_name_collision():
     assert np.allclose(t0, [60002.2 - 2.2, 61004.0 - 4.0])
     head2 = head.assign(SIM_PAR_T0=[9000.0, 3000.0], SIM_T0=[60000.0, 61000.0])
     assert np.allclose(explosion_time(spec, head2, {}), [60000.0, 61000.0])
+
+
+def test_annotate_readme_resume_replaces_entry(tmp_path):
+    e = {"label": "DECAM", "surveys": ["decam"], "date": "d", "run_id": 2, "git": "aaa", "n_objects": 1, "n_obs": 5}
+    path = tmp_path / "X.README"
+
+    def state():
+        text = path.read_text()
+        body = json.loads(text[text.index("{"):])
+        lines = [ln for ln in text.splitlines() if ln.startswith("# ADDED")]
+        return lines, [(a["run_id"], a["git"]) for a in body["added_surveys"]]
+
+    annotate_readme(tmp_path, "X", e)
+    annotate_readme(tmp_path, "X", {**e, "git": "bbb"}, data_changed=False)  # nothing rewritten
+    lines, entries = state()
+    assert len(lines) == 1 and "git aaa" in lines[0] and entries == [(2, "aaa")]
+    annotate_readme(tmp_path, "X", {**e, "git": "bbb"})  # chunks rewritten by the resume
+    annotate_readme(tmp_path, "X", {**e, "run_id": 3, "git": "ccc"})  # a different run is kept separately
+    lines, entries = state()
+    assert len(lines) == 2 and entries == [(2, "bbb"), (3, "ccc")]

@@ -321,11 +321,17 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
     prev = [r for r in runs if r.get("mode") == "add_survey" and r.get("labels") == labels and r.get("status") != "done"]
     if prev:
         run = prev[-1]
+        git_now = git_commit()
         log(f"  continuing unfinished add-survey run {run['run_id']} for {labels}")
+        resume = {"date": _now(), "git": git_now, "elynx_version": __version__, "command": " ".join(sys.argv)}
+        run.setdefault("resumes", []).append(resume)
+        _save_meta(ddir, meta)
+        _history(ddir, f"RUN {run['run_id']:03d} RESUME {resume['date']} git={git_now} elynx={__version__}")
     else:
         run = {"run_id": len(runs) + 1, "date": _now(), "mode": "add_survey", "git": git_commit(),
                "elynx_version": __version__, "command": " ".join(sys.argv), "surveys": list(survey_names),
                "labels": labels, "status": "running", "overwrite_survey": bool(overwrite_survey), "force": bool(force)}
+        git_now = run["git"]
         runs.append(run)
         _save_meta(ddir, meta)
         _history(ddir, f"RUN {run['run_id']:03d} START {run['date']} mode=add_survey git={run['git']} elynx={__version__} "
@@ -379,7 +385,8 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
         n_obs = int(sum(hdf.get(f"NOBS_{lab}", pd.Series(dtype=int)).sum() for lab in labels))
         n_with = int(sum((hdf[f"NOBS_{lab}"] > 0).sum() for lab in labels if f"NOBS_{lab}" in hdf))
         annotate_readme(mdir, prefix, {"label": ",".join(labels), "surveys": list(survey_names), "date": run["date"],
-                                       "run_id": run_id, "git": run["git"], "n_objects": n_with, "n_obs": n_obs})
+                                       "run_id": run_id, "git": git_now, "n_objects": n_with, "n_obs": n_obs},
+                        data_changed=bool(todo))
         summary[cname] = {"chunks": len(stems), "chunks_done_now": len(results), "objects": len(hdf),
                           "objects_with_obs": n_with, "n_obs": n_obs}
         log(f"  [{cname}] {len(results)}/{len(stems)} chunks updated: {n_with}/{len(hdf)} objects with "
