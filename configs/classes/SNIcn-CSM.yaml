@@ -1,0 +1,26 @@
+# SNe Icn: H/He-poor ejecta-CSM interaction (redback csm_interaction).
+name: SNIcn-CSM
+gentype: 123
+classid: 2223
+category: transient
+host_weighting: sfr
+window_rest: [-10, 200]
+model:
+  kind: redback
+  redback_model: csm_interaction
+  n_templates: 400
+  seed: 123
+  phase_range: [0.1, 300]
+  peak_absmag_range: [-20.2, -17.0]
+  uv_cutoff: {wavelength: 3000, index: 1.0}   # line blanketing (Nicholl+2017-like); not energy-conserving
+  priors:
+    mej: {lognormal: {median: 1.0, sigma_dex: 0.35, range: [0.1, 8]}}
+    csm_mass: {lognormal: {median: 0.15, sigma_dex: 0.35, range: [0.01, 1]}}
+    vej: {lognormal: {median: 11000, sigma_dex: 0.12}}
+    eta: {uniform: [0.0, 2.0]}
+    rho: {loguniform: [1.0e-13, 1.0e-11]}
+    r0: {loguniform: [2, 60]}
+    kappa: {uniform: [0.1, 0.2]}
+    temperature_floor: {uniform: [6000, 10000]}
+host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}
+rate: {model: cc_s15, scale: 0.0005}   # rare: ~0.05% of CC SNe (Perley+2022)

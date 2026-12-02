@@ -1,0 +1,27 @@
+# Double-peaked SNe IIb: Morag shock cooling + Arnett (redback shockcooling_morag_and_arnett).
+name: SNIIb-ShockCooling
+gentype: 133
+classid: 2224
+category: transient
+host_weighting: sfr
+window_rest: [-10, 200]
+model:
+  kind: redback
+  redback_model: shockcooling_morag_and_arnett
+  n_templates: 400
+  seed: 133
+  phase_range: [0.05, 300]
+  peak_absmag_range: [-19.0, -15.0]
+  uv_cutoff: {wavelength: 3000, index: 1.0}   # line blanketing (Nicholl+2017-like); not energy-conserving
+  priors:
+    v_shock: {lognormal: {median: 9000, sigma_dex: 0.1}}
+    m_env: {loguniform: [0.005, 0.3]}
+    mej: {lognormal: {median: 2.5, sigma_dex: 0.2, range: [1.0, 6.0]}}
+    f_rho: {uniform: [0.5, 2.0]}
+    f_nickel: {lognormal: {median: 0.035, sigma_dex: 0.25, range: [0.005, 0.15]}}
+    radius: {loguniform: [0.2, 5.0]}
+    kappa: {uniform: [0.08, 0.2]}
+    kappa_gamma: {loguniform: [0.03, 0.3]}
+    temperature_floor: {uniform: [4000, 6000]}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+rate: {model: cc_s15, scale: 0.05}   # approximate: about half of SNe IIb

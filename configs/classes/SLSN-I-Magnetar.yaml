@@ -1,0 +1,27 @@
+# Model variant: SLSNe-I powered by a magnetar (redback basic_magnetar_powered; Nicholl+2017-like priors).
+name: SLSN-I-Magnetar
+gentype: 140
+classid: 2242
+category: transient
+host_weighting: sfr
+window_rest: [-20, 500]
+model:
+  kind: redback
+  redback_model: basic_magnetar_powered
+  n_templates: 400
+  seed: 140
+  phase_range: [0.1, 600]
+  peak_absmag_range: [-23.0, -19.8]
+  uv_cutoff: {wavelength: 3000, index: 1.0}   # line blanketing (Nicholl+2017-like); not energy-conserving
+  priors:
+    p0: {uniform: [1.0, 6.0]}
+    bp: {loguniform: [0.1, 4.0]}
+    mass_ns: {uniform: [1.2, 2.0]}
+    theta_pb: {cosuniform: [0.1, 1.5708]}
+    mej: {lognormal: {median: 5.0, sigma_dex: 0.25, range: [1.5, 30]}}
+    vej: {lognormal: {median: 10000, sigma_dex: 0.1}}
+    kappa: {uniform: [0.05, 0.2]}
+    kappa_gamma: {loguniform: [0.01, 1.0]}
+    temperature_floor: {uniform: [5000, 8000]}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+rate: {model: md14, r0: 2.0e-8}   # full SLSN-I rate (model-variant convention)

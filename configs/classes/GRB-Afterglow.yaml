@@ -1,0 +1,30 @@
+# GRB afterglows, on- and slightly off-axis: top-hat jet (redback tophat / afterglowpy; Ryan+2020). Closest ELAsTiCC2 node: Fast.
+name: GRB-Afterglow
+gentype: 170
+classid: 2230
+category: transient
+host_weighting: sfr
+window_rest: [-5, 150]
+time_extrapolation: {after_mag_per_day: 0.05}
+model:
+  kind: redback
+  redback_model: tophat
+  n_templates: 400
+  seed: 170
+  phase_range: [0.005, 200]
+  n_phases: 140
+  n_waves: 40
+  peak_absmag_range: [-32.0, -12.0]
+  priors:
+    thv: {cosuniform: [0.0, 0.4]}
+    loge0: {normal: {mean: 52.7, sigma: 0.6, range: [51.0, 54.5]}}
+    thc: {lognormal: {median: 0.08, sigma_dex: 0.2, range: [0.03, 0.25]}}
+    logn0: {uniform: [-2.0, 1.0]}
+    p: {uniform: [2.1, 2.6]}
+    logepse: {normal: {mean: -1.0, sigma: 0.3, range: [-2.0, -0.5]}}
+    logepsb: {uniform: [-4.0, -1.5]}
+    ksin: 1.0
+    g0: {loguniform: [100, 800]}
+host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}
+# ~1/Gpc3/yr beamed, /0.0038 for a 5 deg jet, x0.079 for viewing angles < 0.4 rad
+rate: {model: md14, r0: 2.0e-8}

@@ -223,7 +223,7 @@ closest ELAsTiCC2 taxonomy node (e.g. FBOT -> 2230 "Fast"), documented in classe
 - 0, 1, 2, 3: done (commit 2dd09c0 + BayeSN phase-range fix); used by ELYNX_TRAIN_02.
   Not done from 2/3: SNEMO/SUGAR/s11/v19 sncosmo classes (easy to add via `sncosmo_templates`),
   IR-extrapolation flag (truth bands are simply masked where the model has no coverage).
-- 4 (redback) and 5 (D items): not started.
+- 4 (redback): done for TRAIN_03 (8 classes; see docs/classes.md). 5 (D items): not started.
 
 ## Open questions for the user (answered 2026-12-01, see DECISIONS)
 1. Default redshift mode: keep `uniform`, switch to `rate`, or `rate_weighted_uniform` (store weights)?

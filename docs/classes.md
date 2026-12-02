@@ -79,6 +79,25 @@ The peak absolute magnitudes produced by these settings agree with the luminosit
 were tuned to, e.g. V19 classes (mean M_B): IIn -18.7, IIb -17.1, Ib -17.6, Ic -17.8
 (Richardson et al. 2014); SNIa-91bg -17.3; KN_B19 M_R -16.6 to -13.7.
 
+## redback classes (from ELYNX_TRAIN_03)
+
+`kind: redback` computes `n_templates` SEDs with a redback model (`model.redback_model`) from the
+`model.priors`, at 10 pc in the rest frame (cached in `data/derived/sedcache`; seeded). Draws outside
+`peak_absmag_range` (peak M_B) are rejected. `uv_cutoff` dims the flux below a cutoff wavelength as
+`(wave/cutoff)^index` (line blanketing; not energy-conserving). Priors and rates are approximate
+choices and can be edited. Each object uses one of the 400 templates.
+
+| Class | GENTYPE | classId | redback model | Rate (approximate) | UV cutoff |
+|---|---|---|---|---|---|
+| SNIbn-CSM | 122 | 2223 | csm_interaction | 1% of CC SNe | yes |
+| SNIcn-CSM | 123 | 2223 | csm_interaction | 0.05% of CC SNe | yes |
+| SNIb-CSMShock | 124 | 2223 | csm_shock_and_arnett | 0.5% of CC SNe | yes |
+| SNIIb-ShockCooling | 133 | 2224 | shockcooling_morag_and_arnett | 5% of CC SNe | yes |
+| SLSN-I-Magnetar | 140 | 2242 | basic_magnetar_powered | full SLSN-I rate | yes |
+| FBOT-Magnetar | 160 | 2230 | basic_magnetar_powered | 1% of CC SNe | no |
+| LFBOT-Magnetar | 161 | 2230 | basic_magnetar_powered | 0.05% of CC SNe | no |
+| GRB-Afterglow | 170 | 2230 | tophat (afterglowpy), viewing angle < 0.4 rad | 2e-8 x MD14 | no |
+
 ## Adding a class
 
 Create `configs/classes/MyClass.yaml`:
@@ -91,7 +110,7 @@ category: transient            # or e.g. "variable" (not selected by `classes: t
 host_weighting: sfr            # mass | sfr | mass+sfr | none
 window_rest: [-50, 300]        # rest-frame days around t0 to simulate
 model:
-  kind: simsed                 # salt3 | salt2 | simsed | non1a | sncosmo_templates | bayesn
+  kind: simsed                 # salt3 | salt2 | simsed | non1a | sncosmo_templates | bayesn | redback
   path: sed_models/<library>   # relative to data/
   weights: {PARAM: {mean: 0.0, sigma: 1.0, range: [-2, 2]}}   # optional SIMSED weights
   normalize: {mean: -17.0, sigma: 1.0}   # optional: rescale to a peak-M_B Gaussian
@@ -105,7 +124,6 @@ lensing: {enabled: false}                # optional strong lensing
 SNANA, s11 or v19 template sets) and draws one per object; `normalize` sets the luminosity
 function because these templates have arbitrary amplitudes.
 
-Still to come: a `redback` kind (FBOT/LFBOT, CSM-interacting Ibn/Icn, magnetar SLSNe, shock
-cooling, GRB afterglows) and non-transient classes.  New model *kinds* (e.g. LightCurveLynx wrappers for redback, PyLIMA or LCLIB light-curve
+Still to come: non-transient classes.  New model *kinds* (e.g. LightCurveLynx wrappers for redback, PyLIMA or LCLIB light-curve
 libraries for non-transient classes) are added by registering a builder in
 `elynx/models/factory.py`.

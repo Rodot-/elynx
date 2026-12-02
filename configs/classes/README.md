@@ -2,4 +2,4 @@
 One file per simulated class (schema: docs/classes.md).  The 21 ELAsTiCC2 classes follow the
 public ELAsTiCC2 READMEs (data/derived/elasticc2_readmes), including their `rate` blocks (DNDZ).
 GENTYPE >= 100: model-variant classes added in elynx (SALT2, BayeSN, Hsiao, Nugent templates,
-lensed SNe Ia).  Rates: docs/rates.md.
+lensed SNe Ia) and the redback classes (Ibn/Icn, FBOT/LFBOT, magnetar SLSN, shock cooling, GRB afterglow).  Rates: docs/rates.md.

@@ -320,6 +320,16 @@ def build_sncosmo_templates(cfg: dict) -> ModelSpec:
     return spec
 
 
+# --------------------------------------------------------------------------- redback
+def build_redback(cfg: dict) -> ModelSpec:
+    """Template library computed with a redback model (see :mod:`elynx.models.redback_lib`)."""
+    from elynx.models.redback_lib import library_from_redback
+
+    spec = build_library(cfg, lib=library_from_redback(cfg["model"], cfg["name"]))
+    spec.meta["redback_model"] = cfg["model"]["redback_model"]
+    return spec
+
+
 # --------------------------------------------------------------------------- BayeSN
 def build_bayesn(cfg: dict) -> ModelSpec:
     """BayeSN SN Ia SED model (Mandel et al. 2022, M20 training) via LightCurveLynx.
@@ -469,6 +479,7 @@ _BUILDERS = {
     "simsed": build_library,
     "non1a": build_library,
     "sncosmo_templates": build_sncosmo_templates,
+    "redback": build_redback,
     "bayesn": build_bayesn,
 }
 

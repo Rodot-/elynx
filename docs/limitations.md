@@ -15,7 +15,9 @@
   filled where the SED model covers them (no infrared extrapolation).
 * **Lensed SNe** use simple parametric magnification / delay distributions (no lens galaxy light,
   no microlensing).
-* **redback models and non-transient classes** are planned but not yet included.
+* **redback classes** use blackbody-like spectra with approximate priors and rates, and a simple UV cutoff
+  for the supernova-like ones (no spectral lines).
+* **Non-transient classes** are planned but not yet included.
 * **Host light** is not added to the photometry (difference imaging, as in ELAsTiCC).
 * **Saturation** uses LightCurveLynx defaults (LSST, ZTF) and 13.5 mag for PS1.
 * **SALT3 late times** use a 0.025 mag/day linear decline instead of SNANA's 2-exponential model.

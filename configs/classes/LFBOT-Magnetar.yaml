@@ -1,0 +1,26 @@
+# AT2018cow-like luminous FBOTs: magnetar-powered, very low ejecta mass (redback). Closest ELAsTiCC2 node: Fast.
+name: LFBOT-Magnetar
+gentype: 161
+classid: 2230
+category: transient
+host_weighting: sfr
+window_rest: [-10, 120]
+model:
+  kind: redback
+  redback_model: basic_magnetar_powered
+  n_templates: 400
+  seed: 161
+  phase_range: [0.05, 150]
+  peak_absmag_range: [-22.5, -19.8]
+  priors:
+    p0: {uniform: [1.5, 10.0]}
+    bp: {loguniform: [5.0, 100.0]}
+    mass_ns: {uniform: [1.2, 2.0]}
+    theta_pb: {cosuniform: [0.1, 1.5708]}
+    mej: {lognormal: {median: 0.15, sigma_dex: 0.25, range: [0.02, 0.6]}}
+    vej: {lognormal: {median: 35000, sigma_dex: 0.15}}
+    kappa: {uniform: [0.05, 0.2]}
+    kappa_gamma: {loguniform: [0.01, 1.0]}
+    temperature_floor: {uniform: [10000, 20000]}
+host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}
+rate: {model: cc_s15, scale: 0.0005}   # <~0.1% of CC SNe (Ho+2023)

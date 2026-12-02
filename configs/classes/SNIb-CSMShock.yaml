@@ -1,0 +1,28 @@
+# Stripped SNe with a CSM shock-breakout first peak (redback csm_shock_and_arnett).
+name: SNIb-CSMShock
+gentype: 124
+classid: 2223
+category: transient
+host_weighting: sfr
+window_rest: [-10, 200]
+model:
+  kind: redback
+  redback_model: csm_shock_and_arnett
+  n_templates: 400
+  seed: 124
+  phase_range: [0.05, 300]
+  peak_absmag_range: [-19.5, -15.5]
+  uv_cutoff: {wavelength: 3000, index: 1.0}   # line blanketing (Nicholl+2017-like); not energy-conserving
+  priors:
+    mej: {lognormal: {median: 2.0, sigma_dex: 0.2, range: [0.5, 6.0]}}
+    f_nickel: {lognormal: {median: 0.06, sigma_dex: 0.25, range: [0.01, 0.3]}}
+    csm_mass: {loguniform: [0.01, 0.3]}
+    v_min: {lognormal: {median: 9000, sigma_dex: 0.1}}
+    beta: {uniform: [0.4, 0.5]}
+    shell_radius: {loguniform: [0.3, 8.0]}
+    shell_width_ratio: {uniform: [0.1, 0.5]}
+    kappa: {uniform: [0.07, 0.2]}
+    kappa_gamma: {loguniform: [0.03, 0.3]}
+    temperature_floor: {uniform: [4000, 6000]}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+rate: {model: cc_s15, scale: 0.005}   # approximate

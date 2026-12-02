@@ -29,4 +29,10 @@ dependencies:
   - sphinx_rtd_theme
   - myst-parser
   - sphinx-autodoc-typehints
+  - bilby=2.8.2
+  - lxml
+  - regex
   - pip
+  - pip:   # installed with --no-deps (dependencies come from conda above)
+      - redback==1.21.0
+      - afterglowpy==0.8.1
