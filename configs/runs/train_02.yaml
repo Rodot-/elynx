@@ -2,6 +2,10 @@
 # relative expected observed rates (200,000 objects in total, >= 100 per class), redshifts
 # drawn from R(z)/(1+z) dV/dz, surveys Rubin + ZTF + PS1 + Roman + Euclid + JWST follow-up.
 # Run:  elynx generate -c configs/runs/train_02.yaml --output-dir /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_02
+# DECam was added afterwards (same objects, selection unchanged):
+#       elynx add-survey -c configs/runs/train_02.yaml -d /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_02 -s decam
+# `surveys` below is the original list (needed to rebuild the dataset); add `decam` to it for
+# later `generate --append` runs into ELYNX_TRAIN_02.
 classes: transients
 class_sizes: {mode: rate, n_total: 200000, min_per_class: 100}
 redshift: {distribution: rate}

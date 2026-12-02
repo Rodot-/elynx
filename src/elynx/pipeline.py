@@ -285,6 +285,9 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
         if c not in meta["snid_blocks"]:
             used = list(meta["snid_blocks"].values())
             meta["snid_blocks"][c] = (max(used) + SNID_BLOCK) if used else int(cfg.get("snid_start", 1))
+        # class-config hash: `elynx add-survey` refuses to rebuild objects from a changed model
+        meta.setdefault("class_hashes", {})[c] = _class_hash(load_class_config(c))
+    meta.setdefault("config", json.loads(json.dumps(cfg, default=str)))  # resolved config of the first run
     meta["runs"].append(run)
     _save_meta(ddir, meta)
     if not (ddir / "A_HISTORY.TXT").exists():

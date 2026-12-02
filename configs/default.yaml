@@ -21,8 +21,8 @@ max_attempt_factor: 300          # give up after simulating this many x n_per_cl
 objects_per_file: 1000           # objects per HEAD/PHOT file pair (ELAsTiCC-style chunking)
 format: both                     # fits | parquet | both
 
-surveys: [rubin, ztf, ps1, roman, euclid, jwst]   # first survey = reference time axis
-                                 # euclid / jwst: simulated observations; *_truth: TRUEGRID-only bands
+surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst]   # first survey = reference time axis
+                                 # euclid / decam / jwst: simulated observations; *_truth: TRUEGRID-only bands
 survey_overrides: {}             # e.g. {ps1: {mode: mds}}
 time_shift: random               # random (per object) | fixed (one offset per survey)
 

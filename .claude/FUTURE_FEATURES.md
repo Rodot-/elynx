@@ -232,3 +232,28 @@ closest ELAsTiCC2 taxonomy node (e.g. FBOT -> 2230 "Fast"), documented in classe
    programme cadence or LSST-triggered follow-up?
 4. Which new transient classes matter most (FBOT, Ibn/Icn, afterglows, lensed SNe, BayeSN, ...)?
 5. Should new classes/surveys go into a new GENVERSION (e.g. ELYNX_TRAIN_02), leaving TRAIN_01 frozen?
+
+## F. Add surveys to an existing dataset + DECam (user, 2026-12-02)
+Do NOT start until ELYNX_TRAIN_02 has finished (no code changes during production runs).
+
+1. `elynx add-survey -d <dataset> --survey <name> [--class ...] [--seed-tag ...]`
+   - Rebuild each object's model state from HEAD (`SIM_*` setters + RA/DEC/SIM_REDSHIFT_CMB/SIM_T0/
+     SIM_DLMU/SIM_MWEBV, lensing SIM_lens_*); new survey's tshift/field group/noise from
+     SeedSequence([seed, crc32(class), crc32("addsurvey:"+name)]).
+   - Refactor simulate_batch's per-survey observation block into a shared function (numerics unchanged).
+   - Append PHOT rows (FITS: rewrite PHOT + PTROBS pointers per chunk; parquet: rewrite file), HEAD cols
+     NOBS/NOBS_<S>/NDET_<S>/TRIGGER_<S>/SIM_TSHIFT_<S>(/SIM_FIELDGROUP_<S>), truth grid rows on the
+     existing grid span.
+   - Provenance: A_HISTORY ADD_SURVEY line, run record in A_DATASET.json, FITS/parquet keys
+     (ADDSURV, ADDDATE), per-model README note.  New survey is never a trigger (documented).
+   - Store class-config hashes in A_DATASET.json; refuse on mismatch unless --force.
+   - Refuse if the survey is already in the dataset (unless --overwrite-survey, which drops its rows first).
+   - Validation test: rebuilt true fluxes for an existing survey == stored SIM_FLUXCAL_TRUE.
+   - Atomic per chunk (write temp, rename) and resumable (skip chunks already carrying the survey).
+2. DECam survey (`configs/surveys/decam.yaml`, label DECAM):
+   - Passbands: SVO CTIO/DECam.{u,g,r,i,z,Y} -> data/passbands/svo.
+   - Default cadence: DES-SN-like, 10 fields (C1-3, E1-2, S1-2, X1-3; X3/C3 deep), griz, ~7 d
+     cadence, ~6-month seasons x 5 years, single-epoch depths ~23.5 shallow / ~24.5 deep (Kessler+15,
+     Smith+20); all configurable (fields, cadence, depths, seasons, or an external obs-log file).
+   - Not a trigger survey.  Time shift random like ZTF/PS1.
+3. Apply to ELYNX_TRAIN_02 with add-survey; add decam to train_02.yaml-derived configs for future runs.

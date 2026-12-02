@@ -107,6 +107,9 @@ def _fits_provenance(header, prov: dict | None):
     if prov.get("APPENDED"):
         header["APPNDATE"] = (str(prov.get("APPEND_DATE", "")), "date the data were appended")
         header["HIERARCH APPEND_DATE"] = str(prov.get("APPEND_DATE", ""))
+    if prov.get("ADDED_SURVEYS"):
+        header["ADDSURV"] = (str(prov["ADDED_SURVEYS"]), "surveys added later (LABEL@run_id, ...)")
+        header["ADDSDATE"] = (str(prov.get("ADDED_SURVEYS_DATE", "")), "date of the last added survey")
 
 
 def _write_parquet(df: pd.DataFrame, path: Path, prov: dict | None):
@@ -131,36 +134,55 @@ def read_provenance(path: Path) -> dict:
         return {k.decode(): v.decode() for k, v in md.items() if k != b"pandas"}
     with fits.open(path) as hdul:
         h = hdul[1].header
-        return {k: h[k] for k in ("ELYNXVER", "RUN_ID", "RUN_DATE", "ELYNXGIT", "DSCREATE", "APPENDED", "APPNDATE") if k in h}
+        out = {k: h[k] for k in ("ELYNXVER", "RUN_ID", "RUN_DATE", "ELYNXGIT", "DSCREATE", "APPENDED", "APPNDATE") if k in h}
+        if "ADDSURV" in h:
+            out["ADDED_SURVEYS"], out["ADDED_SURVEYS_DATE"] = h["ADDSURV"], h.get("ADDSDATE", "")
+        return out
 
 
 def write_chunk(records: list[dict], out_dir: Path, stem: str, fmt: str = "both", provenance: dict | None = None) -> dict:
     """Write one HEAD/PHOT/TRUEGRID chunk.  Returns file names written."""
-    out_dir.mkdir(parents=True, exist_ok=True)
     head = head_dataframe(records)
     if provenance:
         head["SIM_RUN_ID"] = int(provenance.get("RUN_ID", 1))
-    phot_rows, grid_rows = [], []
-    ptr_min, ptr_max = [], []
+    phot = pd.concat([r["phot"].reindex(columns=PHOT_COLS).assign(SNID=str(r["head"]["SNID"])) for r in records],
+                     ignore_index=True)
+    grid_rows = [r["grid"].assign(SNID=str(r["head"]["SNID"])) for r in records if r.get("grid") is not None]
+    grid = pd.concat(grid_rows, ignore_index=True) if grid_rows else None
+    return write_frames(head, phot, grid, out_dir, stem, fmt, provenance)
+
+
+def write_frames(head: pd.DataFrame, phot: pd.DataFrame, grid: pd.DataFrame | None, out_dir: Path, stem: str,
+                 fmt: str = "both", provenance: dict | None = None) -> dict:
+    """Write the HEAD/PHOT/TRUEGRID tables of one chunk.
+
+    ``phot`` holds PHOT_COLS plus ``SNID``; rows are grouped in HEAD order (keeping their
+    relative order).  SNANA pointers and -777 separator rows are (re)built here, replacing any
+    ``PTROBS_*`` columns already in ``head``.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    head = head.drop(columns=["PTROBS_MIN", "PTROBS_MAX"], errors="ignore").copy()
+    head["SNID"] = head["SNID"].astype(str)
+    phot = phot.reindex(columns=PHOT_COLS + ["SNID"]).copy()
+    phot["SNID"] = phot["SNID"].astype(str)
+    groups = dict(tuple(phot.groupby("SNID", sort=False)))
+    phot_rows, ptr_min, ptr_max = [], [], []
     row = 1  # SNANA pointers are 1-indexed
-    for r in records:
-        p = r["phot"].reindex(columns=PHOT_COLS)
+    for snid in head["SNID"]:
+        p = groups.get(snid, phot.iloc[:0])
         n = len(p)
         ptr_min.append(row)
         ptr_max.append(row + n - 1)
-        phot_rows.append(p.assign(SNID=r["head"]["SNID"]))
+        phot_rows.append(p)
         sep = {c: (-777.0 if c == "MJD" else (0 if c == "PHOTFLAG" else np.nan)) for c in PHOT_COLS}
-        sep.update({"BAND": "-", "SURVEY": "-", "SNID": r["head"]["SNID"]})
+        sep.update({"BAND": "-", "SURVEY": "-", "SNID": snid})
         phot_rows.append(pd.DataFrame([sep]))
         row += n + 1
-        if r.get("grid") is not None:
-            grid_rows.append(r["grid"].assign(SNID=str(r["head"]["SNID"])))
     head.insert(3, "PTROBS_MIN", ptr_min)
     head.insert(4, "PTROBS_MAX", ptr_max)
     phot = pd.concat(phot_rows, ignore_index=True)
     phot["PHOTFLAG"] = phot["PHOTFLAG"].fillna(0).astype(np.int32)
     phot["SNID"] = phot["SNID"].astype(str)
-    grid = pd.concat(grid_rows, ignore_index=True) if grid_rows else None
     if grid is not None:
         grid = grid[GRID_COLS]
 
@@ -182,6 +204,78 @@ def write_chunk(records: list[dict], out_dir: Path, stem: str, fmt: str = "both"
         if grid is not None:
             _write_parquet(grid, pdir / f"{stem}_TRUEGRID.parquet", provenance)
     return written
+
+
+def chunk_stems(model_dir: Path) -> list[str]:
+    """Chunk stems (``<prefix>-NNNN``) present in a model folder (FITS or Parquet)."""
+    model_dir = Path(model_dir)
+    stems = {p.name[: -len("_HEAD.FITS.gz")] for p in model_dir.glob("*_HEAD.FITS.gz")}
+    stems |= {p.name[: -len("_HEAD.parquet")] for p in (model_dir / "parquet").glob("*_HEAD.parquet")}
+    return sorted(stems)
+
+
+def chunk_format(model_dir: Path, stem: str) -> str:
+    """``both``, ``fits`` or ``parquet``: the formats a chunk was written in."""
+    model_dir = Path(model_dir)
+    f = (model_dir / f"{stem}_HEAD.FITS.gz").exists()
+    q = (model_dir / "parquet" / f"{stem}_HEAD.parquet").exists()
+    return "both" if f and q else ("fits" if f else "parquet")
+
+
+def _decode(df: pd.DataFrame) -> pd.DataFrame:
+    for c in df.columns:
+        if df[c].dtype == object and len(df) and isinstance(df[c].iloc[0], bytes):
+            df[c] = df[c].str.decode("utf-8").str.strip()
+    return df
+
+
+def read_chunk(model_dir: Path, stem: str) -> dict:
+    """Read one chunk back.
+
+    Returns {"head", "phot" (PHOT_COLS + SNID, no separator rows), "grid" (or None),
+    "provenance", "format"}.  Parquet is preferred (exact dtypes); FITS otherwise.
+    """
+    model_dir = Path(model_dir)
+    fmt = chunk_format(model_dir, stem)
+    pq_dir = model_dir / "parquet"
+    if fmt in ("both", "parquet"):
+        head = pd.read_parquet(pq_dir / f"{stem}_HEAD.parquet")
+        phot = pd.read_parquet(pq_dir / f"{stem}_PHOT.parquet")
+        gpath = pq_dir / f"{stem}_TRUEGRID.parquet"
+        grid = pd.read_parquet(gpath) if gpath.exists() else None
+        prov = read_provenance(pq_dir / f"{stem}_HEAD.parquet")
+    else:
+        head = _decode(Table.read(model_dir / f"{stem}_HEAD.FITS.gz", hdu=1).to_pandas())
+        ph = _decode(Table.read(model_dir / f"{stem}_PHOT.FITS.gz", hdu=1).to_pandas())
+        snid = np.empty(len(ph), dtype=object)
+        for s, a, b in zip(head["SNID"].astype(str), head["PTROBS_MIN"], head["PTROBS_MAX"], strict=True):
+            snid[a - 1 : b] = s
+        phot = ph.assign(SNID=snid)
+        phot = phot[phot["MJD"] > -700].reset_index(drop=True)
+        gpath = model_dir / f"{stem}_TRUEGRID.FITS.gz"
+        grid = None
+        if gpath.exists():
+            with fits.open(gpath) as hd:
+                d = hd[1].data
+                grid = _decode(pd.DataFrame({c: ([np.asarray(v, dtype=np.float32) for v in d[c]] if c == "SIM_FLUXCAL_TRUE"
+                                                 else np.asarray(d[c])) for c in GRID_COLS}))
+        raw = read_provenance(model_dir / f"{stem}_HEAD.FITS.gz")
+        prov = {"RUN_ID": raw.get("RUN_ID", 1), "RUN_DATE": raw.get("RUN_DATE", ""), "ELYNXGIT": raw.get("ELYNXGIT", ""),
+                "DATASET_CREATED": raw.get("DSCREATE", ""), "APPENDED": raw.get("APPENDED", False)}
+        if raw.get("APPNDATE"):
+            prov["APPEND_DATE"] = raw["APPNDATE"]
+        for k in ("ADDED_SURVEYS", "ADDED_SURVEYS_DATE"):
+            if k in raw:
+                prov[k] = raw[k]
+    head["SNID"] = head["SNID"].astype(str)
+    phot["SNID"] = phot["SNID"].astype(str)
+    prov.pop("ELYNXVER", None)
+    # Parquet metadata are strings: restore the types _fits_provenance expects
+    if "RUN_ID" in prov:
+        prov["RUN_ID"] = int(prov["RUN_ID"])
+    if "APPENDED" in prov:
+        prov["APPENDED"] = str(prov["APPENDED"]).strip().lower() in ("true", "1", "t")
+    return {"head": head, "phot": phot, "grid": grid, "provenance": prov, "format": fmt}
 
 
 DUMP_COLS = [
@@ -233,15 +327,34 @@ class ModelWriter:
         write_dump_list_readme(self.heads, self.files, self.model_dir, self.prefix, readme)
 
 
-def write_dump_list_readme(heads, files, model_dir: Path, prefix: str, readme: dict):
-    hdf = pd.DataFrame(heads) if heads else pd.DataFrame(columns=DUMP_COLS)
-    extra = [c for c in hdf.columns if c.startswith(("SIM_", "NOBS_", "NDET_", "TRIGGER_")) and c not in DUMP_COLS]
+def write_dump(hdf: pd.DataFrame, model_dir: Path, prefix: str):
+    """SNANA-style DUMP truth table (one line per object)."""
+    extra = [c for c in hdf.columns if c.startswith(("SIM_", "NOBS_", "NDET_", "TRIGGER_", "FOLLOWUP_"))
+             and c not in DUMP_COLS]
     cols = [c for c in DUMP_COLS if c in hdf.columns] + extra
-    with open(model_dir / f"{prefix}.DUMP", "w") as fh:
+    with open(Path(model_dir) / f"{prefix}.DUMP", "w") as fh:
         fh.write(f"# DUMP truth table for {prefix} (elynx {__version__})\n")
         fh.write("VARNAMES: " + " ".join(cols) + "\n")
         for row in hdf[cols].itertuples(index=False):
             fh.write("SN: " + " ".join(_fmt(v) for v in row) + "\n")
+
+
+def annotate_readme(model_dir: Path, prefix: str, entry: dict):
+    """Record an added survey in a model README (comment line + ``added_surveys`` list)."""
+    path = Path(model_dir) / f"{prefix}.README"
+    lines = path.read_text().splitlines() if path.exists() else []
+    k = next((i for i, ln in enumerate(lines) if ln.startswith("{")), len(lines))
+    comments, body = lines[:k], "\n".join(lines[k:])
+    readme = json.loads(body) if body.strip() else {}
+    readme.setdefault("added_surveys", []).append(entry)
+    comments.append(f"# ADDED SURVEY {entry['label']} {entry['date']} (run {entry['run_id']}, git {entry['git']}): "
+                    f"{entry['n_objects']} objects, {entry['n_obs']} new observations")
+    path.write_text("\n".join(comments) + "\n" + json.dumps(readme, indent=2, default=str) + "\n")
+
+
+def write_dump_list_readme(heads, files, model_dir: Path, prefix: str, readme: dict):
+    hdf = pd.DataFrame(heads) if heads else pd.DataFrame(columns=DUMP_COLS)
+    write_dump(hdf, model_dir, prefix)
     (model_dir / f"{prefix}.LIST").write_text("\n".join(files) + "\n")
     with open(model_dir / f"{prefix}.README", "w") as fh:
         fh.write(f"# {prefix}\n# generated {datetime.datetime.now().isoformat(timespec='seconds')} by elynx {__version__}\n")

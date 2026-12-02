@@ -1,0 +1,44 @@
+# DECam / Dark Energy Survey -- SYNTHETIC DES-like cadence, location free (see src/elynx/surveys/decam.py)
+# All depths are approximate 5-sigma point-source single-visit values.
+label: DECAM
+cadence_seed: 2013
+start_mjd: 56535.0            # 2013-08-31, start of DES Y1
+season_days: 165.0            # August - mid February
+depth_scatter: 0.25           # per-visit depth scatter [mag]
+seeing_scatter: 0.15          # log-normal PSF scatter
+
+# DES supernova fields (8 shallow + 2 deep, ~2.7 deg^2 each)
+sn_fields: {C1: shallow, C2: shallow, C3: deep, E1: shallow, E2: shallow, S1: shallow, S2: shallow,
+            X1: shallow, X2: shallow, X3: deep}
+sn_field_area_deg2: 2.7
+sn_n_seasons: 5               # DES Y1-Y5
+sn_cadence_days: 7.0
+sn_weather_loss: 0.15         # fraction of visits lost
+sn_shallow:
+  filters: [g, r, i, z]
+  depth: {g: 23.7, r: 23.6, i: 23.5, z: 23.3}
+  exptime: {g: 175.0, r: 150.0, i: 200.0, z: 400.0}
+sn_deep:
+  filters: [g, r, i, z]
+  depth: {g: 24.6, r: 24.6, i: 24.5, z: 24.3}
+  exptime: {g: 600.0, r: 1200.0, i: 1800.0, z: 3630.0}
+
+# DES Wide survey (~5000 deg^2)
+n_wide_groups: 1000           # sub-fields, each with independent random visit epochs
+wide_epochs_per_band: 10
+wide_n_seasons: 6
+wide:
+  filters: [g, r, i, z, Y]
+  depth: {g: 24.3, r: 24.1, i: 23.5, z: 22.9, Y: 21.4}
+  exptime: {g: 90.0, r: 90.0, i: 90.0, z: 90.0, Y: 45.0}
+
+# tier probabilities (default: by area)
+sim_sky_area_deg2: 16270.0    # area of the default dec band (-32, 15)
+wide_coverage_fraction: 0.12  # approx. fraction of that band inside the DES Wide footprint
+# tier_weights: {sn_shallow: 0.05, sn_deep: 0.02, wide: 0.3}   # explicit override (e.g. more DECam LCs)
+
+zp_per_sec: {g: 26.4, r: 26.6, i: 26.4, z: 26.0, Y: 25.0}
+seeing: {g: 1.2, r: 1.05, i: 0.95, z: 0.9, Y: 0.95}
+saturation: {g: 15.5, r: 15.5, i: 15.5, z: 15.0, Y: 14.0}
+snr_detect: 5.0
+delta_wave: 10.0

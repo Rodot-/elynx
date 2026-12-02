@@ -4,7 +4,8 @@
 |---|---|
 | `__init__.py` | project paths; redirects library caches into `data/cache` |
 | `config.py` | YAML config loading/merging, class & survey config lookup |
-| `surveys/` | survey builders (Rubin OpSim, ZTF log, synthetic PS1, Roman HLTDS, Euclid; JWST follow-up; truth-only bands) |
+| `surveys/` | survey builders (Rubin OpSim, ZTF log, synthetic PS1, Roman HLTDS, Euclid, DECam/DES; JWST follow-up; truth-only bands) |
+| `augment.py` | `elynx add-survey`: rebuild objects from HEAD and add a survey's observations to an existing dataset |
 | `models/` | SED library loading and LightCurveLynx model factories per class |
 | `hosts.py` | COSMOS2020 host galaxies, photo-z, SFD Milky Way dust |
 | `simulate.py` | per-object multi-survey simulation driver (time shifts, noise, trigger, truth grid) |

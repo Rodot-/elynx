@@ -75,6 +75,26 @@ estimated from published survey statistics (Chambers et al. 2016):
 * Filters from the SVO Filter Profile Service (`Euclid/VIS.vis`, `Euclid/NISP.Y/J/H`), cached in
   `data/passbands/svo`.
 
+## DECam / Dark Energy Survey (synthetic)
+
+* Location free with tiers chosen per object (`configs/surveys/decam.yaml`):
+  * **`sn_<field>`**: the 10 DES supernova fields (8 shallow: C1, C2, E1, E2, S1, S2, X1, X2;
+    2 deep: C3, X3; ~2.7 deg^2 each), griz every ~7 days (x U(0.7, 1.3), 15% of visits lost to
+    weather) during five August-February seasons from 2013-08-31.  Per-visit 5-sigma depths:
+    shallow 23.7 / 23.6 / 23.5 / 23.3, deep 24.6 / 24.6 / 24.5 / 24.3 (Kessler et al. 2015;
+    Smith et al. 2020).
+  * **`wide_<k>`**: the DES Wide survey (~5000 deg^2), ~10 random 90-s epochs per band in grizY
+    over six seasons; 5-sigma depths 24.3 / 24.1 / 23.5 / 22.9 / 21.4 (from the DES DR1 10-sigma
+    single-epoch depths).  1,000 sub-fields with independent epochs.
+  * **`none`**: outside the DES footprint.
+* Default weights by area: SN fields 27 deg^2 / sky-band area (~0.17%), Wide
+  `wide_coverage_fraction` = 0.12 of the sky band; `tier_weights` overrides (e.g. to get more DECam
+  light curves than the real footprint gives).  `SIM_FIELDGROUP_DECAM` records the tier.
+* Depth scatter 0.25 mag, PSF FWHM 0.9-1.2" (log-normal scatter 0.15), 0.263"/pix, read noise 7 e-.
+  Filters: SVO `CTIO/DECam.{g,r,i,z,Y}`.  All values approximate and configurable.
+* DECam is not in TRAIN_02's original survey list: it was added afterwards with
+  `elynx add-survey` (see {doc}`datasets`).  It never takes part in the trigger.
+
 ## JWST (follow-up)
 
 * JWST has no transient survey, so it is simulated as **follow-up triggered by LSST**: for a

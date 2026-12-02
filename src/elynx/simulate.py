@@ -161,6 +161,40 @@ def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.
     )
 
 
+def followup_observations(s, spec, state, params_i, t_tr, z, valid: dict, rng) -> pd.DataFrame | None:
+    """Triggered follow-up photometry (survey kind ``followup``) after trigger time ``t_tr``.
+
+    Returns None if the object is not followed up (no trigger, ``fraction``, z limits or no
+    valid filter).  Random draws: the fraction test, then the epoch jitter, then the noise.
+    """
+    fu = s.meta["followup"]
+    if t_tr is None or rng.uniform() >= fu.get("fraction", 1.0):
+        return None
+    if not (fu.get("zmin", 0.0) <= z <= fu.get("zmax", np.inf)):
+        return None
+    fl = [f for f in fu["filters"] if valid.get(f)]
+    if not fl:
+        return None
+    delays = np.asarray(fu["delays_days"], float) + rng.uniform(0, fu.get("jitter_days", 0.0), len(fu["delays_days"]))
+    tt = np.concatenate([t_tr + d + 0.02 * np.arange(len(fl)) for d in delays])
+    ff = np.tile(np.array(fl), len(delays))
+    idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
+    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng)
+
+
+def truth_grid_rows(s, spec, state, params_i, tgrid, step: float, valid: dict) -> list[dict]:
+    """TRUEGRID rows (one per valid band of survey ``s``) on the time grid ``tgrid``."""
+    fl = [f for f in s.filter_names if valid.get(f)]
+    if not fl or len(tgrid) == 0:
+        return []
+    tt = np.tile(tgrid, len(fl))
+    ff = np.repeat(np.array(fl), len(tgrid))
+    vals = (spec.flux(s.passbands, tt, ff, state, params_i) * NJY_TO_FLUXCAL).astype(np.float32)
+    vals = vals.reshape(len(fl), len(tgrid))
+    return [{"SURVEY": s.name, "BAND": f, "MJD_START": float(tgrid[0]), "MJD_STEP": float(step), "NGRID": len(tgrid),
+             "SIM_FLUXCAL_TRUE": vals[k]} for k, f in enumerate(fl)]
+
+
 # ----------------------------------------------------------------------------- batch simulation
 def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     """Simulate ``n`` objects; return accepted records plus bookkeeping counts."""
@@ -277,22 +311,11 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         # ---- triggered follow-up (e.g. JWST after the LSST trigger)
         fu_flags = {}
         for s in followups:
-            fu = s.meta["followup"]
-            t_tr = trig_times.get(fu.get("trigger_survey", "LSST"))
-            fu_flags[s.name] = 0
-            if t_tr is None or rng.uniform() >= fu.get("fraction", 1.0):
-                continue
-            if not (fu.get("zmin", 0.0) <= z[i] <= fu.get("zmax", np.inf)):
-                continue
-            fl = [f for f in fu["filters"] if band_valid[s.name].get(f)]
-            if not fl:
-                continue
-            delays = np.asarray(fu["delays_days"], float) + rng.uniform(0, fu.get("jitter_days", 0.0), len(fu["delays_days"]))
-            tt = np.concatenate([t_tr + d + 0.02 * np.arange(len(fl)) for d in delays])
-            ff = np.tile(np.array(fl), len(delays))
-            idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
-            phot = pd.concat([phot, observe(s, spec, state, params_i, tt, tt, ff, idx, rng)], ignore_index=True)
-            fu_flags[s.name] = 1
+            t_tr = trig_times.get(s.meta["followup"].get("trigger_survey", "LSST"))
+            fphot = followup_observations(s, spec, state, params_i, t_tr, z[i], band_valid[s.name], rng)
+            fu_flags[s.name] = int(fphot is not None)
+            if fphot is not None:
+                phot = pd.concat([phot, fphot], ignore_index=True)
 
         det_t = phot.loc[phot["DETECT"], "MJD"].to_numpy()
         t_first, t_last = det_t.min(), det_t.max()
@@ -318,16 +341,7 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             tgrid = np.arange(np.floor(g0 / step) * step, g1 + step, step)
             rows = []
             for s in surveys:
-                fl = [f for f in s.filter_names if band_valid[s.name].get(f)]
-                if not fl:
-                    continue
-                tt = np.tile(tgrid, len(fl))
-                ff = np.repeat(np.array(fl), len(tgrid))
-                vals = (spec.flux(s.passbands, tt, ff, state, params_i) * NJY_TO_FLUXCAL).astype(np.float32)
-                vals = vals.reshape(len(fl), len(tgrid))
-                for k, f in enumerate(fl):
-                    rows.append({"SURVEY": s.name, "BAND": f, "MJD_START": float(tgrid[0]), "MJD_STEP": float(step),
-                                 "NGRID": len(tgrid), "SIM_FLUXCAL_TRUE": vals[k]})
+                rows += truth_grid_rows(s, spec, state, params_i, tgrid, step, band_valid[s.name])
             # compact representation: one row per (survey, band) with an array of fluxes
             grid = pd.DataFrame(rows) if rows else None
 

@@ -86,3 +86,15 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   fractions match SALT3/SALT2/Hsiao/91T (z=0.2: ~0.7, 0.5: ~0.4, 0.8: ~0.15, 1.1: 0).
 - zmax cache key now includes a hash of the class config (stale zmax after model edits was possible).
 - TRAIN_02 sizes (n_total 200000, min 100): see output/train_02_yields2.log. Est. ~30 h, ~63 GB.
+
+## 2026-12-02 TRAIN_02 done; add-survey + DECam
+- ELYNX_TRAIN_02 finished: 199,992 objects / 32 classes (KN_K17 94/100: hit max_attempt_factor), 4.26M simulated,
+  13.0 h wall (16 jobs), 50 GB. Commit c578d89 (output/train_02_commit.txt), log output/train_02_run.log.
+- New `elynx add-survey` (src/elynx/augment.py): rebuild state from HEAD SIM_* (verified exact: rel. err 0),
+  new survey per-object seeds SeedSequence([seed, crc32(class), crc32("addsurvey:"+LABEL), SNID]); idempotent per
+  chunk; provenance ADDSURV/ADDED_SURVEYS; A_DATASET added_surveys; new datasets store config + class_hashes.
+- Refactor (verified identical output on a seeded batch): simulate.followup_observations, truth_grid_rows,
+  io.write_frames (write_chunk byte-equivalent tables).
+- DECam (synthetic DES): 10 SN fields (8 shallow / 2 deep, griz ~7 d, 5 seasons) + DES Wide (grizY, ~10 epochs/band,
+  6 seasons), location free; default weights by area (SN 0.17%, Wide 12%). Choices: realistic weights for TRAIN_02
+  (tier_weights override available); decam added to default.yaml surveys for future datasets.

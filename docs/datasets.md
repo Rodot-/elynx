@@ -17,11 +17,48 @@ The model-folder prefix (GENVERSION) is the directory name unless `--genversion`
 | `--append` | exist | adds classes.  Refuses model folders that already exist (add `--overwrite` to regenerate them) and runs whose `surveys`, `survey_overrides`, `trigger`, `cosmology`, `sky`, `time_shift`, `truth` or `mw_dust` differ from the dataset (`--force-append` overrides, with a note in the history) |
 | `--resume` | exist | continues an interrupted run: complete classes (README present) are skipped, partial class folders are regenerated; seeds and SNIDs are identical to an uninterrupted run |
 
+## Adding surveys to an existing dataset
+
+```bash
+elynx add-survey -d /data/ELYNX_TRAIN_02 -s decam -c configs/runs/train_02.yaml --jobs 16
+```
+
+observes the **same objects** with a survey that was not part of the original run.  Every
+quantity that defines an object's model state is in its HEAD row (`RA`, `DEC`,
+`SIM_REDSHIFT_CMB`, `SIM_T0`, `SIM_MWEBV`, `SIM_<param>`), so the noiseless light curve is rebuilt
+exactly:
+
+1. **Checks**: the configuration must match the dataset fingerprint (`-c` defaults to the
+   configuration stored in `A_DATASET.json` by newer datasets); class configs must match the
+   stored hashes; and for `--verify N` objects per class (default 3) the stored TRUEGRID fluxes of
+   an existing survey are recomputed and must agree to 1e-3 (in practice they agree exactly).
+   `--force` overrides all three.
+2. **Simulation**: the new survey is observed as `simulate_batch` would (time shift / field group,
+   rest-frame window, band coverage, noise, detections; `followup` surveys use `MJD_TRIGGER`;
+   `truth` surveys only add TRUEGRID rows), with random numbers from
+   `SeedSequence([seed, crc32(class), crc32("addsurvey:" + LABEL), SNID])`: reproducible and
+   independent of chunking and job count.
+3. **Files**: HEAD gets `NOBS_/NDET_/TRIGGER_/SIM_TSHIFT_/SIM_FIELDGROUP_<LABEL>` (or
+   `FOLLOWUP_<LABEL>`) and an updated `NOBS`; PHOT rows are merged in time order (pointers rebuilt);
+   TRUEGRID rows use the object's existing grid.  **All existing values are unchanged.**  DUMP
+   files are regenerated.
+
+Limits: the selection is unchanged (an added survey never triggers; objects only the new
+survey would detect are not added), and the added observations are statistically, not
+bit-for-bit, equivalent to a run that included the survey from the start (different random
+streams).  Re-running the same command continues an interrupted run (chunks are processed
+idempotently); a survey that is already present is refused unless `--overwrite-survey` (only for
+surveys added by `add-survey`; original surveys cannot be replaced).  Later `--append` runs must
+include the added survey in their `surveys` list.
+
 ## Bookkeeping files
 
 * **`A_DATASET.json`**: dataset name, creation date and git commit, the configuration fingerprint
   used for `--append` checks, the SNID block of each class (10,000,000 IDs per class, stable
   across runs) and one entry per run (id, date, mode, git commit, command line, class sizes).
+  Newer datasets also store the resolved run configuration (`config`) and a hash of every class
+  config (`class_hashes`); `added_surveys` lists surveys added by `add-survey` (label, run, date,
+  overrides).
 * **`A_HISTORY.TXT`**: human-readable run log, one `START` / `CMD` / `MODEL` / `END` line per event.
 * **`A_MODEL_SUMMARY.TXT/.json`**: per model, the run that wrote it (`RUN_ID`, `RUN_DATE`) and
   `APPENDED` (1 if added to the dataset by a later `--append` run).
@@ -32,8 +69,9 @@ The model-folder prefix (GENVERSION) is the directory name unless `--genversion`
 |---|---|
 | FITS headers (HEAD, PHOT, TRUEGRID) | `ELYNXVER`, `ELYNXGIT`, `RUN_ID`, `RUN_DATE`, `DSCREATE` (dataset creation), `APPENDED` (T/F); appended files also `APPNDATE` and `APPEND_DATE` |
 | Parquet key-value metadata | the same keys (`APPEND_DATE` for appended files) |
+| FITS headers / Parquet metadata of chunks changed by `add-survey` | `ADDSURV` / `ADDED_SURVEYS` (`LABEL@run_id`, comma separated) and `ADDSDATE` / `ADDED_SURVEYS_DATE`; the original `RUN_ID` etc. are kept |
 | HEAD column | `SIM_RUN_ID` (run that produced the object) |
-| Model `.README` | a `# APPENDED <date> ... to the dataset created <date>` line and an `APPEND` block (date, git commit, elynx version, command, dataset creation date) for appended models; `provenance` and the full run configuration for all models |
+| Model `.README` | a `# APPENDED <date> ... to the dataset created <date>` line and an `APPEND` block (date, git commit, elynx version, command, dataset creation date) for appended models; `provenance` and the full run configuration for all models; a `# ADDED SURVEY ...` line and an `added_surveys` list for surveys added later |
 
 `elynx.io.read_provenance(path)` returns these keys for any FITS or Parquet file.
 

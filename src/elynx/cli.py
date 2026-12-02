@@ -232,5 +232,45 @@ def yields(
                "Nobs/yr: times the trigger efficiency.")
 
 
+@app.command("add-survey")
+def add_survey(
+    dataset: Path = typer.Option(..., "--dataset", "-d", help="Existing dataset directory."),
+    surveys: List[str] = typer.Option(..., "--survey", "-s", help="Survey config name(s) to add (e.g. decam); repeatable."),
+    config: Optional[Path] = typer.Option(None, "--config", "-c", help="Run YAML used to make the dataset (default: the "
+                                          "config stored in A_DATASET.json, if any)."),
+    classes: Optional[List[str]] = typer.Option(None, "--class", help="Only these classes (default: all)."),
+    jobs: Optional[int] = typer.Option(None, help="Worker processes (max 16)."),
+    verify: int = typer.Option(3, help="Objects per class whose stored true fluxes are recomputed first (0 = skip)."),
+    force: bool = typer.Option(False, "--force", help="Proceed despite config / class-hash / verification mismatches."),
+    overwrite_survey: bool = typer.Option(False, "--overwrite-survey", help="Redo a survey added earlier by add-survey."),
+):
+    """Add survey(s) to an existing dataset: new observations of the same objects (selection unchanged)."""
+    import json
+
+    from elynx.augment import add_surveys
+    from elynx.config import load_config
+
+    warnings.filterwarnings("ignore")
+    meta_file = dataset / "A_DATASET.json"
+    if config is None and meta_file.exists() and "config" in json.loads(meta_file.read_text()):
+        cfg = json.loads(meta_file.read_text())["config"]
+        typer.echo("  using the configuration stored in A_DATASET.json")
+    elif config is None:
+        typer.echo("error: this dataset stores no configuration; pass the run config with -c", err=True)
+        raise typer.Exit(2)
+    else:
+        cfg = load_config(config, {})
+    try:
+        out = add_surveys(cfg, dataset, list(surveys), classes=list(classes) if classes else None,
+                          jobs=jobs if jobs is not None else cfg.get("jobs", 8), verify=verify, force=force,
+                          overwrite_survey=overwrite_survey, log=typer.echo)
+    except (FileNotFoundError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+    tot = sum(c["n_obs"] for c in out["classes"].values())
+    nobj = sum(c["objects_with_obs"] for c in out["classes"].values())
+    typer.echo(f"added {','.join(out['labels'])} (run {out['run_id']}): {nobj} objects with data, {tot} observations")
+
+
 if __name__ == "__main__":
     app()

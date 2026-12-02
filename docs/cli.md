@@ -5,6 +5,7 @@
 
    elynx generate        Generate light curves (see options below)
    elynx yields          Expected observed yields and rate-based class sizes (pilot runs)
+   elynx add-survey      Observe the objects of an existing dataset with another survey
    elynx list-classes    List available classes
    elynx list-surveys    List available surveys
    elynx inspect DIR     Summarise a generated dataset
@@ -24,7 +25,7 @@
 | `--n-class NAME=N` | size of one class (repeatable) |
 | `--n-total N` | total for rate-based class sizes (`class_sizes.mode = rate`) |
 | `--zdist rate/uniform/rate_weighted_uniform` | redshift distribution (see {doc}`rates`) |
-| `--surveys rubin,ztf,ps1,roman,euclid,jwst` | surveys; first = reference time axis (`euclid_truth`, `jwst_truth`, `miri_truth`: noiseless bands only) |
+| `--surveys rubin,ztf,ps1,roman,euclid,decam,jwst` | surveys; first = reference time axis (`euclid_truth`, `jwst_truth`, `miri_truth`: noiseless bands only) |
 | `--zmin`, `--zmax` | redshift range (before the detectability cut) |
 | `--no-zmax-cut` | disable the a-priori detectability cut |
 | `--pre-detection-days`, `--post-detection-days` | observation window around detections |
@@ -42,6 +43,10 @@ Other commands:
 * `elynx yields [-c RUN.yaml] [--class NAME] [--n-total N]` runs (or reads cached) pilot batches
   and prints, per class, z_max, the intrinsic number per year in the sky band, the trigger
   efficiency, the expected observed number per year and the rate-based class size.
+* `elynx add-survey -d DIR -s SURVEY [-s ...] [-c RUN.yaml] [--class NAME] [--jobs N] [--verify N]
+  [--force] [--overwrite-survey]` adds survey(s) to an existing dataset: the same objects are
+  rebuilt from their HEAD rows and observed by the new survey; existing data are unchanged (see
+  {doc}`datasets`).  Re-run the same command to continue an interrupted run.
 * `elynx inspect DIR` prints, per model, the number of objects, mean and maximum redshift and the
   fraction triggered by each survey, followed by `A_MODEL_SUMMARY.TXT`.
 * `elynx plot MODEL_DIR [--snid ID] [--out FILE]` writes a PNG with one panel per survey.

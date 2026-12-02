@@ -1,0 +1,77 @@
+"""`elynx add-survey`: rebuild objects from HEAD and observe them with a new survey (toy setup)."""
+
+import dataclasses
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from elynx.augment import augment_chunk, rebuild_states, verify_class
+from elynx.io import read_chunk, write_chunk
+from elynx.simulate import simulate_batch
+from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
+
+PROV = {"RUN_ID": 1, "RUN_DATE": "2026-01-01T00:00:00", "APPENDED": False, "ELYNXGIT": "abc", "DATASET_CREATED": "x"}
+
+
+@pytest.fixture
+def chunk(ctx, tmp_path):
+    recs = simulate_batch(ctx, 12, seed=21, id_offset=500)["records"]
+    mdir = tmp_path / "V_TOY"
+    write_chunk(recs, mdir, "V_TOY-0001", "both", PROV)
+    return mdir, "V_TOY-0001"
+
+
+def _aug_ctx(ctx, survey, run_id=2):
+    return {"spec": ctx.spec, "cfg": ctx.cfg, "cosmo": ctx.cosmo, "class": "TOY", "new_surveys": [survey],
+            "ref": ctx.surveys[0], "run_id": run_id, "run_date": "2026-02-02T00:00:00"}
+
+
+def test_rebuilt_state_reproduces_truegrid(ctx, chunk):
+    ch = read_chunk(*chunk)
+    v = verify_class(ctx.spec, ch, {"TOY": ctx.surveys[0]}, ctx.cosmo, ctx.cfg, n=4)
+    assert v["checked"] == 4 and v["max_rel_err"] < 1e-6
+
+
+def test_add_survey_keeps_existing_data(ctx, chunk):
+    toy2 = dataclasses.replace(ctx.surveys[0], name="TOY2", meta={})
+    before = read_chunk(*chunk)
+    augment_chunk(_aug_ctx(ctx, toy2), *chunk)
+    after = read_chunk(*chunk)
+    h0, h1 = before["head"], after["head"]
+    for c in h0.columns:
+        if c not in ("NOBS", "PTROBS_MIN", "PTROBS_MAX"):
+            pd.testing.assert_series_equal(h0[c], h1[c], check_names=False)
+    p1 = after["phot"]
+    old = p1[p1["SURVEY"] != "TOY2"].reset_index(drop=True)[before["phot"].columns]
+    pd.testing.assert_frame_equal(before["phot"].reset_index(drop=True), old)
+    assert (h1["NOBS"] - h0["NOBS"]).equals(h1["NOBS_TOY2"])
+    assert h1["NOBS_TOY2"].sum() > 0 and {"NDET_TOY2", "TRIGGER_TOY2", "SIM_TSHIFT_TOY2", "SIM_FIELDGROUP_TOY2"} <= set(h1)
+    assert set(after["grid"]["SURVEY"]) == {"TOY", "TOY2"}
+    assert after["provenance"]["ADDED_SURVEYS"] == "TOY2@2" and after["provenance"]["RUN_ID"] == 1
+    assert after["provenance"]["APPENDED"] is False
+    # same object, same band, same model: TOY2 truth grid equals TOY truth grid (identical passbands)
+    g = after["grid"]
+    a = g[(g["SURVEY"] == "TOY") & (g["BAND"] == "g")]["SIM_FLUXCAL_TRUE"].iloc[0]
+    b = g[(g["SURVEY"] == "TOY2") & (g["BAND"] == "g")]["SIM_FLUXCAL_TRUE"].iloc[0]
+    assert np.array_equal(a, b)
+
+
+def test_add_survey_is_idempotent(ctx, chunk):
+    toy2 = dataclasses.replace(ctx.surveys[0], name="TOY2", meta={})
+    augment_chunk(_aug_ctx(ctx, toy2), *chunk)
+    first = read_chunk(*chunk)
+    augment_chunk(_aug_ctx(ctx, toy2), *chunk)  # e.g. a resumed run
+    second = read_chunk(*chunk)
+    pd.testing.assert_frame_equal(first["phot"], second["phot"])
+    pd.testing.assert_frame_equal(first["head"], second["head"])
+
+
+def test_read_chunk_fits_only(ctx, tmp_path):
+    recs = simulate_batch(ctx, 6, seed=4, id_offset=1)["records"]
+    write_chunk(recs, tmp_path / "F", "F-0001", "fits", PROV)
+    ch = read_chunk(tmp_path / "F", "F-0001")
+    assert ch["format"] == "fits" and len(ch["head"]) == len(recs)
+    assert len(ch["phot"]) == ch["head"]["NOBS"].sum() and ch["provenance"]["RUN_ID"] == 1
+    states, params = rebuild_states(ctx.spec, ch["head"], ctx.cosmo)
+    assert len(states) == len(recs) and "selected_template" in params[0]

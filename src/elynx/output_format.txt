@@ -55,3 +55,8 @@ TRUEGRID columns (one row per object, survey and band)
 PROVENANCE
   FITS headers / Parquet metadata: ELYNXVER, ELYNXGIT, RUN_ID, RUN_DATE, DSCREATE, APPENDED (T/F),
   APPNDATE / APPEND_DATE (appended files).  Run log: A_HISTORY.TXT; dataset record: A_DATASET.json.
+  Surveys added later with `elynx add-survey` (same objects, selection unchanged): ADDSURV /
+  ADDED_SURVEYS = "LABEL@run_id,..." and ADDSDATE / ADDED_SURVEYS_DATE in every rewritten chunk;
+  their HEAD columns (NOBS_/NDET_/TRIGGER_/SIM_TSHIFT_/SIM_FIELDGROUP_<LABEL>), PHOT rows and
+  TRUEGRID rows have the same meaning as for the original surveys; A_MODEL_SUMMARY.TXT lists
+  them under "# added surveys".
