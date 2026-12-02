@@ -9,3 +9,5 @@ model:
   path: sed_models/plasticc/NON1ASED.SNII-Templates
   subtypes: [IIP]
   non1a_offsets: {default: [1.50, 1.05]}
+# expected-rate model (ELAsTiCC2 DNDZ / DNDZ_ALLSCALE); used for rate-based z and class sizes
+rate: {model: cc_s15, scale: 0.162}

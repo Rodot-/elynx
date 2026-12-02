@@ -8,3 +8,5 @@ model:
   kind: simsed
   path: sed_models/plasticc/SIMSED.CART-MOSFIT
 host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+# expected-rate model (ELAsTiCC2 DNDZ / DNDZ_ALLSCALE); used for rate-based z and class sizes
+rate: {model: md14, r0: 2.3e-6}

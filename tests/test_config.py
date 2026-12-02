@@ -27,11 +27,16 @@ def test_deep_merge_does_not_mutate():
 
 
 def test_class_and_survey_configs_complete():
-    assert {"rubin", "ztf", "ps1", "roman"} <= set(available_surveys())
+    from elynx.models.factory import _BUILDERS
+
+    assert {"rubin", "ztf", "ps1", "roman", "euclid", "jwst"} <= set(available_surveys())
+    gentypes = set()
     for c in available_classes():
         cc = load_class_config(c)
-        assert {"gentype", "classid", "model", "window_rest"} <= set(cc), c
-        assert cc["model"]["kind"] in {"salt3", "simsed", "non1a"}
+        assert {"gentype", "classid", "model", "window_rest", "rate"} <= set(cc), c
+        assert cc["model"]["kind"] in _BUILDERS
+        assert cc["gentype"] not in gentypes, c
+        gentypes.add(cc["gentype"])
         assert cc["window_rest"][0] < cc["window_rest"][1]
 
 
@@ -43,6 +48,7 @@ def test_trigger_survey_selection():
     class S:
         def __init__(self, name):
             self.name = name
+            self.kind = "survey"
 
     ss = [S("LSST"), S("ZTF"), S("ROMAN")]
     assert [s.name for s in trigger_surveys({"trigger": {"surveys": ["LSST"]}}, ss)] == ["LSST"]

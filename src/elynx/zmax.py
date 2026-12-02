@@ -66,7 +66,7 @@ def _bright_peak_mags(spec, survey, z, cfg, cosmo, rng):
             continue
         tt = np.tile(t, len(fl))
         ff = np.repeat(np.array(fl), len(t))
-        flux = spec.model.evaluate_bandfluxes(survey.passbands, tt, ff, st).reshape(len(fl), len(t))
+        flux = spec.flux(survey.passbands, tt, ff, st, p_i).reshape(len(fl), len(t))
         for k, f in enumerate(fl):
             fmax = flux[k].max()
             peaks[f].append(31.4 - 2.5 * np.log10(fmax) if fmax > 0 else 99.0)

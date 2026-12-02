@@ -1,0 +1,14 @@
+# Model-variant class: normal SNe Ia from the Hsiao et al. (2007) template (sncosmo "hsiao" v3),
+# single template with a Gaussian luminosity function and exponential host extinction.
+name: SNIa-Hsiao
+gentype: 112
+classid: 2222
+category: transient
+host_weighting: mass+sfr
+window_rest: [-30, 300]
+model:
+  kind: sncosmo_templates
+  sources: [hsiao]
+  normalize: {mean: -19.6, sigma: 0.15}   # median SALT3-population brightness before host dust
+host_dust: {tau: 0.25, av_max: 2.0, rv: 2.0}
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], group: SNIa-normal}

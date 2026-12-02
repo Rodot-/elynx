@@ -1,0 +1,13 @@
+# SN 1991T-like (overluminous) SNe Ia, Nugent template (sncosmo "nugent-sn91t"); ~9% of SNe Ia (Li+2011).
+name: SNIa-91T-Nugent
+gentype: 113
+classid: 2222
+category: transient
+host_weighting: sfr
+window_rest: [-10, 300]      # template phase 0 = start of the template (peak ~ +20 d)
+model:
+  kind: sncosmo_templates
+  sources: [nugent-sn91t]
+  normalize: {mean: -19.6, sigma: 0.2}
+host_dust: {tau: 0.25, av_max: 2.0, rv: 2.0}
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], scale: 0.09}

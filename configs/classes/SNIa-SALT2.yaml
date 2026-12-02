@@ -1,0 +1,18 @@
+# Model-variant class (not in ELAsTiCC2): normal SNe Ia with SALT2 (Guy+2007; K21 "fragilistic"
+# retraining, Taylor+2021, sncosmo source "salt2"), same population as SNIa-SALT3.
+name: SNIa-SALT2
+gentype: 110
+classid: 2222
+category: transient
+host_weighting: mass+sfr
+window_rest: [-100, 300]
+model:
+  kind: salt2
+  source: salt2            # alternatives: salt2-extended (Pierel+2018, 1700-25000 A), salt2-4
+  MB: -19.365
+  alpha: 0.14
+  beta: 3.1
+  sigma_int: 0.10
+  x1: {peak: 0.973, sigma_minus: 1.472, sigma_plus: 0.222, range: [-3.0, 3.0]}
+  c:  {peak: -0.054, sigma_minus: 0.043, sigma_plus: 0.101, range: [-0.3, 0.5]}
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], group: SNIa-normal}

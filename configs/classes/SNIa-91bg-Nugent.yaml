@@ -1,0 +1,12 @@
+# SN 1991bg-like SNe Ia, Nugent template (sncosmo "nugent-sn91bg"); shares the SNIa-91bg rate.
+name: SNIa-91bg-Nugent
+gentype: 114
+classid: 2226
+category: transient
+host_weighting: mass
+window_rest: [-10, 300]
+model:
+  kind: sncosmo_templates
+  sources: [nugent-sn91bg]
+  normalize: {mean: -17.4, sigma: 0.4}
+rate: {model: powerlaw, r0: 3.0e-6, alpha: 1.5, group: SNIa-91bg}

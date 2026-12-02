@@ -11,3 +11,5 @@ model:
     pc1: {mean: 0.0854, sigma: 0.075, range: [0.01, 0.5]}
     pc2: {mean: 0.0199, sigma: 0.021, range: [0.001, 0.07]}
     pc3: {mean: 0.0250, sigma: 0.017, range: [0.001, 0.07]}
+# expected-rate model (ELAsTiCC2 DNDZ / DNDZ_ALLSCALE); used for rate-based z and class sizes
+rate: {model: cc_s15, scale: 0.162}

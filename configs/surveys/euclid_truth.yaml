@@ -1,0 +1,5 @@
+# Truth-only Euclid bands (TRUEGRID only, no observations).  Use instead of `euclid`.
+builder: truth
+label: EUCLID
+svo: {VIS: Euclid/VIS.vis, Y: Euclid/NISP.Y, J: Euclid/NISP.J, H: Euclid/NISP.H}
+delta_wave: 20.0

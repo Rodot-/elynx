@@ -1,0 +1,6 @@
+# Truth-only JWST NIRCam bands (TRUEGRID only, no observations).  Use instead of `jwst`.
+builder: truth
+label: JWST
+svo: {F070W: JWST/NIRCam.F070W, F090W: JWST/NIRCam.F090W, F115W: JWST/NIRCam.F115W, F150W: JWST/NIRCam.F150W,
+      F200W: JWST/NIRCam.F200W, F277W: JWST/NIRCam.F277W, F356W: JWST/NIRCam.F356W, F444W: JWST/NIRCam.F444W}
+delta_wave: 20.0

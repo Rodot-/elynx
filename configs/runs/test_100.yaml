@@ -1,6 +1,6 @@
-# Test dataset: 100 objects per transient class, written inside the project.
-genversion: ELYNX_TEST_100
-output_root: output
+# Test dataset: 100 objects per transient class (all surveys, rate-based redshifts).
+# Run:  elynx generate -c configs/runs/test_100.yaml --output-dir output/ELYNX_TEST_100 --overwrite
+class_sizes: {mode: fixed}
 n_per_class: 100
 classes: transients
 jobs: 16

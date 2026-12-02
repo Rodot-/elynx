@@ -49,6 +49,7 @@ class SimContext:
     hosts: object = None
     dust: object = None
     band_ok_cache: dict = field(default_factory=dict)
+    zsampler: object = None
 
 
 # ----------------------------------------------------------------------------- sky positions
@@ -69,7 +70,7 @@ def sample_positions(ctx: SimContext, n: int, rng) -> tuple[np.ndarray, np.ndarr
             b = SkyCoord(ra=ra, dec=dec, unit="deg").galactic.b.deg
             ok &= np.abs(b) >= min_b
         for s in ctx.surveys:
-            if not s.location_free and ok.any():
+            if s.kind == "survey" and not s.location_free and ok.any():
                 cnt = np.zeros(m, int)
                 cnt[ok] = s.coverage_counts(ra[ok], dec[ok])
                 ok &= cnt >= s.min_visits
@@ -117,6 +118,49 @@ def obs_zeropoint_mag(survey, idx):
     return 31.4 - 2.5 * np.log10(zp)
 
 
+def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.DataFrame:
+    """Noisy photometry of one object for observations ``idx`` of survey ``s``."""
+    flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
+    flux, err = s.noise_model.apply_noise(flux_true, obs_table=s.obstable, indices=idx, rng=rng)
+    flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
+    sat = np.asarray(sat, bool)
+    snr = flux / np.where(err > 0, err, np.inf)
+    det = snr >= s.snr_detect
+    psf = s.obstable.get_value_per_row("psf_footprint", indices=idx, default=np.nan)
+    if s.name.upper().startswith("ROMAN"):
+        psf = s.obstable.get_value_per_row("N_Eff_Pix", indices=idx)
+        sky = np.sqrt(
+            s.obstable.calculate_skynoise(
+                s.obstable.get_value_per_row("exptime", indices=idx),
+                s.obstable.safe_get_survey_value("zodi_level"),
+                s.obstable.get_value_per_row("zodi_countrate_min", indices=idx),
+                s.obstable.get_value_per_row("thermal_countrate", indices=idx),
+            )
+        )
+    else:
+        sky = np.sqrt(s.obstable.get_value_per_row("sky_bg_e", indices=idx, default=np.nan))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        magobs = np.where(flux_true > 0, 31.4 - 2.5 * np.log10(flux_true), 99.0)
+    return pd.DataFrame(
+        {
+            "SURVEY": s.name,
+            "MJD": t_common,
+            "MJD_NATIVE": t_native,
+            "BAND": np.asarray(filt).astype(str),
+            "FLUXCAL": flux * NJY_TO_FLUXCAL,
+            "FLUXCALERR": err * NJY_TO_FLUXCAL,
+            "SIM_FLUXCAL_TRUE": flux_true * NJY_TO_FLUXCAL,
+            "SIM_MAGOBS": magobs,
+            "DETECT": det,
+            "SATURATED": sat,
+            "PSF_SIG1": np.sqrt(np.asarray(psf, float) / (4 * np.pi)),
+            "SKY_SIG": np.asarray(sky, float),
+            "ZEROPT": obs_zeropoint_mag(s, idx),
+            "OBS_INDEX": idx,
+        }
+    )
+
+
 # ----------------------------------------------------------------------------- batch simulation
 def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     """Simulate ``n`` objects; return accepted records plus bookkeeping counts."""
@@ -127,11 +171,18 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     pre, post = win.get("pre_detection_days"), win.get("post_detection_days")
     truth_cfg = cfg.get("truth", {})
     min_cov = cfg.get("min_band_coverage", 0.95)
-    ref = surveys[0]
+    obs_surveys = [s for s in surveys if s.kind == "survey"]
+    followups = [s for s in surveys if s.kind == "followup"]
+    ref = obs_surveys[0]
 
     # ---- per-object global parameters
     ra, dec = sample_positions(ctx, n, rng)
-    z = rng.uniform(ctx.zrange[0], ctx.zrange[1], n)
+    if ctx.zsampler is not None:
+        z = ctx.zsampler.sample(n, rng)
+        rate_w = ctx.zsampler.weight(z)
+    else:
+        z = rng.uniform(ctx.zrange[0], ctx.zrange[1], n)
+        rate_w = np.ones(n)
     z = np.clip(z, 1e-3, None)
     dist_pc = ctx.cosmo.luminosity_distance(z).to_value("pc")
     distmod = 5 * np.log10(dist_pc / 10.0)
@@ -144,14 +195,14 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     tshift = {}
     fgroup = {}
     for s in surveys:
-        if s is ref:
+        if s is ref or s.kind != "survey":
             tshift[s.name] = np.zeros(n)
         elif cfg.get("time_shift", "random") == "fixed":
             tshift[s.name] = np.full(n, s.time_range[0] - t_lo)
         else:
             a, b = s.time_range
             tshift[s.name] = rng.uniform(a, b, n) - t0
-        if s.location_free:
+        if s.kind == "survey" and s.location_free:
             groups = list(s.field_weights)
             w = np.array([s.field_weights[g] for g in groups], float)
             fgroup[s.name] = np.array(groups)[rng.choice(len(groups), n, p=w / w.sum())]
@@ -165,9 +216,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     # ---- observation windows (common frame)
     wb, wa = spec.window_rest
     w_lo = t0 + wb * (1 + z) - (pre or 0.0)
-    w_hi = t0 + wa * (1 + z) + (post or 0.0)
+    w_hi = t0 + wa * (1 + z) + (post or 0.0) + np.asarray(class_par.get("lens_dt_max", 0.0))
     matches = {}
-    for s in surveys:
+    for s in obs_surveys:
         if s.location_free:
             continue
         matches[s.name] = s.obstable.range_search(ra, dec, t_min=w_lo + tshift[s.name], t_max=w_hi + tshift[s.name])
@@ -178,8 +229,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         params_i = {k: (v[i] if np.ndim(v) else v) for k, v in class_par.items()}
         wr = spec.wave_range(params_i)
         phot = []
-        band_valid = {}
-        for s in surveys:
+        band_valid = {s.name: {f: passband_rest_ok(s.passbands[f], z[i], wr, min_cov) for f in s.filter_names}
+                      for s in surveys}
+        for s in obs_surveys:
             # candidate observation indices for this survey
             if s.location_free:
                 tt = s.times + 0.0
@@ -187,8 +239,7 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                 idx = np.nonzero(m)[0]
             else:
                 idx = np.asarray(matches[s.name][i], dtype=int)
-            valid = {f: passband_rest_ok(s.passbands[f], z[i], wr, min_cov) for f in s.filter_names}
-            band_valid[s.name] = valid
+            valid = band_valid[s.name]
             if len(idx) == 0:
                 continue
             filt = s.filters[idx]
@@ -200,52 +251,12 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             idx, filt = idx[order], filt[order]
             t_native = s.times[idx]
             t_common = t_native - tshift[s.name][i]
-            flux_true = spec.model.evaluate_bandfluxes(s.passbands, t_common, filt, state)
-            flux, err = s.noise_model.apply_noise(flux_true, obs_table=s.obstable, indices=idx, rng=rng)
-            flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
-            sat = np.asarray(sat, bool)
-            snr = flux / np.where(err > 0, err, np.inf)
-            det = snr >= s.snr_detect
-            psf = s.obstable.get_value_per_row("psf_footprint", indices=idx, default=np.nan)
-            if s.name.upper().startswith("ROMAN"):
-                psf = s.obstable.get_value_per_row("N_Eff_Pix", indices=idx)
-                sky = np.sqrt(
-                    s.obstable.calculate_skynoise(
-                        s.obstable.get_value_per_row("exptime", indices=idx),
-                        s.obstable.safe_get_survey_value("zodi_level"),
-                        s.obstable.get_value_per_row("zodi_countrate_min", indices=idx),
-                        s.obstable.get_value_per_row("thermal_countrate", indices=idx),
-                    )
-                )
-            else:
-                sky = np.sqrt(s.obstable.get_value_per_row("sky_bg_e", indices=idx, default=np.nan))
-            with np.errstate(divide="ignore", invalid="ignore"):
-                magobs = np.where(flux_true > 0, 31.4 - 2.5 * np.log10(flux_true), 99.0)
-            phot.append(
-                pd.DataFrame(
-                    {
-                        "SURVEY": s.name,
-                        "MJD": t_common,
-                        "MJD_NATIVE": t_native,
-                        "BAND": filt.astype(str),
-                        "FLUXCAL": flux * NJY_TO_FLUXCAL,
-                        "FLUXCALERR": err * NJY_TO_FLUXCAL,
-                        "SIM_FLUXCAL_TRUE": flux_true * NJY_TO_FLUXCAL,
-                        "SIM_MAGOBS": magobs,
-                        "DETECT": det,
-                        "SATURATED": sat,
-                        "PSF_SIG1": np.sqrt(np.asarray(psf, float) / (4 * np.pi)),
-                        "SKY_SIG": np.asarray(sky, float),
-                        "ZEROPT": obs_zeropoint_mag(s, idx),
-                        "OBS_INDEX": idx,
-                    }
-                )
-            )
+            phot.append(observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng))
         phot = pd.concat(phot, ignore_index=True) if phot else pd.DataFrame()
 
         # ---- detections and trigger
         trig_times = {}
-        for s in surveys:
+        for s in obs_surveys:
             if len(phot) == 0:
                 continue
             p = phot[phot["SURVEY"] == s.name]
@@ -255,13 +266,33 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             if tt is not None:
                 trig_times[s.name] = tt
         trig_surveys = trig.get("surveys", "any")
-        eligible = [s.name for s in surveys] if trig_surveys == "any" else list(trig_surveys)
+        eligible = [s.name for s in obs_surveys] if trig_surveys == "any" else list(trig_surveys)
         passed = [k for k in trig_times if k in eligible]
         need_all = trig.get("require", "any") == "all"
         accept = (len(passed) == len(eligible)) if need_all else (len(passed) > 0)
         if not accept:
             n_trig_fail += 1
             continue
+
+        # ---- triggered follow-up (e.g. JWST after the LSST trigger)
+        fu_flags = {}
+        for s in followups:
+            fu = s.meta["followup"]
+            t_tr = trig_times.get(fu.get("trigger_survey", "LSST"))
+            fu_flags[s.name] = 0
+            if t_tr is None or rng.uniform() >= fu.get("fraction", 1.0):
+                continue
+            if not (fu.get("zmin", 0.0) <= z[i] <= fu.get("zmax", np.inf)):
+                continue
+            fl = [f for f in fu["filters"] if band_valid[s.name].get(f)]
+            if not fl:
+                continue
+            delays = np.asarray(fu["delays_days"], float) + rng.uniform(0, fu.get("jitter_days", 0.0), len(fu["delays_days"]))
+            tt = np.concatenate([t_tr + d + 0.02 * np.arange(len(fl)) for d in delays])
+            ff = np.tile(np.array(fl), len(delays))
+            idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
+            phot = pd.concat([phot, observe(s, spec, state, params_i, tt, tt, ff, idx, rng)], ignore_index=True)
+            fu_flags[s.name] = 1
 
         det_t = phot.loc[phot["DETECT"], "MJD"].to_numpy()
         t_first, t_last = det_t.min(), det_t.max()
@@ -292,7 +323,7 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                     continue
                 tt = np.tile(tgrid, len(fl))
                 ff = np.repeat(np.array(fl), len(tgrid))
-                vals = (spec.model.evaluate_bandfluxes(s.passbands, tt, ff, state) * NJY_TO_FLUXCAL).astype(np.float32)
+                vals = (spec.flux(s.passbands, tt, ff, state, params_i) * NJY_TO_FLUXCAL).astype(np.float32)
                 vals = vals.reshape(len(fl), len(tgrid))
                 for k, f in enumerate(fl):
                     rows.append({"SURVEY": s.name, "BAND": f, "MJD_START": float(tgrid[0]), "MJD_STEP": float(step),
@@ -325,13 +356,19 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             "MJD_DETECT_FIRST": t_first,
             "MJD_DETECT_LAST": t_last,
             "NOBS": len(phot),
+            "SIM_RATE_WEIGHT": float(rate_w[i]),
         }
         for k, v in params_i.items():
             head[f"SIM_{k}"] = v
         for s in surveys:
+            if s.kind == "truth":
+                continue
             p = phot[phot["SURVEY"] == s.name]
             head[f"NOBS_{s.name}"] = len(p)
             head[f"NDET_{s.name}"] = int(p["DETECT"].sum())
+            if s.kind == "followup":
+                head[f"FOLLOWUP_{s.name}"] = fu_flags.get(s.name, 0)
+                continue
             head[f"TRIGGER_{s.name}"] = int(s.name in trig_times)
             head[f"SIM_TSHIFT_{s.name}"] = tshift[s.name][i]
             if s.location_free:
@@ -385,7 +422,7 @@ def _worker_batch(args):
 
 
 def run_class(ctx: SimContext, n_target: int, seed: int, jobs: int = 1, batch_size: int = 200, max_factor: float = 500.0,
-              id_start: int = 1, progress=None, sink=None) -> dict:
+              id_start: int = 1, progress=None, sink=None, n_sim_max: int | None = None) -> dict:
     """Simulate until ``n_target`` objects pass the trigger (or ``max_factor * n_target`` are tried).
 
     Accepted records are passed to ``sink(records)`` as batches complete (streaming); if no
@@ -395,7 +432,7 @@ def run_class(ctx: SimContext, n_target: int, seed: int, jobs: int = 1, batch_si
     from concurrent.futures import ProcessPoolExecutor, as_completed
 
     rng = np.random.default_rng(seed)
-    max_sim = int(max_factor * n_target)
+    max_sim = int(n_sim_max) if n_sim_max is not None else int(max_factor * n_target)
     collected = []
     n_acc, n_sim = 0, 0
     next_id = id_start
@@ -432,7 +469,7 @@ def run_class(ctx: SimContext, n_target: int, seed: int, jobs: int = 1, batch_si
                 done = next(as_completed(futures))
                 futures.remove(done)
                 take(done.result())
-                if n_acc >= n_target:
+                if n_acc >= n_target or (n_sim >= max_sim and not futures):
                     for f in futures:
                         f.cancel()
                     break

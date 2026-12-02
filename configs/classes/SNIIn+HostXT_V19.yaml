@@ -20,3 +20,5 @@ model:
       719: [-0.35, 1.15, 0.007841]
 # ELAsTiCC2 applied no additional host extinction for the +HostXT_V19 models.
 # To add host dust, e.g.:  host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+# expected-rate model (ELAsTiCC2 DNDZ / DNDZ_ALLSCALE); used for rate-based z and class sizes
+rate: {model: cc_s15, scale: 0.0235}

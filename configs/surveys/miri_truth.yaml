@@ -1,0 +1,6 @@
+# Truth-only JWST MIRI bands.  CAUTION: most SED models stop at 1-2.5 um rest frame, so these
+# bands are only filled at high redshift (bands with < min_band_coverage are skipped).
+builder: truth
+label: MIRI
+svo: {F560W: JWST/MIRI.F560W, F770W: JWST/MIRI.F770W, F1000W: JWST/MIRI.F1000W}
+delta_wave: 50.0

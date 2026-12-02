@@ -1,0 +1,20 @@
+# Euclid VIS + NISP (Y, J, H) -- SYNTHETIC cadence, location free (see src/elynx/surveys/euclid.py)
+label: EUCLID
+cadence_seed: 2024
+start_mjd: 60354.0            # 2024-02-14, start of the Wide survey
+duration_days: 2190.0         # ~6 years
+filters: [VIS, Y, J, H]
+n_wide_epochs: 2000           # sub-fields with one visit each (random visit epoch per object)
+wide_coverage_fraction: 0.45  # fraction of the simulated sky band inside the Euclid Wide footprint
+deep_area_deg2: 53.0          # Euclid Deep Fields (North + South + Fornax)
+deep_cadence_days: 55.0       # ~40 visits over 6 years
+sim_sky_area_deg2: 16270.0    # area of the dec band in configs/default.yaml (for the deep-tier weight)
+# tier_weights: {wide: 0.45, deep: 0.003}   # explicit override of the tier probabilities
+depth: {VIS: 25.9, Y: 24.3, J: 24.5, H: 24.4}       # 5-sigma point source per visit (approximate)
+depth_scatter: 0.15
+exptime: {VIS: 2264.0, Y: 349.0, J: 349.0, H: 349.0}
+zp_per_sec: {VIS: 25.6, Y: 25.0, J: 25.25, H: 25.2}
+seeing: {VIS: 0.17, Y: 0.45, J: 0.47, H: 0.49}
+saturation: {VIS: 18.0, Y: 16.0, J: 16.0, H: 16.0}
+snr_detect: 5.0
+delta_wave: 20.0

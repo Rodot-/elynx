@@ -1,0 +1,15 @@
+# ELYNX_TRAIN_02: all transient classes (ELAsTiCC2 + new model variants), class sizes from the
+# relative expected observed rates (200,000 objects in total, >= 100 per class), redshifts
+# drawn from R(z)/(1+z) dV/dz, surveys Rubin + ZTF + PS1 + Roman + Euclid + JWST follow-up.
+# Run:  elynx generate -c configs/runs/train_02.yaml --output-dir /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_02
+classes: transients
+class_sizes: {mode: rate, n_total: 200000, min_per_class: 100}
+redshift: {distribution: rate}
+surveys: [rubin, ztf, ps1, roman, euclid, jwst]
+jobs: 16
+batch_size: 50
+max_attempt_factor: 300
+objects_per_file: 1000
+format: both
+trigger:
+  surveys: [LSST]

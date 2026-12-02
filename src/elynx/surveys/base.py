@@ -53,6 +53,7 @@ class SurveySetup:
     snr_detect: float = 5.0
     min_visits: int = 1
     meta: dict = field(default_factory=dict)
+    kind: str = "survey"  # survey | followup (observed after a trigger) | truth (noiseless TRUEGRID bands only)
 
     # ------------------------------------------------------------------ helpers
     @property
@@ -104,6 +105,37 @@ class SurveySetup:
         return np.asarray(
             self.obstable._spatial_data.query_ball_point(np.array([x, y, z]).T, adjusted, return_length=True)
         )
+
+
+def svo_passbands(survey: str, filters: dict, delta_wave: float = 10.0, trim_quantile: float = 1e-3):
+    """PassbandGroup from SVO filter curves cached in ``data/passbands/svo`` (downloaded once).
+
+    ``filters`` maps the elynx band name to the SVO id, e.g. ``{"VIS": "Euclid/VIS.vis"}``.
+    """
+    from astropy.table import Table
+    from lightcurvelynx.astro_utils.passbands import Passband, PassbandGroup
+
+    from elynx import DATA_DIR
+
+    out = []
+    for band, svo_id in filters.items():
+        path = DATA_DIR / "passbands" / "svo" / f"{svo_id.replace('/', '__')}.ecsv"
+        if not path.exists():
+            import astropy.units as u
+            from astroquery.svo_fps import SvoFps
+
+            d = SvoFps.get_transmission_data(svo_id)
+            w = d["Wavelength"]
+            w = (w.to(u.AA) if w.unit is not None else w * u.AA).value
+            t = Table({"wavelength_AA": np.asarray(w, float), "transmission": np.asarray(d["Transmission"], float)})
+            t.meta.update({"svo_name": svo_id, "source": "SVO Filter Profile Service"})
+            path.parent.mkdir(parents=True, exist_ok=True)
+            t.write(path, overwrite=True)
+        t = Table.read(path)
+        tab = np.column_stack([t["wavelength_AA"], t["transmission"]])
+        tab = tab[np.isfinite(tab).all(axis=1)]
+        out.append(Passband(tab, survey, band, delta_wave=delta_wave, trim_quantile=trim_quantile, units="A"))
+    return PassbandGroup(given_passbands=out)
 
 
 class MaglimObsTable(ObsTable):

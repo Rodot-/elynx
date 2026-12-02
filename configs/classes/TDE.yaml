@@ -8,3 +8,5 @@ model:
   kind: simsed
   path: sed_models/plasticc/SIMSED.TDE-MOSFIT
 host_dust: {tau: 0.4, av_max: 3.0, rv: 3.1}
+# ELAsTiCC2 DNDZ TDE 1.0E-6:  R0 10^(-5z/6)
+rate: {model: tde, r0: 1.0e-6}

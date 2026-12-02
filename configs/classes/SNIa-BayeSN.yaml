@@ -1,0 +1,17 @@
+# Model-variant class: normal SNe Ia with BayeSN (Mandel+2022, M20 model; LightCurveLynx BayesnModel).
+name: SNIa-BayeSN
+gentype: 111
+classid: 2222
+category: transient
+host_weighting: mass+sfr
+window_rest: [-30, 300]
+model:
+  kind: bayesn
+  MB: -19.6              # rest-frame Bessell-B AB peak at theta = 0, Av = 0 (matches the median SALT3
+                         # population brightness, -19.365 - alpha<x1> + beta<c>, before host dust)
+  sigma_int: 0.10
+  theta: {mean: 0.0, sigma: 1.0, range: [-1.6, 3.0]}
+  tau_Av: 0.252          # host A_V ~ exponential (M20 population)
+  Av_max: 3.0
+  Rv: 2.9
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], group: SNIa-normal}

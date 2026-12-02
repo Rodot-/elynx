@@ -11,13 +11,16 @@ def _register():
     from elynx.surveys.ps1 import build_ps1
     from elynx.surveys.roman import build_roman
     from elynx.surveys.rubin import build_rubin
+    from elynx.surveys.euclid import build_euclid
+    from elynx.surveys.jwst import build_jwst, build_truth_bands
     from elynx.surveys.ztf import build_ztf
 
-    _BUILDERS.update({"rubin": build_rubin, "ztf": build_ztf, "ps1": build_ps1, "roman": build_roman})
+    _BUILDERS.update({"rubin": build_rubin, "ztf": build_ztf, "ps1": build_ps1, "roman": build_roman,
+                      "euclid": build_euclid, "jwst": build_jwst, "truth": build_truth_bands})
 
 
 def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
-    """Build a survey by its config name (``rubin``, ``ztf``, ``ps1``, ``roman``)."""
+    """Build a survey by its config name (``rubin``, ``ztf``, ``ps1``, ``roman``, ``euclid``, ``jwst``, truth-only band sets)."""
     from elynx.config import deep_merge, load_survey_config
 
     if not _BUILDERS:

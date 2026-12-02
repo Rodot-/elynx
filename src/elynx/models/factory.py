@@ -27,6 +27,18 @@ class ModelSpec:
     window_rest: tuple  # (before, after) rest-frame days relative to t0
     meta: dict = field(default_factory=dict)
     param_names: list = field(default_factory=list)  # class-specific SIM_ parameters to record
+    lens: dict | None = None  # strong-lensing configuration (unresolved multiple images)
+
+    def flux(self, passbands, times, filters, state, params=None):
+        """Noiseless band fluxes [nJy].  For lensed classes: sum over images of
+        ``mu_k * F(t - dt_k)`` (images unresolved, as for ground-based surveys)."""
+        if not self.lens or params is None:
+            return self.model.evaluate_bandfluxes(passbands, times, filters, state)
+        total = np.zeros(len(times))
+        for k in range(int(params["lens_nimg"])):
+            mu, dt = params[f"lens_mu{k + 1}"], params[f"lens_dt{k + 1}"]
+            total += mu * self.model.evaluate_bandfluxes(passbands, np.asarray(times) - dt, filters, state)
+        return total
 
 
 def asym_gauss(rng, n, peak, sigma_minus, sigma_plus, lo=-np.inf, hi=np.inf):
@@ -191,11 +203,12 @@ def build_salt3(cfg: dict) -> ModelSpec:
 
 
 # --------------------------------------------------------------------------- template libraries
-def build_library(cfg: dict) -> ModelSpec:
+def build_library(cfg: dict, lib=None) -> ModelSpec:
     from elynx.models.templates import ScaledTemplateModel, load_library
 
     mcfg = cfg["model"]
-    lib = load_library(mcfg["path"], kind=mcfg["kind"])
+    if lib is None:
+        lib = load_library(mcfg["path"], kind=mcfg["kind"])
     params = lib.params
     keep = np.ones(len(lib), bool)
     if mcfg.get("subtypes") and "subtype" in params:
@@ -226,7 +239,7 @@ def build_library(cfg: dict) -> ModelSpec:
             if len(v) > 2:
                 weights[j] *= v[2]
     if weights.sum() <= 0:
-        raise ValueError(f"No usable templates in {mcfg['path']}")
+        raise ValueError(f"No usable templates in {mcfg.get('path', lib.name)}")
     weights /= weights.sum()
 
     model = ScaledTemplateModel(
@@ -288,11 +301,165 @@ def build_library(cfg: dict) -> ModelSpec:
     )
 
 
-_BUILDERS = {"salt3": build_salt3, "simsed": build_library, "non1a": build_library}
+# --------------------------------------------------------------------------- sncosmo template sources
+def build_sncosmo_templates(cfg: dict) -> ModelSpec:
+    """Any set of sncosmo ``TimeSeriesSource`` models (Nugent, Hsiao, SNANA, s11, v19, ...)
+    converted to a template library; one template is drawn per object (``weights`` /
+    ``normalize`` / ``mag_smear`` / ``host_dust`` work as for SNANA libraries)."""
+    from elynx.models.templates import library_from_sncosmo
+
+    mcfg = cfg["model"]
+    lib = library_from_sncosmo(mcfg["sources"], name=cfg["name"], phase_range=mcfg.get("phase_range"),
+                               wave_range=mcfg.get("wave_range"))
+    spec = build_library(cfg, lib=lib)
+    spec.meta["sncosmo_sources"] = list(mcfg["sources"])
+    return spec
+
+
+# --------------------------------------------------------------------------- BayeSN
+def build_bayesn(cfg: dict) -> ModelSpec:
+    """BayeSN SN Ia SED model (Mandel et al. 2022, M20 training) via LightCurveLynx.
+
+    Per object: ``theta`` ~ N(0, 1), host ``Av`` ~ Exp(tau_A) (truncated), fixed ``Rv``, and
+    the amplitude set from ``M_B`` ~ N(MB, sigma_int) (rest-frame Bessell-B AB peak at theta=0,
+    Av=0), calibrated numerically against the model itself.
+    """
+    import sncosmo
+    from lightcurvelynx.models.bayesn import BayesnModel
+
+    class CachedBayesnModel(BayesnModel):
+        """BayesnModel with the (parameter-independent) Hsiao-template spline derivatives cached:
+        upstream recomputes them on every call (~0.9 s per band evaluation)."""
+
+        def compute_2d_second_derivatives(self, x, y, z):
+            cache = self.__dict__.setdefault("_d2_cache", {})
+            key = (id(z), len(x), len(y))
+            if key not in cache:
+                cache[key] = BayesnModel.compute_2d_second_derivatives(self, x, y, z)
+            return cache[key]
+
+        def evaluate_natural_spline_2d_vectorized(self, x, y, z, Mx, My, xq, yq):  # noqa: N803
+            """Same arithmetic as the upstream method, vectorised over both query axes."""
+            xq, yq = np.atleast_1d(xq), np.atleast_1d(yq)
+            xi = np.clip(np.searchsorted(x, xq) - 1, 0, len(x) - 2)
+            yj = np.clip(np.searchsorted(y, yq) - 1, 0, len(y) - 2)
+            hx = (x[xi + 1] - x[xi])[:, None]
+            ax = (x[xi + 1] - xq)[:, None] / hx
+            bx = 1 - ax
+            hy = (y[yj + 1] - y[yj])[None, :]
+            ay = (y[yj + 1] - yq)[None, :] / hy
+            by = 1 - ay
+            X0, X1 = xi[:, None], xi[:, None] + 1
+            Y0, Y1 = yj[None, :], yj[None, :] + 1
+
+            def fx(yy):
+                m0, m1 = Mx[X0, yy], Mx[X1, yy]
+                return (ax**3 * m0 + bx**3 * m1) * hx / 6 + (ax * (z[X0, yy] - m0 * hx**2 / 6) + bx * (z[X1, yy] - m1 * hx**2 / 6))
+
+            f0, f1 = fx(Y0), fx(Y1)
+            my0, my1 = My[X0, Y0], My[X0, Y1]
+            return (ay**3 * my0 + by**3 * my1) * hy / 6 + (ay * (f0 - my0 * hy**2 / 6) + by * (f1 - my1 * hy**2 / 6))
+
+    mcfg = cfg["model"]
+    model = CachedBayesnModel(theta=0.0, Av=0.0, Rv=float(mcfg.get("Rv", 2.9)), t0=0.0, Amplitude=1.0, ra=0.0, dec=0.0,
+                        redshift=0.1, node_label=LABEL, time_extrapolation=_time_extrapolation(cfg))
+    _add_dust_effects(model, host_dust=None)
+    # reference: rest-frame B AB magnitude of the Amplitude=1 model at phase 0 (no redshift / distance)
+    st = model.sample_parameters(num_samples=1)
+    w = np.arange(3000.0, 6000.0, 2.0)
+    fnu = model.compute_sed(np.array([0.0]), w, st)[0] * 1e-32  # nJy -> erg/s/cm2/Hz
+    bp = sncosmo.get_bandpass("bessellb")
+    tr = np.interp(w, bp.wave, bp.trans, left=0.0, right=0.0)
+    m_ref = -2.5 * np.log10(np.trapezoid(fnu * tr / w, w) / np.trapezoid(tr / w, w)) - 48.6
+    mb_abs, sig = float(mcfg.get("MB", -19.365)), float(mcfg.get("sigma_int", 0.1))
+    tau_a = float(mcfg.get("tau_Av", 0.252))
+    av_max = float(mcfg.get("Av_max", 3.0))
+    th = mcfg.get("theta", {"mean": 0.0, "sigma": 1.0, "range": [-1.5, 3.0]})
+
+    def sample(n, z, rng, distmod):
+        theta = np.clip(rng.normal(th["mean"], th["sigma"], n), *th.get("range", [-3, 3]))
+        av = rng.exponential(tau_a, n) if tau_a > 0 else np.zeros(n)
+        av = np.where(av > av_max, rng.uniform(0, av_max, n), av)
+        dm = rng.normal(0.0, sig, n)
+        mb = mb_abs + dm
+        amp = 10 ** (-0.4 * (mb + distmod - m_ref))
+        return {"theta": theta, "Av": av, "Amplitude": amp, "MB_abs": mb, "dM_int": dm}
+
+    return ModelSpec(
+        name=cfg["name"],
+        model=model,
+        sample=sample,
+        wave_range=lambda p: (3000.0, 18500.0),  # BayeSN M20 spline knots
+        window_rest=tuple(cfg.get("window_rest", [-30, 120])),
+        param_names=["theta", "Av", "Amplitude", "MB_abs", "dM_int"],
+        meta={"model": "BayeSN M20", "m_ref_B": float(m_ref)},
+    )
+
+
+# --------------------------------------------------------------------------- strong lensing
+def sample_lens(lcfg: dict, n: int, rng) -> dict:
+    """Unresolved strongly-lensed images: number of images, magnifications, time delays.
+
+    Defaults are simple, configurable approximations to galaxy-scale lensed SNe (Oguri &
+    Marshall 2010; Goldstein et al. 2019): 80% doubles / 20% quads, total magnification
+    log-normal (median 8, 0.25 dex, >= 2), doubles with a flux ratio U(0.55, 0.85) of the
+    total in the first image and delay log-normal (median 20 d, 0.4 dex); quads with Dirichlet
+    flux fractions and delays U(0, dt_max) with dt_max log-normal (median 8 d, 0.4 dex).
+    """
+    p4 = float(lcfg.get("quad_fraction", 0.2))
+    mu_c = lcfg.get("mu_total", {"median": 8.0, "sigma_dex": 0.25, "min": 2.0})
+    dt2 = lcfg.get("double_delay", {"median": 20.0, "sigma_dex": 0.4})
+    dt4 = lcfg.get("quad_delay", {"median": 8.0, "sigma_dex": 0.4})
+    nimg = np.where(rng.uniform(size=n) < p4, 4, 2)
+    mu_tot = np.maximum(mu_c["median"] * 10 ** rng.normal(0, mu_c["sigma_dex"], n), mu_c.get("min", 1.0))
+    out = {"lens_nimg": nimg, "lens_mu_tot": mu_tot}
+    mus, dts = np.zeros((n, 4)), np.zeros((n, 4))
+    for i in range(n):
+        if nimg[i] == 2:
+            f = rng.uniform(0.55, 0.85)
+            mus[i, :2] = mu_tot[i] * np.array([f, 1 - f])
+            dts[i, 1] = dt2["median"] * 10 ** rng.normal(0, dt2["sigma_dex"])
+        else:
+            mus[i] = mu_tot[i] * rng.dirichlet([2.0, 2.0, 2.0, 2.0])
+            dmax = dt4["median"] * 10 ** rng.normal(0, dt4["sigma_dex"])
+            dts[i, 1:] = np.sort(rng.uniform(0, dmax, 3))
+    for k in range(4):
+        out[f"lens_mu{k + 1}"] = mus[:, k]
+        out[f"lens_dt{k + 1}"] = dts[:, k]
+    out["lens_dt_max"] = dts.max(axis=1)
+    return out
+
+
+def _add_lensing(spec: ModelSpec, lcfg: dict) -> ModelSpec:
+    base = spec.sample
+
+    def sample(n, z, rng, distmod):
+        out = base(n, z, rng, distmod)
+        out.update(sample_lens(lcfg, n, rng))
+        return out
+
+    spec.sample = sample
+    spec.lens = dict(lcfg)
+    spec.param_names = spec.param_names + ["lens_nimg", "lens_mu_tot"] + [f"lens_mu{k}" for k in range(1, 5)] + [
+        f"lens_dt{k}" for k in range(1, 5)]
+    return spec
+
+
+_BUILDERS = {
+    "salt3": build_salt3,
+    "salt2": build_salt3,  # same SALT parameterisation; set model.source (salt2, salt2-extended, ...)
+    "simsed": build_library,
+    "non1a": build_library,
+    "sncosmo_templates": build_sncosmo_templates,
+    "bayesn": build_bayesn,
+}
 
 
 def build_model(class_cfg: dict) -> ModelSpec:
     kind = class_cfg["model"]["kind"]
     if kind not in _BUILDERS:
         raise ValueError(f"Unknown model kind '{kind}'. Known: {list(_BUILDERS)}")
-    return _BUILDERS[kind](class_cfg)
+    spec = _BUILDERS[kind](class_cfg)
+    if class_cfg.get("lensing", {}).get("enabled", bool(class_cfg.get("lensing"))):
+        spec = _add_lensing(spec, class_cfg["lensing"])
+    return spec

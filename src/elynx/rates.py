@@ -1,0 +1,201 @@
+"""Volumetric rates, redshift distributions and expected yields.
+
+Each class config may contain a ``rate`` block, e.g. ::
+
+    rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 3.0]]}
+    rate: {model: cc_s15, scale: 0.054}
+    rate: {model: md14, r0: 2.3e-6}
+    rate: {model: tde, r0: 1.0e-6}
+    rate: {model: table, file: rates/my_rate.txt}        # columns z, R  (data/ relative)
+
+plus the optional keys ``scale`` (multiplies the rate), ``group`` and ``group_weight``
+(model variants of one physical population share the group's rate in proportion to
+``group_weight``) and ``lens_fraction``-style factors via ``scale``.
+
+Rates are in events / yr / Mpc^3 (comoving, rest-frame time).  The *intrinsic* number of
+events per unit redshift seen by an observer per year over solid angle Omega is::
+
+    dN/dz = R(z) / (1 + z) * dV_c/dz * Omega / (4 pi)
+
+The detection efficiency is not included here: the simulation's trigger applies it, so
+sampling z from this distribution yields the realistic *observed* redshift distribution.
+The functional forms follow the ELAsTiCC2 / SNANA ``DNDZ`` options (see docs/rates.md).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from elynx import DATA_DIR
+
+# Strolger et al. (2015) CSFH-based core-collapse rate (SNANA CC_S15):
+#   R_CC(z) = k_CC h^2 A (1+z)^C / (((1+z)/B)^D + 1)
+_S15 = {"A": 0.015, "B": 1.5, "C": 5.0, "D": 6.1, "k": 0.0091, "h": 0.70}
+
+
+def _md14_shape(z):
+    """Madau & Dickinson (2014) star-formation-history shape (=1 at z=0 up to 0.25%)."""
+    return (1 + z) ** 2.7 / (1 + ((1 + z) / 2.9) ** 5.6)
+
+
+def rate_function(rcfg: dict | None):
+    """Return R(z) [yr^-1 Mpc^-3] for a class ``rate`` block (None if no rate is defined)."""
+    if not rcfg:
+        return None
+    model = rcfg.get("model", "powerlaw").lower()
+    scale = float(rcfg.get("scale", 1.0))
+    if model == "powerlaw":
+        r0, alpha = float(rcfg.get("r0", 2.5e-5)), float(rcfg.get("alpha", 0.0))
+
+        def f(z):
+            return r0 * (1 + np.asarray(z, float)) ** alpha
+    elif model == "powerlaw2":
+        terms = [tuple(map(float, t)) for t in rcfg["terms"]]  # (r0, alpha, zmin, zmax)
+
+        def f(z):
+            z = np.asarray(z, float)
+            out = np.zeros_like(z)
+            for r0, a, zlo, zhi in terms:
+                m = (z >= zlo) & (z < zhi)
+                out = np.where(m, r0 * (1 + z) ** a, out)
+            # beyond the last term: continue the last term
+            r0, a, zlo, zhi = terms[-1]
+            return np.where(z >= zhi, r0 * (1 + z) ** a, out)
+    elif model == "md14":
+        r0 = float(rcfg.get("r0", 1e-6))
+
+        def f(z):
+            return r0 * _md14_shape(np.asarray(z, float))
+    elif model == "cc_s15":
+        p = {**_S15, **(rcfg.get("params") or {})}
+
+        def f(z):
+            zp1 = 1 + np.asarray(z, float)
+            return p["k"] * p["h"] ** 2 * p["A"] * zp1 ** p["C"] / ((zp1 / p["B"]) ** p["D"] + 1)
+    elif model == "tde":
+        # SNANA TDE option: R0 * 10^(-5 z / 6) (declining with z, after Kochanek 2016)
+        r0 = float(rcfg.get("r0", 1e-6))
+
+        def f(z):
+            return r0 * 10 ** (-5.0 * np.asarray(z, float) / 6.0)
+    elif model == "table":
+        tab = np.loadtxt(DATA_DIR / rcfg["file"])
+        zt, rt = tab[:, 0], tab[:, 1]
+
+        def f(z):
+            return np.interp(np.asarray(z, float), zt, rt, left=rt[0], right=rt[-1])
+    else:
+        raise ValueError(f"Unknown rate model '{model}'")
+
+    def scaled(z):
+        return scale * f(z)
+
+    return scaled
+
+
+def dndz(z, rfunc, cosmo):
+    """Events / yr / unit z over the full sky: R(z)/(1+z) * dV_c/dz."""
+    z = np.asarray(z, float)
+    dvdz = 4 * np.pi * cosmo.differential_comoving_volume(z).to_value("Mpc3 / sr")
+    return rfunc(z) / (1 + z) * dvdz
+
+
+class RedshiftSampler:
+    """Draw redshifts for one class according to ``redshift.distribution``.
+
+    * ``uniform``: flat in [zmin, zmax].
+    * ``rate``: proportional to R(z)/(1+z) dV/dz (the intrinsic, volumetric distribution;
+      the trigger turns it into the observed distribution).
+    * ``rate_weighted_uniform``: flat in z, and ``weight(z) = p_rate(z) / p_uniform(z)``
+      is stored per object as ``SIM_RATE_WEIGHT`` (weights average to 1).
+
+    In every mode ``weight`` returns p_rate/p_gen (1 for ``rate``), or 1 if no rate is known.
+    """
+
+    def __init__(self, zrange, rcfg, cosmo, mode="rate", ngrid=4000):
+        self.zmin, self.zmax = float(max(zrange[0], 1e-3)), float(zrange[1])
+        self.rfunc = rate_function(rcfg)
+        self.mode = mode if self.rfunc is not None else "uniform"
+        self.requested_mode = mode
+        self.zgrid = np.linspace(self.zmin, max(self.zmax, self.zmin + 1e-4), ngrid)
+        if self.rfunc is not None:
+            pdf = np.clip(dndz(self.zgrid, self.rfunc, cosmo), 0, None)
+            self.n_per_year_fullsky = float(np.trapezoid(pdf, self.zgrid))
+            norm = self.n_per_year_fullsky if self.n_per_year_fullsky > 0 else 1.0
+            self.pdf = pdf / norm
+            cdf = np.concatenate([[0.0], np.cumsum(0.5 * (self.pdf[1:] + self.pdf[:-1]) * np.diff(self.zgrid))])
+            self.cdf = cdf / cdf[-1]
+        else:
+            self.n_per_year_fullsky = float("nan")
+            self.pdf = None
+
+    def sample(self, n, rng):
+        if self.mode == "rate":
+            return np.interp(rng.uniform(size=n), self.cdf, self.zgrid)
+        return rng.uniform(self.zmin, self.zmax, n)
+
+    def weight(self, z):
+        if self.pdf is None:
+            return np.ones(len(np.atleast_1d(z)))
+        p_rate = np.interp(z, self.zgrid, self.pdf)
+        if self.mode == "rate":
+            return np.ones_like(p_rate)
+        return p_rate * (self.zmax - self.zmin)
+
+
+def sky_fraction(cfg) -> float:
+    """Fraction of the sphere inside the configured declination band."""
+    sky = cfg.get("sky", {})
+    d0, d1 = np.radians(sky.get("dec_min", -90.0)), np.radians(sky.get("dec_max", 90.0))
+    return float((np.sin(d1) - np.sin(d0)) / 2.0)
+
+
+def effective_rates(class_cfgs: dict) -> dict:
+    """Apply ``rate.group`` sharing: members of a group split the group's rate by ``group_weight``.
+
+    Returns {class: multiplicative factor} (1 for classes without a group).
+    """
+    groups = {}
+    for name, cc in class_cfgs.items():
+        g = (cc.get("rate") or {}).get("group")
+        if g:
+            groups.setdefault(g, []).append(name)
+    out = {name: 1.0 for name in class_cfgs}
+    for members in groups.values():
+        w = np.array([float((class_cfgs[m].get("rate") or {}).get("group_weight", 1.0)) for m in members])
+        for m, wi in zip(members, w / w.sum(), strict=True):
+            out[m] = float(wi)
+    return out
+
+
+def allocate_class_sizes(expected: dict, n_total: int, min_per_class: int = 100, max_per_class: int | None = None,
+                         fixed: dict | None = None) -> dict:
+    """Split ``n_total`` objects over classes in proportion to ``expected`` observed yields.
+
+    ``fixed`` classes keep their given size (and are not counted in the proportional split).
+    Every other class gets at least ``min_per_class`` (and at most ``max_per_class``).
+    """
+    fixed = dict(fixed or {})
+    free = {k: max(float(v), 0.0) for k, v in expected.items() if k not in fixed}
+    budget = max(n_total - sum(fixed.values()), 0)
+    sizes = dict(fixed)
+    if not free:
+        return sizes
+    # iterative: classes below the floor are pinned at the floor and removed from the split
+    pinned = {}
+    for _ in range(len(free) + 1):
+        rest = {k: v for k, v in free.items() if k not in pinned}
+        tot = sum(rest.values())
+        left = budget - sum(pinned.values())
+        alloc = {k: (left * v / tot if tot > 0 else left / max(len(rest), 1)) for k, v in rest.items()}
+        low = {k for k, a in alloc.items() if a < min_per_class}
+        if not low:
+            break
+        for k in low:
+            pinned[k] = min_per_class
+    for k, a in {**alloc, **pinned}.items():
+        a = max(int(round(a)), min_per_class)
+        if max_per_class:
+            a = min(a, int(max_per_class))
+        sizes[k] = a
+    return sizes

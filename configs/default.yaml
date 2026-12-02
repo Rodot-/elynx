@@ -2,9 +2,17 @@
 # elynx default configuration.  Run files (configs/runs/*.yaml) and command-line
 # options override these values.
 # ---------------------------------------------------------------------------
-genversion: ELYNX_TEST           # output folder prefix (ELAsTiCC: ELASTICC2_TRAIN_02)
-output_root: output              # relative to project root, or absolute
-n_per_class: 100
+# The dataset directory is given at run time:  elynx generate --output-dir PATH
+# (error if PATH exists, unless --overwrite / --append / --resume).
+genversion: null                 # model-folder prefix; null = name of the output directory
+n_per_class: 100                 # used when class_sizes.mode = fixed (or --n N)
+class_sizes:
+  mode: rate                     # rate: split n_total by expected observed yields | fixed: n_per_class each
+  n_total: 200000
+  min_per_class: 100
+  max_per_class: null
+  per_class: {}                  # explicit sizes, e.g. {SNIa-SALT3: 5000}  (--n-class NAME=N)
+  pilot_n: 3000                  # objects simulated per class to measure the trigger efficiency
 classes: transients              # "transients", "all", or a list of class names
 seed: 20261201
 jobs: 8                          # worker processes (capped at 16 = half the CPU threads)
@@ -13,13 +21,15 @@ max_attempt_factor: 300          # give up after simulating this many x n_per_cl
 objects_per_file: 1000           # objects per HEAD/PHOT file pair (ELAsTiCC-style chunking)
 format: both                     # fits | parquet | both
 
-surveys: [rubin, ztf, ps1, roman]   # first survey = reference time axis
+surveys: [rubin, ztf, ps1, roman, euclid, jwst]   # first survey = reference time axis
+                                 # euclid / jwst: simulated observations; *_truth: TRUEGRID-only bands
 survey_overrides: {}             # e.g. {ps1: {mode: mds}}
 time_shift: random               # random (per object) | fixed (one offset per survey)
 
 cosmology: {H0: 70.0, Om0: 0.315}
 
 redshift:
+  distribution: rate             # rate (R(z)/(1+z) dV/dz) | uniform | rate_weighted_uniform (SIM_RATE_WEIGHT)
   min: 0.0
   max: 4.0
   zmax_cut: true                 # truncate at the a-priori detectability limit

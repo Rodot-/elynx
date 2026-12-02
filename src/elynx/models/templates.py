@@ -203,3 +203,29 @@ class ScaledTemplateModel(MultiSEDTemplateModel):
             flam_unit=u.erg / u.s / u.cm**2 / u.AA,
             fnu_unit=u.nJy,
         )
+
+
+def library_from_sncosmo(sources: list[str], name: str = "sncosmo", phase_range=None, wave_range=None) -> TemplateLibrary:
+    """Template library from sncosmo ``TimeSeriesSource`` models (arbitrary normalisation:
+    use the class ``normalize`` option to set the luminosity function)."""
+    reg = sncosmo.registry._get_registry(sncosmo.Source).get_loaders_metadata()
+    types = {m["name"]: m.get("type", "") for m in reg}
+    phases, waves, fluxes, rows = [], [], [], []
+    for k, src_name in enumerate(sources):
+        src = sncosmo.get_source(src_name)
+        ph = np.asarray(src._phase, float)
+        wv = np.asarray(src._wave, float)
+        if phase_range is not None:
+            ph = ph[(ph >= phase_range[0]) & (ph <= phase_range[1])]
+        if wave_range is not None:
+            wv = wv[(wv >= wave_range[0]) & (wv <= wave_range[1])]
+        fl = np.clip(np.asarray(src.flux(ph, wv), float), 0.0, None)
+        peak = fl.max()
+        phases.append(ph)
+        waves.append(wv)
+        fluxes.append(fl / peak if peak > 0 else fl)  # arbitrary units: rescaled by ``normalize``
+        rows.append({"file": src_name, "index": k, "subtype": str(types.get(src_name, src_name))})
+    lib = TemplateLibrary(name, phases, waves, fluxes, pd.DataFrame(rows), 1.0)
+    lib.raw_flux_scale = 1.0
+    lib.compute_peak_absmag()
+    return lib

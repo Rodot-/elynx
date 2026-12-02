@@ -1,0 +1,14 @@
+# Broad-lined Ic / hypernova Nugent template (sncosmo "nugent-hyper"), Gaussian luminosity function (Richardson+2014-like),
+# WV07-like host extinction.  Model-variant class (not in ELAsTiCC2).
+name: SNIcBL-Nugent
+gentype: 121
+classid: 2223
+category: transient
+host_weighting: sfr
+window_rest: [-10, 300]
+model:
+  kind: sncosmo_templates
+  sources: [nugent-hyper]
+  normalize: {mean: -18.3, sigma: 0.6}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+rate: {model: cc_s15, scale: 0.011}

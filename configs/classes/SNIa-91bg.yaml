@@ -11,3 +11,5 @@ model:
   weights:
     stretch: {mean: 0.975, sigma: 0.096, range: [0.65, 1.25]}
     color: {mean: 0.557, sigma: 0.175, range: [0.0, 1.0]}
+# expected-rate model (ELAsTiCC2 DNDZ / DNDZ_ALLSCALE); used for rate-based z and class sizes
+rate: {model: powerlaw, r0: 3.0e-6, alpha: 1.5, group: SNIa-91bg}

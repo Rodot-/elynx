@@ -1,0 +1,14 @@
+# Type II-L Nugent template (sncosmo "nugent-sn2l"), Gaussian luminosity function (Richardson+2014-like),
+# WV07-like host extinction.  Model-variant class (not in ELAsTiCC2).
+name: SNIIL-Nugent
+gentype: 131
+classid: 2224
+category: transient
+host_weighting: sfr
+window_rest: [-10, 450]
+model:
+  kind: sncosmo_templates
+  sources: [nugent-sn2l]
+  normalize: {mean: -17.6, sigma: 0.8}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+rate: {model: cc_s15, scale: 0.075}

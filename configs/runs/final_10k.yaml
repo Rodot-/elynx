@@ -1,8 +1,15 @@
-# Final dataset: 10,000 objects per transient class on the NVMe drive.
+# ELYNX_TRAIN_01 (frozen): 10,000 objects per transient class, uniform redshifts.
+# Written with git 4e67972 and earlier (see ELYNX_GIT_COMMIT*.txt in the dataset); later elynx
+# versions use per-class hashed seeds, so re-running gives a statistically equivalent, not
+# identical, dataset.  Run:  elynx generate -c configs/runs/final_10k.yaml --output-dir <DIR>
 genversion: ELYNX_TRAIN_01
-output_root: /media/rodot/NVMe/SimulatedLightCurves
+classes: [CART, ILOT, KN_B19, KN_K17, PISN, SLSN-I, SNII+HostXT_V19, SNII-NMF, SNII-Templates,
+          SNIIb+HostXT_V19, SNIIn+HostXT_V19, SNIIn-MOSFIT, SNIa-91bg, SNIa-SALT3, SNIax,
+          SNIb+HostXT_V19, SNIb-Templates, SNIc+HostXT_V19, SNIc-Templates, SNIcBL+HostXT_V19, TDE]
+surveys: [rubin, ztf, ps1, roman]
+class_sizes: {mode: fixed}
 n_per_class: 10000
-classes: transients
+redshift: {distribution: uniform}
 jobs: 16
 batch_size: 50
 max_attempt_factor: 300

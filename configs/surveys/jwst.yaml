@@ -1,0 +1,14 @@
+# JWST NIRCam follow-up of LSST-triggered transients (see src/elynx/surveys/jwst.py)
+label: JWST
+trigger_survey: LSST          # follow-up starts from this survey's trigger time
+fraction: 1.0                 # fraction of triggered objects that get follow-up (HEAD: FOLLOWUP_JWST)
+delays_days: [7, 21, 45, 90, 180]   # observer-frame days after the trigger
+jitter_days: 3.0              # each epoch delayed by U(0, jitter) days
+filters: [F115W, F150W, F200W, F277W, F356W, F444W]   # observed in every epoch
+bands: [F070W, F090W, F115W, F150W, F200W, F277W, F356W, F444W]   # all bands also on the TRUEGRID
+exptime: 1000.0               # seconds per filter and epoch (depths scale as 1.25 log10(t/1000))
+zmin: 0.0
+zmax: 99.0
+# depth: {F150W: 28.3, ...}   # 5-sigma point source for 1 ks (NIRCam sensitivity table)
+snr_detect: 5.0
+delta_wave: 20.0

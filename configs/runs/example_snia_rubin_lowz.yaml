@@ -1,7 +1,8 @@
 # Example: 400 SNe Ia seen by Rubin only, 0.1 < z < 0.5, with 30/100-day pre/post-detection windows.
-genversion: EXAMPLE_SNIA_RUBIN
+# Run:  elynx generate -c configs/runs/example_snia_rubin_lowz.yaml --output-dir output/EXAMPLE_SNIA_RUBIN
 classes: [SNIa-SALT3]
+class_sizes: {mode: fixed}
 n_per_class: 400
 surveys: [rubin]
-redshift: {min: 0.1, max: 0.5}
+redshift: {min: 0.1, max: 0.5, distribution: uniform}
 window: {pre_detection_days: 30, post_detection_days: 100}

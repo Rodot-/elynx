@@ -1,0 +1,25 @@
+# Strongly lensed SNe Ia (galaxy-scale lenses), unresolved images summed: SALT3 population plus
+# image magnifications / time delays (see elynx.models.factory.sample_lens).  Rate = SN Ia rate x
+# an approximate lensing probability (scale); relevant mostly for the deep / high-z surveys.
+name: SNIa-Lensed
+gentype: 150
+classid: 2222
+category: transient
+host_weighting: mass+sfr
+window_rest: [-100, 300]
+model:
+  kind: salt3
+  source: salt3-nir
+  MB: -19.365
+  alpha: 0.14
+  beta: 3.1
+  sigma_int: 0.10
+  x1: {peak: 0.973, sigma_minus: 1.472, sigma_plus: 0.222, range: [-3.0, 3.0]}
+  c:  {peak: -0.054, sigma_minus: 0.043, sigma_plus: 0.101, range: [-0.3, 0.5]}
+lensing:
+  enabled: true
+  quad_fraction: 0.2
+  mu_total: {median: 8.0, sigma_dex: 0.25, min: 2.0}
+  double_delay: {median: 20.0, sigma_dex: 0.4}
+  quad_delay: {median: 8.0, sigma_dex: 0.4}
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], scale: 5.0e-4}

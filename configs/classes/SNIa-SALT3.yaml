@@ -14,3 +14,6 @@ model:
   # Scolnic & Kessler 2016 (G10, high-z) asymmetric Gaussians
   x1: {peak: 0.973, sigma_minus: 1.472, sigma_plus: 0.222, range: [-3.0, 3.0]}
   c:  {peak: -0.054, sigma_minus: 0.043, sigma_plus: 0.101, range: [-0.3, 0.5]}
+# ELAsTiCC2 DNDZ POWERLAW2 (2.5e-5 (1+z)^1.5 for z<1; 9.7e-5 (1+z)^-0.5 beyond).
+# group SNIa-normal: shared equally with the other normal-Ia model variants (SALT2, BayeSN, Hsiao, lensed excluded).
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], group: SNIa-normal}

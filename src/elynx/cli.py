@@ -2,9 +2,12 @@
 
 Examples
 --------
-    elynx generate --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5
-    elynx generate --config configs/runs/test_100.yaml
-    elynx generate --class KN_K17 --n 100 --pre-detection-days 30 --post-detection-days 60
+    elynx generate --output-dir output/MY_SNIA --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5
+    elynx generate -c configs/runs/test_100.yaml --output-dir output/ELYNX_TEST_100 --overwrite
+    elynx generate --output-dir output/KN --class KN_K17 --n 100 --pre-detection-days 30 --post-detection-days 60
+    elynx generate -c configs/runs/train_02.yaml --output-dir /data/ELYNX_TRAIN_02          # rate-based sizes
+    elynx generate --output-dir /data/ELYNX_TRAIN_02 --append --class SNIa-Lensed --n 500  # add a class later
+    elynx yields -c configs/runs/train_02.yaml
     elynx list-classes
     elynx inspect output/ELYNX_TEST
     elynx plot output/ELYNX_TEST/ELYNX_TEST_SNIa-SALT3 --snid 1
@@ -26,9 +29,19 @@ app = typer.Typer(add_completion=False, help="ELAsTiCC-like multi-survey light-c
 
 @app.command()
 def generate(
+    output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Dataset directory (required). Must not exist "
+                                    "unless --overwrite, --append or --resume is given."),
     config: Optional[Path] = typer.Option(None, "--config", "-c", help="Run YAML (overrides configs/default.yaml)."),
     classes: Optional[List[str]] = typer.Option(None, "--class", help="Class name(s); repeatable. Default: from config."),
-    n: Optional[int] = typer.Option(None, "--n", help="Objects per class (after the trigger)."),
+    n: Optional[int] = typer.Option(None, "--n", help="Same number of objects for every class (sets class_sizes.mode=fixed)."),
+    n_class: Optional[List[str]] = typer.Option(None, "--n-class", help="Per-class size NAME=N; repeatable (other classes "
+                                                "follow class_sizes.mode)."),
+    n_total: Optional[int] = typer.Option(None, "--n-total", help="Total objects for rate-based class sizes (mode=rate)."),
+    zdist: Optional[str] = typer.Option(None, "--zdist", help="Redshift distribution: rate | uniform | rate_weighted_uniform."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Allow an existing output directory (warning); model "
+                                   "folders written by this run are replaced."),
+    append: bool = typer.Option(False, "--append", help="Add classes to an existing dataset (marked as appended)."),
+    force_append: bool = typer.Option(False, "--force-append", help="Append even if surveys/trigger/cosmology differ."),
     surveys: Optional[str] = typer.Option(None, help="Comma list, first = reference time axis, e.g. 'rubin,ztf'."),
     zmin: Optional[float] = typer.Option(None, help="Minimum redshift."),
     zmax: Optional[float] = typer.Option(None, help="Maximum redshift (before the detectability cut)."),
@@ -39,15 +52,14 @@ def generate(
     min_detections: Optional[int] = typer.Option(None, help="Detections needed for the trigger."),
     no_truegrid: bool = typer.Option(False, "--no-truegrid", help="Skip the half-day true-flux grid."),
     grid_step: Optional[float] = typer.Option(None, help="True-flux grid step in days (default 0.5)."),
-    genversion: Optional[str] = typer.Option(None, help="Output version name (folder prefix)."),
-    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output root directory."),
+    genversion: Optional[str] = typer.Option(None, help="Model-folder prefix (default: output directory name)."),
     fmt: Optional[str] = typer.Option(None, "--format", help="fits | parquet | both"),
     jobs: Optional[int] = typer.Option(None, help="Worker processes (max 16)."),
     batch_size: Optional[int] = typer.Option(None, help="Objects per worker batch."),
     seed: Optional[int] = typer.Option(None, help="Random seed."),
     time_shift: Optional[str] = typer.Option(None, help="random | fixed"),
     ps1_mode: Optional[str] = typer.Option(None, help="PS1 cadence: 3pi | mds"),
-    resume: bool = typer.Option(False, "--resume", help="Skip classes already complete in the output (interrupted run); same seeds/SNIDs as an uninterrupted run."),
+    resume: bool = typer.Option(False, "--resume", help="Continue an interrupted run: skip complete classes (same seeds/SNIDs)."),
     set_: Optional[List[str]] = typer.Option(None, "--set", help="Generic override KEY=VALUE (YAML value), repeatable."),
     verbose: bool = typer.Option(False, "-v", help="Verbose logging."),
 ):
@@ -60,9 +72,23 @@ def generate(
     logging.basicConfig(level=logging.INFO if verbose else logging.WARNING, format="%(asctime)s %(name)s %(message)s")
     if not verbose:
         warnings.filterwarnings("ignore")
+    if sum([append, resume]) > 1:
+        raise typer.BadParameter("--append and --resume are mutually exclusive")
+    mode = "append" if append else "resume" if resume else ("overwrite" if overwrite else "create")
+    per_class = {}
+    for item in n_class or []:
+        k, _, v = item.partition("=")
+        per_class[k.strip()] = int(v)
     ov = {
+        "output_dir": str(output_dir),
+        "run_mode": mode,
+        "overwrite": overwrite or None,
+        "force_append": force_append or None,
         "classes": list(classes) if classes else None,
         "n_per_class": n,
+        "class_sizes.mode": "fixed" if n is not None else ("rate" if n_total is not None else None),
+        "class_sizes.n_total": n_total,
+        "redshift.distribution": zdist,
         "surveys": surveys.split(",") if surveys else None,
         "redshift.min": zmin,
         "redshift.max": zmax,
@@ -74,20 +100,24 @@ def generate(
         "truth.grid": False if no_truegrid else None,
         "truth.grid_step_days": grid_step,
         "genversion": genversion,
-        "output_root": str(output) if output else None,
         "format": fmt,
         "jobs": jobs,
         "batch_size": batch_size,
         "seed": seed,
         "time_shift": time_shift,
         "survey_overrides.ps1.mode": ps1_mode,
-        "resume": True if resume else None,
     }
     for item in set_ or []:
         k, _, v = item.partition("=")
         ov[k] = yaml.safe_load(v)
     cfg = load_config(config, ov)
-    run(cfg, log=typer.echo)
+    if per_class:
+        cfg.setdefault("class_sizes", {}).setdefault("per_class", {}).update(per_class)
+    try:
+        run(cfg, log=typer.echo)
+    except (FileExistsError, FileNotFoundError, ValueError) as e:
+        typer.echo(f"ERROR: {e}", err=True)
+        raise typer.Exit(2) from e
 
 
 @app.command("list-classes")
@@ -165,6 +195,41 @@ def zmax(
     for c in resolve_classes(cfg.get("classes")):
         spec = build_model(load_class_config(c))
         typer.echo(f"{c:<24} z_max = {estimate_zmax(spec, surveys, cfg, cosmo, cache_key=f'{c}|{key}'):.3f}")
+
+
+@app.command()
+def yields(
+    config: Optional[Path] = typer.Option(None, "--config", "-c"),
+    classes: Optional[List[str]] = typer.Option(None, "--class"),
+    n_total: Optional[int] = typer.Option(None, "--n-total"),
+    jobs: Optional[int] = typer.Option(None, help="Worker processes (max 16)."),
+):
+    """Expected observed yields per class (pilot runs, cached) and the rate-based class sizes."""
+    from astropy.cosmology import FlatLambdaCDM
+
+    from elynx.config import load_config
+    from elynx.hosts import HostLibrary, MWDust
+    from elynx.pipeline import MAX_JOBS, allocate_class_sizes, build_surveys, estimate_yields, resolve_classes, trigger_surveys
+
+    warnings.filterwarnings("ignore")
+    cfg = load_config(config, {"classes": list(classes) if classes else None, "class_sizes.n_total": n_total, "jobs": jobs})
+    cosmo = FlatLambdaCDM(H0=cfg["cosmology"]["H0"], Om0=cfg["cosmology"]["Om0"])
+    surveys = build_surveys(cfg)
+    trig = trigger_surveys(cfg, surveys)
+    hosts = HostLibrary(cfg["hosts"], cosmo) if cfg.get("hosts", {}).get("enabled", True) else None
+    cl = resolve_classes(cfg.get("classes"))
+    y = estimate_yields(cfg, cl, surveys, trig, cosmo, hosts, MWDust(cfg.get("mw_dust", {})),
+                        min(int(cfg.get("jobs", 8)), MAX_JOBS), log=typer.echo)
+    cs = cfg.get("class_sizes", {})
+    sizes = allocate_class_sizes({c: y[c]["n_obs_per_yr"] for c in cl}, int(cs.get("n_total", 200000)),
+                                 int(cs.get("min_per_class", 100)), cs.get("max_per_class"))
+    typer.echo(f"{'class':<22}{'zmax':>6}{'N/yr sky':>12}{'eff':>7}{'Nobs/yr':>11}{'size':>8}")
+    for c in cl:
+        r = y[c]
+        typer.echo(f"{c:<22}{r.get('zmax', float('nan')):>6.2f}{r.get('n_per_yr_sky', 0):>12.3g}{r['eff']:>7.3f}"
+                   f"{r['n_obs_per_yr']:>11.3g}{sizes[c]:>8}")
+    typer.echo("N/yr sky: intrinsic events per observer year in the simulated sky band (z < zmax); "
+               "Nobs/yr: times the trigger efficiency.")
 
 
 if __name__ == "__main__":

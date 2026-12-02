@@ -11,3 +11,5 @@ model:
   # ELAsTiCC2 NON1A keys (INDEX: [MAGOFF, MAGSMEAR])
   non1a_offsets:
     by_index: {103: [-0.099, 0.41], 104: [0.950, 0.41], 105: [-0.628, 0.41], 202: [0.346, 0.41], 203: [0.281, 0.41], 212: [0.770, 0.41], 234: [2.670, 0.41]}
+# expected-rate model (ELAsTiCC2 DNDZ / DNDZ_ALLSCALE); used for rate-based z and class sizes
+rate: {model: cc_s15, scale: 0.054}
