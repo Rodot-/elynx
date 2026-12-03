@@ -3,4 +3,4 @@
 - `fetch_ztf_obslog.py`: ZTF per-exposure log from IRSA TAP (weekly chunks).
 - `convert_possis.py`: converts the POSSIS kilonova grid to SNANA SIMSED format (KN_B19).
 - `fetch_cosmos2020_hosts.py`: COSMOS2020 host library from IRSA TAP.
-- `drop_nan_rows.py DATASET REMOVED.csv [--apply]`: removes PHOT rows with NaN flux (used once on TRAIN_03); dry run by default.
+- `drop_nan_rows.py DATASET REMOVED.csv [--apply BACKUP_DIR]`: removes PHOT rows with NaN flux (used once on TRAIN_03); dry run by default.

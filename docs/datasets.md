@@ -15,7 +15,7 @@
 
 All are in `/media/rodot/NVMe/SimulatedLightCurves`.  See {doc}`known_bugs` before using them.
 
-`scripts/drop_nan_rows.py DATASET REMOVED.csv [--apply]` removes rows with NaN flux from a dataset made
+`scripts/drop_nan_rows.py DATASET REMOVED.csv [--apply BACKUP_DIR]` removes rows with NaN flux from a dataset made
 before the fix: it checks the new files before swapping them in, updates `NOBS`, `PTROBS_*` and DUMP, and
 records the change in `A_HISTORY.TXT` and the model READMEs.  Without `--apply` it changes nothing.
 

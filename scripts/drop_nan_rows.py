@@ -1,6 +1,6 @@
 """Remove PHOT rows with non-finite FLUXCAL/FLUXCALERR from an elynx dataset (bug fixed after TRAIN_03).
 
-Usage: python scripts/drop_nan_rows.py DATASET REMOVED.csv [--apply]
+Usage: python scripts/drop_nan_rows.py DATASET REMOVED.csv [--apply BACKUP_DIR]
 Without --apply nothing in the dataset changes. New HEAD/PHOT files are written to a temporary folder,
 checked against the old ones, and only moved into place if every chunk passes.
 """
@@ -12,12 +12,16 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 from astropy.io import fits
 
 from elynx.io import chunk_stems, read_chunk, read_provenance, write_frames
 from elynx.pipeline import _history, _now, git_commit
 
 ds, csv, apply = Path(sys.argv[1]), Path(sys.argv[2]), "--apply" in sys.argv
+if apply:
+    backup = Path(sys.argv[sys.argv.index("--apply") + 1]) / ds.name
+    backup.mkdir(parents=True)
 CNT = ["PTROBS_MIN", "PTROBS_MAX", "NOBS"]
 work, removed = [], []
 for mdir in sorted(p for p in ds.iterdir() if p.is_dir()):
@@ -41,6 +45,11 @@ for mdir, stem in work:
         h["NOBS"] = h["NOBS"] - n
     tmp = mdir / ".nanfix_tmp"
     write_frames(h, new, None, tmp, stem, ch["format"], ch["provenance"])
+    for x in ("HEAD", "PHOT"):  # datasets made before version stamps: do not add one
+        q = tmp / "parquet" / f"{stem}_{x}.parquet"
+        if "ELYNXVER" not in read_provenance(mdir / "parquet" / q.name):
+            t = pq.read_table(q)
+            pq.write_table(t.replace_schema_metadata({k: v for k, v in t.schema.metadata.items() if k != b"ELYNXVER"}), q)
     # ---- checks of the new files
     n2 = pd.read_parquet(tmp / "parquet" / f"{stem}_PHOT.parquet")
     h2 = pd.read_parquet(tmp / "parquet" / f"{stem}_HEAD.parquet")
@@ -76,6 +85,18 @@ if not apply:
     for d in {s[2] for s in staged}:
         shutil.rmtree(d)
     sys.exit("dry run: all checks passed, dataset unchanged")
+
+for mdir, stem, _, _, _ in staged:  # copy every file that will be replaced
+    files = [mdir / f"{stem}_{x}.FITS.gz" for x in ("HEAD", "PHOT")]
+    files += [mdir / "parquet" / f"{stem}_{x}.parquet" for x in ("HEAD", "PHOT")]
+    files += [mdir / f"{mdir.name}.DUMP", mdir / f"{mdir.name}.README"]
+    for q in files:
+        dst = backup / q.relative_to(ds)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if not dst.exists():
+            shutil.copy2(q, dst)
+if (ds / "A_HISTORY.TXT").exists():
+    shutil.copy2(ds / "A_HISTORY.TXT", backup / "A_HISTORY.TXT")
 
 date, git = _now(), git_commit()
 _history(ds, f"FIX START {date} git={git}: removing rows with NaN FLUXCAL/FLUXCALERR (scripts/drop_nan_rows.py)")
