@@ -32,3 +32,7 @@
   Fixed for new runs: colliding parameter names are written as `SIM_PAR_<name>` (e.g. `SIM_PAR_T0`).
 * **DECam** (DES-like) cadence/depths are approximate and tiers are assigned independently of sky
   position (as for Euclid).
+* **NaN rows in ELYNX_TRAIN_02** (and possibly TRAIN_01): a few hundred Roman rows have NaN `FLUXCAL`/`FLUXCALERR`
+  (negative template flux gave a negative noise variance; fixed after TRAIN_03). Skip them. TRAIN_03 had 270 such
+  rows, removed with `scripts/drop_nan_rows.py`. In the older datasets, rows with a negative true flux that is not
+  NaN have slightly too small an error; those rows were left as they are in TRAIN_03.

@@ -121,7 +121,11 @@ def obs_zeropoint_mag(survey, idx):
 def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.DataFrame:
     """Noisy photometry of one object for observations ``idx`` of survey ``s``."""
     flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
-    flux, err = s.noise_model.apply_noise(flux_true, obs_table=s.obstable, indices=idx, rng=rng)
+    # Some templates go negative in the UV: negative counts would give a negative Poisson variance (NaN).
+    # The noise is drawn for max(flux, 0) and the negative part is added back afterwards.
+    flux_pos = np.clip(flux_true, 0.0, None)
+    flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
+    flux = flux + (flux_true - flux_pos)
     flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
     sat = np.asarray(sat, bool)
     snr = flux / np.where(err > 0, err, np.inf)
