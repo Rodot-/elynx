@@ -11,7 +11,7 @@
 | Redshifts, class sizes | uniform, 10,000 each | rate-based | rate-based |
 | Size on disk | 36 GB | 56 GB | 55 GB |
 | Run file | `final_10k.yaml` | `train_02.yaml` | `train_03.yaml` |
-| Status | frozen | finished | finished, 270 NaN rows removed |
+| Status | frozen, 489 NaN rows removed | finished, 300 NaN rows removed | finished, 270 NaN rows removed |
 
 All are in `/media/rodot/NVMe/SimulatedLightCurves`.  See {doc}`known_bugs` before using them.
 

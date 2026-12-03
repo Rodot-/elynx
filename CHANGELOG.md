@@ -11,7 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
-Nothing yet.
+- NaN rows removed from TRAIN_01 (489) and TRAIN_02 (300), with a backup.
+- `scripts/drop_nan_rows.py` backs up the files it replaces.
+- Known-bugs page: cause and size of the negative model fluxes.
 
 ## 0.1.0 (2026-12-03)
 

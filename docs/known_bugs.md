@@ -7,19 +7,19 @@ fixes are in the {doc}`changelog`. Counts were measured on 2026-12-03.
 
 | Bug | TRAIN_01 | TRAIN_02 | TRAIN_03 | Code |
 |---|---|---|---|---|
-| [NaN fluxes](#nan-fluxes) | 489 rows | 300 rows | removed | fixed (`8164e1d`) |
+| [NaN fluxes](#nan-fluxes) | removed | removed | removed | fixed (`8164e1d`) |
 | [Errors too small where true flux is negative](#errors-too-small) | up to 54,809 rows | up to 259,510 rows | up to 229,033 rows | fixed (`8164e1d`) |
 | [Models with negative flux](#negative-model-flux) | yes | yes | yes | **open** |
 | [KN_B19 `SIM_T0`](#kn-b19-sim-t0) | affected | affected | correct | fixed (`7712728`) |
 | [SNIIb counted twice](#sniib-counted-twice) | - | - | possible | **open** |
 | [Same version number for different code](#same-version-number) | - | affected | affected | fixed from 0.1.0 on |
 
-TRAIN_01 is frozen, and TRAIN_02 has not been patched.
+The NaN rows were removed from all three datasets on 2026-12-03 (this is the only change to TRAIN_01, which is otherwise frozen).
 
 (nan-fluxes)=
 ## NaN fluxes
 
-A few rows have NaN `FLUXCAL` and `FLUXCALERR`. They can break model training.
+A few rows had NaN `FLUXCAL` and `FLUXCALERR`. They can break model training.
 
 * **Cause:** a strongly negative model flux gave a negative noise variance.
 * **TRAIN_01:** 489 rows of 120 million: SNIa-SALT3 225, SNII-NMF 173, SNIb+HostXT_V19 75,
@@ -27,7 +27,9 @@ A few rows have NaN `FLUXCAL` and `FLUXCALERR`. They can break model training.
 * **TRAIN_02:** 300 rows of 129 million, all Roman: SNIa-SALT2 256, SNIa-SALT3 30, SNIb+HostXT_V19 9,
   SNIc+HostXT_V19 5.
 * **TRAIN_03:** 270 Roman rows, removed on 2026-12-03 (list: `output/train_03_removed_nan_rows.csv`).
-* **What to do:** skip rows where either column is NaN, e.g. `phot.dropna(subset=["FLUXCAL", "FLUXCALERR"])`.
+* **Status:** removed from all three datasets. The original files are in
+  `/media/rodot/NVMe/SimulatedLightCurves/BACKUP_NAN_FIX` (TRAIN_01 and TRAIN_02), and the removed rows are listed in
+  `output/train_0N_removed_nan_rows.csv`.
   In the FITS files, the `MJD = -777` separator rows also have NaN fluxes; that is intended.
 
 (errors-too-small)=
@@ -43,8 +45,13 @@ alone. `FLUXCALERR` can then be too small. The effect is small for slightly nega
 (negative-model-flux)=
 ## Models with negative flux
 
-Some templates give slightly negative flux, which is not physical. The main cause is thought to be
-ultraviolet parts of templates that are poorly measured; this has not been studied in detail.
+Some models give negative flux, which is not physical. The negative values are already in the published
+models; elynx passes them on (only the Nugent, Hsiao and redback models are clipped at zero).
+
+* **SALT2 and SALT3:** long before peak, and in the ultraviolet. SALT2 is negative in 37% of a test grid below 2800 A.
+* **SNII-NMF:** 383 of 384 templates, but only by tiny amounts (at most 0.06% of peak).
+* **V19 templates:** 14 of 67, by at most 1.3% of peak.
+* **Size of the effect in TRAIN_03:** 229,033 rows; 6,989 are below -1 sigma, 2,524 below -3 and 1,540 below -5.
 
 * **Affected classes:** KN_K17, SNII-NMF, SNIIb+HostXT_V19, SNIIn+HostXT_V19, SNIa-Lensed, SNIa-SALT2,
   SNIa-SALT3, SNIb+HostXT_V19, SNIc+HostXT_V19, SNIcBL+HostXT_V19.
