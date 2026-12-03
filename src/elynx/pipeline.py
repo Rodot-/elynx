@@ -169,11 +169,13 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
     cache = json.loads(cache_file.read_text()) if cache_file.exists() else {}
     ccfgs = {c: load_class_config(c) for c in classes}
     gfac = effective_rates(ccfgs)
+    rfac = {c: float((cs.get("rate_factors") or {}).get(c, 1.0)) for c in classes}
+    gfac = {c: gfac[c] * rfac[c] for c in classes}
     fsky = sky_fraction(cfg)
     out = {}
     for cname in classes:
         ccfg = ccfgs[cname]
-        key = _pilot_key(cname, ccfg, cfg)
+        key = _pilot_key(cname, ccfg, cfg) + (f"|x{rfac[cname]:g}" if rfac[cname] != 1.0 else "")
         if key in cache:
             out[cname] = cache[key]
             continue

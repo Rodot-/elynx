@@ -3,7 +3,8 @@
 # Run:  elynx generate -c configs/runs/train_03.yaml --output-dir /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_03
 seed: 20261203
 classes: transients
-class_sizes: {mode: rate, n_total: 200000, min_per_class: 100}
+# rate_factors: the two SLSN-I models share one population rate
+class_sizes: {mode: rate, n_total: 200000, min_per_class: 100, rate_factors: {SLSN-I: 0.5, SLSN-I-Magnetar: 0.5}}
 redshift: {distribution: rate}
 surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst]
 jobs: 16

@@ -12,6 +12,7 @@ class_sizes:
   min_per_class: 100
   max_per_class: null
   per_class: {}                  # explicit sizes, e.g. {SNIa-SALT3: 5000}  (--n-class NAME=N)
+  rate_factors: {}               # multiply a class's expected yield, e.g. {SLSN-I: 0.5} (class config unchanged)
   pilot_n: 3000                  # objects simulated per class to measure the trigger efficiency
 classes: transients              # "transients", "all", or a list of class names
 seed: 20261201

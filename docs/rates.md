@@ -26,7 +26,9 @@ share its rate: members of a `group` split the rate in proportion to `group_weig
 equal).  `SNIa-SALT3`, `SNIa-SALT2`, `SNIa-BayeSN` and `SNIa-Hsiao` form the `SNIa-normal` group;
 `SNIa-91bg` and `SNIa-91bg-Nugent` form `SNIa-91bg`.  Other variants (e.g. the Nugent
 core-collapse templates) follow the ELAsTiCC2 convention that each model set carries the full
-subtype rate.
+subtype rate.  A run can rescale a class's expected yield without touching its class config with
+`class_sizes.rate_factors: {CLASS: factor}`; ELYNX_TRAIN_03 uses 0.5 for `SLSN-I` and `SLSN-I-Magnetar`
+so that the pair shares one rate.
 
 ## Redshift distribution
 

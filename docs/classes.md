@@ -89,13 +89,13 @@ choices and can be edited. Each object uses one of the 400 templates.
 
 | Class | GENTYPE | classId | redback model | Rate (approximate) | UV cutoff |
 |---|---|---|---|---|---|
-| SNIbn-CSM | 122 | 2223 | csm_interaction | 1% of CC SNe | yes |
+| SNIbn-CSM | 122 | 2223 | csm_interaction | 0.3% of CC SNe | yes |
 | SNIcn-CSM | 123 | 2223 | csm_interaction | 0.05% of CC SNe | yes |
 | SNIb-CSMShock | 124 | 2223 | csm_shock_and_arnett | 0.5% of CC SNe | yes |
 | SNIIb-ShockCooling | 133 | 2224 | shockcooling_morag_and_arnett | 5% of CC SNe | yes |
-| SLSN-I-Magnetar | 140 | 2242 | basic_magnetar_powered | full SLSN-I rate | yes |
+| SLSN-I-Magnetar | 140 | 2242 | basic_magnetar_powered | full SLSN-I rate (halved with SLSN-I in TRAIN_03 via `rate_factors`) | yes |
 | FBOT-Magnetar | 160 | 2230 | basic_magnetar_powered | 1% of CC SNe | no |
-| LFBOT-Magnetar | 161 | 2230 | basic_magnetar_powered | 0.05% of CC SNe | no |
+| LFBOT-Magnetar | 161 | 2230 | basic_magnetar_powered | 0.005% of CC SNe | no |
 | GRB-Afterglow | 170 | 2230 | tophat (afterglowpy), viewing angle < 0.4 rad | 2e-8 x MD14 | no |
 
 ## Adding a class
