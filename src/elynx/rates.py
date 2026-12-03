@@ -106,13 +106,15 @@ class RedshiftSampler:
     * ``uniform``: flat in [zmin, zmax].
     * ``rate``: proportional to R(z)/(1+z) dV/dz (the intrinsic, volumetric distribution;
       the trigger turns it into the observed distribution).
+    * ``mixture``: a fraction ``uniform_fraction`` flat in z, the rest from ``rate``; weighted the same way.
     * ``rate_weighted_uniform``: flat in z, and ``weight(z) = p_rate(z) / p_uniform(z)``
       is stored per object as ``SIM_RATE_WEIGHT`` (weights average to 1).
 
     In every mode ``weight`` returns p_rate/p_gen (1 for ``rate``), or 1 if no rate is known.
     """
 
-    def __init__(self, zrange, rcfg, cosmo, mode="rate", ngrid=4000):
+    def __init__(self, zrange, rcfg, cosmo, mode="rate", ngrid=4000, uniform_fraction=0.5):
+        self.uniform_fraction = float(uniform_fraction)
         self.zmin, self.zmax = float(max(zrange[0], 1e-3)), float(zrange[1])
         self.rfunc = rate_function(rcfg)
         self.mode = mode if self.rfunc is not None else "uniform"
@@ -132,6 +134,9 @@ class RedshiftSampler:
     def sample(self, n, rng):
         if self.mode == "rate":
             return np.interp(rng.uniform(size=n), self.cdf, self.zgrid)
+        if self.mode == "mixture":
+            zr = np.interp(rng.uniform(size=n), self.cdf, self.zgrid)
+            return np.where(rng.uniform(size=n) < self.uniform_fraction, rng.uniform(self.zmin, self.zmax, n), zr)
         return rng.uniform(self.zmin, self.zmax, n)
 
     def weight(self, z):
@@ -140,7 +145,10 @@ class RedshiftSampler:
         p_rate = np.interp(z, self.zgrid, self.pdf)
         if self.mode == "rate":
             return np.ones_like(p_rate)
-        return p_rate * (self.zmax - self.zmin)
+        p_uni = 1.0 / (self.zmax - self.zmin)
+        if self.mode == "mixture":
+            return p_rate / (self.uniform_fraction * p_uni + (1 - self.uniform_fraction) * p_rate)
+        return p_rate / p_uni
 
 
 def sky_fraction(cfg) -> float:
@@ -166,6 +174,21 @@ def effective_rates(class_cfgs: dict) -> dict:
         for m, wi in zip(members, w / w.sum(), strict=True):
             out[m] = float(wi)
     return out
+
+
+def tempered_yields(expected: dict, power: float = 0.5, groups: dict | None = None) -> dict:
+    """Relative sizes ~ yield^power (1 = as expected, 0 = equal).
+
+    With ``groups`` ({class: label}) the power law sets the size of each group, and again how the
+    group's share is split over its classes.
+    """
+    y = {k: max(float(v), 0.0) for k, v in expected.items()}
+    groups = groups or {k: k for k in y}
+    tot, inner = {}, {}
+    for k, v in y.items():
+        tot[groups[k]] = tot.get(groups[k], 0.0) + v
+        inner[groups[k]] = inner.get(groups[k], 0.0) + (v**power if v > 0 else 0.0)
+    return {k: (tot[groups[k]] ** power * v**power / inner[groups[k]] if v > 0 else 0.0) for k, v in y.items()}
 
 
 def allocate_class_sizes(expected: dict, n_total: int, min_per_class: int = 100, max_per_class: int | None = None,

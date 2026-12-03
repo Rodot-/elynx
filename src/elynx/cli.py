@@ -221,7 +221,7 @@ def yields(
 
     from elynx.config import load_config
     from elynx.hosts import HostLibrary, MWDust
-    from elynx.pipeline import MAX_JOBS, allocate_class_sizes, build_surveys, estimate_yields, resolve_classes, trigger_surveys
+    from elynx.pipeline import MAX_JOBS, class_sizes, build_surveys, estimate_yields, resolve_classes, trigger_surveys
 
     warnings.filterwarnings("ignore")
     cfg = load_config(config, {"classes": list(classes) if classes else None, "class_sizes.n_total": n_total, "jobs": jobs})
@@ -233,8 +233,8 @@ def yields(
     y = estimate_yields(cfg, cl, surveys, trig, cosmo, hosts, MWDust(cfg.get("mw_dust", {})),
                         min(int(cfg.get("jobs", 8)), MAX_JOBS), log=typer.echo)
     cs = cfg.get("class_sizes", {})
-    sizes = allocate_class_sizes({c: y[c]["n_obs_per_yr"] for c in cl}, int(cs.get("n_total", 200000)),
-                                 int(cs.get("min_per_class", 100)), cs.get("max_per_class"))
+    sizes = class_sizes({**cfg, "class_sizes": {**cs, "mode": cs.get("mode", "rate") if cs.get("mode") != "fixed" else "rate"}},
+                        cl, lambda need: {c: y[c] for c in need})
     typer.echo(f"{'class':<22}{'zmax':>6}{'N/yr sky':>12}{'eff':>7}{'Nobs/yr':>11}{'size':>8}")
     for c in cl:
         r = y[c]

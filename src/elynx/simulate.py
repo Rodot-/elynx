@@ -263,6 +263,13 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     wb, wa = spec.window_rest
     w_lo = t0 + wb * (1 + z) - (pre or 0.0)
     w_hi = t0 + wa * (1 + z) + (post or 0.0) + np.asarray(class_par.get("lens_dt_max", 0.0))
+    if win.get("baseline_days"):  # same observer-frame span for every class, around the peak
+        tmpl = np.asarray(class_par.get("selected_template", np.zeros(n)), int)
+        center = t0 + (np.asarray(spec.meta["peak_phase_b"], float)[tmpl] * (1 + z) if "peak_phase_b" in spec.meta else 0.0)
+        off = float(win.get("random_offset_days") or 0.0)
+        if off:
+            center = center + rng.uniform(-off, off, n)
+        w_lo, w_hi = center + win["baseline_days"][0], center + win["baseline_days"][1]
     matches = {}
     for s in obs_surveys:
         if s.location_free:
@@ -384,6 +391,11 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             "NOBS": len(phot),
             "SIM_RATE_WEIGHT": float(rate_w[i]),
         }
+        if win.get("baseline_days"):
+            head["SIM_WINDOW_LO"], head["SIM_WINDOW_HI"] = float(w_lo[i]), float(w_hi[i])
+        if truth_cfg.get("template_key"):
+            tk = params_i.get("selected_template")
+            head["SIM_TEMPLATE_KEY"] = f"{ctx.class_cfg['name']}:{'none' if tk is None else int(tk)}"
         for k, v in params_i.items():
             head[param_column(k, head)] = v
         for s in surveys:
@@ -413,15 +425,28 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             r["head"].update(h)
             mag_r = h.get("HOSTGAL_MAG_r", 99)
             has_specz = (0 < mag_r < specz_cfg.get("mag_limit", 22.5)) and rng.uniform() < specz_cfg.get("efficiency", 0.5)
-            r["head"]["HOSTGAL_SPECZ"] = r["head"]["REDSHIFT_HELIO"] if has_specz else -9.0
-            r["head"]["HOSTGAL_SPECZ_ERR"] = 1e-4 if has_specz else -9.0
+            zspec, zerr = r["head"]["REDSHIFT_HELIO"], 1e-4
+            scat, fout = float(specz_cfg.get("scatter") or 0.0), float(specz_cfg.get("outlier_fraction") or 0.0)
+            if has_specz and (scat or fout):  # measurement error (and wrong redshifts)
+                zerr = scat * (1 + zspec) if scat else zerr
+                zspec = zspec + rng.normal(0.0, scat * (1 + zspec)) if scat else zspec
+                if fout and rng.uniform() < fout:
+                    zspec = rng.uniform(0.0, 2.0 * zspec + 0.1)
+                zspec = max(zspec, 1e-4)
+                r["head"]["REDSHIFT_HELIO"] = r["head"]["REDSHIFT_FINAL"] = zspec
+            r["head"]["HOSTGAL_SPECZ"] = zspec if has_specz else -9.0
+            r["head"]["HOSTGAL_SPECZ_ERR"] = zerr if has_specz else -9.0
+            if cfg["hosts"].get("safe_columns"):  # truth columns get the SIM_ prefix
+                for old, new in (("HOSTGAL_ZTRUE_LIB", "SIM_HOST_ZLIB"), ("HOSTGAL_OBJID", "SIM_HOST_OBJID")):
+                    r["head"][new] = r["head"].pop(old)
+                r["head"]["REDSHIFT_FINAL_SOURCE"] = "specz" if has_specz else ("photoz" if h["HOSTGAL_PHOTOZ"] >= 0 else "none")
             # SNANA convention: best redshift = specz, else photo-z
             if not has_specz:
                 r["head"]["REDSHIFT_HELIO"] = h["HOSTGAL_PHOTOZ"]
                 r["head"]["REDSHIFT_FINAL"] = h["HOSTGAL_PHOTOZ"]
                 r["head"]["REDSHIFT_HELIO_ERR"] = h["HOSTGAL_PHOTOZ_ERR"]
             else:
-                r["head"]["REDSHIFT_HELIO_ERR"] = 1e-4
+                r["head"]["REDSHIFT_HELIO_ERR"] = zerr
             r["head"]["REDSHIFT_FINAL_ERR"] = r["head"]["REDSHIFT_HELIO_ERR"]
     else:
         for r in records:

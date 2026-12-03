@@ -38,7 +38,7 @@ from elynx.config import available_classes, load_class_config
 from elynx.hosts import HostLibrary, MWDust
 from elynx.io import ModelWriter, write_top_level
 from elynx.models.factory import build_model
-from elynx.rates import RedshiftSampler, allocate_class_sizes, effective_rates, sky_fraction
+from elynx.rates import RedshiftSampler, allocate_class_sizes, effective_rates, sky_fraction, tempered_yields
 from elynx.simulate import SimContext, run_class
 from elynx.surveys import build_survey
 from elynx.zmax import estimate_zmax
@@ -49,7 +49,7 @@ MAX_JOBS = 16  # half of the 32 hardware threads (project resource rule)
 SNID_BLOCK = 10_000_000  # disjoint SNID range per class
 # configuration keys that must agree between a dataset and runs appended to it
 COMPAT_KEYS = ("surveys", "survey_overrides", "trigger", "cosmology", "sky", "time_shift", "truth", "mw_dust",
-               "negative_flux")
+               "negative_flux", "training")
 
 
 def negative_flux(cfg) -> str:
@@ -65,7 +65,22 @@ def negative_flux(cfg) -> str:
 
 def compat_value(cfg, key):
     """Value of a compatibility key (with the default of datasets that predate the key)."""
+    if key == "training":
+        return training_settings(cfg)
     return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
+
+
+def training_settings(cfg) -> dict | None:
+    """Training-data settings in use (None if none is; also for datasets that predate them)."""
+    if isinstance(cfg.get("training"), dict):  # a stored fingerprint
+        return cfg["training"]
+    win, hosts = cfg.get("window") or {}, cfg.get("hosts") or {}
+    specz = hosts.get("specz") or {}
+    out = {"baseline_days": win.get("baseline_days"), "random_offset_days": win.get("random_offset_days"),
+           "specz_scatter": specz.get("scatter"), "specz_outlier_fraction": specz.get("outlier_fraction"),
+           "safe_columns": hosts.get("safe_columns"), "template_key": (cfg.get("truth") or {}).get("template_key")}
+    out = {k: v for k, v in out.items() if v}
+    return out or None
 
 
 class DatasetExistsError(FileExistsError):
@@ -162,7 +177,8 @@ def class_zrange(cname, ccfg, spec, cfg, trig, cosmo):
 def make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust):
     zmin, zmax = class_zrange(cname, ccfg, spec, cfg, trig, cosmo)
     mode = ccfg.get("redshift", {}).get("distribution", cfg["redshift"].get("distribution", "uniform"))
-    sampler = RedshiftSampler((zmin, zmax), ccfg.get("rate"), cosmo, mode=mode)
+    sampler = RedshiftSampler((zmin, zmax), ccfg.get("rate"), cosmo, mode=mode,
+                              uniform_fraction=cfg["redshift"].get("uniform_fraction", 0.5))
     return SimContext(ccfg, spec, surveys, cfg, cosmo, (zmin, zmax), hosts, dust, zsampler=sampler)
 
 
@@ -171,6 +187,8 @@ def _pilot_key(cname, ccfg, cfg) -> str:
     fp = fingerprint(cfg)
     if fp["negative_flux"] == "keep":  # same cache keys as before this setting existed
         fp.pop("negative_flux")
+    if fp["training"] is None:
+        fp.pop("training")
     blob = json.dumps([ccfg, fp, cfg["redshift"], cfg.get("min_band_coverage"), cfg.get("seed"),
                        cfg.get("class_sizes", {}).get("pilot_n")], sort_keys=True, default=str)
     return f"{cname}|{hashlib.md5(blob.encode()).hexdigest()[:12]}"
@@ -207,9 +225,12 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
         spec = build_model(ccfg)
         spec.clip_negative = negative_flux(cfg) == "zero"
         ctx = make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust)
+        wsum = []  # rate weights of the accepted objects: the efficiency for the *rate* redshift distribution
         res = run_class(ctx, n_target=pilot_n, seed=class_seed(cfg.get("seed", 0), cname, "pilot"), jobs=jobs,
-                        batch_size=int(cfg.get("batch_size", 50)), max_factor=1.0, sink=lambda r: None, n_sim_max=pilot_n)
-        eff = res["n_accepted"] / max(res["n_sim"], 1)
+                        batch_size=int(cfg.get("batch_size", 50)), max_factor=1.0, n_sim_max=pilot_n,
+                        sink=lambda r, _w=wsum: _w.extend(x["head"]["SIM_RATE_WEIGHT"] for x in r))
+        eff = (float(np.sum(wsum)) if ctx.zsampler.mode in ("mixture", "rate_weighted_uniform")
+               else res["n_accepted"]) / max(res["n_sim"], 1)
         nyr = ctx.zsampler.n_per_year_fullsky * gfac[cname]
         rec = {"n_per_yr_fullsky": nyr, "n_per_yr_sky": nyr * fsky, "eff": eff, "n_obs_per_yr": nyr * fsky * eff,
                "zmin": ctx.zrange[0], "zmax": ctx.zrange[1], "group_factor": gfac[cname], "pilot_n": res["n_sim"],
@@ -230,11 +251,15 @@ def class_sizes(cfg, classes, yields_fn) -> dict:
     per = {k: int(v) for k, v in (cs.get("per_class") or {}).items() if k in classes}
     if mode == "fixed":
         return {c: per.get(c, int(cfg.get("n_per_class", 100))) for c in classes}
-    if mode != "rate":
-        raise ValueError(f"class_sizes.mode must be 'rate' or 'fixed', not {mode!r}")
+    if mode not in ("rate", "tempered"):
+        raise ValueError(f"class_sizes.mode must be 'rate', 'tempered' or 'fixed', not {mode!r}")
     need = [c for c in classes if c not in per]
     ylds = yields_fn(need) if need else {}
     expected = {c: ylds[c]["n_obs_per_yr"] if np.isfinite(ylds[c]["n_obs_per_yr"]) else 0.0 for c in need}
+    if mode == "tempered":
+        by = cs.get("group_by")
+        groups = {c: load_class_config(c).get(by) for c in need} if by else None
+        expected = tempered_yields(expected, float(cs.get("power", 0.5)), groups)
     sizes = allocate_class_sizes(expected, int(cs.get("n_total", 200000)), int(cs.get("min_per_class", 100)),
                                  cs.get("max_per_class"), fixed=per)
     return {c: sizes[c] for c in classes}

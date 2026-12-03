@@ -1,0 +1,17 @@
+# Settings for data made to train models (balanced; not survey-like). See .claude/ML_API_PLAN.md section 7.
+# Trial:  elynx generate -c configs/runs/training.yaml -o output/DEV_TRAINING --n 100
+seed: 20261204
+classes: transients
+class_sizes: {mode: tempered, power: 0.5, group_by: classid, n_total: 200000, min_per_class: 1000, max_per_class: 20000,
+              rate_factors: {SLSN-I: 0.5, SLSN-I-Magnetar: 0.5}}
+redshift: {distribution: mixture, uniform_fraction: 0.5}
+window: {baseline_days: [-365, 365], random_offset_days: 60}
+hosts: {safe_columns: true, specz: {scatter: 1.0e-4}}
+truth: {template_key: true}
+trigger: {surveys: [LSST, ZTF]}
+surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst]
+jobs: 16
+batch_size: 50
+max_attempt_factor: 1000
+objects_per_file: 1000
+format: both

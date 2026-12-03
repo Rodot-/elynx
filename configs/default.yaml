@@ -7,7 +7,8 @@
 genversion: null                 # model-folder prefix; null = name of the output directory
 n_per_class: 100                 # used when class_sizes.mode = fixed (or --n N)
 class_sizes:
-  mode: rate                     # rate: split n_total by expected observed yields | fixed: n_per_class each
+  mode: rate                     # rate: split n_total by expected observed yields | fixed: n_per_class each |
+                                 # tempered: sizes ~ yield^power (power: 0.5; group_by: classid shares per broad class)
   n_total: 200000
   min_per_class: 100
   max_per_class: null
@@ -31,7 +32,8 @@ time_shift: random               # random (per object) | fixed (one offset per s
 cosmology: {H0: 70.0, Om0: 0.315}
 
 redshift:
-  distribution: rate             # rate (R(z)/(1+z) dV/dz) | uniform | rate_weighted_uniform (SIM_RATE_WEIGHT)
+  distribution: rate             # rate (R(z)/(1+z) dV/dz) | uniform | rate_weighted_uniform (SIM_RATE_WEIGHT) |
+                                 # mixture (uniform_fraction flat, default 0.5, the rest rate; SIM_RATE_WEIGHT)
   min: 0.0
   max: 4.0
   zmax_cut: true                 # truncate at the a-priori detectability limit
@@ -55,6 +57,8 @@ trigger:
 window:
   pre_detection_days: null       # e.g. 30 -> keep obs from first detection - 30 d
   post_detection_days: null      # e.g. 100 -> keep obs until last detection + 100 d
+                                 # baseline_days: [-365, 365] -> same observer-frame span around the peak for every class
+                                 # random_offset_days: 60 -> shift that span by up to +-60 d
 
 min_band_coverage: 0.95          # fraction of a passband that must lie in the model's rest-frame range
 
@@ -70,4 +74,5 @@ hosts:
   library: hosts/cosmos2020_hostlib.parquet
   photoz_library: hosts/LSST_photoz_G18.HOSTLIB.gz
   dz: 0.02
-  specz: {mag_limit: 22.5, efficiency: 0.5}
+  specz: {mag_limit: 22.5, efficiency: 0.5}   # scatter: 1.0e-4 -> error of scatter*(1+z); outlier_fraction: wrong redshifts
+                                 # safe_columns: true -> SIM_HOST_ZLIB / SIM_HOST_OBJID, REDSHIFT_FINAL_SOURCE

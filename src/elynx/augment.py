@@ -177,6 +177,8 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
         wr = spec.wave_range(p_i)
         w_lo = t0 + wb * (1 + z) - (pre or 0.0)
         w_hi = t0 + wa * (1 + z) + (post or 0.0) + float(p_i.get("lens_dt_max", 0.0))
+        if "SIM_WINDOW_LO" in h:  # same span for every class (window.baseline_days)
+            w_lo, w_hi = float(h["SIM_WINDOW_LO"]), float(h["SIM_WINDOW_HI"])
         tg = _object_grid(grid, snid)
         for s in new_surveys:
             rng = _seed(cfg.get("seed", 0), cname, s.name, snid)

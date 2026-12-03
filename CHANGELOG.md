@@ -11,7 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
-Nothing yet.
+- Training-data settings, all off by default: tempered class sizes, `mixture` redshifts, `window.baseline_days` /
+  `random_offset_days`, spec-z errors, `hosts.safe_columns`, `truth.template_key`; preset `configs/runs/training.yaml`.
+- Fixed: expected yields with a non-rate redshift distribution now use rate weights.
+- `elynx yields` now follows the configured class-size mode.
+- Known bug added: parallel runs are not exactly repeatable.
 
 ## 0.2.0 (2026-12-03)
 
