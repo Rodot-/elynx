@@ -14,3 +14,4 @@ objects_per_file: 1000
 format: both
 trigger:
   surveys: [LSST]
+negative_flux: keep              # as this dataset was made (before the setting existed)

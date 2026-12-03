@@ -28,17 +28,22 @@ class ModelSpec:
     meta: dict = field(default_factory=dict)
     param_names: list = field(default_factory=list)  # class-specific SIM_ parameters to record
     lens: dict | None = None  # strong-lensing configuration (unresolved multiple images)
+    clip_negative: bool = False  # set negative band fluxes to zero (run setting ``negative_flux: zero``)
 
     def flux(self, passbands, times, filters, state, params=None):
         """Noiseless band fluxes [nJy].  For lensed classes: sum over images of
         ``mu_k * F(t - dt_k)`` (images unresolved, as for ground-based surveys)."""
         if not self.lens or params is None:
-            return self.model.evaluate_bandfluxes(passbands, times, filters, state)
+            return self._band_flux(passbands, times, filters, state)
         total = np.zeros(len(times))
         for k in range(int(params["lens_nimg"])):
             mu, dt = params[f"lens_mu{k + 1}"], params[f"lens_dt{k + 1}"]
-            total += mu * self.model.evaluate_bandfluxes(passbands, np.asarray(times) - dt, filters, state)
+            total += mu * self._band_flux(passbands, np.asarray(times) - dt, filters, state)
         return total
+
+    def _band_flux(self, passbands, times, filters, state):
+        flux = self.model.evaluate_bandfluxes(passbands, times, filters, state)
+        return np.clip(flux, 0.0, None) if self.clip_negative else flux
 
 
 def asym_gauss(rng, n, peak, sigma_minus, sigma_plus, lo=-np.inf, hi=np.inf):

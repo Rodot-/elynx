@@ -9,7 +9,7 @@ fixes are in the {doc}`changelog`. Counts were measured on 2026-12-03.
 |---|---|---|---|---|
 | [NaN fluxes](#nan-fluxes) | removed | removed | removed | fixed (`8164e1d`) |
 | [Errors too small where true flux is negative](#errors-too-small) | up to 54,809 rows | up to 259,510 rows | up to 229,033 rows | fixed (`8164e1d`) |
-| [Models with negative flux](#negative-model-flux) | yes | yes | yes | **open** |
+| [Models with negative flux](#negative-model-flux) | yes | yes | yes | fixed from 0.2.0 on |
 | [KN_B19 `SIM_T0`](#kn-b19-sim-t0) | affected | affected | correct | fixed (`7712728`) |
 | [SNIIb counted twice](#sniib-counted-twice) | - | - | possible | **open** |
 | [Same version number for different code](#same-version-number) | - | affected | affected | fixed from 0.1.0 on |
@@ -55,7 +55,8 @@ models; elynx passes them on (only the Nugent, Hsiao and redback models are clip
 
 * **Affected classes:** KN_K17, SNII-NMF, SNIIb+HostXT_V19, SNIIn+HostXT_V19, SNIa-Lensed, SNIa-SALT2,
   SNIa-SALT3, SNIb+HostXT_V19, SNIc+HostXT_V19, SNIcBL+HostXT_V19.
-* **Status:** open. The values are kept as the model gives them; `SIM_MAGOBS` is 99 there.
+* **Status:** from version 0.2.0, new datasets set these values to zero (`negative_flux: zero`). TRAIN_01-03 keep
+  them, with `SIM_MAGOBS` = 99. There, drop rows with `SIM_FLUXCAL_TRUE < 0` if needed.
 
 (kn-b19-sim-t0)=
 ## KN_B19 `SIM_T0` is a temperature

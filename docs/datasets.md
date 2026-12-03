@@ -33,7 +33,7 @@ The model-folder prefix (GENVERSION) is the directory name unless `--genversion`
 |---|---|---|
 | *(none)* | not exist | new dataset; error if the directory exists |
 | `--overwrite` | may exist | **warning**; the model folders written by this run are deleted first (no stale files), other folders are kept, summaries are merged |
-| `--append` | exist | adds classes.  Refuses model folders that already exist (add `--overwrite` to regenerate them) and runs whose `surveys`, `survey_overrides`, `trigger`, `cosmology`, `sky`, `time_shift`, `truth` or `mw_dust` differ from the dataset (`--force-append` overrides, with a note in the history) |
+| `--append` | exist | adds classes.  Refuses model folders that already exist (add `--overwrite` to regenerate them) and runs whose `surveys`, `survey_overrides`, `trigger`, `cosmology`, `sky`, `time_shift`, `truth`, `mw_dust` or `negative_flux` differ from the dataset (`--force-append` overrides, with a note in the history) |
 | `--resume` | exist | continues an interrupted run: complete classes (README present) are skipped, partial class folders are regenerated; seeds and SNIDs are identical to an uninterrupted run |
 
 ## Adding surveys to an existing dataset

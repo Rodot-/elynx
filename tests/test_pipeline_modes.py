@@ -102,3 +102,16 @@ def test_create_overwrite_append_resume(monkeypatch, tmp_path):
 def test_class_seed_independent():
     a, b = pl.class_seed(1, "A"), pl.class_seed(1, "B")
     assert a != b and a == pl.class_seed(1, "A") and np.uint64(a) < 2**62
+
+
+def test_negative_flux_must_match_dataset(monkeypatch, tmp_path):
+    _patch(monkeypatch, [])
+    out = tmp_path / "DS"
+    pl.generate(_cfg(out, ["CART"], negative_flux="keep"), log=lambda *a: None)
+    meta = json.loads((out / "A_DATASET.json").read_text())
+    meta["fingerprint"].pop("negative_flux")  # as datasets made before the setting
+    (out / "A_DATASET.json").write_text(json.dumps(meta))
+    for mode in ("append", "resume"):
+        with pytest.raises(ValueError, match="negative_flux"):
+            pl.generate(_cfg(out, ["ILOT"], mode, negative_flux="zero"), log=lambda *a: None)
+    pl.generate(_cfg(out, ["ILOT"], "append", negative_flux="keep"), log=lambda *a: None)

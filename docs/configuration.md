@@ -22,6 +22,7 @@ The most important settings:
 | `redshift.min/max` | 0 / 4 | redshift range |
 | `redshift.zmax_cut` | true | truncate at the class's detectability limit |
 | `window.pre/post_detection_days` | null | keep only observations around the detections |
+| `negative_flux` | `zero` | `zero`: negative model fluxes become 0; `keep`: as the model gives them (TRAIN_01-03) |
 | `truth.grid_step_days` | 0.5 | step of the true-flux grid |
 | `format` | both | `fits`, `parquet` or `both` |
 | `jobs` | 8 | worker processes (max 16) |

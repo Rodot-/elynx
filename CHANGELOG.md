@@ -11,6 +11,14 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.2.0 (2026-12-03)
+
+- **Changes simulated values:** new setting `negative_flux` (default `zero`): negative model fluxes become 0.
+  `keep` gives the old behaviour; the TRAIN_01-03 run files use it, so those datasets can still be rebuilt exactly.
+- `--append`, `--resume` and `add-survey` refuse to mix the two settings in one dataset (`--force-append` / `--force` override,
+  except for `--resume`; `add-survey` always rebuilds with the dataset's own setting).
 - NaN rows removed from TRAIN_01 (489) and TRAIN_02 (300), with a backup.
 - `scripts/drop_nan_rows.py` backs up the files it replaces.
 - Known-bugs page: cause and size of the negative model fluxes.

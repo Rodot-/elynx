@@ -24,6 +24,7 @@ format: both                     # fits | parquet | both
 
 surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst]   # first survey = reference time axis
                                  # euclid / decam / jwst: simulated observations; *_truth: TRUEGRID-only bands
+negative_flux: zero              # zero: negative model fluxes become 0 | keep: as the model gives them (TRAIN_01-03)
 survey_overrides: {}             # e.g. {ps1: {mode: mds}}
 time_shift: random               # random (per object) | fixed (one offset per survey)
 

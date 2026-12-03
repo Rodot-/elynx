@@ -21,8 +21,9 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    found.  Filters whose rest-frame wavelength coverage lies outside the model's SED range (less
    than `min_band_coverage` = 95% of the transmission) are skipped for that object.
 4. **Fluxes.**  `model.evaluate_bandfluxes` gives the noiseless flux (`SIM_FLUXCAL_TRUE`),
-   including host and Milky Way dust; the survey noise model adds noise; saturation is flagged.  If the
-   model flux is negative, the noise is drawn for zero flux and the negative part is added back.
+   including host and Milky Way dust; the survey noise model adds noise; saturation is flagged.  Negative
+   model fluxes are set to zero (`negative_flux: zero`, per image for lensed objects).  With `keep`, the noise is drawn for
+   zero flux and the negative part is added back.
 5. **Detection & trigger.**  An epoch is a detection if S/N >= 5 (PHOTFLAG 4096).  An object is
    kept if a *trigger survey* has >= 2 detections at least 0.02 d apart.  The default trigger
    survey is LSST (`trigger.surveys: [LSST]`), so the sample is ELAsTiCC-like; other surveys'

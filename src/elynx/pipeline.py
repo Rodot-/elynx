@@ -48,7 +48,24 @@ logger = logging.getLogger(__name__)
 MAX_JOBS = 16  # half of the 32 hardware threads (project resource rule)
 SNID_BLOCK = 10_000_000  # disjoint SNID range per class
 # configuration keys that must agree between a dataset and runs appended to it
-COMPAT_KEYS = ("surveys", "survey_overrides", "trigger", "cosmology", "sky", "time_shift", "truth", "mw_dust")
+COMPAT_KEYS = ("surveys", "survey_overrides", "trigger", "cosmology", "sky", "time_shift", "truth", "mw_dust",
+               "negative_flux")
+
+
+def negative_flux(cfg) -> str:
+    """``zero`` (negative model fluxes set to 0) or ``keep`` (as the model gives them).
+
+    Configurations and datasets without the key predate it and are ``keep``.
+    """
+    val = cfg.get("negative_flux") or "keep"
+    if val not in ("zero", "keep"):
+        raise ValueError(f"negative_flux must be 'zero' or 'keep', not {val!r}")
+    return val
+
+
+def compat_value(cfg, key):
+    """Value of a compatibility key (with the default of datasets that predate the key)."""
+    return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
 
 
 class DatasetExistsError(FileExistsError):
@@ -124,7 +141,7 @@ def git_commit() -> str:
 
 
 def fingerprint(cfg) -> dict:
-    return {k: cfg.get(k) for k in COMPAT_KEYS}
+    return {k: compat_value(cfg, k) for k in COMPAT_KEYS}
 
 
 def _now() -> str:
@@ -151,7 +168,10 @@ def make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust):
 
 # --------------------------------------------------------------------------------- class sizes
 def _pilot_key(cname, ccfg, cfg) -> str:
-    blob = json.dumps([ccfg, fingerprint(cfg), cfg["redshift"], cfg.get("min_band_coverage"), cfg.get("seed"),
+    fp = fingerprint(cfg)
+    if fp["negative_flux"] == "keep":  # same cache keys as before this setting existed
+        fp.pop("negative_flux")
+    blob = json.dumps([ccfg, fp, cfg["redshift"], cfg.get("min_band_coverage"), cfg.get("seed"),
                        cfg.get("class_sizes", {}).get("pilot_n")], sort_keys=True, default=str)
     return f"{cname}|{hashlib.md5(blob.encode()).hexdigest()[:12]}"
 
@@ -185,6 +205,7 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
             continue
         t = time.time()
         spec = build_model(ccfg)
+        spec.clip_negative = negative_flux(cfg) == "zero"
         ctx = make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust)
         res = run_class(ctx, n_target=pilot_n, seed=class_seed(cfg.get("seed", 0), cname, "pilot"), jobs=jobs,
                         batch_size=int(cfg.get("batch_size", 50)), max_factor=1.0, sink=lambda r: None, n_sim_max=pilot_n)
@@ -258,14 +279,17 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
             raise FileNotFoundError(f"--{mode} needs an existing dataset directory; {ddir} does not exist.")
         if meta is None:
             log(f"  note: {ddir} has no A_DATASET.json (dataset made by an older elynx); creating it now.")
+    if mode == "resume" and meta is not None and negative_flux(meta["fingerprint"]) != negative_flux(cfg):
+        raise ValueError(f"--resume: the dataset was made with negative_flux: {negative_flux(meta['fingerprint'])}; "
+                         "set the same value in the run configuration.")
     if mode == "append":
         existing = [c for c in classes if (ddir / prefixes[c]).exists()]
         if existing and not overwrite:
             raise DatasetExistsError(f"--append refuses to modify existing model folders {existing}; "
                                      "add --overwrite to regenerate them.")
         if meta is not None:
-            diff = [k for k in COMPAT_KEYS if json.dumps(meta["fingerprint"].get(k), sort_keys=True, default=str)
-                    != json.dumps(cfg.get(k), sort_keys=True, default=str)]
+            diff = [k for k in COMPAT_KEYS if json.dumps(compat_value(meta["fingerprint"], k), sort_keys=True, default=str)
+                    != json.dumps(compat_value(cfg, k), sort_keys=True, default=str)]
             if diff and not cfg.get("force_append", False):
                 raise ValueError(f"--append: run configuration differs from the dataset in {diff}; "
                                  "use --force-append to append anyway (recorded in A_HISTORY.TXT).")
@@ -356,6 +380,7 @@ def generate(cfg: dict, log=print) -> list[dict]:
             shutil.rmtree(mdir)  # overwrite / resume of a partial class / append+overwrite
             log(f"[{cname}] removed existing folder {mdir.name} ({mode})")
         spec = build_model(ccfg)
+        spec.clip_negative = negative_flux(cfg) == "zero"
         ctx = make_context(cname, ccfg, spec, surveys, trig_surveys, cfg, cosmo, hosts, dust)
         zmin, zmax = ctx.zrange
         n_target = int(sizes[cname])

@@ -43,7 +43,7 @@ from elynx.config import load_class_config
 from elynx.io import FORMAT_TEXT, annotate_readme, chunk_format, chunk_stems, read_chunk, write_dump, write_frames
 from elynx.models.factory import LABEL, build_model
 from elynx.pipeline import (COMPAT_KEYS, MAX_JOBS, _class_hash, _history, _load_meta, _now, _save_meta,
-                            build_surveys, git_commit)
+                            build_surveys, compat_value, git_commit, negative_flux)
 from elynx.simulate import (PHOTFLAG_DETECT, PHOTFLAG_SATURATED, find_trigger, followup_observations, observe,
                             passband_rest_ok, truth_grid_rows)
 from elynx.surveys import build_survey
@@ -294,7 +294,8 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
 
     # ---- compatibility of the run configuration with the dataset
     diff = [k for k in COMPAT_KEYS if k not in ("surveys", "survey_overrides")
-            and json.dumps(fp.get(k), sort_keys=True, default=str) != json.dumps(cfg.get(k), sort_keys=True, default=str)]
+            and json.dumps(compat_value(fp, k), sort_keys=True, default=str)
+            != json.dumps(compat_value(cfg, k), sort_keys=True, default=str)]
     if not set(cfg["surveys"]) <= set(fp["surveys"]):
         diff.append("surveys")
     if diff and not force:
@@ -357,6 +358,7 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
             raise ValueError(f"[{cname}] class config changed since the dataset was made (hash {h_old} != "
                              f"{_class_hash(ccfg)}); use --force to add surveys anyway.")
         spec = build_model(ccfg)
+        spec.clip_negative = negative_flux(fp) == "zero"  # as the dataset was made, also with --force
         if verify > 0:
             v = verify_class(spec, read_chunk(mdir, stems[0]), {s.name: s for s in old_surveys}, cosmo, cfg, verify)
             log(f"  [{cname}] verify: rebuilt TRUEGRID of {v['checked']} objects, max rel. error {v['max_rel_err']:.2e}")
