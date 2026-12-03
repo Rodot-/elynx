@@ -106,7 +106,7 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 ## TRAIN_03 (2026-12-03)
 - Finished 2026-12-03 12:59 CST, commit 608a269, 40 classes, 200002 objects, 55 GB (total output folder 147 GB of 250).
 - Checked: FITS and parquet HEAD counts match the requested sizes, SNIDs unique, every object has NDET_LSST >= 2, gzip files intact.
-- Known bug (also in TRAIN_02): 270 Roman PHOT rows (SALT2 241, SALT3 20, SNIb+HostXT 6, SNIa-Lensed 2, SNIc+HostXT 1) have NaN
+- NaN bug (also in TRAIN_02): 270 Roman PHOT rows (SALT2 241, SALT3 20, SNIb+HostXT 6, SNIa-Lensed 2, SNIc+HostXT 1) have NaN
   FLUXCAL and FLUXCALERR where SIM_FLUXCAL_TRUE is negative (likely a negative Poisson variance). TRAIN_02 has at least 300 such rows
-  (only these five classes were looked at). Not fixed.
+  (only these five classes were looked at). Code fixed and rows removed from TRAIN_03 on 2026-12-03 (8164e1d); TRAIN_01/02 untouched.
 - Open: SNIIb-ShockCooling may double count the SNIIb rate.
