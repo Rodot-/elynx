@@ -15,6 +15,7 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   `random_offset_days`, spec-z errors, `hosts.safe_columns`, `truth.template_key`; preset `configs/runs/training.yaml`.
 - Fixed: expected yields with a non-rate redshift distribution now use rate weights.
 - `elynx yields` now follows the configured class-size mode.
+- Docs: planned-features page.
 - Known bug added: parallel runs are not exactly repeatable.
 
 ## 0.2.0 (2026-12-03)

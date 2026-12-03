@@ -261,3 +261,25 @@ Do NOT start until ELYNX_TRAIN_02 has finished (no code changes during productio
 ### Status F (2026-12-02)
 - Done: `elynx add-survey` (commit dc2e426) and DECam (DES-like SN fields + Wide). Applied to ELYNX_TRAIN_02
   (log output/train_02_decam.log). Follow-up and truth-only surveys are supported by add-survey too.
+
+## G. Made-up surveys (user request 2026-12-03; after the data API works)
+
+Goal: "observe" objects with invented surveys (own schedule, filters, properties), so models can be trained and tested on
+many different surveys, not just the seven real or planned ones.
+
+1. Survey file: `builder: custom` YAML, one per survey, or a random recipe.
+   - Filters: top-hat, Gaussian, smooth-edged, from a file, or a real filter shifted/stretched; throughput level.
+   - Schedule: cadence, seasons, filter order, gaps, weather loss, deep/wide tiers, footprint (or location free), or a visit table.
+   - Properties: aperture, pixel size, PSF width and scatter, sky level, read noise, gain, exposure time, saturation, depth.
+     Depth is either given or computed from the others, never both; warn when they disagree.
+2. Random surveys: `elynx make-surveys --n 20 --seed 1` draws recipes from ranges in a config and writes the YAML files.
+   Reject physically impossible ones (for example deeper than the aperture allows).
+3. Use them two ways: in `elynx generate`, or with `elynx add-survey` on an existing dataset. add-survey rebuilds each object's
+   spectrum from HEAD, so new filters are exact. They never trigger by default (selection unchanged).
+   A `custom` survey could trigger in new datasets only.
+4. A survey card (ML_API_PLAN 3.9) is exported for each, marked `made_up: true`.
+5. Per-object random surveys (a different survey for each object) as a later option; labels and cards must then be stored per object.
+6. Splits for the data API: train on some made-up surveys, test on others and on the real ones.
+Checks: measured depth matches the request; a copy of DECam or ZTF made this way matches the built-in one; add-survey leaves old data unchanged;
+bands outside a model's wavelength range are skipped as now; TRAIN_01 stays frozen (copy a dataset, or use a new one).
+Size: each extra survey adds rows; estimate before running.

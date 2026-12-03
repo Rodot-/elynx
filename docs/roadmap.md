@@ -1,0 +1,66 @@
+# Planned features
+
+Nothing on this page exists yet unless it says so. Order and details may change. Finished work is in the {doc}`changelog`;
+open bugs are in {doc}`known_bugs`.
+
+| Feature | Status |
+|---|---|
+| [Training-data settings](#training-data-settings) | built, trial running |
+| [Generator fixes](#generator-fixes) | approved, next |
+| [Data module for PyTorch](#data-module) | planned |
+| [Survey cards](#survey-cards) | planned, part of the data module |
+| [Views and augmentations (JEPA)](#views-and-augmentations) | planned, after the basic data module |
+| [Made-up surveys](#made-up-surveys) | planned, after the data module |
+| [Other ideas](#other-ideas) | not scheduled |
+
+(training-data-settings)=
+## Training-data settings
+
+`configs/runs/training.yaml` makes balanced data that gives away fewer clues about the class or redshift: more even class sizes,
+mixed redshifts, one time span for every class, realistic spec-z errors, and LSST or ZTF triggers. All of it is off in the default settings. A small
+trial is being compared with TRAIN_03 before anything larger is made.
+
+(generator-fixes)=
+## Generator fixes
+
+* **Repeatable parallel runs:** the same seed gives the same objects with any number of workers, and after `--resume`.
+* **Exposure time:** an `EXPTIME` column for every observation in new datasets.
+
+(data-module)=
+## Data module for PyTorch (`elynx_data`)
+
+A separate package that turns finished datasets into training data. It only reads datasets, and includes no training loop or models.
+
+* **Catalog:** open one or more datasets and filter objects.
+* **Class maps:** 12 broad classes by default, all 40, or the user's own (for example thermonuclear vs. core-collapse).
+* **Splits:** training, validation and test. Objects from one template stay together where a class has enough templates (default 20).
+* **Chosen inputs:** the user lists every input. Nothing is shown by default, and columns that reveal the truth are blocked.
+* **Time windows:** days around an event, a number of points, or the whole light curve, including long stretches with no detections.
+* **Balancing:** class, redshift, length and survey, alone or together.
+* **Files:** safetensors first, parquet as an option.
+* **DataLoaders:** for one or several GPUs, with no assumptions about the machine.
+* **Targets:** class and redshift first; then interpolation, forecasting, noiseless curves and host galaxies. Users can add their own.
+
+(survey-cards)=
+## Survey cards
+
+Facts that any survey would publish, such as filter response curves, depth, pixel size and noise, so a model can be used on a new survey without
+retraining. Includes unit conversion and tests that leave one survey out.
+
+(views-and-augmentations)=
+## Views and augmentations
+
+For JEPA-style training: a library of augmentations, a chosen number of global and local views (by time, filter or survey), and hidden targets. It
+will be a wrapper around the normal loaders, plus ready-made loaders for common uses.
+
+(made-up-surveys)=
+## Made-up surveys
+
+Surveys with invented filters, schedules and properties, written by hand or drawn at random. They can be used in a new dataset or added to an
+existing one with `elynx add-survey`. They give many more surveys for testing models on ones they have not seen.
+
+(other-ideas)=
+## Other ideas
+
+* Non-transient classes (variable stars and similar).
+* A full balanced dataset (TRAIN_04), if the trial looks good.

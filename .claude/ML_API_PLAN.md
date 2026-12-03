@@ -110,6 +110,48 @@ Very small classes cannot be fixed by weights alone: repeats add no new informat
 - Options: pinned memory, or load the whole export into CPU or GPU memory (useful on GH200 and H100).
 - No assumption about GPU size or CPU count; batch size and workers are the user's choice.
 
+### 3.9 Survey information (user request 2026-12-03)
+Goal: encoders that use what a survey *is*, so a trained model can read a new survey without new learned embeddings.
+
+Rule: only include what any future survey would publish. No learned survey or band IDs are needed; IDs are still offered as an option.
+
+`SurveyCard`: one file per survey (YAML plus response curves), with units, sources and version.
+- Per band: response curve (wavelength, total throughput; stated as photon- or energy-counting, with or without atmosphere), effective and
+  pivot wavelength, width, 5-sigma depth, typical PSF width, saturation limit, AB zero point.
+- Per survey: collecting area or aperture, pixel scale, read noise, dark current, gain, typical exposure times, ground/space, cadence summary,
+  sky footprint summary. Missing values are allowed and come with a mask.
+- Every field is a separate choice for the user, like any input.
+
+Per observation: PSF width in arcsec, sky noise, zero point, exposure time, flux error. Today `PSF_SIG1`, `SKY_SIG` and `ZEROPT` are stored for all
+7 surveys (none missing), but PSF and sky are per pixel, and Roman's are defined differently (noise-equivalent area). They must be converted to
+common units (arcsec, flux per area) first. Exposure time is not stored per row: new datasets get an `EXPTIME` column
+(user decision 2026-12-03; add after the trial, off for TRAIN_01-03). For those, use the card's value, or match `MJD_NATIVE` and band to the schedule.
+
+Ready-made encodings (no training needed, same size for every band):
+- the response curve on a fixed wavelength grid (default log-spaced 0.1-30 micron), as a normalised shape plus total throughput;
+- curve summaries: pivot wavelength, width, skew, optional low-order moments;
+- the same shape shifted to the rest frame, only if the user allows a redshift input;
+- depth and PSF in log units.
+Bands get their description from `band_features[band_index]`, so the batch holds small integers and one table (saves memory).
+
+New surveys: write a card (check with `SurveyCard.validate()`), load light curves with the generic columns, and run a trained model unchanged.
+If a band's curve is unknown, users may give a Gaussian or top-hat from centre and width; it is flagged as approximate.
+
+Tests for "works on a new survey":
+- leave-one-survey-out and leave-one-band-out splits (for example train without DECam, test on DECam);
+- made-up bands as augmentation are not possible from existing photometry, since the spectrum is unknown. Made-up
+  surveys must come from the generator (FUTURE_FEATURES section G). Available here: band and survey dropout,
+  small errors in curve position or width (kept small and flagged), and zero-point errors;
+- report scores on seen and unseen surveys separately.
+
+JEPA views by survey: global view = several surveys, local view = one survey or a few bands; context from some surveys and targets from others
+(the predictor gets time and band description, never the hidden flux). Choose by name, by property (e.g. infrared only), or at random.
+Objects without enough data in a survey are skipped or masked. Time axes: surveys are placed on one common time axis per object (simulated shifts), so
+cross-survey views see the same event at the same time.
+
+Where the cards come from: one-time export from the response curves and settings already in this project, by a script in the generator
+(`elynx export-survey-cards`), then shipped with each export (manifest lists a checksum). Data sources and licences noted on each card.
+
 ## 4. Example (not final)
 
     from elynx_data import Catalog, ClassMap, Prepare, export, make_loader
@@ -133,8 +175,8 @@ Very small classes cannot be fixed by weights alone: repeats add no new informat
 ## 6. Phases
 1. Package skeleton, catalog, class maps, splits, tests.  Adds torch and safetensors to `./env`; stop and report
    if any existing package would change.
-2. Prepare, export (safetensors), loading, shortcut check.
-3. DataLoaders, balancing, class and redshift targets, test-only model, speed test.
+2. Prepare, export (safetensors), loading, shortcut check; survey cards and unit conversion (3.9).
+3. DataLoaders, survey encodings, leave-one-survey-out splits, balancing, class and redshift targets, test-only model, speed test.
 4. Parquet export, multi-GPU tests (CPU-only), documentation, changelog, known bugs, new version (0.3.0).
 5. Later: interpolation, forecasting, noiseless-curve and host targets; early-time data; augmentation.
 6. Views and augmentations for JEPA-style training (user request 2026-12-03; after phases 1-4 work):
@@ -143,6 +185,7 @@ Very small classes cannot be fixed by weights alone: repeats add no new informat
      (flag as approximate). Each states what it changes, so labels that stop being true (e.g. redshift) are flagged.
    - Views: `GlobalLocalViews(n_global, n_local, ...)`. Global = long span, most surveys; local = short span or few bands.
      Sizes set by days or points; choose overlap, minimum points/detections, and whether targets are noisy or noiseless.
+   - Views by survey, as in 3.9.
    - JEPA masks: context and target index sets in time, band or survey blocks, with no overlap unless asked; target positions
      (time, band) are given to the predictor without their fluxes.
    - Packaging: a wrapper, `MultiViewLoader(loader, views)`, over the normal loader, plus ready-made loaders by use case
@@ -174,6 +217,7 @@ Facts measured in TRAIN_03 (2026-12-03):
 | Redshift mixing | separate columns | REDSHIFT_PHOTOZ, REDSHIFT_SPECZ, flag for which is in REDSHIFT_FINAL | no guessing from error size |
 | Library redshift in HEAD | rename to `SIM_HOST_ZLIB`, `SIM_HOST_OBJID` | on (new datasets) | truth columns all start with SIM_ |
 | Trigger | `trigger.surveys` | [LSST, ZTF], any | adds ZTF-found objects; z_max limits change |
+| Exposure time missing | `EXPTIME` in PHOT | on (new datasets) | survey encodings use the real value |
 | Splits at source | `SIM_TEMPLATE_KEY` | on | one clear name for the template group |
 
 Costs and cautions:
@@ -192,4 +236,6 @@ Minimum templates: 20, configurable.
 ## 9. Risks
 - ARM builds of every needed package have not been checked.
 - GH200 and H100 are not available here, so speed and multi-GPU on them cannot be tested.
+- PS1, Roman, Euclid, DECam and JWST cadences and some depths are synthetic or approximate, so "real survey" claims need real data.
+- With 7 surveys, "new survey" skill is tested on few examples; the response curve is the part most likely to carry over.
 - Class-dependent band coverage may still leak the class after windowing. The shortcut check measures it but does not fix it.
