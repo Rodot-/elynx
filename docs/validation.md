@@ -25,7 +25,17 @@ the detectability limits agree closely with the redshift ranges ELAsTiCC2 used:
 | ILOT | 0.41 | 0.50 |
 | SLSN-I | 4.0 | 3.95 |
 
-The final dataset's per-class numbers are in its `A_MODEL_SUMMARY.TXT`.
+Each dataset's per-class numbers are in its `A_MODEL_SUMMARY.TXT`.
+
+## ELYNX_TRAIN_03 checks (2026-12-03)
+
+| Check | Result |
+|---|---|
+| Objects per class (FITS and Parquet) vs. requested | all 40 classes match, 200,002 in total |
+| Object IDs | all unique |
+| LSST detections | at least 2 for every object |
+| NaN `FLUXCAL` / `FLUXCALERR` | none (270 rows removed first, see {doc}`known_bugs`) |
+| Compressed files | all intact |
 
 ## Example light curves
 

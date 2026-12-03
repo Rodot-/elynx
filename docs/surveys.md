@@ -6,7 +6,7 @@ in the `surveys` list is the *reference survey* whose MJDs define the common tim
 
 ## Time shifting
 
-Rubin, ZTF, PS1, Roman and Euclid observe(d) in different years.  For every object, the peak/reference
+Rubin, ZTF, PS1, Roman, Euclid and DECam observe(d) in different years.  For every object, the peak/reference
 time `t0` is drawn uniformly inside the reference survey's time range.  For every other survey
 an independent native time `t0_s` is drawn uniformly within that survey's own time range and the
 object is observed with that survey's real (or synthetic) pointings around `t0_s`.  The shift
@@ -19,7 +19,7 @@ survey is used instead.
 Positions are drawn uniformly on the sphere within `sky.dec_min < dec < sky.dec_max`
 (default -32 to +15 deg, the joint Rubin/ZTF/PS1 footprint) and are kept only if every
 *spatial* survey covers them with at least `min_visits` pointings over its lifetime.
-*Location-free* surveys (Roman HLTDS, Euclid, PS1-MDS) ignore position: their small fields are
+*Location-free* surveys (Roman HLTDS, Euclid, DECam, PS1-MDS) ignore position: their small fields are
 re-centred on each object.
 
 ## Rubin (LSST)
@@ -93,7 +93,7 @@ estimated from published survey statistics (Chambers et al. 2016):
 * Depth scatter 0.25 mag, PSF FWHM 0.9-1.2" (log-normal scatter 0.15), 0.263"/pix, read noise 7 e-.
   Filters: SVO `CTIO/DECam.{g,r,i,z,Y}`.  All values approximate and configurable.
 * DECam is not in TRAIN_02's original survey list: it was added afterwards with
-  `elynx add-survey` (see {doc}`datasets`).  It never takes part in the trigger.
+  `elynx add-survey` (see {doc}`datasets`); TRAIN_03 has it from the start.  It never takes part in the trigger.
 
 ## JWST (follow-up)
 

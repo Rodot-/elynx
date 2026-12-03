@@ -27,7 +27,7 @@ HEAD columns
   SIM_<par>           class-specific true parameters (x1, c, x0, selected_template, ...)
   MJD_TRIGGER, MJD_DETECT_FIRST, MJD_DETECT_LAST
   NOBS                observations in PHOT (all surveys)
-  NOBS_<S>, NDET_<S>, TRIGGER_<S>   per survey S in {LSST, ZTF, PS1, ROMAN}
+  NOBS_<S>, NDET_<S>, TRIGGER_<S>   per survey S in {LSST, ZTF, PS1, ROMAN, EUCLID, DECAM, JWST} (no TRIGGER_JWST)
   SIM_TSHIFT_<S>      native survey MJD = MJD + SIM_TSHIFT_<S>
   SIM_FIELDGROUP_<S>  tier/field group for location-free surveys (ROMAN: wide|deep; EUCLID: wide_NNNNN|deep|none)
   FOLLOWUP_<S>        1 if follow-up survey S (JWST, after the LSST trigger) observed the object
@@ -38,7 +38,7 @@ HEAD columns
 PHOT columns
   MJD                 common (reference-survey) time axis
   MJD_NATIVE          MJD on the survey's own calendar
-  SURVEY              LSST | ZTF | PS1 | ROMAN | EUCLID | JWST;  BAND: filter name within that survey
+  SURVEY              LSST | ZTF | PS1 | ROMAN | EUCLID | DECAM | JWST;  BAND: filter name within that survey
   PHOTFLAG            4096 detection (S/N >= 5), 2048 first detection (=> 6144), 1024 saturated
   FLUXCAL, FLUXCALERR noisy flux and its uncertainty
   SIM_FLUXCAL_TRUE    noiseless model flux at this observation (incl. MW and host dust)
@@ -57,7 +57,7 @@ PROVENANCE
   APPNDATE / APPEND_DATE (appended files).  Run log: A_HISTORY.TXT; dataset record: A_DATASET.json.
   Class parameters are SIM_<name>; a parameter whose name collides with a column above is
   written as SIM_PAR_<name> (e.g. KN_B19's POSSIS temperature SIM_PAR_T0; in TRAIN_01/TRAIN_02
-  it overwrote SIM_T0 -- see docs/limitations.md).
+  it overwrote SIM_T0 -- see docs/known_bugs.md).
   Surveys added later with `elynx add-survey` (same objects, selection unchanged): ADDSURV /
   ADDED_SURVEYS = "LABEL@run_id,..." and ADDSDATE / ADDED_SURVEYS_DATE in every rewritten chunk;
   their HEAD columns (NOBS_/NDET_/TRIGGER_/SIM_TSHIFT_/SIM_FIELDGROUP_<LABEL>), PHOT rows and

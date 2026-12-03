@@ -1,5 +1,24 @@
 # Datasets, run modes and provenance
 
+## Finished datasets
+
+| | ELYNX_TRAIN_01 | ELYNX_TRAIN_02 | ELYNX_TRAIN_03 |
+|---|---|---|---|
+| Classes | 21 (ELAsTiCC2) | 32 | 40 (adds 8 redback classes) |
+| Objects | 210,000 | 199,992 | 200,002 |
+| Observations | 120 million | 129 million | 127 million |
+| Surveys | Rubin, ZTF, PS1, Roman | + Euclid, JWST; DECam added later | + Euclid, DECam, JWST |
+| Redshifts, class sizes | uniform, 10,000 each | rate-based | rate-based |
+| Size on disk | 36 GB | 56 GB | 55 GB |
+| Run file | `final_10k.yaml` | `train_02.yaml` | `train_03.yaml` |
+| Status | frozen | finished | finished, 270 NaN rows removed |
+
+All are in `/media/rodot/NVMe/SimulatedLightCurves`.  See {doc}`known_bugs` before using them.
+
+`scripts/drop_nan_rows.py DATASET REMOVED.csv [--apply]` removes rows with NaN flux from a dataset made
+before the fix: it checks the new files before swapping them in, updates `NOBS`, `PTROBS_*` and DUMP, and
+records the change in `A_HISTORY.TXT` and the model READMEs.  Without `--apply` it changes nothing.
+
 ## Output directory (required)
 
 Every `elynx generate` call names the dataset directory explicitly:

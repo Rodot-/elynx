@@ -14,8 +14,9 @@ The most important settings:
 | `output_dir` | (required, `--output-dir`) | dataset directory; see {doc}`datasets` |
 | `class_sizes.mode` | `rate` | `rate`: split `n_total` (200,000) by expected observed yields (>= `min_per_class` = 100); `fixed`: `n_per_class` each |
 | `class_sizes.per_class` | `{}` | explicit sizes for some classes |
+| `class_sizes.rate_factors` | `{}` | multiply a class's expected yield, e.g. `{SLSN-I: 0.5}` (see {doc}`rates`) |
 | `n_per_class` | 100 | objects per class in `fixed` mode |
-| `surveys` | `[rubin, ztf, ps1, roman, euclid, jwst]` | surveys to simulate; the first defines the time axis |
+| `surveys` | `[rubin, ztf, ps1, roman, euclid, decam, jwst]` | surveys to simulate; the first defines the time axis |
 | `trigger.surveys` | `[LSST]` | surveys allowed to trigger (`any` for all) |
 | `redshift.distribution` | `rate` | `rate`, `uniform` or `rate_weighted_uniform` (see {doc}`rates`) |
 | `redshift.min/max` | 0 / 4 | redshift range |
@@ -29,8 +30,9 @@ Run files provided:
 
 * `configs/runs/test_100.yaml` - 100 objects per transient class.
 * `configs/runs/final_10k.yaml` - ELYNX_TRAIN_01: 21 ELAsTiCC2 classes x 10,000, uniform z, 4 surveys.
-* `configs/runs/train_02.yaml` - ELYNX_TRAIN_02: all 33 classes, 200,000 objects split by rate,
+* `configs/runs/train_02.yaml` - ELYNX_TRAIN_02: 32 classes, 200,000 objects split by rate,
   rate-based z, 6 surveys.
+* `configs/runs/train_03.yaml` - ELYNX_TRAIN_03: all 40 classes, 200,000 objects split by rate, 7 surveys.
 * `configs/runs/example_snia_rubin_lowz.yaml` - 400 SNe Ia, Rubin only, 0.1 < z < 0.5.
 
 Survey settings are in `configs/surveys/*.yaml` and can be overridden per run with

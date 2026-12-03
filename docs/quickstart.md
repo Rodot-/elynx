@@ -26,6 +26,7 @@ elynx yields -c configs/runs/train_02.yaml
 elynx generate -c configs/runs/test_100.yaml  -o output/ELYNX_TEST_100 --overwrite
 elynx generate -c configs/runs/final_10k.yaml -o /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_01
 elynx generate -c configs/runs/train_02.yaml  -o /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_02
+elynx generate -c configs/runs/train_03.yaml  -o /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_03
 
 # summarise and plot
 elynx inspect output/ELYNX_TEST_100

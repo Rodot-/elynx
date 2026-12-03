@@ -4,7 +4,7 @@ elynx builds a dataset modelled on the
 [ELAsTiCC](https://portal.nersc.gov/cfs/lsst/DESC_TD_PUBLIC/ELASTICC/) challenge using
 [LightCurveLynx](https://lightcurvelynx.readthedocs.io/), with these extensions:
 
-* every object observed by **Rubin, ZTF, Pan-STARRS1, Roman and Euclid** (survey-specific cadence
+* every object observed by **Rubin, ZTF, Pan-STARRS1, Roman, Euclid and DECam** (survey-specific cadence
   and noise) plus **JWST** follow-up after the LSST trigger;
 * redshifts from each class's **volumetric rate** (default) or **uniform in 0–4**, truncated at the
   a-priori detectability limit; class sizes from **relative expected rates** (default) or fixed;
@@ -38,10 +38,13 @@ Input data must be downloaded first (see `data/README.md` and `docs/data.md`).
 | `output/` | test datasets (not in git) |
 | `tests/` | pytest suite (`pytest`; `pytest -m slow` for real-data tests) |
 | `docs/` | Sphinx documentation (`sphinx-build -b html docs docs/_build/html`) |
+| `CHANGELOG.md` | what changed in each version |
 | `.claude/` | planning notes |
 
-33 transient classes (the 21 ELAsTiCC2 transient models + 12 model variants) are available:
-`elynx list-classes`.  Datasets: ELYNX_TRAIN_01 (21 x 10,000, uniform z) and ELYNX_TRAIN_02
-(rate-based); see `docs/datasets.md`.
+40 transient classes (21 ELAsTiCC2 transient models, 11 model variants, 8 redback classes) are
+available: `elynx list-classes`.  Datasets: ELYNX_TRAIN_01 (21 x 10,000, uniform z), ELYNX_TRAIN_02
+(32 classes, rate-based) and ELYNX_TRAIN_03 (40 classes, rate-based); see `docs/datasets.md`.
+
+Version: `elynx --version`.  Changes: `CHANGELOG.md`.  Known bugs: `docs/known_bugs.md`.
 
 Full documentation: `docs/_build/html/index.html` (build with `sphinx-build -b html docs docs/_build/html`).

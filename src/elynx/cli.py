@@ -27,6 +27,18 @@ import elynx  # noqa: F401  (sets cache environment variables first)
 app = typer.Typer(add_completion=False, help="ELAsTiCC-like multi-survey light-curve simulations (LightCurveLynx).")
 
 
+def _show_version(value: bool):
+    if value:
+        typer.echo(f"elynx {elynx.__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def main(version: bool = typer.Option(False, "--version", callback=_show_version, is_eager=True,
+                                      help="Show the version and exit.")):
+    """ELAsTiCC-like multi-survey light-curve simulations (LightCurveLynx)."""
+
+
 @app.command()
 def generate(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Dataset directory (required). Must not exist "

@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to elynx are listed here, newest first.
+
+Versions are `MAJOR.MINOR.PATCH`. While MAJOR is 0: MINOR goes up for new features or anything that
+changes simulated values or file formats; PATCH goes up for bug fixes and documentation.
+The version is set in one place, `src/elynx/__init__.py`, and each release has a git tag (`v0.1.0`).
+
+Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TRAIN_03 say
+`ELYNXVER = 0.1.0`, although they were made at different commits: use `ELYNXGIT` to tell them apart.
+
+## Unreleased
+
+Nothing yet.
+
+## 0.1.0 (2026-12-03)
+
+First versioned release. It covers everything made so far.
+
+### Features
+- Simulation of transient light curves with LightCurveLynx, in an ELAsTiCC2-like format (FITS and Parquet).
+- Surveys: Rubin, ZTF, Pan-STARRS1, Roman, Euclid, DECam, and JWST follow-up after an LSST trigger.
+- 40 transient classes: 21 ELAsTiCC2 models, 11 model variants and 8 redback classes (SNIbn, SNIcn, SNIb with
+  CSM shock, SNIIb with shock cooling, magnetar SLSN-I, FBOT, LFBOT, GRB afterglow).
+- Redshifts and class sizes from volumetric rates, or uniform / fixed.
+- `class_sizes.rate_factors`: rescale a class's expected yield without changing its class config.
+- Noiseless flux at every observation and on a half-day grid.
+- Run modes `--overwrite`, `--append`, `--resume`, with provenance in every data file.
+- `elynx add-survey`: observe an existing dataset's objects with another survey.
+- `elynx --version`, this changelog and a known-bugs page.
+
+### Fixed
+- NaN fluxes when a model flux is negative (`8164e1d`). `scripts/drop_nan_rows.py` removes such rows.
+- SNIbn and LFBOT rates were too high; the two SLSN-I models now share one rate in TRAIN_03 (`608a269`).
+- KN_B19 temperature overwrote the HEAD column `SIM_T0` (`7712728`).
+- `add-survey` wrote duplicate README entries after a resume (`8098e6c`).
+- BayeSN fluxes diverged outside the model's phase range (`c578d89`).
+
+### Datasets made with this version
+- ELYNX_TRAIN_01: 21 classes, 210,000 objects.
+- ELYNX_TRAIN_02: 32 classes, 199,992 objects (DECam added later).
+- ELYNX_TRAIN_03: 40 classes, 200,002 objects (270 NaN rows removed).
+
+See the known-bugs page (`docs/known_bugs.md`) for what is still wrong.

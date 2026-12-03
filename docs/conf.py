@@ -1,14 +1,18 @@
 """Sphinx configuration for the elynx documentation."""
 
 import os
+import re
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.abspath("../src"))
 
 project = "elynx"
 author = "elynx contributors"
 copyright = "2026"
-release = "0.1.0"
+# single source of the version: src/elynx/__init__.py
+_init = (Path(__file__).parents[1] / "src" / "elynx" / "__init__.py").read_text()
+release = version = re.search(r'__version__ = "([^"]+)"', _init).group(1)
 
 extensions = [
     "myst_parser",

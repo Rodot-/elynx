@@ -110,3 +110,5 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   FLUXCAL and FLUXCALERR where SIM_FLUXCAL_TRUE is negative (likely a negative Poisson variance). TRAIN_02 has at least 300 such rows
   (only these five classes were looked at). Code fixed and rows removed from TRAIN_03 on 2026-12-03 (8164e1d); TRAIN_01/02 untouched.
 - Open: SNIIb-ShockCooling may double count the SNIIb rate.
+
+- 2026-12-03: version 0.1.0 tagged (v0.1.0). Version set only in src/elynx/__init__.py; update CHANGELOG.md and docs/known_bugs.md with every change.

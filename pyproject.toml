@@ -4,13 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "elynx"
-version = "0.1.0"
-description = "ELAsTiCC-like multi-survey (Rubin/ZTF/PS1/Roman) transient light-curve simulations with LightCurveLynx"
+dynamic = ["version"]
+description = "ELAsTiCC-like multi-survey (Rubin/ZTF/PS1/Roman/Euclid/DECam/JWST) transient light-curve simulations with LightCurveLynx"
 requires-python = ">=3.11"
 dependencies = ["lightcurvelynx>=0.8", "sncosmo", "astropy", "numpy", "pandas", "pyarrow", "pyyaml", "typer"]
 
 [project.scripts]
 elynx = "elynx.cli:app"
+
+[tool.setuptools.dynamic]
+version = {attr = "elynx.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

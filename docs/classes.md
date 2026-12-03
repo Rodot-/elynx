@@ -124,6 +124,6 @@ lensing: {enabled: false}                # optional strong lensing
 SNANA, s11 or v19 template sets) and draws one per object; `normalize` sets the luminosity
 function because these templates have arbitrary amplitudes.
 
-Still to come: non-transient classes.  New model *kinds* (e.g. LightCurveLynx wrappers for redback, PyLIMA or LCLIB light-curve
+Still to come: non-transient classes.  New model *kinds* (e.g. PyLIMA or LCLIB light-curve
 libraries for non-transient classes) are added by registering a builder in
 `elynx/models/factory.py`.

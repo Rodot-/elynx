@@ -36,9 +36,9 @@ below.
   One FLUXCAL unit is 36.31 nJy.
 * **Time.**  `MJD` is on the common time axis of the reference survey (Rubin by default).  Each
   survey's own calendar date is `MJD_NATIVE = MJD + SIM_TSHIFT_<SURVEY>`.
-* **Surveys.**  `SURVEY` is one of `LSST`, `ZTF`, `PS1`, `ROMAN`, `EUCLID`, `JWST`; `BAND` is the
+* **Surveys.**  `SURVEY` is one of `LSST`, `ZTF`, `PS1`, `ROMAN`, `EUCLID`, `DECAM`, `JWST`; `BAND` is the
   filter name within that survey (`u g r i z y`; `g r i`; `g r i z y`;
-  `F062 F087 F106 F129 F158 F184`; `VIS Y J H`; `F070W ... F444W`).  JWST rows are follow-up
+  `F062 F087 F106 F129 F158 F184`; `VIS Y J H`; `g r i z Y`; `F070W ... F444W`).  JWST rows are follow-up
   observations (`MJD_NATIVE = MJD`).
 * **Provenance.**  FITS headers and Parquet metadata carry `ELYNXVER`, `ELYNXGIT`, `RUN_ID`,
   `RUN_DATE`, `APPENDED` (plus the append date for appended files); see {doc}`datasets`.
@@ -86,7 +86,7 @@ below.
 | `SIM_RATE_WEIGHT` | p_rate(z)/p_generated(z): 1 for rate-based z, the reweighting factor for uniform z |
 | `SIM_RUN_ID` | run that produced the object (see `A_HISTORY.TXT`) |
 | `SIM_lens_*` | lensed classes: number of images, total and per-image magnification, delays [d] |
-| `SIM_FIELDGROUP_<S>` | tier of a location-free survey (Roman: `wide`/`deep`; Euclid: `wide_NNNNN`/`deep`/`none`) |
+| `SIM_FIELDGROUP_<S>` | tier of a location-free survey (Roman: `wide`/`deep`; Euclid: `wide_NNNNN`/`deep`/`none`; DECam: `sn_<field>`/`wide_<k>`/`none`) |
 
 ## PHOT table (one row per observation)
 

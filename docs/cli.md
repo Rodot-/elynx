@@ -11,6 +11,7 @@
    elynx inspect DIR     Summarise a generated dataset
    elynx plot MODEL_DIR  Plot one object (data, true flux, half-day grid)
    elynx zmax            Compute/cache detectability limits
+   elynx --version       Print the version
 ```
 
 `elynx generate` options:
