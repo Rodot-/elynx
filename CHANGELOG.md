@@ -9,6 +9,14 @@ The version is set in one place, `src/elynx/__init__.py`, and each release has a
 Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TRAIN_03 say
 `ELYNXVER = 0.1.0`, although they were made at different commits: use `ELYNXGIT` to tell them apart.
 
+## 0.3.0 (2026-12-04)
+
+- New PHOT column `EXPTIME`: the exposure time of each observation in seconds, taken from the survey's schedule
+  (LSST and ZTF: real per-visit values; other surveys: the per-band values in their configs).
+- Only datasets made with 0.3.0 or later get it (`phot_columns` in `A_DATASET.json`). Older datasets stay as they were,
+  also after `--append`, `--resume` or `add-survey`, so every file in a dataset has the same columns.
+- No simulated values change.
+
 ## 0.2.1 (2026-12-03)
 
 - Fixed: parallel runs are now repeatable. Batches are kept in the order they were started, not the order they

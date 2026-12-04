@@ -115,3 +115,19 @@ def test_annotate_readme_resume_replaces_entry(tmp_path):
     annotate_readme(tmp_path, "X", {**e, "run_id": 3, "git": "ccc"})  # a different run is kept separately
     lines, entries = state()
     assert len(lines) == 2 and entries == [(2, "bbb"), (3, "ccc")]
+
+
+@pytest.mark.parametrize("has_exptime", [True, False])
+def test_add_survey_follows_the_chunk_exptime(ctx, tmp_path, has_exptime):
+    """Chunks made before EXPTIME existed must not get the column (or a column of NaN) from add-survey."""
+    recs = simulate_batch(ctx, 12, seed=21, id_offset=500)["records"]
+    mdir = tmp_path / "V_TOY"
+    write_chunk(recs, mdir, "V_TOY-0001", "both", PROV, phot_extra=("EXPTIME",) if has_exptime else ())
+    toy2 = dataclasses.replace(ctx.surveys[0], name="TOY2", meta={})
+    augment_chunk(_aug_ctx(ctx, toy2), mdir, "V_TOY-0001")
+    phot = read_chunk(mdir, "V_TOY-0001")["phot"]
+    assert (phot["SURVEY"] == "TOY2").any()
+    if has_exptime:
+        assert (phot["EXPTIME"] > 0).all()
+    else:
+        assert "EXPTIME" not in phot

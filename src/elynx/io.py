@@ -39,6 +39,8 @@ PHOT_COLS = [
     "ZEROPT",
     "MJD_NATIVE",
 ]
+# Optional PHOT columns: written only if the dataset has them (EXPTIME: datasets made with elynx >= 0.3.0).
+OPTIONAL_PHOT_COLS = ["EXPTIME"]
 
 
 def _to_table(df: pd.DataFrame) -> Table:
@@ -140,12 +142,16 @@ def read_provenance(path: Path) -> dict:
         return out
 
 
-def write_chunk(records: list[dict], out_dir: Path, stem: str, fmt: str = "both", provenance: dict | None = None) -> dict:
-    """Write one HEAD/PHOT/TRUEGRID chunk.  Returns file names written."""
+def write_chunk(records: list[dict], out_dir: Path, stem: str, fmt: str = "both", provenance: dict | None = None,
+                phot_extra: tuple | list = ()) -> dict:
+    """Write one HEAD/PHOT/TRUEGRID chunk.  Returns file names written.
+
+    ``phot_extra``: optional PHOT columns (``OPTIONAL_PHOT_COLS``) this dataset stores."""
+    cols = PHOT_COLS + [c for c in OPTIONAL_PHOT_COLS if c in phot_extra]
     head = head_dataframe(records)
     if provenance:
         head["SIM_RUN_ID"] = int(provenance.get("RUN_ID", 1))
-    phot = pd.concat([r["phot"].reindex(columns=PHOT_COLS).assign(SNID=str(r["head"]["SNID"])) for r in records],
+    phot = pd.concat([r["phot"].reindex(columns=cols).assign(SNID=str(r["head"]["SNID"])) for r in records],
                      ignore_index=True)
     grid_rows = [r["grid"].assign(SNID=str(r["head"]["SNID"])) for r in records if r.get("grid") is not None]
     grid = pd.concat(grid_rows, ignore_index=True) if grid_rows else None
@@ -156,14 +162,15 @@ def write_frames(head: pd.DataFrame, phot: pd.DataFrame, grid: pd.DataFrame | No
                  fmt: str = "both", provenance: dict | None = None) -> dict:
     """Write the HEAD/PHOT/TRUEGRID tables of one chunk.
 
-    ``phot`` holds PHOT_COLS plus ``SNID``; rows are grouped in HEAD order (keeping their
+    ``phot`` holds PHOT_COLS plus ``SNID`` (and any ``OPTIONAL_PHOT_COLS`` it has, which are kept); rows are grouped in HEAD order (keeping their
     relative order).  SNANA pointers and -777 separator rows are (re)built here, replacing any
     ``PTROBS_*`` columns already in ``head``.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     head = head.drop(columns=["PTROBS_MIN", "PTROBS_MAX"], errors="ignore").copy()
     head["SNID"] = head["SNID"].astype(str)
-    phot = phot.reindex(columns=PHOT_COLS + ["SNID"]).copy()
+    cols = PHOT_COLS + [c for c in OPTIONAL_PHOT_COLS if c in phot.columns]
+    phot = phot.reindex(columns=cols + ["SNID"]).copy()
     phot["SNID"] = phot["SNID"].astype(str)
     groups = dict(tuple(phot.groupby("SNID", sort=False)))
     phot_rows, ptr_min, ptr_max = [], [], []
@@ -174,7 +181,7 @@ def write_frames(head: pd.DataFrame, phot: pd.DataFrame, grid: pd.DataFrame | No
         ptr_min.append(row)
         ptr_max.append(row + n - 1)
         phot_rows.append(p)
-        sep = {c: (-777.0 if c == "MJD" else (0 if c == "PHOTFLAG" else np.nan)) for c in PHOT_COLS}
+        sep = {c: (-777.0 if c == "MJD" else (0 if c == "PHOTFLAG" else np.nan)) for c in cols}
         sep.update({"BAND": "-", "SURVEY": "-", "SNID": snid})
         phot_rows.append(pd.DataFrame([sep]))
         row += n + 1
@@ -299,9 +306,10 @@ DUMP_COLS = [
 class ModelWriter:
     """Streams accepted records to chunk files (``per_file`` objects each) and keeps only HEAD rows."""
 
-    def __init__(self, model_dir: Path, prefix: str, fmt: str = "both", per_file: int = 1000, provenance: dict | None = None):
+    def __init__(self, model_dir: Path, prefix: str, fmt: str = "both", per_file: int = 1000, provenance: dict | None = None,
+                 phot_extra: tuple | list = ()):
         self.model_dir, self.prefix, self.fmt, self.per_file = Path(model_dir), prefix, fmt, per_file
-        self.provenance = provenance
+        self.provenance, self.phot_extra = provenance, tuple(phot_extra)
         self.model_dir.mkdir(parents=True, exist_ok=True)
         self.buffer, self.heads, self.files = [], [], []
         self.n_written = 0
@@ -315,7 +323,7 @@ class ModelWriter:
     def _flush(self, chunk):
         chunk = sorted(chunk, key=lambda r: r["head"]["SNID"])
         stem = f"{self.prefix}-{len(self.files) + 1:04d}"
-        w = write_chunk(chunk, self.model_dir, stem, self.fmt, self.provenance)
+        w = write_chunk(chunk, self.model_dir, stem, self.fmt, self.provenance, self.phot_extra)
         self.files.append(w.get("HEAD", f"{stem}_HEAD.parquet"))
         self.heads.extend(r["head"] for r in chunk)
         self.n_written += len(chunk)

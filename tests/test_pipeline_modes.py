@@ -29,7 +29,8 @@ def _patch(monkeypatch, calls):
         for i in range(n_target):
             phot = pd.DataFrame({"MJD": [1.0], "BAND": ["g"], "SURVEY": ["LSST"], "PHOTFLAG": [4096], "FLUXCAL": [1.0],
                                  "FLUXCALERR": [0.1], "SIM_FLUXCAL_TRUE": [1.0], "SIM_MAGOBS": [27.5], "PSF_SIG1": [1.0],
-                                 "SKY_SIG": [1.0], "ZEROPT": [30.0], "MJD_NATIVE": [1.0]})
+                                 "SKY_SIG": [1.0], "ZEROPT": [30.0], "MJD_NATIVE": [1.0],
+                                 "EXPTIME": [30.0]})
             recs.append({"head": {"SNID": id_start + i, "SIM_REDSHIFT_CMB": 0.1}, "phot": phot, "grid": None})
         sink(recs)
         return {"n_sim": n_target, "n_accepted": n_target}
@@ -115,3 +116,26 @@ def test_negative_flux_must_match_dataset(monkeypatch, tmp_path):
         with pytest.raises(ValueError, match="negative_flux"):
             pl.generate(_cfg(out, ["ILOT"], mode, negative_flux="zero"), log=lambda *a: None)
     pl.generate(_cfg(out, ["ILOT"], "append", negative_flux="keep"), log=lambda *a: None)
+
+
+def test_exptime_only_in_new_datasets(monkeypatch, tmp_path):
+    """New datasets store EXPTIME; datasets made before it never get it, also not with --append or --resume."""
+    from astropy.table import Table
+
+    _patch(monkeypatch, [])
+    new, old = tmp_path / "NEW", tmp_path / "OLD"
+    pl.generate(_cfg(new, ["CART"]), log=lambda *a: None)
+    phot = pd.read_parquet(next((new / "NEW_CART" / "parquet").glob("*PHOT.parquet")))
+    assert (phot["EXPTIME"] == 30.0).all()
+    fits_phot = Table.read(next((new / "NEW_CART").glob("*PHOT.FITS.gz"))).to_pandas()
+    assert "EXPTIME" in fits_phot
+
+    pl.generate(_cfg(old, ["CART"]), log=lambda *a: None)
+    meta = json.loads((old / "A_DATASET.json").read_text())
+    meta.pop("phot_columns")  # as datasets made before EXPTIME
+    (old / "A_DATASET.json").write_text(json.dumps(meta))
+    pl.generate(_cfg(old, ["ILOT"], "append"), log=lambda *a: None)
+    phot = pd.read_parquet(next((old / "OLD_ILOT" / "parquet").glob("*PHOT.parquet")))
+    assert "EXPTIME" not in phot
+    fits_phot = Table.read(next((old / "OLD_ILOT").glob("*PHOT.FITS.gz"))).to_pandas()
+    assert "EXPTIME" not in fits_phot

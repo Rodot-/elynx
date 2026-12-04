@@ -27,6 +27,8 @@ def test_negative_flux_is_finite(survey, flux):
     p = observe(s, _Spec(flux), None, {}, t, t, s.filters[idx], idx, np.random.default_rng(1))
     assert np.isfinite(p["FLUXCAL"]).all() and np.isfinite(p["FLUXCALERR"]).all()
     assert (p["FLUXCALERR"] > 0).all()
+    assert np.array_equal(p["EXPTIME"], s.obstable.get_value_per_row("exptime", indices=idx).astype(np.float32))
+    assert (p["EXPTIME"] > 0).all()
     if flux < 0:
         assert not p["DETECT"].any()
 

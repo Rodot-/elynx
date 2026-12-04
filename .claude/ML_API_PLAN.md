@@ -124,8 +124,8 @@ Rule: only include what any future survey would publish. No learned survey or ba
 
 Per observation: PSF width in arcsec, sky noise, zero point, exposure time, flux error. Today `PSF_SIG1`, `SKY_SIG` and `ZEROPT` are stored for all
 7 surveys (none missing), but PSF and sky are per pixel, and Roman's are defined differently (noise-equivalent area). They must be converted to
-common units (arcsec, flux per area) first. Exposure time is not stored per row: new datasets get an `EXPTIME` column
-(user decision 2026-12-03; add after the trial, off for TRAIN_01-03). For those, use the card's value, or match `MJD_NATIVE` and band to the schedule.
+common units (arcsec, flux per area) first. Exposure time: datasets made with elynx >= 0.3.0 have an `EXPTIME` column
+(`phot_columns` in A_DATASET.json); TRAIN_01-03 and DEV_TRAINING do not. For those, use the card's value, or match `MJD_NATIVE` and band to the schedule.
 
 Ready-made encodings (no training needed, same size for every band):
 - the response curve on a fixed wavelength grid (default log-spaced 0.1-30 micron), as a normalised shape plus total throughput;

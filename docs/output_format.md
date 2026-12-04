@@ -102,6 +102,7 @@ below.
 | `PSF_SIG1` | PSF Gaussian sigma [pixels] |
 | `SKY_SIG` | sky noise per pixel [electrons] |
 | `ZEROPT` | AB magnitude producing one electron in the exposure |
+| `EXPTIME` | exposure time [seconds], from the survey's schedule. Only in datasets made with elynx 0.3.0 or later; TRAIN_01-03 and DEV_TRAINING do not have it |
 | `SNID` | object id (Parquet only) |
 
 ## TRUEGRID table (one row per object, survey and band)

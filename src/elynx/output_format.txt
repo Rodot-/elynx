@@ -44,6 +44,7 @@ PHOT columns
   SIM_FLUXCAL_TRUE    noiseless model flux at this observation (incl. MW and host dust)
   SIM_MAGOBS          true model AB magnitude (99 if flux <= 0)
   PSF_SIG1 [pix]  SKY_SIG [e-/pix]  ZEROPT [AB mag for 1 e-]
+  EXPTIME [s]         exposure time of the observation (datasets made with elynx >= 0.3.0 only)
 
 TRUEGRID columns (one row per object, survey and band)
   SNID, SURVEY, BAND

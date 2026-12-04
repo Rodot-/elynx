@@ -40,7 +40,7 @@ from astropy.cosmology import FlatLambdaCDM
 
 from elynx import __version__
 from elynx.config import load_class_config
-from elynx.io import FORMAT_TEXT, annotate_readme, chunk_format, chunk_stems, read_chunk, write_dump, write_frames
+from elynx.io import FORMAT_TEXT, OPTIONAL_PHOT_COLS, annotate_readme, chunk_format, chunk_stems, read_chunk, write_dump, write_frames
 from elynx.models.factory import LABEL, build_model
 from elynx.pipeline import (COMPAT_KEYS, MAX_JOBS, _class_hash, _history, _load_meta, _now, _save_meta,
                             build_surveys, compat_value, git_commit, negative_flux)
@@ -237,7 +237,11 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
             if tg is not None:
                 new_grid += [dict(r, SNID=snid) for r in truth_grid_rows(s, spec, state, p_i, tg[0], tg[1], valid)]
 
-    # merge (existing values untouched; rows in time order per object)
+    # merge (existing values untouched; rows in time order per object). Optional columns follow the chunk:
+    # a chunk written without EXPTIME (elynx < 0.3.0) does not get one.
+    if new_phot:
+        extra = [c for c in OPTIONAL_PHOT_COLS if c not in phot.columns]
+        new_phot = [p.drop(columns=extra, errors="ignore") for p in new_phot]
     phot = pd.concat([phot] + new_phot, ignore_index=True) if new_phot else phot
     phot = phot.sort_values(["MJD", "SURVEY"], kind="stable").reset_index(drop=True)
     order = {s: k for k, s in enumerate(head["SNID"])}

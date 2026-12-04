@@ -121,3 +121,5 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - Speed: trial 11.7 simulated per kept object (TRAIN_03 23.5); ~1-2 min per class at n=100 (startup-dominated);
   KN_K17 15.6 min, SNIax 6.7 min.
 - 0.2.1: run_class keeps batches in submission order. Checked jobs 1/4/16 identical (3 classes, n=40) and kill + --resume.
+- 0.3.0 (2026-12-04): PHOT `EXPTIME` [s] from obstable "exptime" (all 7 surveys have it). Decided by the dataset, not the config:
+  A_DATASET.json `phot_columns` (new datasets ["EXPTIME"], missing = old = none); add-survey follows each chunk's columns.

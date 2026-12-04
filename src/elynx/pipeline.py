@@ -36,7 +36,7 @@ from astropy.cosmology import FlatLambdaCDM
 from elynx import DATA_DIR, PROJECT_ROOT, __version__
 from elynx.config import available_classes, load_class_config
 from elynx.hosts import HostLibrary, MWDust
-from elynx.io import ModelWriter, write_top_level
+from elynx.io import OPTIONAL_PHOT_COLS, ModelWriter, write_top_level
 from elynx.models.factory import build_model
 from elynx.rates import RedshiftSampler, allocate_class_sizes, effective_rates, sky_fraction, tempered_yields
 from elynx.simulate import SimContext, run_class
@@ -322,10 +322,11 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
 
     ddir.mkdir(parents=True, exist_ok=True)
     if meta is None:
-        meta = {"genversion": genversion, "created": _now(), "created_git": git_commit(), "elynx_version": __version__,
-                "fingerprint": fingerprint(cfg), "snid_blocks": {}, "runs": []}
-        # datasets written by older versions: reconstruct SNID blocks from the model order
         old = json.loads((ddir / "A_MODEL_SUMMARY.json").read_text()) if (ddir / "A_MODEL_SUMMARY.json").exists() else []
+        meta = {"genversion": genversion, "created": _now(), "created_git": git_commit(), "elynx_version": __version__,
+                "fingerprint": fingerprint(cfg), "snid_blocks": {}, "runs": [],
+                "phot_columns": [] if old else list(OPTIONAL_PHOT_COLS)}
+        # datasets written by older versions: reconstruct SNID blocks from the model order
         for k, s in enumerate(sorted(old, key=lambda s: s["model"])):
             meta["snid_blocks"][s["model"]] = 1 + k * SNID_BLOCK
     run_id = len(meta["runs"]) + 1
@@ -416,7 +417,7 @@ def generate(cfg: dict, log=print) -> list[dict]:
                 log(f"  [{_c}] accepted {n_acc}/{_n} after {n_sim} simulated")
 
         writer = ModelWriter(mdir, prefix, cfg.get("format", "both"), int(cfg.get("objects_per_file", 1000)),
-                             provenance=prov)
+                             provenance=prov, phot_extra=meta.get("phot_columns", []))
         res = run_class(
             ctx,
             n_target=n_target,

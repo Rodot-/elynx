@@ -160,6 +160,7 @@ def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.
             "PSF_SIG1": np.sqrt(np.asarray(psf, float) / (4 * np.pi)),
             "SKY_SIG": np.asarray(sky, float),
             "ZEROPT": obs_zeropoint_mag(s, idx),
+            "EXPTIME": np.asarray(s.obstable.get_value_per_row("exptime", indices=idx), np.float32),
             "OBS_INDEX": idx,
         }
     )
