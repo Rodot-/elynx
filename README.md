@@ -18,6 +18,7 @@ elynx builds a dataset modelled on the
 
 ```bash
 conda env create -p ./env -f environment.yml && conda activate ./env && pip install -e . --no-deps
+pip install -e packages/elynx_data --no-deps     # training-data package (optional)
 elynx list-classes
 elynx generate -o output/MY_SNIA --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5
 elynx generate -c configs/runs/test_100.yaml -o output/ELYNX_TEST_100     # 100 per transient class

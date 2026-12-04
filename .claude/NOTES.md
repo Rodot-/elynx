@@ -126,3 +126,8 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - elynx_data phase 1 (2026-12-04): packages/elynx_data (own pyproject, pip -e --no-deps). Opening TRAIN_01-03 + template split: 5 s, 0.6 GB.
   Bug caught by tests: template numbers become floats (7.0) when datasets are joined -> normalised to integers before grouping.
   TRAIN_03 template split: 20 models split by template, 20 fall back to random (<20 templates: Nugent, Hsiao, SALT, BayeSN, some V19).
+- 2026-12-04: installed pytorch 2.15.0 (cuda134 build, cuda-version 13.5) + safetensors 0.8.0 with mamba, pinned libblas to OpenBLAS
+  (otherwise MKL). Changed: _openmp_mutex gnu->kmp_llvm, libopenblas pthreads->openmp build. env 2.6 -> 7.5 GB.
+  Check: seeded 3-class run identical before/after (9 files exact); TRAIN_02/03 rebuild check unchanged; all tests pass.
+  conda.anaconda.org timed out on 3 big files (cublas, cusolver, magma): fetched one at a time with curl into the mamba pkgs cache.
+  GPU not usable until reboot (NVIDIA kernel module 580.178 vs library 580.196). RTX 50-series card (device 2c05).

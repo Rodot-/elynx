@@ -32,6 +32,11 @@ dependencies:
   - bilby=2.8.2
   - lxml
   - regex
+  # for packages/elynx_data. GPU build; keep OpenBLAS (the GPU build would otherwise switch numpy to MKL).
+  # Install with: CONDA_OVERRIDE_CUDA=13.0 mamba install -p ./env -c conda-forge "pytorch=*=cuda*" "libblas=*=*openblas" safetensors
+  - pytorch=*=cuda*
+  - libblas=*=*openblas
+  - safetensors
   - pip
   - pip:   # installed with --no-deps (dependencies come from conda above)
       - redback==1.21.0
