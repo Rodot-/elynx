@@ -5,8 +5,8 @@ open bugs are in {doc}`known_bugs`.
 
 | Feature | Status |
 |---|---|
-| [Training-data settings](#training-data-settings) | built, trial running |
-| [Generator fixes](#generator-fixes) | approved, next |
+| [Training-data settings](#training-data-settings) | built, trial done |
+| [Generator fixes](#generator-fixes) | repeatability done (0.2.1); exposure time next |
 | [Data module for PyTorch](#data-module) | planned |
 | [Survey cards](#survey-cards) | planned, part of the data module |
 | [Views and augmentations (JEPA)](#views-and-augmentations) | planned, after the basic data module |
@@ -17,13 +17,21 @@ open bugs are in {doc}`known_bugs`.
 ## Training-data settings
 
 `configs/runs/training.yaml` makes balanced data that gives away fewer clues about the class or redshift: more even class sizes,
-mixed redshifts, one time span for every class, realistic spec-z errors, and LSST or ZTF triggers. All of it is off in the default settings. A small
-trial is being compared with TRAIN_03 before anything larger is made.
+mixed redshifts, one time span for every class, realistic spec-z errors, and LSST or ZTF triggers. All of it is off in the default settings. A trial with
+100 objects per class (`output/DEV_TRAINING`, 2026-12-03) showed:
+
+* Guessing the class from the number of points and the time span alone: 14% right for TRAIN_03, 3% for the trial
+  (2.5% is pure chance with 40 classes). Using the number of points per survey: 15% vs. 7%.
+* Reported redshift exactly equal to the true one: 30% of TRAIN_03 objects, 0.2% in the trial.
+* Objects with at least 2 ZTF detections: 2% in TRAIN_03, 18% in the trial.
+* Size per object about the same (270 vs. 295 kB). A 200,000-object dataset would be about 55 GB.
+
+A full TRAIN_04 is up to the user.
 
 (generator-fixes)=
 ## Generator fixes
 
-* **Repeatable parallel runs:** the same seed gives the same objects with any number of workers, and after `--resume`.
+* **Repeatable parallel runs (done, 0.2.1):** the same seed gives the same objects with any number of workers, and after `--resume`.
 * **Exposure time:** an `EXPTIME` column for every observation in new datasets.
 
 (data-module)=

@@ -12,7 +12,7 @@ fixes are in the {doc}`changelog`. Counts were measured on 2026-12-03.
 | [Models with negative flux](#negative-model-flux) | yes | yes | yes | fixed from 0.2.0 on |
 | [KN_B19 `SIM_T0`](#kn-b19-sim-t0) | affected | affected | correct | fixed (`7712728`) |
 | [SNIIb counted twice](#sniib-counted-twice) | - | - | possible | **open** |
-| [Parallel runs not repeatable](#parallel-runs) | affected | affected | affected | **open** |
+| [Parallel runs not repeatable](#parallel-runs) | affected | affected | affected | fixed from 0.2.1 on |
 | [Same version number for different code](#same-version-number) | - | affected | affected | fixed from 0.1.0 on |
 
 The NaN rows were removed from all three datasets on 2026-12-03 (this is the only change to TRAIN_01, which is otherwise frozen).
@@ -83,8 +83,10 @@ while SNIIb+HostXT_V19 (4,756 objects) already uses the full rate. The two toget
 With more than one worker, the first batches to finish are kept, so rerunning the same seed can keep different objects
 (seen for TDE; one worker gives identical results). This slightly favours batches that run fast. The objects themselves are valid.
 
-* **What to do:** use `--jobs 1` if you need an exact repeat.
-* **Status:** open. This also affects the promise that `--resume` gives the same objects as an uninterrupted run.
+* **What to do:** for TRAIN_01-03, an exact repeat is not possible; rerunning gives different but equally valid objects.
+* **Fixed in 0.2.1:** batches are now kept in the order they were started. The same seed gives the same objects with
+  any number of workers, and an interrupted run continued with `--resume` matches an uninterrupted one
+  (checked with 1, 4 and 16 workers; `tests/test_repeatable.py`).
 
 (same-version-number)=
 ## Same version number for different code

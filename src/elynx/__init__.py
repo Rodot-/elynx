@@ -8,7 +8,7 @@ written outside the project folder.
 import os
 from pathlib import Path
 
-__version__ = "0.2.0"  # the only place the version is set; see CHANGELOG.md
+__version__ = "0.2.1"  # the only place the version is set; see CHANGELOG.md
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.environ.get("ELYNX_DATA_DIR", PROJECT_ROOT / "data"))

@@ -9,14 +9,17 @@ The version is set in one place, `src/elynx/__init__.py`, and each release has a
 Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TRAIN_03 say
 `ELYNXVER = 0.1.0`, although they were made at different commits: use `ELYNXGIT` to tell them apart.
 
-## Unreleased
+## 0.2.1 (2026-12-03)
+
+- Fixed: parallel runs are now repeatable. Batches are kept in the order they were started, not the order they
+  finished, so results no longer depend on `--jobs` or timing. Small pilot runs no longer simulate extra batches.
 
 - Training-data settings, all off by default: tempered class sizes, `mixture` redshifts, `window.baseline_days` /
   `random_offset_days`, spec-z errors, `hosts.safe_columns`, `truth.template_key`; preset `configs/runs/training.yaml`.
 - Fixed: expected yields with a non-rate redshift distribution now use rate weights.
 - `elynx yields` now follows the configured class-size mode.
 - Docs: planned-features page.
-- Known bug added: parallel runs are not exactly repeatable.
+- Known bug added: parallel runs are not exactly repeatable (fixed in this release).
 
 ## 0.2.0 (2026-12-03)
 

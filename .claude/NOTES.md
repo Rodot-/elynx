@@ -112,3 +112,12 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - Open: SNIIb-ShockCooling may double count the SNIIb rate.
 
 - 2026-12-03: version 0.1.0 tagged (v0.1.0). Version set only in src/elynx/__init__.py; update CHANGELOG.md and docs/known_bugs.md with every change.
+
+## Trial DEV_TRAINING vs TRAIN_03 (2026-12-03)
+- Trial: configs/runs/training.yaml, --n 100, 40 classes, 4000 objects, 1.1 GB (272 kB/obj vs 295 for TRAIN_03), 0 NaN.
+- Guess class from (n points, span), 25-NN, 100 per class, 5-fold: TRAIN_03 14.5%, trial 2.7% (chance 2.5%).
+  Per-survey point counts: 14.9% vs 6.6% (some survey-mix signal remains). Script: scratchpad cmp.py (not kept).
+- Reported z exactly equal to true z: 29.7% -> 0.2%. >=2 ZTF detections: 2% -> 18%. Median true z 0.44 -> 0.22 (mixture).
+- Speed: trial 11.7 simulated per kept object (TRAIN_03 23.5); ~1-2 min per class at n=100 (startup-dominated);
+  KN_K17 15.6 min, SNIax 6.7 min.
+- 0.2.1: run_class keeps batches in submission order. Checked jobs 1/4/16 identical (3 classes, n=40) and kill + --resume.

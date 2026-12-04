@@ -477,10 +477,11 @@ def run_class(ctx: SimContext, n_target: int, seed: int, jobs: int = 1, batch_si
     """Simulate until ``n_target`` objects pass the trigger (or ``max_factor * n_target`` are tried).
 
     Accepted records are passed to ``sink(records)`` as batches complete (streaming); if no
-    sink is given they are collected and returned in ``result["records"]``.
+    sink is given they are collected and returned in ``result["records"]``. The result is the same for any ``jobs``.
     """
     import multiprocessing as mp
-    from concurrent.futures import ProcessPoolExecutor, as_completed
+    from collections import deque
+    from concurrent.futures import ProcessPoolExecutor
 
     rng = np.random.default_rng(seed)
     max_sim = int(n_sim_max) if n_sim_max is not None else int(max_factor * n_target)
@@ -515,16 +516,16 @@ def run_class(ctx: SimContext, n_target: int, seed: int, jobs: int = 1, batch_si
     else:
         mpctx = mp.get_context("fork")
         with ProcessPoolExecutor(max_workers=jobs, mp_context=mpctx) as ex:
-            futures = {ex.submit(_worker_batch, next(gen)) for _ in range(jobs * 2)}
-            while futures:
-                done = next(as_completed(futures))
-                futures.remove(done)
-                take(done.result())
-                if n_acc >= n_target or (n_sim >= max_sim and not futures):
-                    for f in futures:
-                        f.cancel()
-                    break
-                if n_sim + len(futures) * batch_size < max_sim:
-                    futures.add(ex.submit(_worker_batch, next(gen)))
+            # Batches are taken in the order they were submitted, not the order they finish, so the
+            # kept objects do not depend on the number of workers or on timing.
+            pending = deque()
+            n_submitted = 0
+            while n_acc < n_target and n_sim < max_sim:
+                while len(pending) < jobs * 2 and n_submitted < max_sim:
+                    pending.append(ex.submit(_worker_batch, next(gen)))
+                    n_submitted += batch_size
+                take(pending.popleft().result())
+            for f in pending:
+                f.cancel()
     collected.sort(key=lambda r: r["head"]["SNID"])
     return {"records": collected, "n_sim": n_sim, "n_accepted": n_acc, "seconds": time.time() - t0}
