@@ -5,7 +5,8 @@ It does not import `elynx`, so it can be installed on a training machine without
 
 Install (into this project's environment): `pip install -e packages/elynx_data --no-deps`
 
-Status: phase 1 of `.claude/ML_API_PLAN.md` (catalog, class maps, splits). Light curves, export and PyTorch loaders come next.
+Status: phases 1 and 2 of `.claude/ML_API_PLAN.md`: catalog, class maps, splits, preparing light curves, export to
+safetensors, reading exports back, shortcut check. PyTorch loaders and balancing come next (phase 3).
 
 ```python
 from elynx_data import Catalog, ClassMap, Split
@@ -16,6 +17,14 @@ labels = ClassMap.load("broad").assign(cat)          # 12 classes; -1 = left out
 split = Split.make(cat, "template", fractions=(0.8, 0.1, 0.1), seed=0)
 print(split.report())                                # objects per model and split, method used, warnings
 split.save("my_split.parquet")
+
+# what the model sees: chosen point and object columns; no redshift unless asked; truth columns refused
+prep = Prepare(points=["flux", "flux_err", "band", "detected"], objects=["photoz", "host_mags"],
+               window=(-30, 100), anchor="first_detection", targets=["class", "redshift"])
+export(cat, split, prep, "output/exports/my_export")   # manifest.json + safetensors shards
+train = ExportReader("output/exports/my_export", "train")
+obj = train[0]   # {"points": {...}, "features", "features_mask", "targets", "meta"}
+print(shortcut_check("output/exports/my_export"))   # can the class be guessed from length or span?
 ```
 
 | Folder | Contents |

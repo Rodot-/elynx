@@ -28,3 +28,17 @@ def test_no_leaks(cat, method):
     s = Split.make(cat, method, seed=0)
     s.check()
     assert len(s.table) == len(cat)
+
+
+def test_export_two_models(tmp_path):
+    from elynx_data import ExportReader, Prepare, export
+
+    if not (ROOT / "ELYNX_TRAIN_03").is_dir():
+        pytest.skip("real datasets not available")
+    c = Catalog.open([ROOT / "ELYNX_TRAIN_03"], models=["TDE", "SNIa-91bg"])
+    man = export(c, Split.make(c, seed=0), Prepare(objects=["photoz"]), tmp_path / "ex", log=lambda *a: None)
+    n = sum(man["counts"][s]["objects"] for s in ("train", "val", "test"))
+    assert n + sum(man["dropped"].values()) == len(c)
+    r = ExportReader(tmp_path / "ex", "train")
+    o = r[0]
+    assert o["points"]["time"].min() >= -30 and o["points"]["time"].max() <= 100

@@ -1,0 +1,80 @@
+"""Read an export back, one object at a time (numpy; the PyTorch Dataset builds on this)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+
+class ExportReader:
+    """Objects of one split of an export. ``reader[i]`` is a dict of numpy arrays:
+
+    ``points`` (column -> array), ``features``, ``features_mask``, ``targets`` (name -> value) and ``meta``
+    (dataset name, snid, model name, anchor_mjd, rate_weight). Shards are loaded whole when first needed;
+    ``cache_shards`` of them are kept in memory.
+    """
+
+    def __init__(self, folder, split: str, cache_shards: int = 2):
+        self.folder = Path(folder)
+        self.manifest = json.loads((self.folder / "manifest.json").read_text())
+        self.split = split
+        self.shards = [s for s in self.manifest["shards"] if s["split"] == split]
+        self.starts = np.concatenate([[0], np.cumsum([s["n_objects"] for s in self.shards])]).astype(np.int64)
+        self.cache_shards = cache_shards
+        self._cache: dict[int, dict] = {}
+        self.datasets = [d["name"] for d in self.manifest["datasets"]]
+        self.models = self.manifest["models"]
+
+    def __len__(self) -> int:
+        return int(self.starts[-1])
+
+    def _shard(self, k: int) -> dict:
+        if k not in self._cache:
+            from safetensors.numpy import load_file
+
+            if len(self._cache) >= self.cache_shards:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[k] = load_file(str(self.folder / self.shards[k]["file"]))
+        return self._cache[k]
+
+    def __getitem__(self, i: int) -> dict:
+        if not 0 <= i < len(self):
+            raise IndexError(i)
+        k = int(np.searchsorted(self.starts, i, side="right") - 1)
+        a = self._shard(k)
+        j = i - int(self.starts[k])
+        lo, hi = int(a["offsets"][j]), int(a["offsets"][j + 1])
+        pts = {name[7:]: v[lo:hi] for name, v in a.items() if name.startswith("points.")}
+        return {
+            "points": pts,
+            "features": a["object.features"][j],
+            "features_mask": a["object.features_mask"][j],
+            "targets": {name[7:]: v[j] for name, v in a.items() if name.startswith("target.")},
+            "meta": {"dataset": self.datasets[int(a["meta.dataset"][j])], "snid": int(a["meta.snid"][j]),
+                     "model": self.models[int(a["meta.model"][j])], "anchor_mjd": float(a["meta.anchor_mjd"][j]),
+                     "rate_weight": float(a["meta.rate_weight"][j])},
+        }
+
+    def column(self, name: str) -> np.ndarray:
+        """One per-object array (e.g. ``target.class``, ``meta.model``) for the whole split, without the points."""
+        from safetensors import safe_open
+
+        parts = []
+        for s in self.shards:
+            with safe_open(str(self.folder / s["file"]), framework="np") as f:
+                parts.append(f.get_tensor(name))
+        return np.concatenate(parts) if parts else np.array([])
+
+    def lengths(self) -> np.ndarray:
+        """Number of points of every object."""
+        if not self.shards:
+            return np.zeros(0, np.int64)
+        return np.concatenate([np.diff(self._offsets(s)) for s in self.shards]).astype(np.int64)
+
+    def _offsets(self, shard: dict) -> np.ndarray:
+        from safetensors import safe_open
+
+        with safe_open(str(self.folder / shard["file"]), framework="np") as f:
+            return f.get_tensor("offsets")

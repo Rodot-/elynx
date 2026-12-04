@@ -18,6 +18,27 @@ MODELS = {
 }
 
 
+def _phot(rng, snids, model_k: int, new_style: bool) -> pd.DataFrame:
+    """LSST g/r every 3 days and ZTF r every 2 days for 300 days; peak at day 100; longer-lived for later models."""
+    rows = []
+    for s in snids:
+        t0 = 60000.0 + rng.uniform(0, 50)
+        for survey, band, step in (("LSST", "g", 3.0), ("LSST", "r", 3.0), ("ZTF", "r", 2.0)):
+            t = t0 + np.arange(0, 300, step) + rng.uniform(0, 1)
+            width = 10.0 + 5.0 * model_k
+            true = 1000.0 * np.exp(-0.5 * ((t - t0 - 100) / width) ** 2)
+            err = np.full(len(t), 20.0 if survey == "LSST" else 60.0)
+            flux = true + rng.normal(0, err)
+            flag = np.where(flux / err >= 5, 4096, 0)
+            d = {"MJD": t, "BAND": band, "SURVEY": survey, "PHOTFLAG": flag.astype(np.int32), "FLUXCAL": flux,
+                 "FLUXCALERR": err, "SIM_FLUXCAL_TRUE": true, "SIM_MAGOBS": 27.5, "PSF_SIG1": 1.5, "SKY_SIG": 30.0,
+                 "ZEROPT": 31.0, "MJD_NATIVE": t, "SNID": s}
+            if new_style:
+                d["EXPTIME"] = 30.0
+            rows.append(pd.DataFrame(d))
+    return pd.concat(rows, ignore_index=True)
+
+
 def write_dataset(root, name, new_style: bool, seed: int, snid_start: int = 1, models=None):
     """A dataset folder; ``new_style`` as made by elynx >= 0.2 (A_DATASET.json, SIM_TEMPLATE_KEY, SIM_HOST_OBJID)."""
     rng = np.random.default_rng(seed)
@@ -40,8 +61,19 @@ def write_dataset(root, name, new_style: bool, seed: int, snid_start: int = 1, m
         head["SIM_HOST_OBJID" if new_style else "HOSTGAL_OBJID"] = rng.integers(1, 400, n)
         df = pd.DataFrame(head)
         half = n // 2  # two chunk files
-        df.iloc[:half].to_parquet(pdir / f"{name}_{model}-0001_HEAD.parquet", index=False)
-        df.iloc[half:].to_parquet(pdir / f"{name}_{model}-0002_HEAD.parquet", index=False)
+        df["MJD_TRIGGER"] = 0.0  # filled below from the first detections
+        k = list(models or MODELS).index(model)
+        for part, sl in (("0001", slice(None, half)), ("0002", slice(half, None))):
+            sub = df.iloc[sl].copy()
+            ph = _phot(rng, sub["SNID"], k, new_style)
+            first = ph[ph["PHOTFLAG"] > 0].groupby("SNID")["MJD"].min()
+            sub["MJD_TRIGGER"] = sub["SNID"].map(first).fillna(-9.0).to_numpy()
+            sub["HOSTGAL_MAG_r"] = np.where(rng.uniform(size=len(sub)) < 0.1, -999.0, rng.uniform(18, 25, len(sub)))
+            sub["HOSTGAL_PHOTOZ"] = sub["SIM_REDSHIFT_CMB"] + rng.normal(0, 0.05, len(sub))
+            sub["HOSTGAL_PHOTOZ_ERR"] = 0.05
+            sub["HOSTGAL_SPECZ"] = -9.0
+            sub.to_parquet(pdir / f"{name}_{model}-{part}_HEAD.parquet", index=False)
+            ph.to_parquet(pdir / f"{name}_{model}-{part}_PHOT.parquet", index=False)
         snid += n
     return ddir
 
