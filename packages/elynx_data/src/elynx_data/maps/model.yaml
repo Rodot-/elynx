@@ -1,0 +1,4 @@
+# One label per simulated model (40 in TRAIN_03), in name order.
+name: model
+unlisted: drop
+classes: null

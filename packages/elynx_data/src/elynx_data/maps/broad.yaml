@@ -1,0 +1,16 @@
+# 12 broad classes, by class ID (SIM_CLASSID, ELAsTiCC numbering).
+name: broad
+unlisted: drop
+classes:
+  SNIa: [2222]
+  SNIbc: [2223]        # includes SNIbn and SNIcn
+  SNII: [2224]
+  SNIax: [2225]
+  SNIa-91bg: [2226]
+  Fast: [2230]         # FBOT, LFBOT, GRB afterglows
+  KN: [2232]
+  SLSN: [2242]
+  TDE: [2243]
+  ILOT: [2244]
+  CART: [2245]
+  PISN: [2246]

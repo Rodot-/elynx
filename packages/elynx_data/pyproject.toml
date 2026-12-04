@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "elynx_data"
+dynamic = ["version"]
+description = "Training, validation and test data for PyTorch from finished elynx light-curve datasets"
+requires-python = ">=3.11"
+dependencies = ["numpy", "pandas", "pyarrow", "pyyaml"]
+
+[project.optional-dependencies]
+torch = ["torch", "safetensors"]
+
+[tool.setuptools.dynamic]
+version = {attr = "elynx_data.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"elynx_data.maps" = ["*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: needs the real datasets on /media/rodot/NVMe (deselect with -m 'not slow')"]
+addopts = "-m 'not slow'"

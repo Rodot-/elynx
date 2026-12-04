@@ -32,6 +32,7 @@ Input data must be downloaded first (see `data/README.md` and `docs/data.md`).
 | Path | Contents |
 |---|---|
 | `src/elynx/` | package: surveys, models, simulation driver, writers, CLI |
+| `packages/elynx_data/` | separate package: training data for PyTorch from finished datasets (in progress) |
 | `configs/` | YAML: defaults, surveys, classes, run files |
 | `scripts/` | data download / fetch scripts |
 | `data/` | downloaded inputs and caches (not in git) |

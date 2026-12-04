@@ -7,7 +7,7 @@ open bugs are in {doc}`known_bugs`.
 |---|---|
 | [Training-data settings](#training-data-settings) | built, trial done |
 | [Generator fixes](#generator-fixes) | done (0.2.1, 0.3.0) |
-| [Data module for PyTorch](#data-module) | next |
+| [Data module for PyTorch](#data-module) | phase 1 done (catalog, class maps, splits) |
 | [Survey cards](#survey-cards) | planned, part of the data module |
 | [Views and augmentations (JEPA)](#views-and-augmentations) | planned, after the basic data module |
 | [Made-up surveys](#made-up-surveys) | planned, after the data module |

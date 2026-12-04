@@ -123,3 +123,6 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - 0.2.1: run_class keeps batches in submission order. Checked jobs 1/4/16 identical (3 classes, n=40) and kill + --resume.
 - 0.3.0 (2026-12-04): PHOT `EXPTIME` [s] from obstable "exptime" (all 7 surveys have it). Decided by the dataset, not the config:
   A_DATASET.json `phot_columns` (new datasets ["EXPTIME"], missing = old = none); add-survey follows each chunk's columns.
+- elynx_data phase 1 (2026-12-04): packages/elynx_data (own pyproject, pip -e --no-deps). Opening TRAIN_01-03 + template split: 5 s, 0.6 GB.
+  Bug caught by tests: template numbers become floats (7.0) when datasets are joined -> normalised to integers before grouping.
+  TRAIN_03 template split: 20 models split by template, 20 fall back to random (<20 templates: Nugent, Hsiao, SALT, BayeSN, some V19).

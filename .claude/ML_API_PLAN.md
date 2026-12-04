@@ -1,6 +1,6 @@
 # Plan: data API for training PyTorch models
 
-Status: DRAFT for review (2026-12-03). Nothing is built.
+Status: phase 1 built (2026-12-04): packages/elynx_data with Catalog, ClassMap, Split. Needs pandas too (not only numpy/pyarrow).
 
 ## 1. Goal and limits
 

@@ -1,0 +1,6 @@
+# Thermonuclear vs. core-collapse supernovae. Everything else (SLSN, TDE, kilonovae, fast transients, ...) is dropped.
+name: thermonuclear_vs_cc
+unlisted: drop
+classes:
+  thermonuclear: [2222, 2225, 2226]   # SNIa, SNIax, SNIa-91bg
+  core_collapse: [2223, 2224]         # SNIb/c (incl. Ibn, Icn), SNII

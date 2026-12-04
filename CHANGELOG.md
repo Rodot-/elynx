@@ -9,6 +9,12 @@ The version is set in one place, `src/elynx/__init__.py`, and each release has a
 Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TRAIN_03 say
 `ELYNXVER = 0.1.0`, although they were made at different commits: use `ELYNXGIT` to tell them apart.
 
+## Unreleased
+
+- New separate package `elynx_data` (`packages/elynx_data`, version 0.1.0), phase 1: `Catalog` (objects of one or more
+  datasets, keyed by dataset and SNID), `ClassMap` (broad, per-model, thermonuclear vs. core-collapse, or your own),
+  `Split` (by template, object, model or host galaxy; same seed gives the same split). It does not import `elynx`.
+
 ## 0.3.0 (2026-12-04)
 
 - New PHOT column `EXPTIME`: the exposure time of each observation in seconds, taken from the survey's schedule
