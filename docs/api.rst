@@ -62,7 +62,7 @@ Training data (``elynx_data``)
    :members:
 
 .. automodule:: elynx_data.torch_data
-   :members: make_loader, leave_out, LightCurveDataset, BatchSampler, Loader
+   :members: make_loader, leave_out, multi_view_loader, to_device, LightCurveDataset, BatchSampler, Loader
 
 .. automodule:: elynx_data.balance
    :members:
@@ -71,6 +71,12 @@ Training data (``elynx_data``)
    :members:
 
 .. automodule:: elynx_data.transforms
+   :members:
+
+.. automodule:: elynx_data.views
+   :members:
+
+.. automodule:: elynx_data.recipes
    :members:
 
 .. automodule:: elynx_data.encodings

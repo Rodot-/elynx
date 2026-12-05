@@ -43,8 +43,11 @@ class FlatBatch:
     """The points of a batch end to end, before padding.
 
     ``points``: column -> tensor [N]; ``owner``: object row of each point [N]; ``n``: number of objects.
-    ``query``/``query_owner``: hidden points (for interpolation and forecasting), or None.
-    ``time_shift``, ``flux_scale``: per object [n], what was done to the times and fluxes."""
+    ``query``/``query_owner``: hidden points (for interpolation, forecasting and JEPA targets), or None.
+    ``time_shift``, ``time_stretch``, ``flux_scale``: per object [n], what was done to the times and fluxes
+    (new time = time_stretch x old time + time_shift; new flux = flux_scale x old flux).
+    ``extra``: other per-object values (e.g. ``redshift`` when the export has it); ``info``: the dataset's band
+    and survey tables, for transforms that choose bands."""
 
     points: dict
     owner: torch.Tensor
@@ -53,6 +56,21 @@ class FlatBatch:
     flux_scale: torch.Tensor
     query: dict | None = None
     query_owner: torch.Tensor | None = None
+    time_stretch: torch.Tensor | None = None
+    extra: dict = dataclasses.field(default_factory=dict)
+    info: dict = dataclasses.field(default_factory=dict)
+
+    def __post_init__(self):
+        if self.time_stretch is None:
+            self.time_stretch = torch.ones_like(self.time_shift)
+
+    def clone(self) -> FlatBatch:
+        """A copy whose points can be changed without changing this one (used for views)."""
+        return FlatBatch({c: v.clone() for c, v in self.points.items()}, self.owner.clone(), self.n,
+                         self.time_shift.clone(), self.flux_scale.clone(),
+                         None if self.query is None else {c: v.clone() for c, v in self.query.items()},
+                         None if self.query_owner is None else self.query_owner.clone(), self.time_stretch.clone(),
+                         dict(self.extra), self.info)
 
     @property
     def device(self):
@@ -79,13 +97,19 @@ class FlatBatch:
         self.owner = self.owner[keep]
         return self
 
-    def hide(self, hide: torch.Tensor) -> FlatBatch:
-        """Move the points where ``hide`` is True to ``query``."""
+    def hide(self, hide: torch.Tensor, keep_visible: bool = False) -> FlatBatch:
+        """Move the points where ``hide`` is True to ``query`` (or copy them, with ``keep_visible``)."""
         if self.query is not None:
-            raise ValueError("only one transform can hide points (Interpolate or Forecast)")
+            raise ValueError("only one transform can hide points (Interpolate, Forecast or MaskBlocks)")
         self.query = {c: v[hide] for c, v in self.points.items()}
         self.query_owner = self.owner[hide]
-        return self.keep(~hide)
+        return self if keep_visible else self.keep(~hide)
+
+    def present(self, column_of_point: torch.Tensor, n_values: int) -> torch.Tensor:
+        """[n, n_values] bool: which values (e.g. band numbers) each object has points in."""
+        out = torch.zeros((self.n, n_values), dtype=torch.bool, device=self.device)
+        out[self.owner, column_of_point] = True
+        return out
 
 
 def _protect(fb: FlatBatch, score: torch.Tensor, n_keep: int) -> torch.Tensor:
@@ -106,6 +130,7 @@ def _uniform(rng, n, size=None) -> np.ndarray:
 class Transform:
     breaks: frozenset = frozenset()
     hides = False
+    approximate = False  # True: the result is only roughly what a real observation would give
 
     def __call__(self, fb: FlatBatch, rng) -> FlatBatch:
         raise NotImplementedError
@@ -183,7 +208,7 @@ class FluxScale(Transform):
 def _cut_after(fb, rng, days, min_keep):
     """Per object: a random cut time in ``days``, moved later if needed so ``min_keep`` points come before it."""
     lo, hi = days
-    cut = fb.per_object(lo + rng.random(fb.n) * (hi - lo)).float() + fb.time_shift
+    cut = fb.per_object(lo + rng.random(fb.n) * (hi - lo)).float() * fb.time_stretch + fb.time_shift
     c = fb.counts()
     k = (fb.starts() + torch.clamp(torch.minimum(c, torch.tensor(min_keep, device=fb.device)) - 1, min=0))
     if len(fb.owner):
@@ -227,3 +252,260 @@ class Forecast(Transform):
     def __call__(self, fb, rng):
         cut = _cut_after(fb, rng, self.days, self.min_context)
         return fb.hide(fb.points["time"] > cut[fb.owner])
+
+
+# ---------------------------------------------------------------------------------------------- phase 6
+def _top_k(cand: torch.Tensor, k: torch.Tensor, rng) -> torch.Tensor:
+    """Per row, a random ``k[row]`` of the True entries of ``cand`` (all of them if there are fewer)."""
+    score = torch.as_tensor(rng.random(tuple(cand.shape)), device=cand.device).float()
+    score = torch.where(cand, score, torch.full_like(score, -1.0))
+    order = torch.argsort(score, dim=1, descending=True)
+    rank = torch.empty_like(order)
+    rank.scatter_(1, order, torch.arange(cand.shape[1], device=cand.device).expand_as(order).contiguous())
+    return cand & (rank < k[:, None])
+
+
+def _random_choice_mask(present: torch.Tensor, n_lo: int, n_hi: int, rng) -> torch.Tensor:
+    """Per row, keep a random n (n_lo..n_hi, at most the number present, at least 1) of the True entries."""
+    have = present.sum(1)
+    lo = torch.clamp(torch.minimum(torch.full_like(have, n_lo), have), min=1)
+    hi = torch.clamp(torch.minimum(torch.full_like(have, n_hi), have), min=1)
+    u = torch.as_tensor(rng.random(len(have)), device=present.device).float()
+    k = lo + (u * (hi - lo + 1).float()).long().clamp(max=(hi - lo))
+    return _top_k(present, k, rng)
+
+
+class Gaps(Transform):
+    """Remove ``n`` random stretches of ``days`` days from each light curve (as bad weather or a season gap would).
+    Points are kept if a gap would remove all of them."""
+
+    def __init__(self, n: int = 1, days=(5.0, 20.0)):
+        self.n, self.days = int(n), (float(days[0]), float(days[1]))
+
+    def __call__(self, fb, rng):
+        if not len(fb.owner):
+            return fb
+        t = fb.points["time"]
+        lo = torch.full((fb.n,), float("inf"), device=fb.device).scatter_reduce(0, fb.owner, t, "amin")
+        hi = torch.full((fb.n,), -float("inf"), device=fb.device).scatter_reduce(0, fb.owner, t, "amax")
+        gone = torch.zeros(len(t), dtype=torch.bool, device=fb.device)
+        for _ in range(self.n):
+            length = fb.per_object(self.days[0] + rng.random(fb.n) * (self.days[1] - self.days[0])).float()
+            start = lo + fb.per_object(rng.random(fb.n)).float() * (hi - lo)
+            gone |= (t >= start[fb.owner]) & (t < (start + length)[fb.owner])
+        left = torch.bincount(fb.owner[~gone], minlength=fb.n)
+        gone &= (left > 0)[fb.owner]
+        return fb.keep(~gone)
+
+
+class KeepBands(Transform):
+    """Keep only some bands of each object: those where ``where(row)`` is True (``row``: the band table row with
+    survey, band and, from the cards, pivot_A), then a random ``n`` = (low, high) of them. Objects keep at least one
+    band they have points in."""
+
+    def __init__(self, n=None, where=None):
+        self.n, self.where = (None if n is None else (int(n[0]), int(n[1]))), where
+
+    def __call__(self, fb, rng):
+        bt = fb.info["bands"]
+        nb = len(bt)
+        have = fb.present(fb.points["band"], nb)
+        allowed = torch.ones(nb, dtype=torch.bool, device=fb.device)
+        if self.where is not None:
+            allowed = torch.tensor([bool(self.where(r)) for r in bt], device=fb.device)
+        cand = have & allowed
+        cand = torch.where(cand.any(1, keepdim=True), cand, have)  # nothing allowed: keep what there is
+        if self.n is not None:
+            cand = _random_choice_mask(cand, self.n[0], self.n[1], rng)
+        return fb.keep(cand[fb.owner, fb.points["band"]])
+
+
+class KeepSurveys(Transform):
+    """Keep only some surveys of each object: named ones (``names``), those where ``where(survey card or None)``
+    is True, and/or a random ``n`` = (low, high) of those it has. Objects keep at least one survey."""
+
+    def __init__(self, names=None, n=None, where=None):
+        self.names = None if names is None else [x.upper() for x in names]
+        self.n, self.where = (None if n is None else (int(n[0]), int(n[1]))), where
+
+    def __call__(self, fb, rng):
+        surveys = fb.info["surveys"]
+        ns = len(surveys)
+        have = fb.present(fb.points["survey"], ns)
+        allowed = torch.ones(ns, dtype=torch.bool, device=fb.device)
+        if self.names is not None:
+            allowed &= torch.tensor([s in self.names for s in surveys], device=fb.device)
+        if self.where is not None:
+            cards = fb.info.get("cards", {})
+            allowed &= torch.tensor([bool(self.where(cards.get(s))) for s in surveys], device=fb.device)
+        cand = have & allowed
+        if self.names is None and self.where is None:
+            cand = have
+        else:
+            cand = torch.where(cand.any(1, keepdim=True), cand, have)
+        if self.n is not None:
+            cand = _random_choice_mask(cand, self.n[0], self.n[1], rng)
+        return fb.keep(cand[fb.owner, fb.points["survey"]])
+
+
+class CropDays(Transform):
+    """Keep a stretch of each light curve whose length is random in ``days`` = (low, high), starting at a random
+    point (so at least one point stays)."""
+
+    def __init__(self, days=(10.0, 30.0)):
+        self.days = (float(days[0]), float(days[1]))
+
+    def __call__(self, fb, rng):
+        if not len(fb.owner):
+            return fb
+        c = fb.counts()
+        pick = fb.starts() + (fb.per_object(rng.random(fb.n)).float() * c.float()).long().clamp(max=(c - 1).clamp(min=0))
+        t0 = fb.points["time"][pick.clamp(max=len(fb.owner) - 1)]
+        span = fb.per_object(self.days[0] + rng.random(fb.n) * (self.days[1] - self.days[0])).float()
+        t = fb.points["time"]
+        return fb.keep((t >= t0[fb.owner]) & (t <= (t0 + span)[fb.owner]))
+
+
+class KeepPoints(Transform):
+    """Keep a run of consecutive points whose number is random in ``n`` = (low, high)."""
+
+    def __init__(self, n=(10, 50)):
+        self.n = (int(n[0]), int(n[1]))
+
+    def __call__(self, fb, rng):
+        c = fb.counts()
+        k = torch.minimum(fb.per_object(rng.integers(self.n[0], self.n[1] + 1, fb.n)).long(), c)
+        first = (fb.per_object(rng.random(fb.n)).float() * (c - k + 1).float()).long()
+        r = fb.rank()
+        return fb.keep((r >= first[fb.owner]) & (r < (first + k)[fb.owner]))
+
+
+def _distance(z, h0=70.0, om0=0.315):
+    """Luminosity distance [Mpc] in a flat Lambda-CDM universe (numerical integral; z is a numpy array)."""
+    z = np.atleast_1d(np.asarray(z, float))
+    grid = np.linspace(0, max(float(z.max()), 1e-6), 4001)
+    inv_e = 1.0 / np.sqrt(om0 * (1 + grid) ** 3 + 1 - om0)
+    dc = np.concatenate([[0], np.cumsum((inv_e[1:] + inv_e[:-1]) / 2 * np.diff(grid))])
+    return (1 + z) * 299792.458 / h0 * np.interp(z, grid, dc)
+
+
+class Redshift(Transform):
+    """Move each object to a new redshift z' = z + dz, dz random in [-dz_max, dz_max] (z' >= ``z_min``).
+
+    Approximate (``approximate = True``): times from the anchor stretch by (1 + z') / (1 + z), and fluxes scale by
+    the change in distance, (D_L(z) / D_L(z'))^2 (1 + z') / (1 + z). The spectrum is not shifted through the filters
+    (no K-correction), and whether the survey would still have found the object is not checked.
+    Fainter points get extra noise so their scatter matches their errors; brighter points get larger errors.
+    The redshift and noiseless targets are changed to match. Needs the redshift target in the export.
+    Cosmology: flat, H0 = 70, Omega_m = 0.315 (as the elynx default)."""
+
+    approximate = True
+
+    def __init__(self, dz_max: float = 0.2, z_min: float = 0.01, h0: float = 70.0, om0: float = 0.315):
+        self.dz_max, self.z_min, self.h0, self.om0 = float(dz_max), float(z_min), float(h0), float(om0)
+
+    def __call__(self, fb, rng):
+        if "redshift" not in fb.extra:
+            raise ValueError("Redshift needs the true redshift (export with Prepare(targets=[..., 'redshift']))")
+        z = fb.extra["redshift"].cpu().numpy().astype(float)
+        z2 = np.maximum(z + (rng.random(fb.n) * 2 - 1) * self.dz_max, self.z_min)
+        stretch = (1 + z2) / (1 + z)
+        f = (_distance(z, self.h0, self.om0) / _distance(z2, self.h0, self.om0)) ** 2 * stretch
+        st, ft = fb.per_object(stretch).float(), fb.per_object(f).float()
+        fb.points["time"] = fb.points["time"] * st[fb.owner]
+        fb.time_stretch, fb.time_shift = fb.time_stretch * st, fb.time_shift * st
+        if "flux" in fb.points:
+            fp = ft[fb.owner]
+            flux = fb.points["flux"] * fp
+            if "flux_err" in fb.points:
+                err = fb.points["flux_err"]
+                fainter = fp < 1
+                extra = torch.sqrt(torch.clamp(1 - fp**2, min=0)) * err
+                noise = fb.per_object(rng.standard_normal(len(err))).float()
+                flux = torch.where(fainter, flux + extra * noise, flux)
+                fb.points["flux_err"] = torch.where(fainter, err, err * fp)
+            fb.points["flux"] = flux
+        fb.flux_scale = fb.flux_scale * ft
+        fb.extra["redshift"] = fb.per_object(z2).float()
+        return fb
+
+
+class MaskBlocks(Transform):
+    """JEPA-style masking: hide ``n_blocks`` blocks of each object's points as targets (``query_*``), with
+    ``query_block`` telling the blocks apart. The context keeps everything else, so no target flux is in the context
+    (unless ``overlap=True``: then the targets stay in the context too).
+
+    ``by`` is one of:
+
+    * ``"time"``: blocks of ``days`` = (low, high) days, at random times;
+    * ``"band"``: whole bands (one band per block);
+    * ``"survey"``: whole surveys (one survey per block).
+
+    For bands and surveys, the hidden ones can be chosen: ``targets`` (names: "LSST:g" for bands, "EUCLID" for
+    surveys) or ``where`` (a function of the band-table row, or of the survey card); otherwise at random. Objects
+    keep at least one band (survey) as context, and at least ``min_context`` points (blocks are made smaller if
+    needed)."""
+
+    hides = True
+
+    def __init__(self, by: str = "time", n_blocks: int = 1, days=(5.0, 20.0), min_context: int = 3,
+                 overlap: bool = False, targets=None, where=None):
+        if by not in ("time", "band", "survey"):
+            raise ValueError("by must be 'time', 'band' or 'survey'")
+        if by == "time" and (targets is not None or where is not None):
+            raise ValueError("targets and where choose bands or surveys; use by='band' or by='survey'")
+        self.by, self.n_blocks, self.days = by, int(n_blocks), (float(days[0]), float(days[1]))
+        self.min_context, self.overlap = int(min_context), bool(overlap)
+        self.targets = None if targets is None else [t if by == "band" else t.upper() for t in targets]
+        self.where = where
+
+    def __call__(self, fb, rng):
+        npt = len(fb.owner)
+        block = torch.full((npt,), -1, dtype=torch.long, device=fb.device)
+        if npt == 0:
+            return fb.hide(block >= 0)
+        if self.by == "time":
+            t = fb.points["time"]
+            lo = torch.full((fb.n,), float("inf"), device=fb.device).scatter_reduce(0, fb.owner, t, "amin")
+            hi = torch.full((fb.n,), -float("inf"), device=fb.device).scatter_reduce(0, fb.owner, t, "amax")
+            for k in range(self.n_blocks):
+                length = fb.per_object(self.days[0] + rng.random(fb.n) * (self.days[1] - self.days[0])).float()
+                start = lo + fb.per_object(rng.random(fb.n)).float() * (hi - lo)
+                inside = (t >= start[fb.owner]) & (t < (start + length)[fb.owner]) & (block < 0)
+                block[inside] = k
+        else:
+            col = fb.points["band" if self.by == "band" else "survey"]
+            if self.by == "band":
+                names = [f"{r['survey']}:{r['band']}" for r in fb.info["bands"]]
+                items = fb.info["bands"]
+            else:
+                names = list(fb.info["surveys"])
+                items = [fb.info.get("cards", {}).get(x) for x in names]
+            nv = len(names)
+            allowed = np.ones(nv, bool)
+            if self.targets is not None:
+                allowed &= np.isin(names, self.targets)
+            if self.where is not None:
+                allowed &= np.array([bool(self.where(x)) for x in items], bool)
+            chosen_by_rule = self.targets is not None or self.where is not None
+            have = fb.present(col, nv)
+            cand = have & torch.from_numpy(allowed).to(fb.device)[None, :]
+            n_have = have.sum(1)
+            if chosen_by_rule:  # every allowed one, but leave at least one band (survey) as context
+                k = torch.minimum(cand.sum(1), n_have - 1)
+            else:
+                k = torch.clamp(torch.minimum(torch.full_like(n_have, self.n_blocks), n_have - 1), min=0)
+            chosen = _top_k(cand, k, rng)
+            # number the chosen ones 0, 1, ... in each row
+            num = torch.cumsum(chosen.long(), 1) - 1
+            pick = torch.where(chosen, num, torch.full_like(num, -1))
+            block = pick[fb.owner, col]
+        # keep min_context points visible: un-hide the latest-ranked hidden points of objects with too few left
+        hidden = block >= 0
+        u = fb.per_object(rng.random(npt)).float()
+        protect = _protect(fb, torch.where(hidden, u * 0.5, 0.5 + u * 0.5), self.min_context)
+        hidden &= ~protect
+        fb.points["block"] = torch.where(hidden, block, torch.full_like(block, -1))
+        fb.hide(hidden, keep_visible=self.overlap)
+        fb.points.pop("block")
+        return fb

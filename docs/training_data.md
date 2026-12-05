@@ -136,6 +136,22 @@ prep = Prepare(points=["flux", "flux_err", "band"], targets=["class", "noiseless
 train = make_loader(export_dir, "train", transforms=[TimeShift(5), PointDropout(0.2), Forecast(days=(0, 30))])
 ```
 
+## Views for self-supervised training
+
+Not yet released (see the changelog).
+
+- **Several views per object** (`elynx_data.views`): each view is a list of transforms on its own copy of the
+  points. `batch["views"]` holds one dict per view, with `valid` marking objects that have too little data in it.
+- **`GlobalLocalViews`:** long views with most surveys, and short views with a few bands or surveys.
+- **JEPA masks** (`MaskBlocks`): hide blocks of time, whole bands or whole surveys as targets. No target point is
+  left in the context.
+- **Survey splits** (`survey_split`): context from some surveys, targets from others, chosen by name, by a property
+  from the survey card (for example space telescopes only), or at random.
+- **More augmentations:** gaps, crops, keeping only some bands or surveys, and an approximate change of redshift.
+- **Ready-made loaders** by use case: `recipes.classify`, `redshift`, `forecast` and `jepa`.
+
+With 8 views per object, TRAIN_03 loads at about 13,000 objects per second on the GPU of the test machine.
+
 ## Things to know
 
 - **Times and bands give away much of the class.** A small test model that sees only when each point was taken and

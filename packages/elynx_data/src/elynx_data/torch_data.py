@@ -81,12 +81,15 @@ class LightCurveDataset(torch.utils.data.Dataset):
     * ``padded``: padded [B, L] (default) or packed [N] batches.
     * ``transforms``: changes to the points while a batch is built (``elynx_data.transforms``): augmentations,
       early-time cuts, and hiding points for interpolation and forecasting (``query_*`` keys).
+    * ``views``: several views of every object (``elynx_data.views``); ``batch["views"]`` is a list with one dict per
+      view. ``keep_base=False`` leaves out the points before the views were made.
     """
 
     def __init__(self, export_dir, split: str, columns=None, targets=None, surveys=None, drop_surveys=None,
                  bands=None, drop_bands=None, min_points: int = 1, survey_dropout: float = 0.0,
                  band_dropout: float = 0.0, standardize=None, in_memory=False, padded: bool = True,
-                 seed: int = 0, transforms=None, allow_broken_targets: bool = False):
+                 seed: int = 0, transforms=None, allow_broken_targets: bool = False, views=None,
+                 keep_base: bool = True):
         self.store = PointStore(export_dir, split, in_memory=bool(in_memory))
         st = self.store
         self.split = split
@@ -102,6 +105,10 @@ class LightCurveDataset(torch.utils.data.Dataset):
         self._read = list(self.columns) + (["band"] if "band" not in self.columns and "band" in st.point_columns else [])
         self.targets = make_targets(targets, st)
         self.transforms = list(transforms or [])
+        self.views, self.keep_base, self._batch_info = list(views or []), bool(keep_base), None
+        for v in self.views:
+            if v.relative_to is not None and v.relative_to >= self.views.index(v):
+                raise ValueError("a view can only be placed relative to an earlier view")
         if sum(getattr(t, "hides", False) for t in self.transforms) > 1:
             raise ValueError("only one transform can hide points (Interpolate or Forecast)")
         names = {t.name for t in self.targets}
@@ -165,9 +172,74 @@ class LightCurveDataset(torch.utils.data.Dataset):
         """One object, unbatched: point columns [L], object values as 0-d tensors."""
         b = self._batch([key], padded=False)
         flat = set(self._read) | {"survey"}
-        flat |= {"query_" + c for c in flat}
+        flat |= {"query_" + c for c in flat} | {"query_block"}
         return {k: (v if k in flat else v[0]) for k, v in b.items()
                 if k not in ("offsets", "batch", "query_offsets", "query_batch")}
+
+    def _place_points(self, out, fb, padded):
+        for part in (fb.points, fb.query):  # scaling comes after the transforms (they work in flux units)
+            for c, (m, sd) in self.scale.items():
+                if part is not None and c in part:
+                    part[c] = (part[c] - m) / sd
+        lengths_t = fb.counts().cpu()
+        _place(out, fb.points, fb.owner, lengths_t, fb.n, padded, "")
+        out["length"] = lengths_t
+        if fb.query is not None:
+            q_len = torch.bincount(fb.query_owner, minlength=fb.n).cpu()
+            _place(out, fb.query, fb.query_owner, q_len, fb.n, padded, "query_")
+            out["query_length"] = q_len
+
+    def _view(self, view, k, base, keys) -> dict:
+        """One view of the batch: a copy of the points, changed by the view's transforms."""
+        fb = base.clone()
+        fb.query = fb.query_owner = None  # a view starts from the visible points; the base's hidden ones stay in the base
+        if view.relative_to is not None:
+            ref = self._spans[view.relative_to]
+            t = fb.points["time"]
+            inside = (t >= ref[:, 0][fb.owner]) & (t <= ref[:, 1][fb.owner])
+            fb = fb.keep(inside if view.overlap == "within" else ~inside)
+        rng = _rng(*self._transform_rng(keys).integers(0, 2**31, 2), "view", k)
+        for tf in view.transforms:
+            fb = tf(fb, rng)
+        out = {}
+        self._place_points(out, fb, self.padded)
+        t = fb.points["time"]
+        big = torch.full((fb.n,), float("inf"), device=fb.device)
+        lo = big.scatter_reduce(0, fb.owner, t, "amin")
+        hi = (-big).scatter_reduce(0, fb.owner, t, "amax")
+        span = torch.stack([lo, hi], 1)
+        if k == 0:
+            self._spans = {}
+        self._spans[k] = span
+        valid = fb.counts() >= view.min_points
+        if view.min_detections:
+            if "detected" not in fb.points:
+                raise ValueError("min_detections needs the 'detected' point column")
+            nd = torch.bincount(fb.owner[fb.points["detected"]], minlength=fb.n)
+            valid &= nd >= view.min_detections
+        if fb.query is not None:
+            valid &= torch.bincount(fb.query_owner, minlength=fb.n) > 0
+        out["valid"] = valid
+        out["span"] = torch.where(torch.isfinite(span), span, torch.zeros_like(span))
+        if "band" in fb.points:
+            out["bands"] = fb.present(fb.points["band"], len(self.band_names))
+        out["time_shift"], out["time_stretch"], out["flux_scale"] = fb.time_shift, fb.time_stretch, fb.flux_scale
+        return out
+
+    @property
+    def batch_info(self) -> dict:
+        """Band and survey tables handed to transforms (band rows have survey, band and pivot_A from the cards)."""
+        if getattr(self, "_batch_info", None) is None:
+            from elynx_data.surveycard import load_cards
+
+            cards = load_cards(self.surveys, self.store.manifest.get("prepare", {}).get("cards"))
+            rows = []
+            for b in self.manifest["bands"]:
+                c = cards.get(b["survey"].upper())
+                piv = c.curve_summary(b["band"])["pivot_A"] if c is not None and b["band"] in c.curves else None
+                rows.append({"survey": b["survey"], "band": b["band"], "pivot_A": piv})
+            self._batch_info = {"bands": rows, "surveys": list(self.surveys), "cards": cards}
+        return self._batch_info
 
     def _transform_rng(self, keys):
         """One random generator per batch, from the seed, the epoch and the batch's slots."""
@@ -246,23 +318,18 @@ class LightCurveDataset(torch.utils.data.Dataset):
         dev = next(iter(pts.values())).device if pts else torch.device("cpu")
         n_obj = len(objects)
         fb = FlatBatch(pts, torch.repeat_interleave(torch.arange(n_obj), torch.from_numpy(lengths)).to(dev), n_obj,
-                       torch.zeros(n_obj, device=dev), torch.ones(n_obj, device=dev))
-        if self.transforms:
-            rng = self._transform_rng(keys)
-            for tf in self.transforms:
-                fb = tf(fb, rng)
-        for part in (fb.points, fb.query):  # scaling comes after the transforms (they work in flux units)
-            for c, (m, sd) in self.scale.items():
-                if part is not None and c in part:
-                    part[c] = (part[c] - m) / sd
+                       torch.zeros(n_obj, device=dev), torch.ones(n_obj, device=dev), info=self.batch_info)
+        if "target.redshift" in st.objects:
+            fb.extra["redshift"] = torch.from_numpy(st.objects["target.redshift"][objects].astype(np.float32)).to(dev)
+        rng = self._transform_rng(keys)
+        for tf in self.transforms:
+            fb = tf(fb, rng)
+        views = [self._view(v, k, fb, keys) for k, v in enumerate(self.views)] if self.views else None
         out = {}
-        lengths_t = fb.counts().cpu()
-        _place(out, fb.points, fb.owner, lengths_t, n_obj, padded, "")
-        out["length"] = lengths_t
-        if fb.query is not None:
-            q_len = torch.bincount(fb.query_owner, minlength=n_obj).cpu()
-            _place(out, fb.query, fb.query_owner, q_len, n_obj, padded, "query_")
-            out["query_length"] = q_len
+        if not views or self.keep_base:
+            self._place_points(out, fb, padded)
+        if views:
+            out["views"] = views
         o = st.objects
         if "object.features" in o:
             out["features"] = torch.from_numpy(np.ascontiguousarray(o["object.features"][objects]))
@@ -272,7 +339,7 @@ class LightCurveDataset(torch.utils.data.Dataset):
                 out[name] = v if isinstance(v, torch.Tensor) else torch.from_numpy(np.ascontiguousarray(v))
         out["index"] = torch.from_numpy(pos)
         if self.device.type == "cuda":
-            out = {k: v.to(self.device, non_blocking=True) for k, v in out.items()}
+            out = to_device(out, self.device)
         return out
 
 
@@ -309,6 +376,33 @@ def _call_target(t, objects, store, fb):
 
 def _identity(x):
     return x
+
+
+def to_device(batch, device, non_blocking: bool = True):
+    """Move a batch (a dict of tensors, with ``views`` as a list of dicts) to ``device``."""
+    if isinstance(batch, torch.Tensor):
+        return batch.to(device, non_blocking=non_blocking)
+    if isinstance(batch, dict):
+        return {k: to_device(v, device, non_blocking) for k, v in batch.items()}
+    if isinstance(batch, (list, tuple)):
+        return type(batch)(to_device(v, device, non_blocking) for v in batch)
+    return batch
+
+
+def multi_view_loader(loader: Loader, views, keep_base: bool = True) -> Loader:
+    """The same loader (same data, settings and order), giving several views of every object."""
+    import copy
+
+    ds = copy.copy(loader.dataset)
+    ds.views, ds.keep_base = list(views), bool(keep_base)
+    sampler = copy.copy(loader.sampler)
+    kw = {k: getattr(loader.loader, k) for k in ("num_workers", "pin_memory")}
+    if loader.loader.num_workers:
+        kw["multiprocessing_context"] = loader.loader.multiprocessing_context
+    return Loader(ds, sampler, **kw)
+
+
+MultiViewLoader = multi_view_loader
 
 
 class BatchSampler(torch.utils.data.Sampler):
@@ -473,7 +567,8 @@ def make_loader(export_dir, split: str = "train", batch_size: int | None = 256, 
                 survey_dropout: float = 0.0, band_dropout: float = 0.0, surveys=None, drop_surveys=None, bands=None,
                 drop_bands=None, min_points: int = 1, standardize=None, seed: int = 0, rank: int | None = None,
                 world_size: int | None = None, drop_last: bool = False, transforms=None,
-                allow_broken_targets: bool = False, **dataloader_kwargs) -> Loader:
+                allow_broken_targets: bool = False, views=None, keep_base: bool = True,
+                **dataloader_kwargs) -> Loader:
     """A ``Loader`` for one split of an export. See ``LightCurveDataset`` and ``BatchSampler`` for the settings.
 
     ``balance``: a ``Balance``, or a list of keys (``["class", "redshift"]``) for ``Balance(by=keys)``.
@@ -488,7 +583,7 @@ def make_loader(export_dir, split: str = "train", batch_size: int | None = 256, 
                            drop_surveys=drop_surveys, bands=bands, drop_bands=drop_bands, min_points=min_points,
                            survey_dropout=survey_dropout, band_dropout=band_dropout, standardize=standardize,
                            in_memory=in_memory, padded=padded, seed=seed, transforms=transforms,
-                           allow_broken_targets=allow_broken_targets)
+                           allow_broken_targets=allow_broken_targets, views=views, keep_base=keep_base)
     sampler = BatchSampler(ds, batch_size=batch_size, max_points=max_points, shuffle=shuffle, balance=balance,
                            bucket=bucket, drop_last=drop_last, seed=seed, rank=rank, world_size=world_size)
     if num_workers:
