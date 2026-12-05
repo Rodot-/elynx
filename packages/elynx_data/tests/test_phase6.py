@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 import torch
+from test_phase5 import made  # noqa: F401  (export with the noiseless target)
 
 from elynx_data import make_loader, multi_view_loader, recipes, to_device
 from elynx_data.transforms import (
@@ -15,12 +16,11 @@ from elynx_data.transforms import (
     Redshift,
 )
 from elynx_data.views import GlobalLocalViews, View, survey_split
-from test_phase5 import made  # noqa: F401  (export with the noiseless target)
 
 
 def _pts(b, r, prefix="", cols=("time", "flux")):
     m = b[prefix + "mask"][r]
-    return sorted(zip(*[b[prefix + c][r][m].tolist() for c in cols]))
+    return sorted(zip(*[b[prefix + c][r][m].tolist() for c in cols], strict=True))
 
 
 def _pairs(loader, transforms, seed=3, **kw):
@@ -88,9 +88,7 @@ def test_redshift_augmentation(made):  # noqa: F811
     assert (ratio[further[has]] < 1).all() and (ratio[(z2 < z)[has]] > 1).all()
     fainter = further[:, None].expand_as(m) & m
     assert torch.equal(b["flux_err"][fainter], raw["flux_err"][fainter])
-    from elynx_data.transforms import Redshift as R
-
-    assert R.approximate
+    assert Redshift.approximate
 
 
 def test_mask_blocks_hide_without_leaking(ex):
@@ -193,10 +191,14 @@ def test_views_are_repeatable_and_seeded(ex):
     for x, y in zip(a, w, strict=True):
         for vx, vy in zip(x["views"], y["views"], strict=True):
             assert all(torch.equal(vx[k], vy[k]) for k in vx)
-    # the same object at two places in an epoch (as on two ranks, or repeated by balancing) gets different views
+    # the same object at two places in an epoch (as on two ranks, or repeated by balancing) gets
+    # different views
     ds = a.dataset
     one, two = ds.__getitems__([(0, 0, 5)]), ds.__getitems__([(0, 0, 6)])
-    assert any(not torch.equal(p["time"], q["time"]) for p, q in zip(one["views"], two["views"]))
+    assert any(
+        not torch.equal(p["time"], q["time"])
+        for p, q in zip(one["views"], two["views"], strict=True)
+    )
     # ranks see different objects, hence different views
     r0 = next(
         iter(make_loader(ex, "train", batch_size=40, seed=4, views=views, rank=0, world_size=2))

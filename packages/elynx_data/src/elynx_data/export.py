@@ -49,7 +49,6 @@ from elynx_data.classmap import DROPPED, ClassMap
 from elynx_data.prepare import (
     CONVERTED,
     MASKED_POINT_COLUMNS,
-    SPECZ_COLUMNS,
     Prepare,
     object_values,
 )
@@ -141,7 +140,8 @@ class _Stats:
         fill = max(0, min(self.keep - n0, m))  # the sample is not full yet: keep these values
         self.sample[n0 : n0 + fill] = x[:fill]
         if fill < m:
-            # value number i (counting from 0) replaces a random slot with probability keep / (i + 1)
+            # value number i (counting from 0) replaces a random slot with probability keep / (i +
+            # 1)
             pos = np.arange(n0 + fill, n0 + m)
             slot = self.rng.integers(0, pos + 1)
             hit = slot < self.keep
@@ -332,11 +332,17 @@ def export(
         return np.nan if v is None else v
 
     pix_of_band = np.array(
-        [_card_value(s, b, "pixel_scale_arcsec") for s, b in zip(bands["survey"], bands["band"])]
+        [
+            _card_value(s, b, "pixel_scale_arcsec")
+            for s, b in zip(bands["survey"], bands["band"], strict=True)
+        ]
         + [np.nan]
     )
     exp_of_band = np.array(
-        [_card_value(s, b, "exposure_s") for s, b in zip(bands["survey"], bands["band"])]
+        [
+            _card_value(s, b, "exposure_s")
+            for s, b in zip(bands["survey"], bands["band"], strict=True)
+        ]
         + [np.nan]
     )
     band_info = None
@@ -357,7 +363,9 @@ def export(
             "features": prepare.band_features,
             "bands_without_card": [
                 f"{s}:{b}"
-                for (s, b), m in zip(zip(bands["survey"], bands["band"]), bfm)
+                for (s, b), m in zip(
+                    zip(bands["survey"], bands["band"], strict=True), bfm, strict=True
+                )
                 if not m.any()
             ],
         }

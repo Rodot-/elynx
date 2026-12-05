@@ -148,7 +148,8 @@ def obs_noise_columns(s, idx) -> dict:
 def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.DataFrame:
     """Noisy photometry of one object for observations ``idx`` of survey ``s``."""
     flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
-    # Some templates go negative in the UV: negative counts would give a negative Poisson variance (NaN).
+    # Some templates go negative in the UV: negative counts would give a negative Poisson variance
+    # (NaN).
     # The noise is drawn for max(flux, 0) and the negative part is added back afterwards.
     flux_pos = np.clip(flux_true, 0.0, None)
     flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
@@ -527,7 +528,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     return {"records": records, "n_sim": n, "n_trigger_fail": n_trig_fail}
 
 
-# ----------------------------------------------------------------------------- multiprocessing glue
+# ----------------------------------------------------------------------------- multiprocessing
+# glue
 _WORKER_CTX: SimContext | None = None
 
 

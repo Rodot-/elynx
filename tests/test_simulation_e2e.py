@@ -173,7 +173,7 @@ def test_io_round_trip(ctx, tmp_path):
     assert len(pp) == hp["NOBS"].sum() and set(pp["SNID"]) == set(hp["SNID"])
     gp = pd.read_parquet(tmp_path / "M" / "parquet" / "V_M-0001_TRUEGRID.parquet")
     assert set(gp["BAND"]) == {"g", "r"}
-    assert all(len(a) == n for a, n in zip(gp["SIM_FLUXCAL_TRUE"], gp["NGRID"]))
+    assert all(len(a) == n for a, n in zip(gp["SIM_FLUXCAL_TRUE"], gp["NGRID"], strict=True))
     gf = fits.getdata(str(heads[0]).replace("HEAD", "TRUEGRID"), 1)
     assert len(gf["SIM_FLUXCAL_TRUE"][0]) == gf["NGRID"][0]
     assert (tmp_path / "M" / "V_M.DUMP").read_text().count("\nSN: ") == len(recs)

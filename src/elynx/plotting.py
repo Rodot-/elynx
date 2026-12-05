@@ -77,7 +77,8 @@ def plot_object(model_dir, snid=None, out=None):
         ax.legend(fontsize=7, ncol=6, loc="upper right")
     axes[-1, 0].set_xlabel("MJD (reference survey time axis)")
     fig.suptitle(
-        f"{h['SIM_TYPE_NAME']}  SNID {h['SNID']}  z={h['SIM_REDSHIFT_CMB']:.3f}  (filled = detection, line = true flux)"
+        f"{h['SIM_TYPE_NAME']}  SNID {h['SNID']}  z={h['SIM_REDSHIFT_CMB']:.3f}  (filled "
+        f"= detection, line = true flux)"
     )
     fig.tight_layout()
     out = Path(out) if out else Path(model_dir) / "plots" / f"{h['SNID']}.png"

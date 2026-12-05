@@ -160,7 +160,8 @@ class Prepare:
             raise ValueError(f"unknown point columns {bad}; choose from {POINT_COLUMNS}")
         if not self.allow_truth and TRUTH_POINT_COLUMNS & set(self.points):
             raise ValueError(
-                f"{sorted(TRUTH_POINT_COLUMNS & set(self.points))} reveal the truth; set allow_truth=True"
+                f"{sorted(TRUTH_POINT_COLUMNS & set(self.points))} reveal the truth; set "
+                f"allow_truth=True"
             )
         if self.anchor not in ANCHORS and not self.anchor.isupper():
             raise ValueError(f"anchor must be one of {ANCHORS} or a HEAD column name (upper case)")
@@ -186,7 +187,8 @@ class Prepare:
             self.true_curve_span = (float(span[0]), float(span[1]))
             if self.true_curve_step <= 0 or self.true_curve_span[0] >= self.true_curve_span[1]:
                 raise ValueError(
-                    "true_curve_step must be > 0 and true_curve_span must be (start, end) with start < end"
+                    "true_curve_step must be > 0 and true_curve_span must be (start, end) "
+                    "with start < end"
                 )
             if self.true_curve_bands not in ("observed", "all"):
                 raise ValueError("true_curve_bands must be 'observed' or 'all'")
@@ -234,11 +236,13 @@ class Prepare:
             leak = [c for c in cols if truth_column(c)]
             if leak:
                 raise ValueError(
-                    f"{leak} reveal the true class, redshift or host; set allow_truth=True to use them"
+                    f"{leak} reveal the true class, redshift or host; set "
+                    f"allow_truth=True to use them"
                 )
             if SPECZ_COLUMNS & set(cols) and not specz_ok:
                 raise ValueError(
-                    "spec-z equals the true redshift in datasets made without spec-z errors (TRAIN_01-03); "
+                    "spec-z equals the true redshift in datasets made without spec-z "
+                    "errors (TRAIN_01-03); "
                     "use photoz, or allow_truth=True"
                 )
         return cols

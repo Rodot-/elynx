@@ -6,11 +6,11 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
+from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 from elynx.augment import augment_chunk, rebuild_states, verify_class
 from elynx.io import annotate_readme, read_chunk, write_chunk
 from elynx.simulate import simulate_batch
-from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 PROV = {
     "RUN_ID": 1,
@@ -70,7 +70,8 @@ def test_add_survey_keeps_existing_data(ctx, chunk):
     assert set(after["grid"]["SURVEY"]) == {"TOY", "TOY2"}
     assert after["provenance"]["ADDED_SURVEYS"] == "TOY2@2" and after["provenance"]["RUN_ID"] == 1
     assert after["provenance"]["APPENDED"] is False
-    # same object, same band, same model: TOY2 truth grid equals TOY truth grid (identical passbands)
+    # same object, same band, same model: TOY2 truth grid equals TOY truth grid (identical
+    # passbands)
     g = after["grid"]
     a = g[(g["SURVEY"] == "TOY") & (g["BAND"] == "g")]["SIM_FLUXCAL_TRUE"].iloc[0]
     b = g[(g["SURVEY"] == "TOY2") & (g["BAND"] == "g")]["SIM_FLUXCAL_TRUE"].iloc[0]

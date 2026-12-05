@@ -19,8 +19,10 @@ import pandas as pd
 
 TAP_URL = "https://irsa.ipac.caltech.edu/TAP/sync"
 COLS = (
-    "id, ra, dec, flux_radius, lp_zpdf, lp_zpdf_l68, lp_zpdf_u68, lp_mass_med, lp_sfr_med, lp_type, "
-    "cfht_u_mag_auto, hsc_g_mag_auto, hsc_r_mag_auto, hsc_i_mag_auto, hsc_z_mag_auto, hsc_y_mag_auto, "
+    "id, ra, dec, flux_radius, lp_zpdf, lp_zpdf_l68, lp_zpdf_u68, lp_mass_med, "
+    "lp_sfr_med, lp_type, "
+    "cfht_u_mag_auto, hsc_g_mag_auto, hsc_r_mag_auto, hsc_i_mag_auto, hsc_z_mag_auto, "
+    "hsc_y_mag_auto, "
     "uvista_y_mag_auto, uvista_j_mag_auto, uvista_h_mag_auto, uvista_ks_mag_auto"
 )
 WHERE = (

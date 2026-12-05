@@ -199,7 +199,8 @@ class LightCurveDataset(torch.utils.data.Dataset):
         names = [d["name"] for d in self.manifest["datasets"]]
         idx = self.objects[np.asarray(index, np.int64)]
         return [
-            (names[int(d)], int(s)) for d, s in zip(o["meta.dataset"][idx], o["meta.snid"][idx])
+            (names[int(d)], int(s))
+            for d, s in zip(o["meta.dataset"][idx], o["meta.snid"][idx], strict=True)
         ]
 
     def survey_sets(self) -> np.ndarray:
@@ -768,7 +769,9 @@ def leave_out(export_dir, survey: str | None = None, band: str | None = None, **
         if k not in ("balance", "survey_dropout", "band_dropout", "transforms")
     }
     hide = [t for t in kwargs.get("transforms") or [] if getattr(t, "hides", False)]
-    if hide:  # the task (interpolation or forecasting) applies to every loader; augmentations only to training
+    # the task (interpolation or forecasting) applies to every loader; augmentations only to
+    # training
+    if hide:
         eval_kw["transforms"] = hide
     return {
         "train": make_loader(export_dir, "train", **out_kw, **train_kw),

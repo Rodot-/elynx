@@ -37,5 +37,11 @@ extend-exclude = ["env", "output", "data", "docs/_build", "*.md"]  # docs exampl
 # PEP 8 (E, W), unused or undefined names (F), import order (I), naming (N), modern syntax (UP), likely bugs (B)
 select = ["E", "W", "F", "I", "N", "UP", "B"]
 
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Option", "typer.Argument"]  # typer's way of declaring options
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["F811"]  # pytest fixtures are imported, then named as test arguments
+
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"

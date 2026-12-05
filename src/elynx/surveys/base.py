@@ -53,7 +53,8 @@ class SurveySetup:
     snr_detect: float = 5.0
     min_visits: int = 1
     meta: dict = field(default_factory=dict)
-    kind: str = "survey"  # survey | followup (observed after a trigger) | truth (noiseless TRUEGRID bands only)
+    # survey | followup (observed after a trigger) | truth (noiseless TRUEGRID bands only)
+    kind: str = "survey"
 
     # ------------------------------------------------------------------ helpers
     @property
@@ -212,7 +213,7 @@ def fibonacci_sphere(spacing_deg: float, dec_min: float = -90.0, dec_max: float 
 def sun_ra_deg(mjd):
     """Approximate right ascension of the Sun (deg) at the given MJD (low-precision)."""
     n = np.asarray(mjd) - 51544.5
-    L = np.radians((280.460 + 0.9856474 * n) % 360)
+    L = np.radians((280.460 + 0.9856474 * n) % 360)  # noqa: N806  (mean longitude)
     g = np.radians((357.528 + 0.9856003 * n) % 360)
     lam = L + np.radians(1.915) * np.sin(g) + np.radians(0.020) * np.sin(2 * g)
     eps = np.radians(23.439)

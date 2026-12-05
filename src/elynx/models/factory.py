@@ -9,8 +9,8 @@ drawn by the simulation driver and passed to the model in the same way.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 import numpy as np
 from lightcurvelynx.effects.extinction import ExtinctionEffect
@@ -239,7 +239,8 @@ def build_library(cfg: dict, lib=None) -> ModelSpec:
         keep &= lib.peak_absmag_b < mcfg["max_peak_absmag"]
     weights = keep.astype(float)
     for par, wcfg in (mcfg.get("weights") or {}).items():
-        # Gaussian weights on a SIMSED parameter (SNANA SIMSED_PARAM / GENPEAK / GENSIGMA / GENRANGE)
+        # Gaussian weights on a SIMSED parameter (SNANA SIMSED_PARAM / GENPEAK / GENSIGMA /
+        # GENRANGE)
         x = params[par].to_numpy(float)
         weights *= np.exp(-0.5 * ((x - wcfg["mean"]) / wcfg["sigma"]) ** 2)
         if "range" in wcfg:
@@ -333,7 +334,8 @@ def build_library(cfg: dict, lib=None) -> ModelSpec:
     )
 
 
-# --------------------------------------------------------------------------- sncosmo template sources
+# --------------------------------------------------------------------------- sncosmo template
+# sources
 def build_sncosmo_templates(cfg: dict) -> ModelSpec:
     """Any set of sncosmo ``TimeSeriesSource`` models (Nugent, Hsiao, SNANA, s11, v19, ...)
     converted to a template library; one template is drawn per object (``weights`` /
@@ -410,8 +412,8 @@ def build_bayesn(cfg: dict) -> ModelSpec:
             hy = (y[yj + 1] - y[yj])[None, :]
             ay = (y[yj + 1] - yq)[None, :] / hy
             by = 1 - ay
-            X0, X1 = xi[:, None], xi[:, None] + 1
-            Y0, Y1 = yj[None, :], yj[None, :] + 1
+            X0, X1 = xi[:, None], xi[:, None] + 1  # noqa: N806  (grid corners, as in the formula)
+            Y0, Y1 = yj[None, :], yj[None, :] + 1  # noqa: N806
 
             def fx(yy):
                 m0, m1 = Mx[X0, yy], Mx[X1, yy]
@@ -438,7 +440,8 @@ def build_bayesn(cfg: dict) -> ModelSpec:
         time_extrapolation=_time_extrapolation(cfg),
     )
     _add_dust_effects(model, host_dust=None)
-    # reference: rest-frame B AB magnitude of the Amplitude=1 model at phase 0 (no redshift / distance)
+    # reference: rest-frame B AB magnitude of the Amplitude=1 model at phase 0 (no redshift /
+    # distance)
     st = model.sample_parameters(num_samples=1)
     w = np.arange(3000.0, 6000.0, 2.0)
     fnu = model.compute_sed(np.array([0.0]), w, st)[0] * 1e-32  # nJy -> erg/s/cm2/Hz
@@ -527,7 +530,8 @@ def _add_lensing(spec: ModelSpec, lcfg: dict) -> ModelSpec:
 
 _BUILDERS = {
     "salt3": build_salt3,
-    "salt2": build_salt3,  # same SALT parameterisation; set model.source (salt2, salt2-extended, ...)
+    # same SALT parameterisation; set model.source (salt2, salt2-extended, ...)
+    "salt2": build_salt3,
     "simsed": build_library,
     "non1a": build_library,
     "sncosmo_templates": build_sncosmo_templates,

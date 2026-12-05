@@ -40,7 +40,8 @@ def _fractions(fractions) -> np.ndarray:
     f = np.asarray(fractions, float)
     if f.shape != (3,) or (f < 0).any() or not np.isclose(f.sum(), 1.0):
         raise ValueError(
-            f"fractions must be 3 numbers >= 0 that add up to 1 (train, val, test), not {fractions}"
+            f"fractions must be 3 numbers >= 0 that add up to 1 (train, val, test), not "
+            f"{fractions}"
         )
     return f
 

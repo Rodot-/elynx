@@ -60,7 +60,8 @@ def test_bad_file_format_refused(ex):
         )
 
 
-# ---------------------------------------------------------------------- several GPUs, simulated with CPU processes
+# ---------------------------------------------------------------------- several GPUs, simulated
+# with CPU processes
 def _rank_worker(rank, world, init_file, out_dir, export_dir, balance):
     dist.init_process_group("gloo", init_method=f"file://{init_file}", rank=rank, world_size=world)
     try:

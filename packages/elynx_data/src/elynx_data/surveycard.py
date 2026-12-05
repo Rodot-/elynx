@@ -308,7 +308,8 @@ def band_feature_table(bands, features, cards: dict, grid=DEFAULT_GRID):
     return vals, mask, names
 
 
-# ---------------------------------------------------------------------- per-observation unit conversion
+# ---------------------------------------------------------------------- per-observation unit
+# conversion
 def psf_fwhm_arcsec(psf_sig1_pix, pixel_scale_arcsec):
     """PHOT PSF_SIG1 [pixels, Gaussian sigma with the same effective area] -> PSF FWHM [arcsec]."""
     return np.asarray(psf_sig1_pix, float) * GAUSS_SIGMA_TO_FWHM * pixel_scale_arcsec

@@ -1,12 +1,12 @@
 """Lensing wrapper, JWST follow-up and truth-only bands on the toy survey."""
 
 import numpy as np
-import pytest
 import pandas as pd
+import pytest
+from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 from elynx.models.factory import sample_lens
 from elynx.simulate import SimContext, simulate_batch
-from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 
 def test_sample_lens(rng):

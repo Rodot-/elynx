@@ -62,7 +62,7 @@ class View:
         return f"View({self.name or ''}: {self.transforms})"
 
 
-def GlobalLocalViews(
+def GlobalLocalViews(  # noqa: N802  (a public name that reads like a class)
     n_global: int = 2,
     n_local: int = 4,
     global_days=(80.0, 130.0),

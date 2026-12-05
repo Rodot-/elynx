@@ -5,6 +5,9 @@ import dataclasses
 import numpy as np
 import pandas as pd
 import pytest
+from test_add_survey import PROV, _aug_ctx
+from test_rates import COSMO, IA
+from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 from elynx.augment import augment_chunk
 from elynx.config import load_config
@@ -12,9 +15,6 @@ from elynx.io import read_chunk, write_chunk
 from elynx.pipeline import class_sizes, compat_value, fingerprint, training_settings
 from elynx.rates import RedshiftSampler, tempered_yields
 from elynx.simulate import simulate_batch
-from test_add_survey import PROV, _aug_ctx
-from test_rates import COSMO, IA
-from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 
 def test_tempered_yields():

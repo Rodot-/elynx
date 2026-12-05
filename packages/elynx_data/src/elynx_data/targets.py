@@ -62,7 +62,8 @@ class RedshiftTarget(Target):
     def setup(self, store):
         if "target.redshift" not in store.objects:
             raise ValueError(
-                "the export has no redshift target (export with Prepare(targets=[..., 'redshift']))"
+                "the export has no redshift target (export with Prepare(targets=[..., "
+                "'redshift']))"
             )
 
     def __call__(self, objects, store, fb=None):
@@ -105,7 +106,8 @@ class NoiselessCurve(Target):
     def setup(self, store):
         if not store.entry_columns:
             raise ValueError(
-                "the export has no noiseless target (export with Prepare(targets=[..., 'noiseless']))"
+                "the export has no noiseless target (export with Prepare(targets=[..., "
+                "'noiseless']))"
             )
         self.times = np.asarray(store.manifest["true_curve"]["times"], np.float32)
 

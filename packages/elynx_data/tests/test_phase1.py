@@ -13,7 +13,10 @@ from elynx_data.splits import SPLITS
 
 
 def test_import_does_not_load_elynx():
-    code = "import sys, elynx_data; assert 'elynx' not in sys.modules and 'lightcurvelynx' not in sys.modules"
+    code = (
+        "import sys, elynx_data; assert 'elynx' not in sys.modules and 'lightcurvelynx' not "
+        "in sys.modules"
+    )
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
@@ -124,7 +127,8 @@ def test_template_split(datasets):
     s = Split.make(cat, "template", fractions=(0.8, 0.1, 0.1), seed=1, min_templates=20)
     t = s.table
     fb = s.info["random_fallback"]
-    # SALT3 has no templates; SNIIP-Nugent 1, SNIb-Templates 7: random. The others are split by template.
+    # SALT3 has no templates; SNIIP-Nugent 1, SNIb-Templates 7: random. The others are split by
+    # template.
     assert set(fb) == {"SNIa-SALT3", "SNIIP-Nugent", "SNIb-Templates"}
     assert fb["SNIIP-Nugent"] == 1
     # the same template in both datasets is in one split (old and new template columns agree)

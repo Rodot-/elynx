@@ -78,7 +78,8 @@ from elynx.surveys import build_survey
 _CTX: dict | None = None
 
 
-# ----------------------------------------------------------------------------- model state from HEAD
+# ----------------------------------------------------------------------------- model state from
+# HEAD
 # SIM_* HEAD columns written before the class parameters (a parameter with one of these names
 # overwrote the column in datasets made before simulate.param_column existed)
 _RESERVED = {
@@ -334,7 +335,8 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                     for r in truth_grid_rows(s, spec, state, p_i, tg[0], tg[1], valid)
                 ]
 
-    # merge (existing values untouched; rows in time order per object). Optional columns follow the chunk:
+    # merge (existing values untouched; rows in time order per object). Optional columns follow the
+    # chunk:
     # a chunk written without EXPTIME (elynx < 0.3.0) does not get one.
     if new_phot:
         extra = [c for c in OPTIONAL_PHOT_COLS if c not in phot.columns]
@@ -432,7 +434,8 @@ def add_surveys(
         diff.append("surveys")
     if diff and not force:
         raise ValueError(
-            f"add-survey: configuration differs from the dataset in {diff}; pass the config used to make "
+            f"add-survey: configuration differs from the dataset in {diff}; pass the "
+            f"config used to make "
             "the dataset (or --force)."
         )
     cosmo = FlatLambdaCDM(H0=cfg["cosmology"]["H0"], Om0=cfg["cosmology"]["Om0"])
@@ -502,7 +505,8 @@ def add_surveys(
         _save_meta(ddir, meta)
         _history(
             ddir,
-            f"RUN {run['run_id']:03d} START {run['date']} mode=add_survey git={run['git']} elynx={__version__} "
+            f"RUN {run['run_id']:03d} START {run['date']} mode=add_survey "
+            f"git={run['git']} elynx={__version__} "
             f"surveys={','.join(labels)}",
         )
         _history(ddir, f"RUN {run['run_id']:03d} CMD   {run['command']}")
@@ -543,12 +547,15 @@ def add_surveys(
                 verify,
             )
             log(
-                f"  [{cname}] verify: rebuilt TRUEGRID of {v['checked']} objects, max rel. error {v['max_rel_err']:.2e}"
+                f"  [{cname}] verify: rebuilt TRUEGRID of {v['checked']} objects, max "
+                f"rel. error {v['max_rel_err']:.2e}"
             )
             if v["checked"] and not v.get("ok", False) and not force:
                 raise ValueError(
-                    f"[{cname}] the model state rebuilt from HEAD does not reproduce the stored true fluxes "
-                    f"(max rel. error {v['max_rel_err']:.2e}); class config or code changed? (--force)"
+                    f"[{cname}] the model state rebuilt from HEAD does not reproduce the "
+                    f"stored true fluxes "
+                    f"(max rel. error {v['max_rel_err']:.2e}); class config or code "
+                    f"changed? (--force)"
                 )
         todo = [s for s in stems if not _chunk_done(mdir, s, labels, run_id)]
         _CTX = {
@@ -603,12 +610,14 @@ def add_surveys(
             "n_obs": n_obs,
         }
         log(
-            f"  [{cname}] {len(results)}/{len(stems)} chunks updated: {n_with}/{len(hdf)} objects with "
+            f"  [{cname}] {len(results)}/{len(stems)} chunks updated: {n_with}/{len(hdf)} "
+            f"objects with "
             f"{','.join(labels)} data, {n_obs} observations"
         )
         _history(
             ddir,
-            f"RUN {run_id:03d} MODEL {_now()} {prefix} surveys={','.join(labels)} objects_with_obs={n_with} "
+            f"RUN {run_id:03d} MODEL {_now()} {prefix} surveys={','.join(labels)} "
+            f"objects_with_obs={n_with} "
             f"nobs={n_obs}",
         )
 

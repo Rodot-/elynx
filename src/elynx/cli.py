@@ -20,7 +20,6 @@ from __future__ import annotations
 import logging
 import warnings
 from pathlib import Path
-from typing import List, Optional
 
 import typer
 
@@ -60,24 +59,24 @@ def generate(
         help="Dataset directory (required). Must not exist "
         "unless --overwrite, --append or --resume is given.",
     ),
-    config: Optional[Path] = typer.Option(
+    config: Path | None = typer.Option(
         None, "--config", "-c", help="Run YAML (overrides configs/default.yaml)."
     ),
-    classes: Optional[List[str]] = typer.Option(
+    classes: list[str] | None = typer.Option(
         None, "--class", help="Class name(s); repeatable. Default: from config."
     ),
-    n: Optional[int] = typer.Option(
+    n: int | None = typer.Option(
         None, "--n", help="Same number of objects for every class (sets class_sizes.mode=fixed)."
     ),
-    n_class: Optional[List[str]] = typer.Option(
+    n_class: list[str] | None = typer.Option(
         None,
         "--n-class",
         help="Per-class size NAME=N; repeatable (other classes follow class_sizes.mode).",
     ),
-    n_total: Optional[int] = typer.Option(
+    n_total: int | None = typer.Option(
         None, "--n-total", help="Total objects for rate-based class sizes (mode=rate)."
     ),
-    zdist: Optional[str] = typer.Option(
+    zdist: str | None = typer.Option(
         None, "--zdist", help="Redshift distribution: rate | uniform | rate_weighted_uniform."
     ),
     overwrite: bool = typer.Option(
@@ -92,47 +91,47 @@ def generate(
     force_append: bool = typer.Option(
         False, "--force-append", help="Append even if surveys/trigger/cosmology differ."
     ),
-    surveys: Optional[str] = typer.Option(
+    surveys: str | None = typer.Option(
         None, help="Comma list, first = reference time axis, e.g. 'rubin,ztf'."
     ),
-    zmin: Optional[float] = typer.Option(None, help="Minimum redshift."),
-    zmax: Optional[float] = typer.Option(
+    zmin: float | None = typer.Option(None, help="Minimum redshift."),
+    zmax: float | None = typer.Option(
         None, help="Maximum redshift (before the detectability cut)."
     ),
     no_zmax_cut: bool = typer.Option(
         False, "--no-zmax-cut", help="Disable the a-priori detectability z_max cut."
     ),
-    pre_detection_days: Optional[float] = typer.Option(
+    pre_detection_days: float | None = typer.Option(
         None, help="Keep obs from first detection minus this many days."
     ),
-    post_detection_days: Optional[float] = typer.Option(
+    post_detection_days: float | None = typer.Option(
         None, help="Keep obs until last detection plus this many days."
     ),
-    trigger_surveys: Optional[str] = typer.Option(
+    trigger_surveys: str | None = typer.Option(
         None, help="'any' or comma list of survey labels (e.g. LSST)."
     ),
-    min_detections: Optional[int] = typer.Option(None, help="Detections needed for the trigger."),
+    min_detections: int | None = typer.Option(None, help="Detections needed for the trigger."),
     no_truegrid: bool = typer.Option(
         False, "--no-truegrid", help="Skip the half-day true-flux grid."
     ),
-    grid_step: Optional[float] = typer.Option(
+    grid_step: float | None = typer.Option(
         None, help="True-flux grid step in days (default 0.5)."
     ),
-    genversion: Optional[str] = typer.Option(
+    genversion: str | None = typer.Option(
         None, help="Model-folder prefix (default: output directory name)."
     ),
-    fmt: Optional[str] = typer.Option(None, "--format", help="fits | parquet | both"),
-    jobs: Optional[int] = typer.Option(None, help="Worker processes (max 16)."),
-    batch_size: Optional[int] = typer.Option(None, help="Objects per worker batch."),
-    seed: Optional[int] = typer.Option(None, help="Random seed."),
-    time_shift: Optional[str] = typer.Option(None, help="random | fixed"),
-    ps1_mode: Optional[str] = typer.Option(None, help="PS1 cadence: 3pi | mds"),
+    fmt: str | None = typer.Option(None, "--format", help="fits | parquet | both"),
+    jobs: int | None = typer.Option(None, help="Worker processes (max 16)."),
+    batch_size: int | None = typer.Option(None, help="Objects per worker batch."),
+    seed: int | None = typer.Option(None, help="Random seed."),
+    time_shift: str | None = typer.Option(None, help="random | fixed"),
+    ps1_mode: str | None = typer.Option(None, help="PS1 cadence: 3pi | mds"),
     resume: bool = typer.Option(
         False,
         "--resume",
         help="Continue an interrupted run: skip complete classes (same seeds/SNIDs).",
     ),
-    set_: Optional[List[str]] = typer.Option(
+    set_: list[str] | None = typer.Option(
         None, "--set", help="Generic override KEY=VALUE (YAML value), repeatable."
     ),
     verbose: bool = typer.Option(False, "-v", help="Verbose logging."),
@@ -255,8 +254,8 @@ def inspect(path: Path = typer.Argument(..., help="GENVERSION directory or a mod
 @app.command()
 def plot(
     model_dir: Path = typer.Argument(..., help="Model directory, e.g. output/V/V_SNIa-SALT3"),
-    snid: Optional[str] = typer.Option(None, help="Object id (default: first)."),
-    out: Optional[Path] = typer.Option(
+    snid: str | None = typer.Option(None, help="Object id (default: first)."),
+    out: Path | None = typer.Option(
         None, help="Output PNG (default: <model_dir>/plots/<SNID>.png)."
     ),
 ):
@@ -269,8 +268,8 @@ def plot(
 
 @app.command()
 def zmax(
-    classes: Optional[List[str]] = typer.Option(None, "--class"),
-    config: Optional[Path] = typer.Option(None, "--config", "-c"),
+    classes: list[str] | None = typer.Option(None, "--class"),
+    config: Path | None = typer.Option(None, "--config", "-c"),
 ):
     """Compute (and cache) the a-priori detectability z_max for classes."""
     from astropy.cosmology import FlatLambdaCDM
@@ -288,17 +287,16 @@ def zmax(
     surveys = trigger_surveys(cfg, surveys)
     for c in resolve_classes(cfg.get("classes")):
         spec = build_model(load_class_config(c))
-        typer.echo(
-            f"{c:<24} z_max = {estimate_zmax(spec, surveys, cfg, cosmo, cache_key=f'{c}|{key}'):.3f}"
-        )
+        z_max = estimate_zmax(spec, surveys, cfg, cosmo, cache_key=f"{c}|{key}")
+        typer.echo(f"{c:<24} z_max = {z_max:.3f}")
 
 
 @app.command()
 def yields(
-    config: Optional[Path] = typer.Option(None, "--config", "-c"),
-    classes: Optional[List[str]] = typer.Option(None, "--class"),
-    n_total: Optional[int] = typer.Option(None, "--n-total"),
-    jobs: Optional[int] = typer.Option(None, help="Worker processes (max 16)."),
+    config: Path | None = typer.Option(None, "--config", "-c"),
+    classes: list[str] | None = typer.Option(None, "--class"),
+    n_total: int | None = typer.Option(None, "--n-total"),
+    jobs: int | None = typer.Option(None, help="Worker processes (max 16)."),
 ):
     """Expected observed yields per class (pilot runs, cached) and the rate-based class sizes."""
     from astropy.cosmology import FlatLambdaCDM
@@ -307,8 +305,8 @@ def yields(
     from elynx.hosts import HostLibrary, MWDust
     from elynx.pipeline import (
         MAX_JOBS,
-        class_sizes,
         build_surveys,
+        class_sizes,
         estimate_yields,
         resolve_classes,
         trigger_surveys,
@@ -355,7 +353,8 @@ def yields(
     for c in cl:
         r = y[c]
         typer.echo(
-            f"{c:<22}{r.get('zmax', float('nan')):>6.2f}{r.get('n_per_yr_sky', 0):>12.3g}{r['eff']:>7.3f}"
+            f"{c:<22}{r.get('zmax', float('nan')):>6.2f}"
+            f"{r.get('n_per_yr_sky', 0):>12.3g}{r['eff']:>7.3f}"
             f"{r['n_obs_per_yr']:>11.3g}{sizes[c]:>8}"
         )
     typer.echo(
@@ -367,20 +366,20 @@ def yields(
 @app.command("add-survey")
 def add_survey(
     dataset: Path = typer.Option(..., "--dataset", "-d", help="Existing dataset directory."),
-    surveys: List[str] = typer.Option(
+    surveys: list[str] = typer.Option(
         ..., "--survey", "-s", help="Survey config name(s) to add (e.g. decam); repeatable."
     ),
-    config: Optional[Path] = typer.Option(
+    config: Path | None = typer.Option(
         None,
         "--config",
         "-c",
         help="Run YAML used to make the dataset (default: the "
         "config stored in A_DATASET.json, if any).",
     ),
-    classes: Optional[List[str]] = typer.Option(
+    classes: list[str] | None = typer.Option(
         None, "--class", help="Only these classes (default: all)."
     ),
-    jobs: Optional[int] = typer.Option(None, help="Worker processes (max 16)."),
+    jobs: int | None = typer.Option(None, help="Worker processes (max 16)."),
     verify: int = typer.Option(
         3, help="Objects per class whose stored true fluxes are recomputed first (0 = skip)."
     ),
@@ -427,7 +426,8 @@ def add_survey(
     tot = sum(c["n_obs"] for c in out["classes"].values())
     nobj = sum(c["objects_with_obs"] for c in out["classes"].values())
     typer.echo(
-        f"added {','.join(out['labels'])} (run {out['run_id']}): {nobj} objects with data, {tot} observations"
+        f"added {','.join(out['labels'])} (run {out['run_id']}): {nobj} objects with "
+        f"data, {tot} observations"
     )
 
 
@@ -448,10 +448,10 @@ def paths():
 
 @app.command("survey-cards")
 def survey_cards(
-    surveys: Optional[List[str]] = typer.Option(
+    surveys: list[str] | None = typer.Option(
         None, "--survey", "-s", help="Survey config names (default: all 7)."
     ),
-    out: Optional[Path] = typer.Option(
+    out: Path | None = typer.Option(
         None,
         "--out",
         "-o",

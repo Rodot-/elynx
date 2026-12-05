@@ -28,7 +28,8 @@ SURVEYS = ["rubin", "ztf", "ps1", "roman", "euclid", "decam", "jwst"]
 FLUXCAL_ZP = 31.4  # flux [nJy] = 10 ** (-0.4 * (AB mag - 31.4))
 GAUSS_SIGMA_TO_FWHM = 2.0 * np.sqrt(2.0 * np.log(2.0))
 
-# Facts that the simulation does not need, so they are not in the survey configs. Effective aperture = diameter of a
+# Facts that the simulation does not need, so they are not in the survey configs. Effective
+# aperture = diameter of a
 # circle with the light-collecting area.
 SURVEY_FACTS = {
     "LSST": {
@@ -211,13 +212,19 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
             **({"conversion": CURVE_SCALE[label][1]} if label in CURVE_SCALE else {}),
         },
         "units": {
-            "depth_5sigma_mag": "AB mag of a point source with S/N = 5 in one visit (simulator noise model)",
-            "psf_fwhm_arcsec": "PSF full width at half maximum [arcsec] (Gaussian with the same effective area)",
+            "depth_5sigma_mag": (
+                "AB mag of a point source with S/N = 5 in one visit (simulator noise model)"
+            ),
+            "psf_fwhm_arcsec": (
+                "PSF full width at half maximum [arcsec] (Gaussian with the same effective area)"
+            ),
             "sky_noise_njy_per_arcsec": "sky noise [nJy] summed over 1 square arcsecond",
             "zeropoint_mag_per_electron": "AB mag giving 1 electron in the exposure",
             "exposure_s": "exposure time [s]",
             "saturation_mag": "AB mag above which a point source saturates (null: not simulated)",
-            "pixel_scale_arcsec": "pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in",
+            "pixel_scale_arcsec": (
+                "pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in"
+            ),
             "percentiles": "p10, p50, p90 over the survey's visits in that band",
         },
         "bands": band_cards,

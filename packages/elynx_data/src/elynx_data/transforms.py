@@ -273,7 +273,8 @@ class Forecast(Transform):
         return fb.hide(fb.points["time"] > cut[fb.owner])
 
 
-# ---------------------------------------------------------------------------------------------- phase 6
+# ----------------------------------------------------------------------------------------------
+# phase 6
 def _top_k(cand: torch.Tensor, k: torch.Tensor, rng) -> torch.Tensor:
     """Per row, a random ``k[row]`` of the True entries of ``cand`` (all of them if there are fewer)."""
     score = torch.as_tensor(rng.random(tuple(cand.shape)), device=cand.device).float()
@@ -566,7 +567,8 @@ class MaskBlocks(Transform):
             num = torch.cumsum(chosen.long(), 1) - 1
             pick = torch.where(chosen, num, torch.full_like(num, -1))
             block = pick[fb.owner, col]
-        # keep min_context points visible: un-hide the latest-ranked hidden points of objects with too few left
+        # keep min_context points visible: un-hide the latest-ranked hidden points of objects with
+        # too few left
         hidden = block >= 0
         u = fb.per_object(rng.random(npt)).float()
         protect = _protect(fb, torch.where(hidden, u * 0.5, 0.5 + u * 0.5), self.min_context)

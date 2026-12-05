@@ -303,7 +303,8 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
         spec = build_model(ccfg)
         spec.clip_negative = negative_flux(cfg) == "zero"
         ctx = make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust)
-        wsum = []  # rate weights of the accepted objects: the efficiency for the *rate* redshift distribution
+        # rate weights of the accepted objects: the efficiency for the *rate* redshift distribution
+        wsum = []
         res = run_class(
             ctx,
             n_target=pilot_n,
@@ -336,7 +337,8 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(json.dumps(cache, indent=1, sort_keys=True))
         log(
-            f"  [{cname}] pilot: eff {eff:.3f} ({res['n_sim']} simulated), expected {rec['n_obs_per_yr']:.3g} obs/yr "
+            f"  [{cname}] pilot: eff {eff:.3f} ({res['n_sim']} simulated), expected "
+            f"{rec['n_obs_per_yr']:.3g} obs/yr "
             f"in {time.time() - t:.0f}s"
         )
     return out
@@ -370,7 +372,8 @@ def class_sizes(cfg, classes, yields_fn) -> dict:
     return {c: sizes[c] for c in classes}
 
 
-# --------------------------------------------------------------------------------- dataset bookkeeping
+# --------------------------------------------------------------------------------- dataset
+# bookkeeping
 def _load_meta(ddir: Path) -> dict | None:
     f = ddir / "A_DATASET.json"
     return json.loads(f.read_text()) if f.exists() else None
@@ -403,7 +406,10 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
                 "--append to add classes, or --resume to continue an interrupted run."
             )
     if mode == "overwrite" and ddir.exists():
-        msg = f"WARNING: output directory {ddir} exists; --overwrite given, regenerated model folders will be replaced."
+        msg = (
+            f"WARNING: output directory {ddir} exists; --overwrite given, regenerated model "
+            f"folders will be replaced."
+        )
         warnings.warn(msg, stacklevel=2)
         log(msg)
     if mode in ("append", "resume"):
@@ -413,7 +419,8 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
             )
         if meta is None:
             log(
-                f"  note: {ddir} has no A_DATASET.json (dataset made by an older elynx); creating it now."
+                f"  note: {ddir} has no A_DATASET.json (dataset made by an older elynx); "
+                f"creating it now."
             )
     if (
         mode == "resume"
@@ -421,7 +428,8 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
         and negative_flux(meta["fingerprint"]) != negative_flux(cfg)
     ):
         raise ValueError(
-            f"--resume: the dataset was made with negative_flux: {negative_flux(meta['fingerprint'])}; "
+            f"--resume: the dataset was made with negative_flux: "
+            f"{negative_flux(meta['fingerprint'])}; "
             "set the same value in the run configuration."
         )
     if mode == "append":
@@ -505,7 +513,8 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
     if run["force_append"]:
         _history(
             ddir,
-            f"RUN {run_id:03d} NOTE  --force-append: differs from dataset in {run['incompatible_keys']}",
+            f"RUN {run_id:03d} NOTE  --force-append: differs from dataset in "
+            f"{run['incompatible_keys']}",
         )
     return ddir, meta, run
 
@@ -652,12 +661,14 @@ def generate(cfg: dict, log=print) -> list[dict]:
             }
         )
         log(
-            f"[{cname}] wrote {n_written} objects (simulated {res['n_sim']}, eff {n_written / max(res['n_sim'], 1):.3f}) "
+            f"[{cname}] wrote {n_written} objects (simulated {res['n_sim']}, eff "
+            f"{n_written / max(res['n_sim'], 1):.3f}) "
             f"in {(time.time() - tc) / 60:.1f} min"
         )
         if n_written < n_target:
             log(
-                f"  WARNING: only {n_written} of {n_target} objects passed the trigger before the attempt cap"
+                f"  WARNING: only {n_written} of {n_target} objects passed the trigger "
+                f"before the attempt cap"
             )
         _history(
             ddir,

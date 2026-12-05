@@ -130,7 +130,8 @@ class ClassMap:
                 missing.append(m)
             if m in out and out[m] != num:
                 raise ValueError(
-                    f"class map {self.name!r}: model {m} gets different labels for different class IDs"
+                    f"class map {self.name!r}: model {m} gets different labels for "
+                    f"different class IDs"
                 )
             out[m] = num
         if missing and self.unlisted == "error":

@@ -178,7 +178,8 @@ class PointStore:
         self.hi = np.concatenate([o[1:] for o in offsets]) if offsets else np.zeros(0, np.int64)
         self.lengths = (self.hi - self.lo).astype(np.int64)
         self._points = self._point_arrays(maps)
-        # entries (one per band of the noiseless-curve target), stored like the points with their own offsets
+        # entries (one per band of the noiseless-curve target), stored like the points with their
+        # own offsets
         self.entry_columns = sorted({k[8:] for m in maps for k in m if k.startswith("entries.")})
         eoff = (
             [np.asarray(m["entry_offsets"], np.int64) for m in maps] if self.entry_columns else []

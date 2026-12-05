@@ -39,7 +39,8 @@ PHOT_COLS = [
     "ZEROPT",
     "MJD_NATIVE",
 ]
-# Optional PHOT columns: written only if the dataset has them (EXPTIME: datasets made with elynx >= 0.3.0).
+# Optional PHOT columns: written only if the dataset has them (EXPTIME: datasets made with elynx >=
+# 0.3.0).
 OPTIONAL_PHOT_COLS = ["EXPTIME"]
 
 
@@ -457,7 +458,8 @@ def annotate_readme(model_dir: Path, prefix: str, entry: dict, data_changed: boo
         )
     ]
     comments.append(
-        f"# ADDED SURVEY {entry['label']} {entry['date']} (run {entry['run_id']}, git {entry['git']}): "
+        f"# ADDED SURVEY {entry['label']} {entry['date']} (run {entry['run_id']}, git "
+        f"{entry['git']}): "
         f"{entry['n_objects']} objects, {entry['n_obs']} new observations"
     )
     path.write_text("\n".join(comments) + "\n" + json.dumps(readme, indent=2, default=str) + "\n")
@@ -469,12 +471,15 @@ def write_dump_list_readme(heads, files, model_dir: Path, prefix: str, readme: d
     (model_dir / f"{prefix}.LIST").write_text("\n".join(files) + "\n")
     with open(model_dir / f"{prefix}.README", "w") as fh:
         fh.write(
-            f"# {prefix}\n# generated {datetime.datetime.now().isoformat(timespec='seconds')} by elynx {__version__}\n"
+            f"# {prefix}\n"
+            f"# generated {datetime.datetime.now().isoformat(timespec='seconds')} "
+            f"by elynx {__version__}\n"
         )
         app = readme.get("APPEND")
         if app:
             fh.write(
-                f"# APPENDED {app['append_date']} (run {app['run_id']}, git {app['git']}) to the dataset created "
+                f"# APPENDED {app['append_date']} (run {app['run_id']}, git {app['git']}) "
+                f"to the dataset created "
                 f"{app['dataset_created']}\n"
             )
         fh.write(json.dumps(readme, indent=2, default=str) + "\n")
@@ -513,19 +518,23 @@ def write_top_level(dataset_dir: Path, genversion: str, summary: list[dict], cfg
     lines = [
         f"# elynx {__version__}  GENVERSION {genversion}",
         f"# surveys: {cfg.get('surveys')}   seed: {cfg.get('seed')}",
-        "# RUN_ID/RUN_DATE: run that wrote the model (see A_HISTORY.TXT); APPENDED = 1 if added to the dataset later",
-        f"# {'MODEL':<28}{'GENTYPE':>8}{'CLASSID':>8}{'NLC_GEN':>10}{'NLC_WRITE':>10}{'EFF':>9}{'ZMIN':>7}{'ZMAX':>7}"
+        "# RUN_ID/RUN_DATE: run that wrote the model (see A_HISTORY.TXT); APPENDED = 1 if "
+        "added to the dataset later",
+        f"# {'MODEL':<28}{'GENTYPE':>8}{'CLASSID':>8}{'NLC_GEN':>10}{'NLC_WRITE':>10}"
+        f"{'EFF':>9}{'ZMIN':>7}{'ZMAX':>7}"
         f"{'MINUTES':>9}{'RUN_ID':>7}  {'RUN_DATE':<20}{'APPENDED':>8}",
     ]
     for s in summary:
         eff = s["n_write"] / max(s["n_gen"], 1)
         lines.append(
-            f"  {s['model']:<28}{s['gentype']:>8}{s['classid']:>8}{s['n_gen']:>10}{s['n_write']:>10}{eff:>9.4f}"
+            f"  {s['model']:<28}{s['gentype']:>8}{s['classid']:>8}"
+            f"{s['n_gen']:>10}{s['n_write']:>10}{eff:>9.4f}"
             f"{s['zmin']:>7.3f}{s['zmax']:>7.3f}{s['seconds'] / 60:>9.1f}{s.get('run_id', 1):>7}  "
             f"{str(s.get('run_date', '-')):<20}{int(bool(s.get('appended', False))):>8}"
         )
     lines.append(
-        f"  {'TOTAL':<44}{sum(s['n_gen'] for s in summary):>10}{sum(s['n_write'] for s in summary):>10}"
+        f"  {'TOTAL':<44}{sum(s['n_gen'] for s in summary):>10}"
+        f"{sum(s['n_write'] for s in summary):>10}"
     )
     (d / "A_MODEL_SUMMARY.TXT").write_text("\n".join(lines) + "\n")
     pd.DataFrame(

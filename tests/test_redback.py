@@ -50,7 +50,7 @@ def test_small_library(cname):
     assert np.isfinite(np.array(a.fluxes)).all() and (np.array(a.fluxes) >= 0).all()
     lo, hi = m["peak_absmag_range"]
     assert ((a.peak_absmag_b >= lo - 0.01) & (a.peak_absmag_b <= hi + 0.01)).all()
-    for par, p in m["priors"].items():
+    for par in m["priors"]:
         assert par in a.params
 
 
@@ -58,6 +58,7 @@ def test_rest_frame_flux_is_inverse_square():
     """Our 10 pc evaluation must agree with redback's own flux at a real cosmological distance."""
     redback = pytest.importorskip("redback")
     from astropy.cosmology import Planck18
+
     from elynx.models.redback_lib import _evaluate
 
     f = redback.model_library.all_models_dict["basic_magnetar_powered"]

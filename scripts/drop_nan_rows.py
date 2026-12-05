@@ -118,7 +118,8 @@ if (ds / "A_HISTORY.TXT").exists():
 date, git = _now(), git_commit()
 _history(
     ds,
-    f"FIX START {date} git={git}: removing rows with NaN FLUXCAL/FLUXCALERR (scripts/drop_nan_rows.py)",
+    f"FIX START {date} git={git}: removing rows with NaN FLUXCAL/FLUXCALERR "
+    f"(scripts/drop_nan_rows.py)",
 )
 for mdir, stem, tmp, _, _ in staged:
     for x in ("PHOT", "HEAD"):
@@ -153,11 +154,13 @@ for mdir in sorted({s[0] for s in staged}):
     k = next(i for i, ln in enumerate(lines) if ln.startswith("{"))
     lines.insert(
         k,
-        f"# FIXED {date} (git {git}): removed {n} rows with NaN FLUXCAL/FLUXCALERR; NOBS, PTROBS and DUMP updated",
+        f"# FIXED {date} (git {git}): removed {n} rows with NaN FLUXCAL/FLUXCALERR; NOBS, "
+        f"PTROBS and DUMP updated",
     )
     rd.write_text("\n".join(lines) + "\n")
 _history(
     ds,
-    f"FIX END   {_now()} removed {len(rem)} rows from {rem['SNID'].nunique()} objects in {len(staged)} chunks",
+    f"FIX END   {_now()} removed {len(rem)} rows from {rem['SNID'].nunique()} objects in "
+    f"{len(staged)} chunks",
 )
 print("applied")

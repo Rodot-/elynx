@@ -147,7 +147,8 @@ def test_shortcut_check_finds_a_length_shortcut(cat, tmp_path):
         **QUIET,
     )
     whole = shortcut_check(tmp_path / "whole", limit=1500)
-    # keeping only detections makes length follow the light-curve width, which differs by model: a shortcut
+    # keeping only detections makes length follow the light-curve width, which differs by model: a
+    # shortcut
     export(
         cat,
         split,

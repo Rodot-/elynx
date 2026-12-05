@@ -8,12 +8,12 @@ _BUILDERS = {}
 
 
 def _register():
-    from elynx.surveys.ps1 import build_ps1
-    from elynx.surveys.roman import build_roman
-    from elynx.surveys.rubin import build_rubin
     from elynx.surveys.decam import build_decam
     from elynx.surveys.euclid import build_euclid
     from elynx.surveys.jwst import build_jwst, build_truth_bands
+    from elynx.surveys.ps1 import build_ps1
+    from elynx.surveys.roman import build_roman
+    from elynx.surveys.rubin import build_rubin
     from elynx.surveys.ztf import build_ztf
 
     _BUILDERS.update(

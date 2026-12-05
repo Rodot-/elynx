@@ -62,7 +62,11 @@ def test_new_survey_card_with_made_up_curve(tmp_path):
 
 
 def test_bad_cards_are_caught(tmp_path):
-    csv = "band,wavelength_A,throughput\na,5000,0.5\na,4000,0.6\na,6000,0.4\nb,4000,0.1\nb,5000,3.0\nb,6000,0.1\n"
+    csv = (
+        "band,wavelength_A,throughput\n"
+        "a,5000,0.5\na,4000,0.6\na,6000,0.4\n"
+        "b,4000,0.1\nb,5000,3.0\nb,6000,0.1\n"
+    )
     path = _write_card(
         tmp_path,
         {"a": {}, "b": {"depth_5sigma_mag": {"p10": 24, "p50": 23, "p90": 25}}, "c": {}},
@@ -91,7 +95,8 @@ def test_unit_conversion():
     assert sc.njy_per_electron(31.4) == pytest.approx(1.0)
     assert sc.njy_per_electron(28.9) == pytest.approx(10.0)
     assert sc.psf_fwhm_arcsec(1.0, 0.2) == pytest.approx(0.2 * 2.35482, rel=1e-5)
-    # 10 e- per 0.5" pixel at 1 nJy per e-: in 1 square arcsec (4 pixels) the noise adds to sqrt(4) * 10 = 20 nJy
+    # 10 e- per 0.5" pixel at 1 nJy per e-: in 1 square arcsec (4 pixels) the noise adds to sqrt(4)
+    # * 10 = 20 nJy
     assert sc.sky_noise_njy(10.0, 31.4, 0.5) == pytest.approx(20.0)
 
 

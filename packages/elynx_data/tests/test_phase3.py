@@ -250,7 +250,10 @@ def test_standardize(ex):
 
 
 def test_torch_not_imported_until_needed():
-    code = "import sys, elynx_data; assert 'torch' not in sys.modules; elynx_data.make_loader; assert 'torch' in sys.modules"
+    code = (
+        "import sys, elynx_data; assert 'torch' not in sys.modules; elynx_data.make_loader; "
+        "assert 'torch' in sys.modules"
+    )
     subprocess.run([sys.executable, "-c", code], check=True)
 
 

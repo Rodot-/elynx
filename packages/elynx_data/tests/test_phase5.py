@@ -5,8 +5,8 @@ import json
 import numpy as np
 import pytest
 import torch
-
 from conftest import MODELS, T0, model_flux, write_dataset
+
 from elynx_data import Catalog, ExportReader, Prepare, Split, export, leave_out, make_loader
 from elynx_data.transforms import (
     AddNoise,
@@ -121,7 +121,13 @@ def _objects(b, prefix=""):
     for r in range(len(b["index"])):
         m = b[prefix + "mask"][r]
         out.append(
-            sorted(zip(b[prefix + "time"][r][m].tolist(), b[prefix + "flux"][r][m].tolist()))
+            sorted(
+                zip(
+                    b[prefix + "time"][r][m].tolist(),
+                    b[prefix + "flux"][r][m].tolist(),
+                    strict=True,
+                )
+            )
         )
     return out
 
@@ -138,7 +144,7 @@ def test_interpolate_and_forecast(made):
     )
     ctx, qry = _objects(b), _objects(b, "query_")
     assert sum(len(q) for q in qry) > 0.2 * sum(len(f) for f in full)
-    for f, c, q in zip(full, ctx, qry):
+    for f, c, q in zip(full, ctx, qry, strict=True):
         assert sorted(c + q) == f and len(c) >= min(3, len(f))
     b = next(
         iter(
@@ -147,7 +153,7 @@ def test_interpolate_and_forecast(made):
             )
         )
     )
-    for f, c, q in zip(full, _objects(b), _objects(b, "query_")):
+    for f, c, q in zip(full, _objects(b), _objects(b, "query_"), strict=True):
         assert sorted(c + q) == f and len(c) >= min(3, len(f))
         if c and q:
             assert max(t for t, _ in c) < min(t for t, _ in q)
@@ -163,13 +169,16 @@ def test_early_time_and_augmentations(made):
     b = next(
         iter(make_loader(made["ex"], "train", transforms=[Truncate((0, 10), min_keep=2)], **kw))
     )
-    for f, c in zip(full, _objects(b)):
+    for f, c in zip(full, _objects(b), strict=True):
         assert set(c) <= set(f) and len(c) >= min(2, len(f))
         assert all(t <= 10 for t, _ in c) or len(c) == 2
     b = next(
         iter(make_loader(made["ex"], "train", transforms=[PointDropout(0.5, min_keep=4)], **kw))
     )
-    assert all(set(c) <= set(f) and len(c) >= min(4, len(f)) for f, c in zip(full, _objects(b)))
+    assert all(
+        set(c) <= set(f) and len(c) >= min(4, len(f))
+        for f, c in zip(full, _objects(b), strict=True)
+    )
     assert sum(map(len, _objects(b))) < 0.7 * sum(map(len, full))
     b = next(iter(make_loader(made["ex"], "train", transforms=[TimeCrop(15)], **kw)))
     assert all(len(c) >= 1 and c[-1][0] - c[0][0] <= 15 + 1e-3 for c in _objects(b))
@@ -179,7 +188,8 @@ def test_early_time_and_augmentations(made):
     assert shift.abs().max() <= 10 and shift.std() > 1
     m = raw["mask"]
     assert torch.allclose((b["time"] - raw["time"])[m], shift[:, None].expand_as(m)[m], atol=1e-4)
-    # brightness: flux, errors and the noiseless curve scale together; the redshift target is refused
+    # brightness: flux, errors and the noiseless curve scale together; the redshift target is
+    # refused
     b = next(iter(make_loader(made["ex"], "train", transforms=[FluxScale(1.0)], **kw)))
     ratio = b["flux_err"][:, 0] / raw["flux_err"][:, 0]
     assert torch.allclose(
