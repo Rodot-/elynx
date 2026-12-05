@@ -1,4 +1,5 @@
-"""Survey cards (elynx.cards): measured the same way as the PHOT columns, and the shipped cards are up to date."""
+"""Survey cards (elynx.cards): measured the same way as the PHOT columns, and the shipped cards are
+up to date."""
 
 import numpy as np
 import pytest
@@ -16,7 +17,8 @@ def ztf():
 
 
 def test_depth_matches_the_schedule():
-    """ZTF's schedule lists each visit's 5-sigma depth; the noise model must give S/N = 5 at that magnitude."""
+    """ZTF's schedule lists each visit's 5-sigma depth; the noise model must give S/N = 5 at that
+    magnitude."""
     from elynx.surveys import build_survey
 
     s = build_survey("ztf")

@@ -1,4 +1,4 @@
-"""Optional PHOT columns (EXPTIME) are written only when the rows have them, in FITS and Parquet."""
+"""Optional PHOT columns (EXPTIME) are written only when rows have them, in FITS and Parquet."""
 
 import numpy as np
 import pandas as pd

@@ -106,7 +106,8 @@ class RedshiftSampler:
     * ``uniform``: flat in [zmin, zmax].
     * ``rate``: proportional to R(z)/(1+z) dV/dz (the intrinsic, volumetric distribution;
       the trigger turns it into the observed distribution).
-    * ``mixture``: a fraction ``uniform_fraction`` flat in z, the rest from ``rate``; weighted the same way.
+    * ``mixture``: a fraction ``uniform_fraction`` flat in z, the rest from ``rate``; weighted the
+      same way.
     * ``rate_weighted_uniform``: flat in z, and ``weight(z) = p_rate(z) / p_uniform(z)``
       is stored per object as ``SIM_RATE_WEIGHT`` (weights average to 1).
 
@@ -134,6 +135,17 @@ class RedshiftSampler:
             self.pdf = None
 
     def sample(self, n, rng):
+        """Draw redshifts.
+
+        Parameters
+        ----------
+        n : int
+        rng : numpy.random.Generator
+
+        Returns
+        -------
+        numpy.ndarray
+        """
         if self.mode == "rate":
             return np.interp(rng.uniform(size=n), self.cdf, self.zgrid)
         if self.mode == "mixture":
@@ -146,6 +158,17 @@ class RedshiftSampler:
         return rng.uniform(self.zmin, self.zmax, n)
 
     def weight(self, z):
+        """Weight that turns this sampler's redshift mix back into the rate-based mix.
+
+        Parameters
+        ----------
+        z : float or array-like
+
+        Returns
+        -------
+        numpy.ndarray
+            1 for the ``rate`` mode (and when there is no rate).
+        """
         if self.pdf is None:
             return np.ones(len(np.atleast_1d(z)))
         p_rate = np.interp(z, self.zgrid, self.pdf)

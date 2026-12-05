@@ -47,7 +47,23 @@ def _read_heads(folder: Path, columns: list[str] | None) -> pd.DataFrame:
 
 
 def find_dataset(path) -> Path:
-    """A dataset folder: ``path`` itself if it is a folder, else ``path`` inside $ELYNX_OUTPUT_DIR."""
+    """Find a dataset folder.
+
+    Parameters
+    ----------
+    path : str or Path
+        A folder path, or the name of a folder inside ``$ELYNX_OUTPUT_DIR``.
+
+    Returns
+    -------
+    Path
+        ``path`` itself if it is a folder, else ``path`` inside ``$ELYNX_OUTPUT_DIR``.
+
+    Raises
+    ------
+    FileNotFoundError
+        If neither exists.
+    """
     import os
 
     ddir = Path(path)
@@ -67,8 +83,17 @@ def find_dataset(path) -> Path:
 class Catalog:
     """Objects of one or more datasets, one row each.
 
-    ``table`` holds DATASET, MODEL, SNID and the HEAD columns (all of them, or those asked for).
-    Columns a dataset does not have are missing values (NaN) for its objects; see ``columns_by_dataset``.
+    Make one with :meth:`Catalog.open`.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        DATASET, MODEL, SNID and the HEAD columns (all of them, or those asked for). Columns a
+        dataset does not have are missing values (NaN) for its objects.
+    columns_by_dataset : dict of str to list of str
+        The HEAD columns each dataset really has.
+    paths : dict of str to str
+        The folder of each dataset.
     """
 
     def __init__(
@@ -85,9 +110,33 @@ class Catalog:
     ) -> Catalog:
         """Read the HEAD tables of one or more dataset folders.
 
-        ``datasets``: folder paths, or names of folders inside $ELYNX_OUTPUT_DIR (e.g. ``"ELYNX_TRAIN_03"``).
-        ``columns``: HEAD columns to read (default: all). SNID, SIM_CLASSID and template columns are always read.
-        ``models``: read only these models (default: all).
+        Parameters
+        ----------
+        datasets : str, Path or list of them
+            Folder paths, or names of folders inside ``$ELYNX_OUTPUT_DIR`` (e.g.
+            ``"ELYNX_TRAIN_03"``).
+        columns : list of str, optional
+            HEAD columns to read (default: all). SNID, SIM_CLASSID and template columns are always
+            read.
+        models : list of str, optional
+            Read only these models (default: all).
+
+        Raises
+        ------
+        ValueError
+            If two datasets have the same name, no objects are found, or a (DATASET, SNID) key
+            repeats.
+
+        Returns
+        -------
+        Catalog
+            One row per object. Objects are identified by (DATASET, SNID), because the same SNID
+            can appear in two datasets.
+
+        Examples
+        --------
+        >>> cat = Catalog.open(["ELYNX_TRAIN_03"])
+        >>> cat.filter(z_true=(0, 0.5)).counts("MODEL")
         """
         if isinstance(datasets, (str, Path)):
             datasets = [datasets]
@@ -143,13 +192,38 @@ class Catalog:
 
     @property
     def models(self) -> list[str]:
+        """Names of the models in the catalog.
+
+        Returns
+        -------
+        list of str
+            Sorted model names.
+        """
         return sorted(self.table["MODEL"].unique())
 
     def keys(self) -> pd.DataFrame:
-        """The (DATASET, SNID) key of every object, in catalog order."""
+        """The (DATASET, SNID) key of every object.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Columns DATASET and SNID, in catalog order.
+        """
         return self.table[KEY].copy()
 
     def counts(self, by: str = "MODEL") -> pd.Series:
+        """Number of objects in each group.
+
+        Parameters
+        ----------
+        by : str, default "MODEL"
+            Column to group by.
+
+        Returns
+        -------
+        pandas.Series
+            Objects per value of ``by``, largest first.
+        """
         return self.table.groupby(by).size().sort_values(ascending=False)
 
     def _subset(self, mask) -> Catalog:
@@ -167,14 +241,33 @@ class Catalog:
         min_points: int | None = None,
         where=None,
     ) -> Catalog:
-        """A new catalog with the objects that pass every given condition.
+        """Keep the objects that pass every given condition.
 
-        * ``models``, ``classids``, ``datasets``: keep only these.
-        * ``z_true``: (low, high) on the true redshift SIM_REDSHIFT_CMB (low <= z < high).
-        * ``surveys``: keep objects with at least ``min_detections`` detections in *each* of these surveys
-          (column NDET_<SURVEY>; an object of a dataset without that survey fails).
-        * ``min_points``: at least this many observations in total (NOBS).
-        * ``where``: a function of the table that returns a True/False array, for anything else.
+        Parameters
+        ----------
+        models, classids, datasets : list, optional
+            Keep only these models, class IDs (SIM_CLASSID) or datasets.
+        z_true : tuple of float, optional
+            (low, high) on the true redshift SIM_REDSHIFT_CMB (low <= z < high).
+        surveys : list of str, optional
+            Keep objects with at least ``min_detections`` detections in *each* of these surveys
+            (column NDET_<SURVEY>; an object of a dataset without that survey fails).
+        min_detections : int, default 1
+            Detections needed in each survey of ``surveys``.
+        min_points : int, optional
+            At least this many observations in total (NOBS).
+        where : callable, optional
+            A function of the table that returns a True/False array, for anything else.
+
+        Returns
+        -------
+        Catalog
+            A new catalog; this one is not changed.
+
+        Raises
+        ------
+        KeyError
+            If no dataset has one of the ``surveys``.
         """
         t = self.table
         keep = np.ones(len(t), bool)

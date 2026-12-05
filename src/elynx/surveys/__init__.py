@@ -31,7 +31,20 @@ def _register():
 
 
 def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
-    """Build a survey by its config name (``rubin``, ``ztf``, ``ps1``, ``roman``, ``euclid``, ``jwst``, truth-only band sets)."""
+    """Build a survey by its configuration name.
+
+    Parameters
+    ----------
+    name : str
+        ``rubin``, ``ztf``, ``ps1``, ``roman``, ``euclid``, ``jwst``, ``decam``, or a
+        truth-only band set.
+    cfg : dict, optional
+        Overrides of the survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     from elynx.config import deep_merge, load_survey_config
 
     if not _BUILDERS:

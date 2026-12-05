@@ -1,17 +1,18 @@
-"""Survey cards: what each simulated survey *is*, written as plain files that a training package can read.
+"""Survey cards: what each simulated survey *is*, as plain files a training package can read.
 
-A card holds only facts that any survey would publish: filter response curves, depth, PSF width, pixel scale,
-exposure times, telescope size, and so on. A model that reads these facts (instead of a learned survey ID) can be
-tried on a survey it has never seen.
+A card holds only facts that any survey would publish: filter response curves, depth, PSF width,
+pixel scale, exposure times, telescope size, and so on. A model that reads these facts (instead of
+a learned survey ID) can be tried on a survey it has never seen.
 
 Each card is two files, named by the survey label used in the datasets (``LSST``, ``ZTF``, ...):
 
-* ``<LABEL>.yaml``: survey and per-band facts, with units, how each value was found, and the elynx version.
+* ``<LABEL>.yaml``: survey and per-band facts, with units, how each value was found, and the elynx
+  version.
 * ``<LABEL>.curves.csv``: the response curves (columns ``band, wavelength_A, throughput``).
 
-Values are measured from the survey exactly as elynx simulates it (``build_survey``), using the same formulas as the
-PHOT columns (:func:`elynx.simulate.obs_noise_columns`). Hand-entered facts (telescope size, ground or space) are in
-``SURVEY_FACTS`` with their sources.
+Values are measured from the survey exactly as elynx simulates it (``build_survey``), using the
+same formulas as the PHOT columns (:func:`elynx.simulate.obs_noise_columns`). Hand-entered facts
+(telescope size, ground or space) are in ``SURVEY_FACTS`` with their sources.
 
 Command line: ``elynx survey-cards [--survey rubin ztf ...] [--out DIR]``.
 """
@@ -97,7 +98,10 @@ def _pixel_scales(s) -> dict:
 
 
 def _depth_5sigma(s, idx) -> np.ndarray:
-    """Flux [nJy] with S/N = 5 for each observation, from the survey's own noise model (no random numbers)."""
+    """Flux [nJy] with S/N = 5 for each observation, from the survey's own noise model.
+
+    No random numbers are used.
+    """
     rng = np.random.default_rng(0)
     f = np.full(len(idx), 1.0)
     for _ in range(60):  # f = 5 * err(f) converges because err grows more slowly than f
@@ -128,7 +132,23 @@ def _curve(pb) -> np.ndarray:
 
 
 def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, dict]:
-    """(card, curves) for one survey config name; curves maps band -> array [n, 2] (Angstrom, throughput)."""
+    """Build the survey card of one survey.
+
+    Parameters
+    ----------
+    name : str
+        Survey configuration name.
+    n_sample : int, default 20000
+        Observations sampled for the per-band medians and percentiles.
+    seed : int, default 0
+
+    Returns
+    -------
+    card : dict
+        The card, as written to YAML.
+    curves : dict of str to numpy.ndarray
+        Band -> [n, 2] array: wavelength [Angstrom] and throughput.
+    """
     import elynx
     from elynx.simulate import obs_noise_columns
     from elynx.surveys import build_survey
@@ -139,9 +159,8 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
     fu = s.meta.get("followup") if s.kind == "followup" else None
     bands = [b for b in s.passbands.filters if np.any(filt == b)]
     if fu:
-        bands = [
-            b for b in bands if b in fu["filters"]
-        ]  # observed bands only (the others are TRUEGRID-only)
+        # observed bands only (the others are TRUEGRID-only)
+        bands = [b for b in bands if b in fu["filters"]]
     pix = _pixel_scales(s)
     sat = getattr(s.obstable, "_saturation_njy", {}) or {}
     rng = np.random.default_rng(seed)
@@ -233,6 +252,20 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
 
 
 def write_card(card: dict, curves: dict, out_dir) -> list[Path]:
+    """Write a card as ``<SURVEY>.yaml`` and ``<SURVEY>.curves.csv``.
+
+    Parameters
+    ----------
+    card : dict
+    curves : dict of str to numpy.ndarray
+    out_dir : str or Path
+        Made if needed.
+
+    Returns
+    -------
+    list of Path
+        The two files.
+    """
     import yaml
 
     out_dir = Path(out_dir)
@@ -250,7 +283,21 @@ def write_card(card: dict, curves: dict, out_dir) -> list[Path]:
 
 
 def write_cards(names=None, out_dir=None, log=print) -> list[Path]:
-    """Build and write the cards of ``names`` (default: every survey) to ``out_dir`` (default: elynx_data's cards)."""
+    """Build and write the cards of some surveys (``elynx survey-cards``).
+
+    Parameters
+    ----------
+    names : list of str, optional
+        Survey configuration names (default: every survey).
+    out_dir : str or Path, optional
+        Default: elynx_data's ``cards`` folder.
+    log : callable, default print
+
+    Returns
+    -------
+    list of Path
+        The files written.
+    """
     from elynx import PROJECT_ROOT
 
     out_dir = (

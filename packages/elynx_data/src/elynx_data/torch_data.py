@@ -1,25 +1,33 @@
 """PyTorch loading: ``make_loader(export, split, ...)`` gives batches as plain dicts of tensors.
 
-Batches are built many objects at a time (``LightCurveDataset.__getitems__``), straight from memory-mapped
-shards, so loading is fast even without worker processes.
+Batches are built many objects at a time (``LightCurveDataset.__getitems__``), straight from
+memory-mapped shards, so loading is fast even without worker processes.
 
 Padded batch (``padded=True``, the default)::
 
-    time, flux, ...      [B, L]   every exported point column; L = longest light curve in the batch
-    <column>_mask        [B, L]   where a column can be missing (exptime, psf_fwhm, sky_noise)
-    band                 [B, L]   int64 index into the band table (see ``elynx_data.encodings.band_table``)
-    survey               [B, L]   int64 index into ``dataset.surveys``
-    mask                 [B, L]   True for real points, False for padding
-    length               [B]      number of points
-    features, features_mask [B, F]   object columns (host magnitudes, photo-z, ...)
-    class, redshift, ... [B]      targets
-    index                [B]      object number in the split; ``dataset.keys(index)`` gives (dataset, SNID)
+    time, flux, ...   [B, L]  every exported point column; L = longest light curve
+                              in the batch
+    <column>_mask     [B, L]  where a column can be missing (exptime, psf_fwhm,
+                              sky_noise)
+    band              [B, L]  int64 index into the band table
+                              (see ``elynx_data.encodings.band_table``)
+    survey            [B, L]  int64 index into ``dataset.surveys``
+    mask              [B, L]  True for real points, False for padding
+    length            [B]     number of points
+    features, features_mask
+                      [B, F]  object columns (host magnitudes, photo-z, ...)
+    class, redshift, ...
+                      [B]     targets
+    index             [B]     object number in the split; ``dataset.keys(index)``
+                              gives (dataset, SNID)
 
-Packed batch (``padded=False``): point columns are flat [N] (all objects end to end), with ``offsets`` [B + 1] and
-``batch`` [N] (which object each point belongs to). No memory is spent on padding.
+Packed batch (``padded=False``): point columns are flat [N] (all objects end to end), with
+``offsets`` [B + 1] and ``batch`` [N] (which object each point belongs to). No memory is
+spent on padding.
 
-Same seed and epoch give the same batches, with any number of workers. With several GPUs, every rank gets its own
-equal share of the batches (``rank``, ``world_size``; read from ``torch.distributed`` when it is running).
+Same seed and epoch give the same batches, with any number of workers. With several GPUs,
+every rank gets its own equal share of the batches (``rank``, ``world_size``; read from
+``torch.distributed`` when it is running).
 """
 
 from __future__ import annotations
@@ -49,7 +57,10 @@ def _rng(*parts) -> np.random.Generator:
 def _band_mask(
     store, surveys=None, drop_surveys=None, bands=None, drop_bands=None
 ) -> np.ndarray | None:
-    """Bool per band of the export's band table: which bands to keep. Bands are named "SURVEY:band"."""
+    """Which bands of the export's band table to keep (bool per band).
+
+    Bands are named "SURVEY:band".
+    """
     if not any((surveys, drop_surveys, bands, drop_bands)):
         return None
     names = store.band_names
@@ -79,20 +90,51 @@ def _band_mask(
 class LightCurveDataset(torch.utils.data.Dataset):
     """One split of an export, for PyTorch.
 
-    * ``columns``: point columns to load (default: all in the export).
-    * ``targets``: names ("class", "redshift") or ``Target`` objects; default: all targets in the export.
-    * ``surveys`` / ``drop_surveys`` / ``bands`` / ``drop_bands``: use only some points (bands as "LSST:g").
-      Objects left with fewer than ``min_points`` points are skipped. For leave-one-survey-out tests.
-    * ``survey_dropout`` / ``band_dropout``: chance that each survey (band) of an object is left out of a sample.
-      At least one survey (band) with points is always kept. Seeded by (seed, epoch, position in the epoch).
-    * ``standardize``: point columns to rescale with the training split's mean and spread (from the manifest).
-    * ``in_memory``: False (memory-mapped), True or "cpu" (read into memory), or "cuda" (on the GPU; then use
-      ``num_workers=0``). Batches are built on that device.
-    * ``padded``: padded [B, L] (default) or packed [N] batches.
-    * ``transforms``: changes to the points while a batch is built (``elynx_data.transforms``): augmentations,
-      early-time cuts, and hiding points for interpolation and forecasting (``query_*`` keys).
-    * ``views``: several views of every object (``elynx_data.views``); ``batch["views"]`` is a list with one dict per
-      view. ``keep_base=False`` leaves out the points before the views were made.
+    Usually made by :func:`make_loader`. It builds whole batches at once (``__getitems__``).
+
+    Parameters
+    ----------
+    export_dir : str or Path
+        The export folder.
+    split : {"train", "val", "test"}
+    columns : list of str, optional
+        Point columns to load (default: all in the export).
+    targets : list of str or Target, optional
+        Names ("class", "redshift", ...) or ``Target`` objects (default: all targets in the
+        export).
+    surveys, drop_surveys : list of str, optional
+        Use only these surveys, or all but these.
+    bands, drop_bands : list of str, optional
+        Use only these bands, or all but these (bands written as "LSST:g").
+    min_points : int, default 1
+        Skip objects left with fewer points after the survey and band choices.
+    survey_dropout, band_dropout : float, default 0.0
+        Chance that each survey (band) of an object is left out of a sample. At least one survey
+        (band) with points is always kept. Seeded by (seed, epoch, position in the epoch).
+    standardize : list of str, optional
+        Point columns to rescale with the training split's mean and spread (from the manifest).
+    in_memory : bool or str, default False
+        False (memory-mapped), True or "cpu" (read into memory), or "cuda" (on the GPU; then use
+        ``num_workers=0``). Batches are built on that device.
+    padded : bool, default True
+        Padded [B, L] batches with a ``mask``, or packed [N] batches with ``offsets``.
+    seed : int, default 0
+        Seed for dropout and transforms.
+    transforms : list of Transform, optional
+        Changes to the points while a batch is built (see :mod:`elynx_data.transforms`).
+    allow_broken_targets : bool, default False
+        Allow transforms that make a target untrue (e.g. ``FluxScale`` with a redshift target).
+    views : list of View, optional
+        Several views of every object (see :mod:`elynx_data.views`); ``batch["views"]`` is a
+        list with one dict per view.
+    keep_base : bool, default True
+        With views: also return the points before the views were made.
+
+    Raises
+    ------
+    ValueError
+        For unknown columns, surveys or bands, clashing settings, or a target that a transform
+        breaks.
     """
 
     def __init__(
@@ -154,9 +196,8 @@ class LightCurveDataset(torch.utils.data.Dataset):
         ) and "band" not in st.point_columns:
             raise ValueError("band filters and dropout need the 'band' point column in the export")
         n_kept = st.points_in_bands(self.keep_bands) if self.keep_bands is not None else st.lengths
-        self.objects = np.flatnonzero(
-            n_kept >= min_points
-        )  # the split's object numbers that this dataset uses
+        # the split's object numbers that this dataset uses
+        self.objects = np.flatnonzero(n_kept >= min_points)
         self.lengths = n_kept[self.objects]
         self.survey_dropout, self.band_dropout = float(survey_dropout), float(band_dropout)
         self.seed = int(seed)
@@ -183,18 +224,32 @@ class LightCurveDataset(torch.utils.data.Dataset):
 
     @property
     def surveys(self) -> list[str]:
+        """Survey labels of the export, in the order used by ``survey`` values."""
         return self.store.surveys
 
     @property
     def band_names(self) -> list[str]:
+        """Band names ("SURVEY:band"), in the order used by ``band`` values."""
         return self.store.band_names
 
     @property
     def manifest(self) -> dict:
+        """The export's manifest (settings, band table, scaling numbers)."""
         return self.store.manifest
 
     def keys(self, index) -> list[tuple[str, int]]:
-        """(dataset, SNID) of objects, by their ``index`` in a batch."""
+        """Find which objects are in a batch.
+
+        Parameters
+        ----------
+        index : array-like of int
+            ``batch["index"]``.
+
+        Returns
+        -------
+        list of tuple
+            (dataset name, SNID) of each object.
+        """
         o = self.store.objects
         names = [d["name"] for d in self.manifest["datasets"]]
         idx = self.objects[np.asarray(index, np.int64)]
@@ -204,7 +259,13 @@ class LightCurveDataset(torch.utils.data.Dataset):
         ]
 
     def survey_sets(self) -> np.ndarray:
-        """Bit mask of the surveys each object has (kept) points in."""
+        """Which surveys each object has points in, after the survey and band choices.
+
+        Returns
+        -------
+        numpy.ndarray
+            One bit mask per object (bit k = ``surveys[k]``).
+        """
         return survey_sets(self.store, self.keep_bands)[self.objects]
 
     # ------------------------------------------------------------------ samples
@@ -220,10 +281,11 @@ class LightCurveDataset(torch.utils.data.Dataset):
         }
 
     def _place_points(self, out, fb, padded):
+        # scaling comes after the transforms (they work in flux units)
         for part in (
             fb.points,
             fb.query,
-        ):  # scaling comes after the transforms (they work in flux units)
+        ):
             for c, (m, sd) in self.scale.items():
                 if part is not None and c in part:
                     part[c] = (part[c] - m) / sd
@@ -238,9 +300,8 @@ class LightCurveDataset(torch.utils.data.Dataset):
     def _view(self, view, k, base, keys) -> dict:
         """One view of the batch: a copy of the points, changed by the view's transforms."""
         fb = base.clone()
-        fb.query = fb.query_owner = (
-            None  # a view starts from the visible points; the base's hidden ones stay in the base
-        )
+        # a view starts from the visible points; the base's hidden ones stay in the base
+        fb.query = fb.query_owner = None
         if view.relative_to is not None:
             ref = self._spans[view.relative_to]
             t = fb.points["time"]
@@ -280,7 +341,11 @@ class LightCurveDataset(torch.utils.data.Dataset):
 
     @property
     def batch_info(self) -> dict:
-        """Band and survey tables handed to transforms (band rows have survey, band and pivot_A from the cards)."""
+        """Band and survey tables handed to transforms.
+
+        A dict with ``bands`` (rows with survey, band and pivot_A from the cards), ``surveys`` and
+        ``cards``.
+        """
         if getattr(self, "_batch_info", None) is None:
             from elynx_data.surveycard import load_cards
 
@@ -306,7 +371,10 @@ class LightCurveDataset(torch.utils.data.Dataset):
         return _rng(self.seed, "direct", zlib.crc32(pos.tobytes()), "transforms")
 
     def __getitems__(self, keys):
-        """A whole batch at once. Keys are positions in this dataset, or (position, epoch, slot) from the sampler."""
+        """Build a whole batch at once.
+
+        Keys are positions in this dataset, or (position, epoch, slot) from the sampler.
+        """
         return self._batch(keys, self.padded)
 
     def _dropout(self, objects, keys) -> np.ndarray | None:
@@ -455,7 +523,20 @@ def _identity(x):
 
 
 def to_device(batch, device, non_blocking: bool = True):
-    """Move a batch (a dict of tensors, with ``views`` as a list of dicts) to ``device``."""
+    """Move a batch to a device.
+
+    Parameters
+    ----------
+    batch : dict, list or torch.Tensor
+        A batch: a dict of tensors, with ``views`` as a list of dicts.
+    device : str or torch.device
+    non_blocking : bool, default True
+
+    Returns
+    -------
+    dict, list or torch.Tensor
+        The same structure, with every tensor on ``device``.
+    """
     if isinstance(batch, torch.Tensor):
         return batch.to(device, non_blocking=non_blocking)
     if isinstance(batch, dict):
@@ -466,7 +547,20 @@ def to_device(batch, device, non_blocking: bool = True):
 
 
 def multi_view_loader(loader: Loader, views, keep_base: bool = True) -> Loader:
-    """The same loader (same data, settings and order), giving several views of every object."""
+    """The same loader (same data, settings and order), giving several views of every object.
+
+    Parameters
+    ----------
+    loader : Loader
+    views : list of View
+    keep_base : bool, default True
+        Also return the points before the views were made.
+
+    Returns
+    -------
+    Loader
+        A new loader; ``loader`` is not changed.
+    """
     import copy
 
     ds = copy.copy(loader.dataset)
@@ -482,16 +576,44 @@ MultiViewLoader = multi_view_loader
 
 
 class BatchSampler(torch.utils.data.Sampler):
-    """Batches of (position, epoch, slot) keys for a ``LightCurveDataset``.
+    """Decide which objects go in which batch.
 
-    * order: ``balance`` (a ``Balance``: objects drawn with balanced counts), else shuffled (``shuffle``), else in order.
-    * size: ``batch_size`` objects, or as many as fit in ``max_points`` padded points (batch size x longest light
-      curve); both may be given. ``bucket=True`` puts objects of similar length together (less padding): objects are
-      sorted by length within chunks of ``bucket_chunk`` batches, and the batches are then shuffled.
-    * several GPUs: rank r takes batches r, r + world_size, ...; every rank gets the same number of batches
-      (the last ones are repeated from the start, or dropped with ``drop_last``).
-    * ``set_epoch(e)`` changes the order; the same (seed, epoch) always gives the same batches.
-    * ``state_dict()`` / ``load_state_dict()``: resume part way through an epoch (``skip`` batches).
+    Gives batches of (position, epoch, slot) keys for a :class:`LightCurveDataset`. The same
+    (seed, epoch) always gives the same batches.
+
+    Parameters
+    ----------
+    dataset : LightCurveDataset
+    batch_size : int or None, default 256
+        Objects per batch.
+    max_points : int, optional
+        Or: as many objects as fit in this many padded points (batch size x longest light
+        curve). Both may be given.
+    shuffle : bool, default True
+        Shuffle the objects (when not balanced).
+    balance : Balance, optional
+        Draw objects with balanced counts instead.
+    bucket : bool, default False
+        Put objects of similar length together (less padding): objects are sorted by length
+        within chunks of ``bucket_chunk`` batches, and the batches are then shuffled.
+    bucket_chunk : int, default 64
+    drop_last : bool, default False
+        With several ranks, drop the last batches instead of repeating some so every rank has
+        the same number.
+    seed : int, default 0
+    rank, world_size : int, optional
+        For several GPUs: rank r takes batches r, r + world_size, .... Read from
+        ``torch.distributed`` if not given.
+
+    Raises
+    ------
+    ValueError
+        If neither ``batch_size`` nor ``max_points`` is given, or ``rank`` is out of range.
+
+    Notes
+    -----
+    ``state_dict()`` and ``load_state_dict()`` on the :class:`Loader` resume part way through an
+    epoch.
     """
 
     def __init__(
@@ -545,6 +667,12 @@ class BatchSampler(torch.utils.data.Sampler):
         self._cache = (None, None)
 
     def set_epoch(self, epoch: int) -> None:
+        """Choose the epoch; each epoch has a different order.
+
+        Parameters
+        ----------
+        epoch : int
+        """
         self.epoch = int(epoch)
 
     def _order(self, rng) -> np.ndarray:
@@ -572,15 +700,25 @@ class BatchSampler(torch.utils.data.Sampler):
         return out
 
     def batches(self, epoch: int | None = None) -> list[list[tuple]]:
-        """This rank's batches for an epoch, as lists of (position, epoch, slot) keys."""
+        """Batches of this rank for an epoch.
+
+        Parameters
+        ----------
+        epoch : int, optional
+            Default: the current epoch.
+
+        Returns
+        -------
+        list of list of tuple
+            Each batch is a list of (position, epoch, slot) keys.
+        """
         epoch = self.epoch if epoch is None else epoch
         if self._cache[0] == epoch:
             return self._cache[1]
         rng = _rng(self.seed, epoch, "order")
         order = self._order(rng)
-        slot_of = np.arange(
-            len(order)
-        )  # place in the epoch: repeats of one object get different augmentations
+        # place in the epoch: repeats of one object get different augmentations
+        slot_of = np.arange(len(order))
         if self.bucket:
             step = self.bucket_chunk * (self.batch_size or 64)
             parts = []
@@ -631,8 +769,16 @@ def _full(sm, dataset):
 class Loader:
     """A DataLoader that knows its epoch and position, so training can stop and resume.
 
-    Iterating runs one epoch; the next iteration runs the next epoch (or call ``set_epoch``).
-    ``state_dict()`` saves (epoch, batches done); ``load_state_dict()`` resumes there."""
+    Iterating runs one epoch; the next iteration runs the next epoch (or call
+    :meth:`set_epoch`). Usually made by :func:`make_loader`.
+
+    Parameters
+    ----------
+    dataset : LightCurveDataset
+    sampler : BatchSampler
+    **dl_kwargs
+        Passed to ``torch.utils.data.DataLoader`` (``num_workers``, ``pin_memory``, ...).
+    """
 
     def __init__(self, dataset: LightCurveDataset, sampler: BatchSampler, **dl_kwargs):
         self.dataset, self.sampler = dataset, sampler
@@ -642,11 +788,18 @@ class Loader:
         self._done = 0
 
     def set_epoch(self, epoch: int) -> None:
+        """Start the given epoch from its first batch.
+
+        Parameters
+        ----------
+        epoch : int
+        """
         self.sampler.set_epoch(epoch)
         self._done = 0
 
     @property
     def epoch(self) -> int:
+        """The current epoch."""
         return self.sampler.epoch
 
     def __len__(self) -> int:
@@ -661,9 +814,28 @@ class Loader:
         self._done = 0
 
     def state_dict(self) -> dict:
+        """Where training is, to resume later.
+
+        Returns
+        -------
+        dict
+            ``epoch``, ``batches_done`` and ``seed``.
+        """
         return {"epoch": self.sampler.epoch, "batches_done": self._done, "seed": self.sampler.seed}
 
     def load_state_dict(self, state: dict) -> None:
+        """Resume where :meth:`state_dict` was saved: the next iteration skips the batches done.
+
+        Parameters
+        ----------
+        state : dict
+            From :meth:`state_dict`.
+
+        Raises
+        ------
+        ValueError
+            If the state was saved with a different seed.
+        """
         if state.get("seed", self.sampler.seed) != self.sampler.seed:
             raise ValueError("this state was saved with a different seed")
         self.sampler.set_epoch(state["epoch"])
@@ -703,10 +875,48 @@ def make_loader(
     keep_base: bool = True,
     **dataloader_kwargs,
 ) -> Loader:
-    """A ``Loader`` for one split of an export. See ``LightCurveDataset`` and ``BatchSampler`` for the settings.
+    """Make a :class:`Loader` for one split of an export.
 
-    ``balance``: a ``Balance``, or a list of keys (``["class", "redshift"]``) for ``Balance(by=keys)``.
-    ``shuffle`` defaults to True for "train" and False otherwise. Dropout is for training only."""
+    Parameters
+    ----------
+    export_dir : str or Path
+        The export folder.
+    split : {"train", "val", "test"}, default "train"
+    batch_size, max_points, bucket, drop_last, seed, rank, world_size
+        Batch settings; see :class:`BatchSampler`.
+    targets, columns, surveys, drop_surveys, bands, drop_bands, min_points
+        Which data; see :class:`LightCurveDataset`.
+    standardize, padded, in_memory, transforms, allow_broken_targets, views, keep_base
+        How batches are built; see :class:`LightCurveDataset`.
+    balance : Balance or list of str, optional
+        A :class:`~elynx_data.balance.Balance`, or a list of keys (``["class", "redshift"]``)
+        for ``Balance(by=keys)``.
+    shuffle : bool, optional
+        Default: True for "train", False otherwise.
+    survey_dropout, band_dropout : float, default 0.0
+        For training only.
+    num_workers : int, default 0
+        Worker processes (started with ``spawn``).
+    pin_memory : bool, default False
+    **dataloader_kwargs
+        Passed to ``torch.utils.data.DataLoader``.
+
+    Returns
+    -------
+    Loader
+
+    Raises
+    ------
+    ValueError
+        For ``in_memory="cuda"`` with workers, and the errors of the dataset and sampler.
+
+    Examples
+    --------
+    >>> train = make_loader("output/exports/my_export", "train", batch_size=None,
+    ...                     max_points=65536, bucket=True)
+    >>> for batch in train:
+    ...     loss = model(batch["flux"], batch["mask"], batch["class"])
+    """
     if isinstance(balance, (list, tuple, str)):
         balance = Balance(by=balance)
     if shuffle is None:
@@ -752,12 +962,33 @@ def make_loader(
 
 
 def leave_out(export_dir, survey: str | None = None, band: str | None = None, **kwargs) -> dict:
-    """Loaders for a "new survey" test: train and validate without one survey (or one band, "LSST:y"), then test
-    on the same test objects twice: ``test_seen`` (only the surveys used in training) and ``test_unseen``
-    (only the left-out survey or band). Objects with no points left in a loader are skipped.
+    """Loaders for a "new survey" test.
 
-    The band table still describes the left-out bands, so a model that reads band descriptions can be run on them.
-    ``kwargs`` go to ``make_loader`` for every loader."""
+    Train and validate without one survey (or one band, e.g. "LSST:y"), then test on the same
+    test objects twice: with only the surveys used in training, and with only the left-out
+    survey or band. Objects with no points left in a loader are skipped. The band table still
+    describes the left-out bands, so a model that reads band descriptions can be run on them.
+
+    Parameters
+    ----------
+    export_dir : str or Path
+    survey : str, optional
+        Survey to leave out.
+    band : str, optional
+        Or a band to leave out.
+    **kwargs
+        Passed to :func:`make_loader` for every loader.
+
+    Returns
+    -------
+    dict of str to Loader
+        ``train``, ``val``, ``test_seen`` and ``test_unseen``.
+
+    Raises
+    ------
+    ValueError
+        Unless exactly one of ``survey`` and ``band`` is given.
+    """
     if (survey is None) == (band is None):
         raise ValueError("give either survey or band")
     out_kw = {"drop_surveys": [survey]} if survey else {"drop_bands": [band]}

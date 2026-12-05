@@ -147,16 +147,16 @@ def test_annotate_readme_resume_replaces_entry(tmp_path):
     lines, entries = state()
     assert len(lines) == 1 and "git aaa" in lines[0] and entries == [(2, "aaa")]
     annotate_readme(tmp_path, "X", {**e, "git": "bbb"})  # chunks rewritten by the resume
-    annotate_readme(
-        tmp_path, "X", {**e, "run_id": 3, "git": "ccc"}
-    )  # a different run is kept separately
+    # a different run is kept separately
+    annotate_readme(tmp_path, "X", {**e, "run_id": 3, "git": "ccc"})
     lines, entries = state()
     assert len(lines) == 2 and entries == [(2, "bbb"), (3, "ccc")]
 
 
 @pytest.mark.parametrize("has_exptime", [True, False])
 def test_add_survey_follows_the_chunk_exptime(ctx, tmp_path, has_exptime):
-    """Chunks made before EXPTIME existed must not get the column (or a column of NaN) from add-survey."""
+    """Chunks made before EXPTIME existed must not get the column (or a column of NaN) from
+    add-survey."""
     recs = simulate_batch(ctx, 12, seed=21, id_offset=500)["records"]
     mdir = tmp_path / "V_TOY"
     write_chunk(

@@ -1,9 +1,10 @@
-"""SED template libraries computed with redback (optional dependency: ``redback``, ``afterglowpy``).
+"""SED template libraries computed with redback.
 
-``model.priors`` gives one distribution per redback parameter; ``model.n_templates`` parameter sets
-are drawn (seeded, so a library is reproducible), evaluated in the rest frame at 10 pc and cached in
-``data/derived/sedcache``.  The result is an ordinary :class:`TemplateLibrary`, so host dust, host
-galaxies, ``mag_smear`` and ``elynx add-survey`` work as for every other library.
+Optional dependencies: ``redback`` and ``afterglowpy``. ``model.priors`` gives one
+distribution per redback parameter; ``model.n_templates`` parameter sets are drawn (seeded,
+so a library is reproducible), evaluated in the rest frame at 10 pc and cached in
+``data/derived/sedcache``. The result is an ordinary :class:`TemplateLibrary`, so host dust,
+host galaxies, ``mag_smear`` and ``elynx add-survey`` work as for every other library.
 """
 
 from __future__ import annotations
@@ -34,8 +35,12 @@ class _TenParsec:
 
 
 def draw_prior(p, n, rng):
-    """Draw ``n`` values: number (fixed) | {uniform|loguniform|cosuniform: [lo, hi]} |
-    {normal|lognormal: {mean|median, sigma|sigma_dex, range}} (``cosuniform``: isotropic angle [rad])."""
+    """Draw ``n`` values from a prior.
+
+    ``p`` is a number (fixed), ``{uniform|loguniform|cosuniform: [lo, hi]}`` or
+    ``{normal|lognormal: {mean|median, sigma|sigma_dex, range}}``. ``cosuniform`` is an
+    isotropic angle [rad].
+    """
     if isinstance(p, (int, float)):
         return np.full(n, float(p))
     kind, v = next(iter(p.items()))
@@ -73,6 +78,20 @@ def _evaluate(func, name, pars, phases, waves, fixed):
 
 
 def library_from_redback(mcfg: dict, name: str, use_cache: bool = True) -> TemplateLibrary:
+    """Compute a template library with a redback model (cached in ``data/derived/sedcache``).
+
+    Parameters
+    ----------
+    mcfg : dict
+        The class's ``model`` section (redback model name, priors, grids).
+    name : str
+        Class name, used for the cache file.
+    use_cache : bool, default True
+
+    Returns
+    -------
+    TemplateLibrary
+    """
     blob = json.dumps([_CACHE_VERSION, version("redback"), mcfg], sort_keys=True, default=str)
     cache = (
         DATA_DIR

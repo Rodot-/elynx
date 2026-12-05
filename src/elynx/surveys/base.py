@@ -59,26 +59,41 @@ class SurveySetup:
     # ------------------------------------------------------------------ helpers
     @property
     def times(self) -> np.ndarray:
+        """Native survey MJD of every observation."""
         if "_times" not in self.meta:
             self.meta["_times"] = self.obstable["time"].to_numpy(dtype=float)
         return self.meta["_times"]
 
     @property
     def filters(self) -> np.ndarray:
+        """Filter name of every observation."""
         if "_filters" not in self.meta:
             self.meta["_filters"] = self.obstable["filter"].to_numpy(dtype=str)
         return self.meta["_filters"]
 
     @property
     def time_range(self) -> tuple[float, float]:
+        """(first, last) observation MJD."""
         return float(self.times.min()), float(self.times.max())
 
     @property
     def filter_names(self) -> list[str]:
+        """The survey's filter names, as in its passbands."""
         return list(self.passbands.filters)
 
     def depth_per_filter(self, quantile: float = 0.95) -> dict:
-        """Single-epoch 5-sigma depth per filter (the given quantile, i.e. deep end)."""
+        """Single-epoch 5-sigma depth per filter.
+
+        Parameters
+        ----------
+        quantile : float, default 0.95
+            Quantile of the single-observation depths (0.95: the deep end).
+
+        Returns
+        -------
+        dict of str to float
+            {filter: AB mag}.
+        """
         if "maglim" in self.obstable:
             maglim = self.obstable["maglim"].to_numpy(dtype=float)
         else:
@@ -92,10 +107,21 @@ class SurveySetup:
         return out
 
     def field_groups(self) -> np.ndarray:
+        """The ``field_group`` of every observation (location-free surveys)."""
         return self.obstable["field_group"].to_numpy(dtype=str)
 
     def coverage_counts(self, ra: np.ndarray, dec: np.ndarray) -> np.ndarray:
-        """Number of pointings (whole survey) whose field of view covers each position."""
+        """Number of pointings (whole survey) whose field of view covers each position.
+
+        Parameters
+        ----------
+        ra, dec : numpy.ndarray
+            Degrees.
+
+        Returns
+        -------
+        numpy.ndarray
+        """
         if self.location_free:
             return np.full(len(ra), len(self.obstable))
         from lightcurvelynx.astro_utils.coordinate_utils import ra_dec_to_cartesian
@@ -113,9 +139,22 @@ class SurveySetup:
 def svo_passbands(
     survey: str, filters: dict, delta_wave: float = 10.0, trim_quantile: float = 1e-3
 ):
-    """PassbandGroup from SVO filter curves cached in ``data/passbands/svo`` (downloaded once).
+    """Passbands from SVO filter curves, cached in ``data/passbands/svo`` (downloaded once).
 
-    ``filters`` maps the elynx band name to the SVO id, e.g. ``{"VIS": "Euclid/VIS.vis"}``.
+    Parameters
+    ----------
+    survey : str
+        Survey label.
+    filters : dict of str to str
+        elynx band name -> SVO filter ID, e.g. ``{"VIS": "Euclid/VIS.vis"}``.
+    delta_wave : float, default 10.0
+        Wavelength step [Angstrom].
+    trim_quantile : float, default 0.001
+        Trim this share of the transmission from each end of a curve.
+
+    Returns
+    -------
+    PassbandGroup
     """
     from astropy.table import Table
     from lightcurvelynx.astro_utils.passbands import Passband, PassbandGroup
@@ -201,7 +240,18 @@ class MaglimObsTable(ObsTable):
 
 
 def fibonacci_sphere(spacing_deg: float, dec_min: float = -90.0, dec_max: float = 90.0):
-    """Quasi-uniform field centres on the sphere with approximately the given spacing."""
+    """Quasi-uniform field centres on the sphere with about the given spacing.
+
+    Parameters
+    ----------
+    spacing_deg : float
+    dec_min, dec_max : float, default -90.0, 90.0
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns ra and dec [deg].
+    """
     n = int(round(41253.0 / spacing_deg**2))
     i = np.arange(n) + 0.5
     dec = np.degrees(np.arcsin(1 - 2 * i / n))
@@ -211,7 +261,17 @@ def fibonacci_sphere(spacing_deg: float, dec_min: float = -90.0, dec_max: float 
 
 
 def sun_ra_deg(mjd):
-    """Approximate right ascension of the Sun (deg) at the given MJD (low-precision)."""
+    """Approximate right ascension of the Sun (low precision).
+
+    Parameters
+    ----------
+    mjd : float or array-like
+
+    Returns
+    -------
+    numpy.ndarray
+        Degrees.
+    """
     n = np.asarray(mjd) - 51544.5
     L = np.radians((280.460 + 0.9856474 * n) % 360)  # noqa: N806  (mean longitude)
     g = np.radians((357.528 + 0.9856003 * n) % 360)

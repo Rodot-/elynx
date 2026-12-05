@@ -69,6 +69,8 @@ DEFAULTS = {
 
 
 class DECamObsTable(MaglimObsTable):
+    """Maglim ObsTable with the DECam camera values (pixel scale, read noise, zero points)."""
+
     _default_survey_values = {
         **MaglimObsTable._default_survey_values,
         "pixel_scale": 0.263,
@@ -97,6 +99,19 @@ def _season_times(rng, start, n_seasons, season_days, n):
 
 
 def make_decam_table(cfg: dict, rng) -> pd.DataFrame:
+    """Synthetic DECam cadence (see the module description).
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per exposure: time, ra, dec, filter, maglim, seeing, exptime.
+    """
     seeing = {**DEFAULTS["seeing"], **(cfg.get("seeing") or {})}
     start = float(cfg.get("start_mjd", 56535.0))
     season_days = float(cfg.get("season_days", 165.0))
@@ -167,6 +182,17 @@ def field_weights(cfg: dict, groups) -> dict:
 
 
 def build_decam(cfg: dict) -> SurveySetup:
+    """Build the DECam (DES-like wide and deep fields) survey.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     rng = np.random.default_rng(cfg.get("cadence_seed", 2013))
     table = make_decam_table(cfg, rng).sort_values("time").reset_index(drop=True)
     bands = sorted(set(table["filter"]), key="ugrizY".index)

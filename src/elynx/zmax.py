@@ -1,14 +1,14 @@
 """A-priori detectability limit (z_max) per class.
 
-For a grid of redshifts we draw ``zmax_samples`` objects from the class population (no
-Milky Way or host dust), evaluate their noiseless light curves in every filter of every
-enabled survey, and take the brightest ``zmax_bright_quantile`` of the peak magnitudes.
-The class is considered detectable at redshift z if, in any survey filter, that bright-
-tail peak is brighter than the filter's deep single-epoch 5-sigma depth plus
-``zmax_margin_mag``.  ``z_max`` is the largest such redshift (coarse grid + bisection).
+For a grid of redshifts we draw ``zmax_samples`` objects from the class population (no Milky
+Way or host dust), evaluate their noiseless light curves in every filter of every enabled
+survey, and take the brightest ``zmax_bright_quantile`` of the peak magnitudes. The class is
+considered detectable at redshift z if, in any survey filter, that bright-tail peak is
+brighter than the filter's deep single-epoch 5-sigma depth plus ``zmax_margin_mag``.
+``z_max`` is the largest such redshift (coarse grid + bisection).
 
 Survey depths are computed from each survey's own noise model (flux with S/N = 5 for a
-sample of its observations), so the same definition is used for all four surveys.
+sample of its observations), so the same definition is used for every survey.
 """
 
 from __future__ import annotations
@@ -26,7 +26,22 @@ logger = logging.getLogger(__name__)
 
 
 def survey_depths(survey, quantile: float = 0.95, nrows: int = 300, seed: int = 0) -> dict:
-    """5-sigma point-source depth per filter (AB mag), from the survey's noise model."""
+    """5-sigma point-source depth per filter, from the survey's noise model.
+
+    Parameters
+    ----------
+    survey : Survey
+    quantile : float, default 0.95
+        Quantile of the single-observation depths (0.95: the deep end).
+    nrows : int, default 300
+        Observations sampled per filter.
+    seed : int, default 0
+
+    Returns
+    -------
+    dict of str to float
+        {filter: AB mag}.
+    """
     rng = np.random.default_rng(seed)
     out = {}
     for f in survey.filter_names:
@@ -86,6 +101,24 @@ def _bright_peak_mags(spec, survey, z, cfg, cosmo, rng):
 
 
 def detectable(spec, surveys, depths, z, cfg, cosmo, rng):
+    """Say whether the bright tail of a class is detectable at redshift ``z``.
+
+    Parameters
+    ----------
+    spec : ModelSpec
+    surveys : list of Survey
+    depths : dict
+        {survey name: {filter: 5-sigma depth}}, from :func:`survey_depths`.
+    z : float
+    cfg : dict
+        Run configuration (``redshift.zmax_*`` settings).
+    cosmo : astropy.cosmology.FLRW
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    bool
+    """
     margin = cfg["redshift"].get("zmax_margin_mag", 0.5)
     for s in surveys:
         bright = _bright_peak_mags(spec, s, z, cfg, cosmo, rng)
@@ -96,6 +129,25 @@ def detectable(spec, surveys, depths, z, cfg, cosmo, rng):
 
 
 def estimate_zmax(spec, surveys, cfg, cosmo, seed=0, cache_key=None) -> float:
+    """The detectability limit z_max of a class (see the module description).
+
+    Parameters
+    ----------
+    spec : ModelSpec
+    surveys : list of Survey
+        The trigger surveys.
+    cfg : dict
+        Run configuration.
+    cosmo : astropy.cosmology.FLRW
+    seed : int, default 0
+    cache_key : str, optional
+        Results are cached in ``data/derived/zmax_table.json`` under this key.
+
+    Returns
+    -------
+    float
+        Between ``redshift.min`` + 0.01 and ``redshift.max``.
+    """
     zlo_cfg, zhi_cfg = cfg["redshift"]["min"], cfg["redshift"]["max"]
     cache_file = DATA_DIR / "derived" / "zmax_table.json"
     cache = json.loads(cache_file.read_text()) if cache_file.exists() else {}

@@ -1,4 +1,5 @@
-"""PyTorch loaders, balancing, targets, survey encodings, leave-one-survey-out, and a tiny test-only model."""
+"""PyTorch loaders, balancing, targets, survey encodings, leave-one-survey-out, and a tiny
+test-only model."""
 
 import subprocess
 import sys
@@ -72,7 +73,8 @@ def test_same_seed_same_batches_with_workers(ex):
 
 
 def test_workers_started_with_spawn(ex):
-    """With 'spawn' (or 'forkserver', the default from Python 3.14) the memory maps are reopened, not copied."""
+    """With 'spawn' (or 'forkserver', the default from Python 3.14) the memory maps are reopened,
+    not copied."""
     a = make_loader(ex, "val", batch_size=40)
     b = make_loader(ex, "val", batch_size=40, num_workers=1, multiprocessing_context="spawn")
     for x, y in zip(a, b, strict=True):
@@ -205,9 +207,8 @@ def test_band_table_and_rest_frame(ex):
     assert torch.equal(raw[:, cc], vals[:, cc])
     grid = curve_grid(loader)
     curves = vals[:, cc]
-    z = torch.tensor(
-        [0.0, np.exp(np.log(grid[1] / grid[0]) * 3) - 1]
-    )  # z that shifts by exactly 3 grid cells
+    # z that shifts by exactly 3 grid cells
+    z = torch.tensor([0.0, np.exp(np.log(grid[1] / grid[0]) * 3) - 1])
     rf = rest_frame_curves(curves, grid, z)
     assert rf.shape == (2, 3, 32)
     assert torch.allclose(rf[0], curves)
@@ -269,7 +270,8 @@ def test_batches_built_on_the_gpu(ex):
 
 # ---------------------------------------------------------------------- test-only model
 class TinyModel(torch.nn.Module):
-    """For tests only (not part of the package): each point -> small MLP, then mean and max over points."""
+    """For tests only (not part of the package): each point -> small MLP, then mean and max over
+    points."""
 
     def __init__(self, n_band_features, n_obj, n_classes, width=48):
         super().__init__()
@@ -303,7 +305,8 @@ def _balanced_accuracy(pred, y):
 
 
 def train_tiny(ex, device="cpu", epochs=12, **kw):
-    """Train the test-only model on class and redshift; returns (balanced accuracy, chance, z MSE, z variance)."""
+    """Train the test-only model on class and redshift; returns (balanced accuracy, chance, z MSE,
+    z variance)."""
     torch.manual_seed(0)
     train = make_loader(ex, "train", balance=["class"], **kw)
     test = make_loader(ex, "test", **kw)
@@ -344,8 +347,8 @@ def train_tiny(ex, device="cpu", epochs=12, **kw):
 
 
 def test_tiny_model_learns(ex):
-    """The data must be learnable through the loader: class well above chance, redshift (from the photo-z input)
-    better than guessing the mean."""
+    """The data must be learnable through the loader: class well above chance, redshift (from the
+    photo-z input) better than guessing the mean."""
     acc, chance, mse, var = train_tiny(ex, batch_size=64)
     assert acc > 2.5 * chance, (acc, chance)
     assert mse < 0.3 * var, (mse, var)

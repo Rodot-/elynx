@@ -45,6 +45,8 @@ DEFAULTS = {
 
 
 class NIRCamObsTable(MaglimObsTable):
+    """Maglim ObsTable with the NIRCam camera values (pixel scale, read noise, zero points)."""
+
     _default_survey_values = {
         **MaglimObsTable._default_survey_values,
         "pixel_scale": 0.031,
@@ -57,10 +59,20 @@ class NIRCamObsTable(MaglimObsTable):
 
 
 def build_jwst(cfg: dict) -> SurveySetup:
+    """Build the JWST NIRCam (LSST-triggered follow-up) survey.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     p = {k: {**DEFAULTS[k], **(cfg.get(k) or {})} for k in DEFAULTS}
-    bands = list(
-        cfg.get("bands", NIRCAM)
-    )  # passbands evaluated (TRUEGRID); follow-up filters below
+    # passbands evaluated (TRUEGRID); follow-up filters below
+    bands = list(cfg.get("bands", NIRCAM))
     exptime = float(cfg.get("exptime", 1000.0))
     table = pd.DataFrame(
         {

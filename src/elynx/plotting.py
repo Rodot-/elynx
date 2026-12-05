@@ -14,6 +14,21 @@ SURVEY_ORDER = ["LSST", "ZTF", "PS1", "ROMAN"]
 
 
 def load_object(model_dir: Path, snid: str | None = None):
+    """Read one object of a model folder (Parquet files).
+
+    Parameters
+    ----------
+    model_dir : Path
+    snid : str, optional
+        Default: the first object.
+
+    Returns
+    -------
+    head : pandas.Series
+    phot : pandas.DataFrame
+    grid : pandas.DataFrame or None
+        The TRUEGRID rows in long format.
+    """
     pdir = Path(model_dir) / "parquet"
     for head_file in sorted(pdir.glob("*_HEAD.parquet")):
         head = pd.read_parquet(head_file)
@@ -39,6 +54,21 @@ def load_object(model_dir: Path, snid: str | None = None):
 
 
 def plot_object(model_dir, snid=None, out=None):
+    """Plot an object's light curve in every survey, with the noiseless curve (``elynx plot``).
+
+    Parameters
+    ----------
+    model_dir : Path
+    snid : str, optional
+        Default: the first object.
+    out : str or Path, optional
+        PNG file to write (default: ``<model_dir>/plots/<SNID>.png``).
+
+    Returns
+    -------
+    Path
+        The file written.
+    """
     h, phot, grid = load_object(model_dir, snid)
     surveys = [
         s

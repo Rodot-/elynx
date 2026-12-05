@@ -1,4 +1,5 @@
-"""Phase 5: noiseless-curve and host targets, interpolation and forecasting, early-time cuts, augmentations."""
+"""Phase 5: noiseless-curve and host targets, interpolation and forecasting, early-time cuts,
+augmentations."""
 
 import json
 
@@ -53,9 +54,8 @@ def test_noiseless_curve_matches_the_model(made):
     man = json.loads((made["ex"] / "manifest.json").read_text())
     times = np.array(man["true_curve"]["times"])
     assert times[0] == -30 and times[-1] == 100 and np.allclose(np.diff(times), 2.0)
-    assert man["true_curve"]["files_missing"] == len(
-        MODELS
-    )  # NEW_DS chunk 0002 has no TRUEGRID file
+    # NEW_DS chunk 0002 has no TRUEGRID file
+    assert man["true_curve"]["files_missing"] == len(MODELS)
     names = [f"{b['survey']}:{b['band']}" for b in man["bands"]]
     r = ExportReader(made["ex"], "train")
     without = checked = 0
@@ -247,7 +247,8 @@ def test_transforms_on_the_gpu(made):
 
 
 class TinyInterpolator(torch.nn.Module):
-    """For tests only: pools the visible points, then predicts each hidden point's flux from its time and band."""
+    """For tests only: pools the visible points, then predicts each hidden point's flux from its
+    time and band."""
 
     def __init__(self, n_bands, width=64):
         super().__init__()

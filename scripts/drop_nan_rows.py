@@ -1,8 +1,9 @@
-"""Remove PHOT rows with non-finite FLUXCAL/FLUXCALERR from an elynx dataset (bug fixed after TRAIN_03).
+"""Remove PHOT rows with non-finite FLUXCAL/FLUXCALERR from an elynx dataset (bug fixed after
+TRAIN_03).
 
-Usage: python scripts/drop_nan_rows.py DATASET REMOVED.csv [--apply BACKUP_DIR]
-Without --apply nothing in the dataset changes. New HEAD/PHOT files are written to a temporary folder,
-checked against the old ones, and only moved into place if every chunk passes.
+Usage: python scripts/drop_nan_rows.py DATASET REMOVED.csv [--apply BACKUP_DIR] Without --apply
+nothing in the dataset changes. New HEAD/PHOT files are written to a temporary folder, checked
+against the old ones, and only moved into place if every chunk passes.
 """
 
 import os

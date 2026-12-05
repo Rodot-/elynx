@@ -16,9 +16,8 @@ def test_maglim_table_reproduces_5sigma(toy_obs_table):
 
 def test_find_trigger():
     t = np.array([1.0, 1.01, 3.0, 5.0])
-    assert (
-        find_trigger(t, np.array([True, True, False, False]), 2, 0.02) is None
-    )  # too close in time
+    # too close in time
+    assert find_trigger(t, np.array([True, True, False, False]), 2, 0.02) is None
     assert find_trigger(t, np.array([True, True, True, False]), 2, 0.02) == 3.0
     assert find_trigger(t, np.array([False, True, False, False]), 1, 0.02) == 1.01
     assert find_trigger(t, np.zeros(4, bool), 1, 0.0) is None

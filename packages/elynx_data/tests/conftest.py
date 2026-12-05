@@ -19,7 +19,8 @@ MODELS = {
 
 
 def model_flux(t, t0, model_k: int):
-    """The noiseless light curve of every made-up object: a Gaussian peaking at t0 + 100, wider for later models."""
+    """The noiseless light curve of every made-up object: a Gaussian peaking at t0 + 100, wider for
+    later models."""
     width = 10.0 + 5.0 * model_k
     return 1000.0 * np.exp(-0.5 * ((t - t0 - 100) / width) ** 2)
 
@@ -28,7 +29,8 @@ T0 = {}  # (dataset, snid) -> start time, so the TRUEGRID files can be made to m
 
 
 def _phot(rng, snids, model_k: int, new_style: bool, name: str) -> pd.DataFrame:
-    """LSST g/r every 3 days and ZTF r every 2 days for 300 days; peak at day 100; longer-lived for later models."""
+    """LSST g/r every 3 days and ZTF r every 2 days for 300 days; peak at day 100; longer-lived for
+    later models."""
     rows = []
     for s in snids:
         t0 = 60000.0 + rng.uniform(0, 50)
@@ -61,8 +63,8 @@ def _phot(rng, snids, model_k: int, new_style: bool, name: str) -> pd.DataFrame:
 
 
 def _truegrid(snids, model_k: int, name: str) -> pd.DataFrame:
-    """Noiseless fluxes every 0.5 days from the first to the last observation, in LSST g, r, i and ZTF r
-    (LSST i is never observed, like the many bands a real TRUEGRID has)."""
+    """Noiseless fluxes every 0.5 days from the first to the last observation, in LSST g, r, i and
+    ZTF r (LSST i is never observed, like the many bands a real TRUEGRID has)."""
     rows = []
     for s in snids:
         t0 = T0[(name, s)]
@@ -84,7 +86,8 @@ def _truegrid(snids, model_k: int, name: str) -> pd.DataFrame:
 
 
 def write_dataset(root, name, new_style: bool, seed: int, snid_start: int = 1, models=None):
-    """A dataset folder; ``new_style`` as made by elynx >= 0.2 (A_DATASET.json, SIM_TEMPLATE_KEY, SIM_HOST_OBJID)."""
+    """A dataset folder; ``new_style`` as made by elynx >= 0.2 (A_DATASET.json, SIM_TEMPLATE_KEY,
+    SIM_HOST_OBJID)."""
     rng = np.random.default_rng(seed)
     ddir = root / name
     ddir.mkdir()
@@ -129,9 +132,8 @@ def write_dataset(root, name, new_style: bool, seed: int, snid_start: int = 1, m
             sub["HOSTGAL_LOGSFR"] = rng.uniform(-3, 1, len(sub))
             sub.to_parquet(pdir / f"{name}_{model}-{part}_HEAD.parquet", index=False)
             ph.to_parquet(pdir / f"{name}_{model}-{part}_PHOT.parquet", index=False)
-            if (
-                part == "0001" or not new_style
-            ):  # the new-style dataset's second chunk has no TRUEGRID file
+            # the new-style dataset's second chunk has no TRUEGRID file
+            if part == "0001" or not new_style:
                 _truegrid(sub["SNID"], k, name).to_parquet(
                     pdir / f"{name}_{model}-{part}_TRUEGRID.parquet", index=False
                 )
@@ -175,7 +177,8 @@ def _export(root, file_format):
 
 @pytest.fixture(scope="session")
 def ex(tmp_path_factory):
-    """An export with several shards per split, band features, an object feature (photo-z), class and redshift."""
+    """An export with several shards per split, band features, an object feature (photo-z), class
+    and redshift."""
     return _export(tmp_path_factory.mktemp("ex"), "safetensors")
 
 

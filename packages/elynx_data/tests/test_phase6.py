@@ -108,10 +108,11 @@ def test_mask_blocks_hide_without_leaking(ex):
             hidden_any += len(q)
             qb = b["query_block"][r][b["query_mask"][r]]
             assert ((qb >= 0) & (qb < tf.n_blocks)).all()
+            # whole bands / surveys: context and targets share none
             if tf.by in (
                 "band",
                 "survey",
-            ):  # whole bands / surveys: context and targets share none
+            ):
                 col = "band" if tf.by == "band" else "survey"
                 cset = set(b[col][r][b["mask"][r]].tolist())
                 qset = set(b["query_" + col][r][b["query_mask"][r]].tolist())
@@ -152,9 +153,10 @@ def test_global_local_views(ex):
                 assert v["span"][r, 1] - v["span"][r, 0] <= 15 + 1e-3
     for r in range(64):
         assert set(_pts(g0, r)) <= set(_pts(b, r))
+    # two views differ
     assert not torch.equal(b["views"][0]["length"], b["views"][1]["length"]) or not torch.equal(
         b["views"][0]["time"], b["views"][1]["time"]
-    )  # two views differ
+    )
     out = next(
         iter(
             make_loader(
@@ -262,7 +264,7 @@ def test_views_on_the_gpu(ex):
 
 
 def test_speed_with_many_views(ex):
-    """Eight views per object stay usable: a batch takes well under a second on this small export."""
+    """Eight views per object stay usable: well under a second per batch on a small export."""
     import time
 
     views = GlobalLocalViews(2, 6, local_bands=(1, 2)) + [View([MaskBlocks("time", 2)])]

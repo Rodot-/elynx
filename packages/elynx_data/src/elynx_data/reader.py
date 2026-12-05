@@ -9,11 +9,19 @@ import numpy as np
 
 
 class ExportReader:
-    """Objects of one split of an export. ``reader[i]`` is a dict of numpy arrays:
+    """Objects of one split of an export, without PyTorch.
 
-    ``points`` (column -> array), ``entries`` (noiseless-curve rows, if exported), ``features``, ``features_mask``, ``targets`` (name -> value) and ``meta``
-    (dataset name, snid, model name, anchor_mjd, rate_weight). Shards are loaded whole when first needed;
-    ``cache_shards`` of them are kept in memory.
+    ``reader[i]`` is a dict of numpy arrays: ``points`` (column -> array), ``entries``
+    (noiseless-curve rows, if exported), ``features``, ``features_mask``, ``targets``
+    (name -> value) and ``meta`` (dataset name, SNID, model name, anchor_mjd, rate_weight).
+
+    Parameters
+    ----------
+    folder : str or Path
+        The export folder.
+    split : {"train", "val", "test"}
+    cache_shards : int, default 2
+        Shards are loaded whole when first needed; this many are kept in memory.
     """
 
     def __init__(self, folder, split: str, cache_shards: int = 2):
@@ -72,8 +80,14 @@ class ExportReader:
         }
 
     def band_features(self) -> tuple[np.ndarray, np.ndarray, list[str]] | None:
-        """(values [n_bands, n_features], present, names) from the survey cards; None if the export has none.
-        Use ``values[points["band"]]`` to get the features of every point."""
+        """Facts about each band from the survey cards.
+
+        Returns
+        -------
+        tuple or None
+            (values [n_bands, n_features], present, names); None if the export has none. Use
+            ``values[points["band"]]`` to get the features of every point.
+        """
         bi = self.manifest.get("band_features")
         if not bi:
             return None
@@ -83,7 +97,17 @@ class ExportReader:
         return a["band_features"], a["band_features_mask"], list(bi["names"])
 
     def column(self, name: str) -> np.ndarray:
-        """One per-object array (e.g. ``target.class``, ``meta.model``) for the whole split, without the points."""
+        """One per-object array for the whole split, without the points.
+
+        Parameters
+        ----------
+        name : str
+            For example ``target.class`` or ``meta.model``.
+
+        Returns
+        -------
+        numpy.ndarray
+        """
         from elynx_data.store import open_shard
 
         parts = [
@@ -92,7 +116,12 @@ class ExportReader:
         return np.concatenate(parts) if parts else np.array([])
 
     def lengths(self) -> np.ndarray:
-        """Number of points of every object."""
+        """Number of points of every object.
+
+        Returns
+        -------
+        numpy.ndarray
+        """
         if not self.shards:
             return np.zeros(0, np.int64)
         return np.concatenate([np.diff(self._offsets(s)) for s in self.shards]).astype(np.int64)

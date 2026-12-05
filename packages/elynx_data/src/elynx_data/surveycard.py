@@ -1,13 +1,16 @@
-"""Survey cards: facts about a survey that a model can read, so it can be used on a survey it has never seen.
+"""Survey cards: facts about a survey that a model can read.
 
-A card is a YAML file plus a CSV of filter response curves (see ``cards/README.md``). The 7 simulated surveys come
-with the package (made by ``elynx survey-cards``). For a new survey, write a card and check it with
-``SurveyCard.validate()``.
+With them a model can be used on a survey it has never seen. A card is a YAML file plus a
+CSV of filter response curves (see ``cards/README.md``). The 7 simulated surveys come with
+the package (made by ``elynx survey-cards``). For a new survey, write a card and check it
+with ``SurveyCard.validate()``.
 
-Band features (``band_features``) turn cards into one fixed-size row of numbers per band. They are the same size
-for every band and every survey, and need no training. Choose any of:
+Band features (``band_features``) turn cards into one fixed-size row of numbers per band.
+They are the same size for every band and every survey, and need no training. Choose any
+of::
 
-    curve          the response curve on a fixed wavelength grid (log-spaced), scaled so its peak is 1
+    curve          the response curve on a fixed wavelength grid (log-spaced),
+                   scaled so its peak is 1
     curve_summary  log10 pivot wavelength [Angstrom], width / pivot, skewness
     throughput     peak throughput (0-1)
     depth          5-sigma depth [AB mag], median over visits
@@ -19,8 +22,8 @@ for every band and every survey, and need no training. Choose any of:
     aperture       log10 telescope diameter [m]
     space          1 for a space telescope, 0 for the ground
 
-Missing values get a mask (False = missing). Unit conversion for per-observation columns: ``psf_fwhm_arcsec``,
-``sky_noise_njy`` and ``njy_per_electron`` below.
+Missing values get a mask (False = missing). Unit conversion for per-observation columns:
+:func:`psf_fwhm_arcsec`, :func:`sky_noise_njy` and :func:`njy_per_electron`.
 """
 
 from __future__ import annotations
@@ -59,7 +62,13 @@ BAND_FIELDS = [
 
 
 def builtin_cards() -> list[str]:
-    """Labels of the cards that come with the package (LSST, ZTF, ...)."""
+    """Labels of the cards that come with the package.
+
+    Returns
+    -------
+    list of str
+        For example ``["DECAM", "EUCLID", ..., "ZTF"]``.
+    """
     return sorted(
         p.name[:-5]
         for p in resources.files("elynx_data.cards").iterdir()
@@ -75,7 +84,28 @@ def _median(v):
 
 
 def approximate_curve(shape: str, center_a: float, width_a: float, n: int = 201) -> np.ndarray:
-    """A made-up response curve for a band whose real one is unknown: ``gaussian`` (width = FWHM) or ``tophat``."""
+    """A made-up response curve for a band whose real one is unknown.
+
+    Parameters
+    ----------
+    shape : {"gaussian", "tophat"}
+    center_a : float
+        Center [Angstrom].
+    width_a : float
+        Width [Angstrom]; the FWHM for ``gaussian``.
+    n : int, default 201
+        Number of points.
+
+    Returns
+    -------
+    numpy.ndarray
+        [n, 2]: wavelength [Angstrom] and throughput (peak 1).
+
+    Raises
+    ------
+    ValueError
+        For another shape.
+    """
     lo, hi = center_a - 1.5 * width_a, center_a + 1.5 * width_a
     w = np.linspace(max(lo, 1.0), hi, n)
     if shape == "gaussian":
@@ -88,7 +118,15 @@ def approximate_curve(shape: str, center_a: float, width_a: float, n: int = 201)
 
 
 class SurveyCard:
-    """One survey's card: ``info`` (the YAML as a dict) and ``curves`` (band -> array [n, 2]: Angstrom, throughput)."""
+    """One survey's card.
+
+    Parameters
+    ----------
+    info : dict
+        The card's YAML, as a dict.
+    curves : dict of str to numpy.ndarray
+        Band -> [n, 2] array: wavelength [Angstrom] and throughput.
+    """
 
     def __init__(self, info: dict, curves: dict):
         self.info, self.curves = info, curves
@@ -99,7 +137,22 @@ class SurveyCard:
     # ------------------------------------------------------------------ loading
     @classmethod
     def load(cls, spec) -> SurveyCard:
-        """A built-in card by survey label (``"LSST"``), or a path to a card's YAML file."""
+        """Load a card.
+
+        Parameters
+        ----------
+        spec : str or Path
+            A built-in card by survey label (``"LSST"``), or the path of a card's YAML file.
+
+        Returns
+        -------
+        SurveyCard
+
+        Raises
+        ------
+        ValueError
+            If there is no such card.
+        """
         import yaml
 
         if isinstance(spec, str) and spec.upper() in builtin_cards():
@@ -140,15 +193,33 @@ class SurveyCard:
 
     @property
     def survey(self) -> str:
+        """The survey label, in upper case."""
         return str(self.info["survey"]).upper()
 
     @property
     def bands(self) -> list[str]:
+        """The card's band names."""
         return list(self.info["bands"])
 
     # ------------------------------------------------------------------ checks
     def validate(self, strict: bool = True) -> list[str]:
-        """Problems with the card (empty list if none). With ``strict``, raise ValueError if there are any."""
+        """Check the card.
+
+        Parameters
+        ----------
+        strict : bool, default True
+            Raise if there are problems.
+
+        Returns
+        -------
+        list of str
+            The problems found; empty if none.
+
+        Raises
+        ------
+        ValueError
+            With ``strict``, if there are problems.
+        """
         bad = [f"missing field {k!r}" for k in REQUIRED if k not in self.info]
         for b in self.info.get("bands") or {}:
             d = self.info["bands"][b] or {}
@@ -176,7 +247,18 @@ class SurveyCard:
 
     # ------------------------------------------------------------------ one band
     def curve_summary(self, band: str) -> dict:
-        """Pivot wavelength [Angstrom] (photon-counting), mean, width (standard deviation) and skewness of a curve."""
+        """Numbers that describe a band's response curve.
+
+        Parameters
+        ----------
+        band : str
+
+        Returns
+        -------
+        dict
+            Pivot wavelength [Angstrom] (photon-counting), mean, width (standard deviation) and
+            skewness.
+        """
         c = self.curves[band]
         w, t = c[:, 0], np.clip(c[:, 1], 0, None)
         a = np.trapezoid(t, w)
@@ -193,7 +275,19 @@ class SurveyCard:
         }
 
     def curve_on_grid(self, band: str, grid=DEFAULT_GRID) -> np.ndarray:
-        """The curve on ``grid`` = (start, end, n) in Angstrom, log-spaced, scaled so its peak is 1 (0 outside it)."""
+        """A band's response curve on a fixed grid.
+
+        Parameters
+        ----------
+        band : str
+        grid : tuple, default (1000.0, 300000.0, 128)
+            (start, end in Angstrom, number of points), log-spaced.
+
+        Returns
+        -------
+        numpy.ndarray
+            Scaled so the peak is 1; 0 outside the curve.
+        """
         g = np.geomspace(grid[0], grid[1], int(grid[2]))
         c = self.curves[band]
         # average the curve over each grid cell, so narrow bands do not fall between grid points
@@ -209,13 +303,46 @@ class SurveyCard:
         return out / out.max() if out.max() > 0 else out
 
     def band_value(self, band: str, field: str):
-        """The median value of a band field (see the card's ``units``); None if missing."""
+        """The median value of a band field.
+
+        Parameters
+        ----------
+        band : str
+        field : str
+            A field of the card's ``bands`` section (see its ``units``), e.g. ``depth_5sigma_mag``.
+
+        Returns
+        -------
+        float or None
+            None if missing.
+        """
         return _median((self.info["bands"].get(band) or {}).get(field))
 
     def band_features(
         self, band: str, features, grid=DEFAULT_GRID
     ) -> tuple[np.ndarray, np.ndarray, list[str]]:
-        """(values, present, names) for one band."""
+        """Band features of one band.
+
+        Parameters
+        ----------
+        band : str
+        features : list of str
+            Any of the band features (see the module description).
+        grid : tuple, default (1000.0, 300000.0, 128)
+            Grid of the ``curve`` feature.
+
+        Returns
+        -------
+        values : numpy.ndarray
+        present : numpy.ndarray
+            bool; False where a value is missing.
+        names : list of str
+
+        Raises
+        ------
+        ValueError
+            For an unknown feature.
+        """
         vals, mask, names = [], [], []
 
         def add(name, v):
@@ -265,8 +392,20 @@ class SurveyCard:
 
 
 def load_cards(surveys, extra=None) -> dict:
-    """Cards for these survey labels: from ``extra`` (label -> SurveyCard or YAML path) first, then built-in ones.
-    Surveys without a card are left out."""
+    """Cards for some survey labels.
+
+    Parameters
+    ----------
+    surveys : list of str
+        Survey labels.
+    extra : dict, optional
+        Label -> SurveyCard or YAML path; used before the built-in cards.
+
+    Returns
+    -------
+    dict of str to SurveyCard
+        Surveys without a card are left out.
+    """
     out = {}
     extra = {k.upper(): v for k, v in (extra or {}).items()}
     for s in surveys:
@@ -279,8 +418,24 @@ def load_cards(surveys, extra=None) -> dict:
 
 
 def band_feature_table(bands, features, cards: dict, grid=DEFAULT_GRID):
-    """Features of every row of a band table (columns ``survey``, ``band``): (values [n_bands, n], mask, names).
-    Bands with no card (or not in their card) are all-missing."""
+    """Band features of every row of a band table.
+
+    Parameters
+    ----------
+    bands : pandas.DataFrame
+        Columns ``survey`` and ``band``.
+    features : list of str
+    cards : dict of str to SurveyCard
+    grid : tuple, default (1000.0, 300000.0, 128)
+
+    Returns
+    -------
+    values : numpy.ndarray
+        [n_bands, n_features]. Bands with no card (or not in their card) are all missing.
+    present : numpy.ndarray
+        bool, the same shape.
+    names : list of str
+    """
     rows, masks, names = [], [], None
     for survey, band in zip(bands["survey"], bands["band"], strict=True):
         card = cards.get(str(survey).upper())
@@ -311,15 +466,54 @@ def band_feature_table(bands, features, cards: dict, grid=DEFAULT_GRID):
 # ---------------------------------------------------------------------- per-observation unit
 # conversion
 def psf_fwhm_arcsec(psf_sig1_pix, pixel_scale_arcsec):
-    """PHOT PSF_SIG1 [pixels, Gaussian sigma with the same effective area] -> PSF FWHM [arcsec]."""
+    """Convert PHOT PSF_SIG1 to the PSF's full width at half maximum.
+
+    Parameters
+    ----------
+    psf_sig1_pix : array-like
+        PSF_SIG1 [pixels]: the sigma of a Gaussian with the same effective area.
+    pixel_scale_arcsec : float or array-like
+        Pixel size [arcsec].
+
+    Returns
+    -------
+    numpy.ndarray
+        FWHM [arcsec].
+    """
     return np.asarray(psf_sig1_pix, float) * GAUSS_SIGMA_TO_FWHM * pixel_scale_arcsec
 
 
 def njy_per_electron(zeropt):
-    """PHOT ZEROPT [AB mag giving 1 electron] -> flux [nJy] of 1 electron."""
+    """Convert PHOT ZEROPT to the flux of one electron.
+
+    Parameters
+    ----------
+    zeropt : array-like
+        AB mag giving 1 electron.
+
+    Returns
+    -------
+    numpy.ndarray
+        Flux [nJy].
+    """
     return 10.0 ** (-0.4 * (np.asarray(zeropt, float) - FLUXCAL_ZP))
 
 
 def sky_noise_njy(sky_sig_e, zeropt, pixel_scale_arcsec):
-    """PHOT SKY_SIG [electrons per pixel] -> sky noise [nJy] summed over 1 square arcsecond."""
+    """Convert PHOT SKY_SIG to sky noise summed over 1 square arcsecond.
+
+    Parameters
+    ----------
+    sky_sig_e : array-like
+        SKY_SIG [electrons per pixel].
+    zeropt : array-like
+        AB mag giving 1 electron.
+    pixel_scale_arcsec : float or array-like
+        Pixel size [arcsec].
+
+    Returns
+    -------
+    numpy.ndarray
+        Sky noise [nJy].
+    """
     return np.asarray(sky_sig_e, float) * njy_per_electron(zeropt) / pixel_scale_arcsec

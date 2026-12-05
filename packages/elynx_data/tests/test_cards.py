@@ -1,4 +1,5 @@
-"""Survey cards: the built-in cards, checks on hand-written cards, unit conversion, and cards in an export."""
+"""Survey cards: the built-in cards, checks on hand-written cards, unit conversion, and cards in an
+export."""
 
 import numpy as np
 import pytest
@@ -39,7 +40,8 @@ def _write_card(tmp_path, bands, curves_csv="band,wavelength_A,throughput\n"):
 
 
 def test_new_survey_card_with_made_up_curve(tmp_path):
-    """A survey whose real curve is unknown: a Gaussian from centre and width, flagged as approximate."""
+    """A survey whose real curve is unknown: a Gaussian from centre and width, flagged as
+    approximate."""
     path = _write_card(
         tmp_path,
         {
@@ -56,9 +58,8 @@ def test_new_survey_card_with_made_up_curve(tmp_path):
     assert abs(s["pivot_A"] - 5000) < 50 and abs(s["width_A"] - 1000 / 2.3548) < 10
     v, m, names = c.band_features("x", ["depth", "psf", "aperture"])
     assert names == ["depth_5sigma_mag", "log10_psf_fwhm_arcsec", "log10_aperture_m"]
-    assert (
-        m.tolist() == [True, False, True] and v[0] == 23.0 and v[1] == 0.0
-    )  # missing PSF: 0 with mask False
+    # missing PSF: 0 with mask False
+    assert m.tolist() == [True, False, True] and v[0] == 23.0 and v[1] == 0.0
 
 
 def test_bad_cards_are_caught(tmp_path):
@@ -159,7 +160,8 @@ def test_export_with_cards(datasets, tmp_path):
 
 
 def test_own_card_replaces_builtin_and_missing_cards_are_masked(datasets, tmp_path, monkeypatch):
-    """A user's card is used in place of the built-in one; a survey without any card gets masked features."""
+    """A user's card is used in place of the built-in one; a survey without any card gets masked
+    features."""
     ztf = SurveyCard.load("ZTF")
     info = dict(ztf.info, curves={"file": "ZTF.curves.csv"})
     info["bands"] = {"r": dict(ztf.info["bands"]["r"], depth_5sigma_mag=21.5)}
@@ -179,9 +181,10 @@ def test_own_card_replaces_builtin_and_missing_cards_are_masked(datasets, tmp_pa
     prep = Prepare(points=["flux", "band", "psf_fwhm"], band_features=["depth"], surveys=["ZTF"])
     import sys
 
+    # no cards at all
     monkeypatch.setattr(
         sys.modules["elynx_data.export"], "load_cards", lambda surveys, extra=None: {}
-    )  # no cards at all
+    )
     man = export(cat, split, prep, tmp_path / "ex2", log=lambda *a: None)
     assert man["band_features"]["bands_without_card"] == ["ZTF:r"]
     r = ExportReader(tmp_path / "ex2", "train")

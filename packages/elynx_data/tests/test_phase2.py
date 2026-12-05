@@ -162,8 +162,9 @@ def test_shortcut_check_finds_a_length_shortcut(cat, tmp_path):
 
 
 def test_scaling_stats_stay_fast():
-    """The running statistics once re-counted their whole sample on every call (hours on TRAIN_03), and their
-    percentiles leaned towards the last values added. Values arrive in increasing order here, so a lean shows."""
+    """The running statistics once re-counted their whole sample on every call (hours on TRAIN_03),
+    and their percentiles leaned towards the last values added. Values arrive in increasing order
+    here, so a lean shows."""
     import time
 
     from elynx_data.export import _Stats

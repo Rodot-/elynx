@@ -534,9 +534,8 @@ def add_surveys(
                 f"{_class_hash(ccfg)}); use --force to add surveys anyway."
             )
         spec = build_model(ccfg)
-        spec.clip_negative = (
-            negative_flux(fp) == "zero"
-        )  # as the dataset was made, also with --force
+        # as the dataset was made, also with --force
+        spec.clip_negative = negative_flux(fp) == "zero"
         if verify > 0:
             v = verify_class(
                 spec,

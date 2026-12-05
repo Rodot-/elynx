@@ -7,8 +7,8 @@ A map lists labels in order; each label has a list of patterns. A pattern is eit
 Each model may match only one label. Models that match none are handled by ``unlisted``:
 ``drop`` (left out), ``error`` (stop), or ``other`` (an extra last label called "other").
 
-Built-in maps (in ``maps/``): ``broad`` (default, 12 classes by class ID), ``model`` (one label per model),
-``thermonuclear_vs_cc``.
+Built-in maps (in ``maps/``): ``broad`` (default, 12 classes by class ID), ``model`` (one label per
+model), ``thermonuclear_vs_cc``.
 """
 
 from __future__ import annotations
@@ -26,6 +26,13 @@ DROPPED = -1  # label number of objects that are left out
 
 
 def builtin_maps() -> list[str]:
+    """Names of the built-in class maps.
+
+    Returns
+    -------
+    list of str
+        For example ``["broad", "model", "thermonuclear_vs_cc"]``.
+    """
     return sorted(
         p.name[:-5]
         for p in resources.files("elynx_data.maps").iterdir()
@@ -34,8 +41,30 @@ def builtin_maps() -> list[str]:
 
 
 class ClassMap:
+    """Which label each simulated model gets.
+
+    Usually made with :meth:`ClassMap.load`.
+
+    Parameters
+    ----------
+    name : str
+        Name of the map (saved with every export).
+    classes : dict of str to list, or None
+        {label: [patterns]}, in label order. A pattern is a class ID (a whole number) or a model
+        name with ``*`` and ``?`` wildcards. None means one label per model (filled in on first
+        use).
+    unlisted : {"drop", "error", "other"}, default "drop"
+        What happens to models that match no label: left out, an error, or an extra last label
+        called "other".
+
+    Raises
+    ------
+    ValueError
+        If ``unlisted`` is not one of the three choices, or a label is called "other" while
+        ``unlisted="other"``.
+    """
+
     def __init__(self, name: str, classes: dict | None, unlisted: str = "drop"):
-        """``classes``: {label: [patterns]}, in label order. None means one label per model (filled in on first use)."""
         if unlisted not in UNLISTED:
             raise ValueError(f"unlisted must be one of {UNLISTED}, not {unlisted!r}")
         self.name, self.unlisted = name, unlisted
@@ -53,7 +82,23 @@ class ClassMap:
     # ------------------------------------------------------------------ loading and saving
     @classmethod
     def load(cls, spec="broad") -> ClassMap:
-        """A built-in map name, a YAML file path, a dict like the YAML, or a ClassMap."""
+        """Get a class map.
+
+        Parameters
+        ----------
+        spec : str, Path, dict or ClassMap, default "broad"
+            A built-in map name (see :func:`builtin_maps`), a YAML file path, a dict laid out like
+            the YAML, or a ClassMap (returned as it is).
+
+        Returns
+        -------
+        ClassMap
+
+        Raises
+        ------
+        ValueError
+            If ``spec`` is neither a built-in name nor a file.
+        """
         if isinstance(spec, ClassMap):
             return spec
         if isinstance(spec, dict):
@@ -73,7 +118,13 @@ class ClassMap:
         return cls(d.get("name", Path(spec).stem), d.get("classes"), d.get("unlisted", "drop"))
 
     def to_dict(self) -> dict:
-        """Everything needed to rebuild the map (saved with every export)."""
+        """Everything needed to rebuild the map (saved with every export).
+
+        Returns
+        -------
+        dict
+            Keys ``name``, ``unlisted`` and ``classes``; ``ClassMap.load`` accepts it.
+        """
         return {
             "name": self.name,
             "unlisted": self.unlisted,
@@ -82,11 +133,22 @@ class ClassMap:
         }
 
     def save(self, path):
+        """Write the map as a YAML file.
+
+        Parameters
+        ----------
+        path : str or Path
+            File to write; :meth:`ClassMap.load` reads it back.
+        """
         Path(path).write_text(yaml.safe_dump(self.to_dict(), sort_keys=False))
 
     # ------------------------------------------------------------------ use
     @property
     def labels(self) -> list[str] | None:
+        """Label names, in label order (with "other" last if ``unlisted="other"``).
+
+        None for a one-label-per-model map that has not been used yet.
+        """
         if self.classes is None:
             return None
         return list(self.classes) + (["other"] if self.unlisted == "other" else [])
@@ -105,7 +167,23 @@ class ClassMap:
         return hits
 
     def model_labels(self, models_and_ids) -> dict[str, int]:
-        """{model: label number} for (model, class ID) pairs; DROPPED (-1) for left-out models."""
+        """Label number of each model.
+
+        Parameters
+        ----------
+        models_and_ids : iterable of (str, int)
+            (model name, class ID) pairs.
+
+        Returns
+        -------
+        dict of str to int
+            {model: label number}; DROPPED (-1) for left-out models.
+
+        Raises
+        ------
+        ValueError
+            If a model matches more than one label, or matches none with ``unlisted="error"``.
+        """
         pairs = list(
             dict.fromkeys(
                 (str(m), None if c is None or pd.isna(c) else int(c)) for m, c in models_and_ids
@@ -141,14 +219,34 @@ class ClassMap:
         return out
 
     def assign(self, catalog) -> np.ndarray:
-        """Label number of every catalog object (DROPPED = -1 for left-out objects)."""
+        """Label number of every catalog object.
+
+        Parameters
+        ----------
+        catalog : Catalog
+
+        Returns
+        -------
+        numpy.ndarray
+            One integer per object, in catalog order; DROPPED (-1) for left-out objects.
+        """
         t = catalog.table if hasattr(catalog, "table") else catalog
         cid = t["SIM_CLASSID"] if "SIM_CLASSID" in t else pd.Series([None] * len(t), index=t.index)
         lut = self.model_labels(zip(t["MODEL"], cid, strict=True))
         return t["MODEL"].map(lut).to_numpy(np.int64)
 
     def report(self, catalog) -> pd.DataFrame:
-        """Models, their label and object counts (dropped models included)."""
+        """Models, their label and object counts.
+
+        Parameters
+        ----------
+        catalog : Catalog
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per model, dropped models included.
+        """
         t = catalog.table
         lab = self.assign(catalog)
         names = np.array(self.labels + ["(dropped)"])[np.where(lab >= 0, lab, len(self.labels))]

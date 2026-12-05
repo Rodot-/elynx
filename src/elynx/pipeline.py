@@ -69,9 +69,24 @@ COMPAT_KEYS = (
 
 
 def negative_flux(cfg) -> str:
-    """``zero`` (negative model fluxes set to 0) or ``keep`` (as the model gives them).
+    """How negative model fluxes are treated in a run or dataset.
 
     Configurations and datasets without the key predate it and are ``keep``.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    str
+        ``zero`` (negative model fluxes set to 0) or ``keep`` (as the model gives them).
+
+    Raises
+    ------
+    ValueError
+        For another value.
     """
     val = cfg.get("negative_flux") or "keep"
     if val not in ("zero", "keep"):
@@ -80,14 +95,38 @@ def negative_flux(cfg) -> str:
 
 
 def compat_value(cfg, key):
-    """Value of a compatibility key (with the default of datasets that predate the key)."""
+    """Value of a compatibility key.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    key : str
+        One of the keys that must match when classes are appended to a dataset.
+
+    Returns
+    -------
+    object
+        The value, or the default of datasets that predate the key.
+    """
     if key == "training":
         return training_settings(cfg)
     return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
 
 
 def training_settings(cfg) -> dict | None:
-    """Training-data settings in use (None if none is; also for datasets that predate them)."""
+    """Training-data settings in use.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    dict or None
+        None if none is in use, also for datasets that predate them.
+    """
     if isinstance(cfg.get("training"), dict):  # a stored fingerprint
         return cfg["training"]
     win, hosts = cfg.get("window") or {}, cfg.get("hosts") or {}
@@ -105,11 +144,25 @@ def training_settings(cfg) -> dict | None:
 
 
 class DatasetExistsError(FileExistsError):
+    """The output folder exists and the run mode does not allow writing into it."""
+
     pass
 
 
 # --------------------------------------------------------------------------------- helpers
 def resolve_classes(spec) -> list[str]:
+    """Turn a class choice into a list of class names.
+
+    Parameters
+    ----------
+    spec : str, list of str or None
+        None, "transients" or "transient" (every transient class), "all", a comma list, or a
+        list of names.
+
+    Returns
+    -------
+    list of str
+    """
     if spec in (None, "transients", "transient"):
         return [
             c
@@ -124,7 +177,23 @@ def resolve_classes(spec) -> list[str]:
 
 
 def dataset_dir(cfg) -> Path:
-    """The dataset directory (``output_dir``; must be given explicitly)."""
+    """The dataset folder.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    Path
+        ``output_dir``, which must be given explicitly.
+
+    Raises
+    ------
+    ValueError
+        If ``output_dir`` is not set.
+    """
     out = cfg.get("output_dir")
     if not out:
         raise ValueError(
@@ -134,7 +203,24 @@ def dataset_dir(cfg) -> Path:
 
 
 def trigger_surveys(cfg, surveys) -> list:
-    """Surveys allowed to trigger (and therefore to set the detectability z_max)."""
+    """Surveys allowed to trigger (and so to set the detectability z_max).
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    surveys : list of Survey
+        The surveys of the run.
+
+    Returns
+    -------
+    list of Survey
+
+    Raises
+    ------
+    ValueError
+        If ``trigger.surveys`` matches none of them.
+    """
     sel = cfg.get("trigger", {}).get("surveys", "any")
     pool = [s for s in surveys if s.kind == "survey"]
     if sel in (None, "any"):
@@ -147,6 +233,18 @@ def trigger_surveys(cfg, surveys) -> list:
 
 
 def zmax_cache_key(cfg) -> str:
+    """Key of the z_max cache for the settings that change z_max.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    str
+        10 hexadecimal characters.
+    """
     return hashlib.md5(
         json.dumps(
             [
@@ -172,12 +270,38 @@ def _class_hash(ccfg) -> str:
 
 
 def build_surveys(cfg) -> list:
+    """Build the run's surveys, with their overrides.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    list of Survey
+        In the order of ``cfg["surveys"]``; the first sets the reference time axis.
+    """
     overrides = cfg.get("survey_overrides", {}) or {}
     return [build_survey(name, overrides.get(name)) for name in cfg["surveys"]]
 
 
 def class_seed(seed: int, cname: str, purpose: str = "sim") -> int:
-    """Independent, reproducible seed per (run seed, class, purpose)."""
+    """An independent, reproducible seed per (run seed, class, purpose).
+
+    Parameters
+    ----------
+    seed : int
+        The run seed.
+    cname : str
+        Class name.
+    purpose : str, default "sim"
+        What the seed is for (e.g. "sim", "zmax", "pilot").
+
+    Returns
+    -------
+    int
+    """
     ss = np.random.SeedSequence(
         [int(seed), zlib.crc32(cname.encode()), zlib.crc32(purpose.encode())]
     )
@@ -185,6 +309,13 @@ def class_seed(seed: int, cname: str, purpose: str = "sim") -> int:
 
 
 def git_commit() -> str:
+    """The code version, for the dataset's records.
+
+    Returns
+    -------
+    str
+        Short git commit, with "-dirty" if files have uncommitted changes; "unknown" outside git.
+    """
     try:
         c = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],
@@ -206,6 +337,18 @@ def git_commit() -> str:
 
 
 def fingerprint(cfg) -> dict:
+    """The compatibility keys of a run, saved with the dataset.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    dict
+        {key: value} for every compatibility key.
+    """
     return {k: compat_value(cfg, k) for k in COMPAT_KEYS}
 
 
@@ -214,6 +357,30 @@ def _now() -> str:
 
 
 def class_zrange(cname, ccfg, spec, cfg, trig, cosmo):
+    """Redshift range of one class.
+
+    From the run and class settings, cut at the detectability z_max (unless
+    ``redshift.zmax_cut`` is False).
+
+    Parameters
+    ----------
+    cname : str
+        Class name.
+    ccfg : dict
+        Class configuration.
+    spec : ModelSpec
+        The built model.
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    trig : list of Survey
+        Trigger surveys.
+    cosmo : astropy.cosmology.FLRW
+
+    Returns
+    -------
+    tuple of float
+        (z_min, z_max).
+    """
     zmin = max(ccfg.get("redshift", {}).get("min", cfg["redshift"]["min"]), 0.0)
     zmax = min(ccfg.get("redshift", {}).get("max", cfg["redshift"]["max"]), cfg["redshift"]["max"])
     if cfg["redshift"].get("zmax_cut", True):
@@ -231,6 +398,29 @@ def class_zrange(cname, ccfg, spec, cfg, trig, cosmo):
 
 
 def make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust):
+    """Everything a worker needs to simulate one class.
+
+    Parameters
+    ----------
+    cname : str
+        Class name.
+    ccfg : dict
+        Class configuration.
+    spec : ModelSpec
+        The built model.
+    surveys : list of Survey
+    trig : list of Survey
+        Trigger surveys.
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    cosmo : astropy.cosmology.FLRW
+    hosts : HostLibrary or None
+    dust : MWDust
+
+    Returns
+    -------
+    SimContext
+    """
     zmin, zmax = class_zrange(cname, ccfg, spec, cfg, trig, cosmo)
     mode = ccfg.get("redshift", {}).get(
         "distribution", cfg["redshift"].get("distribution", "uniform")
@@ -268,11 +458,30 @@ def _pilot_key(cname, ccfg, cfg) -> str:
 
 
 def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=print) -> dict:
-    """Expected observed yields per class (pilot batch for the trigger efficiency).
+    """Expected observed yields per class, from a pilot batch for the trigger efficiency.
 
-    Returns {class: {...}} with the intrinsic full-sky rate N/yr, the number per year in the
-    simulated sky band, the measured efficiency and the expected observed number per year.
     Pilot results are cached in ``data/derived/pilot_cache.json``.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    classes : list of str
+    surveys : list of Survey
+    trig : list of Survey
+        Trigger surveys.
+    cosmo : astropy.cosmology.FLRW
+    hosts : HostLibrary or None
+    dust : MWDust
+    jobs : int
+        Worker processes.
+    log : callable, default print
+
+    Returns
+    -------
+    dict
+        {class: {...}} with the intrinsic full-sky rate per year, the number per year in the
+        simulated sky band, the measured efficiency and the expected observed number per year.
     """
     cs = cfg.get("class_sizes", {})
     pilot_n = int(cs.get("pilot_n", 3000))
@@ -345,7 +554,26 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
 
 
 def class_sizes(cfg, classes, yields_fn) -> dict:
-    """Number of objects per class according to ``class_sizes`` (see configs/default.yaml)."""
+    """Number of objects per class, from the ``class_sizes`` settings (see configs/default.yaml).
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    classes : list of str
+    yields_fn : callable
+        Called with a list of classes when expected yields are needed; returns
+        :func:`estimate_yields` results.
+
+    Returns
+    -------
+    dict of str to int
+
+    Raises
+    ------
+    ValueError
+        For an unknown ``class_sizes.mode``.
+    """
     cs = cfg.get("class_sizes", {}) or {}
     mode = cs.get("mode", "fixed")
     per = {k: int(v) for k, v in (cs.get("per_class") or {}).items() if k in classes}
@@ -389,7 +617,29 @@ def _history(ddir: Path, line: str):
 
 
 def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
-    """Check the run mode against the output directory; return (dir, dataset meta, run info)."""
+    """Check the run mode against the output folder, and set up the dataset records.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    classes : list of str
+    log : callable, default print
+
+    Returns
+    -------
+    tuple
+        (dataset folder, dataset meta, run info).
+
+    Raises
+    ------
+    DatasetExistsError
+        If the folder exists and the mode does not allow writing into it.
+    FileNotFoundError
+        For ``--append`` or ``--resume`` without an existing dataset.
+    ValueError
+        If the settings differ from the dataset's where they must match.
+    """
     ddir = dataset_dir(cfg)
     mode = cfg.get("run_mode", "create")
     overwrite = bool(cfg.get("overwrite", False)) or mode == "overwrite"
@@ -494,9 +744,8 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
             )
         # class-config hash: `elynx add-survey` refuses to rebuild objects from a changed model
         meta.setdefault("class_hashes", {})[c] = _class_hash(load_class_config(c))
-    meta.setdefault(
-        "config", json.loads(json.dumps(cfg, default=str))
-    )  # resolved config of the first run
+    # resolved config of the first run
+    meta.setdefault("config", json.loads(json.dumps(cfg, default=str)))
     meta["runs"].append(run)
     _save_meta(ddir, meta)
     if not (ddir / "A_HISTORY.TXT").exists():
@@ -520,6 +769,23 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
 
 
 def generate(cfg: dict, log=print) -> list[dict]:
+    """Run a simulation: simulate every class and write the dataset.
+
+    This is what ``elynx generate`` runs.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    log : callable, default print
+        Where progress messages go.
+
+    Returns
+    -------
+    list of dict
+        One summary per class written: model, gentype, classid, objects simulated (n_gen) and
+        written (n_write), redshift range, minutes, run ID and date.
+    """
     jobs = min(int(cfg.get("jobs", 1)), MAX_JOBS)
     cosmo = FlatLambdaCDM(H0=cfg["cosmology"]["H0"], Om0=cfg["cosmology"]["Om0"])
     classes = resolve_classes(cfg.get("classes"))

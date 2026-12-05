@@ -84,7 +84,18 @@ def _grid_hdu(grid: pd.DataFrame) -> fits.BinTableHDU:
 
 
 def expand_grid(grid: pd.DataFrame) -> pd.DataFrame:
-    """Convert the compact TRUEGRID table to long format (one row per grid time)."""
+    """Convert the compact TRUEGRID table to long format.
+
+    Parameters
+    ----------
+    grid : pandas.DataFrame
+        One row per object and band, with MJD_START, MJD_STEP, NGRID and an array of fluxes.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per grid time: SNID, SURVEY, BAND, MJD, SIM_FLUXCAL_TRUE.
+    """
     out = []
     for _, r in grid.iterrows():
         n = int(r["NGRID"])
@@ -103,6 +114,18 @@ def expand_grid(grid: pd.DataFrame) -> pd.DataFrame:
 
 
 def head_dataframe(records: list[dict]) -> pd.DataFrame:
+    """The HEAD table of some simulated objects.
+
+    Parameters
+    ----------
+    records : list of dict
+        Simulated objects (each with a ``head`` dict).
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per object; SNID as text.
+    """
     head = pd.DataFrame([r["head"] for r in records])
     head["SNID"] = head["SNID"].astype(str)
     return head
@@ -144,7 +167,16 @@ def _write_parquet(df: pd.DataFrame, path: Path, prov: dict | None):
 
 
 def read_provenance(path: Path) -> dict:
-    """Provenance key/values of an elynx FITS or Parquet file."""
+    """Provenance keys and values of an elynx FITS or Parquet file.
+
+    Parameters
+    ----------
+    path : Path
+
+    Returns
+    -------
+    dict
+    """
     path = Path(path)
     if path.suffix == ".parquet":
         import pyarrow.parquet as pq
@@ -179,9 +211,27 @@ def write_chunk(
     provenance: dict | None = None,
     phot_extra: tuple | list = (),
 ) -> dict:
-    """Write one HEAD/PHOT/TRUEGRID chunk.  Returns file names written.
+    """Write one HEAD/PHOT/TRUEGRID chunk from simulated objects.
 
-    ``phot_extra``: optional PHOT columns (``OPTIONAL_PHOT_COLS``) this dataset stores."""
+    Parameters
+    ----------
+    records : list of dict
+        Simulated objects.
+    out_dir : Path
+        The model folder.
+    stem : str
+        File name start, ``<prefix>-NNNN``.
+    fmt : {"both", "fits", "parquet"}, default "both"
+    provenance : dict, optional
+        Keys written into every file.
+    phot_extra : list of str, default ()
+        Optional PHOT columns (``OPTIONAL_PHOT_COLS``) this dataset stores.
+
+    Returns
+    -------
+    dict
+        File names written, by kind.
+    """
     cols = PHOT_COLS + [c for c in OPTIONAL_PHOT_COLS if c in phot_extra]
     head = head_dataframe(records)
     if provenance:
@@ -208,9 +258,25 @@ def write_frames(
 ) -> dict:
     """Write the HEAD/PHOT/TRUEGRID tables of one chunk.
 
-    ``phot`` holds PHOT_COLS plus ``SNID`` (and any ``OPTIONAL_PHOT_COLS`` it has, which are kept); rows are grouped in HEAD order (keeping their
-    relative order).  SNANA pointers and -777 separator rows are (re)built here, replacing any
-    ``PTROBS_*`` columns already in ``head``.
+    PHOT rows are grouped in HEAD order, keeping their relative order. SNANA pointers and -777
+    separator rows are (re)built here, replacing any ``PTROBS_*`` columns already in ``head``.
+
+    Parameters
+    ----------
+    head : pandas.DataFrame
+    phot : pandas.DataFrame
+        PHOT_COLS plus ``SNID`` (and any ``OPTIONAL_PHOT_COLS`` it has, which are kept).
+    grid : pandas.DataFrame or None
+        TRUEGRID rows.
+    out_dir : Path
+    stem : str
+    fmt : {"both", "fits", "parquet"}, default "both"
+    provenance : dict, optional
+
+    Returns
+    -------
+    dict
+        FITS file names written, by kind.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     head = head.drop(columns=["PTROBS_MIN", "PTROBS_MAX"], errors="ignore").copy()
@@ -266,7 +332,16 @@ def write_frames(
 
 
 def chunk_stems(model_dir: Path) -> list[str]:
-    """Chunk stems (``<prefix>-NNNN``) present in a model folder (FITS or Parquet)."""
+    """Chunk stems (``<prefix>-NNNN``) in a model folder (FITS or Parquet).
+
+    Parameters
+    ----------
+    model_dir : Path
+
+    Returns
+    -------
+    list of str
+    """
     model_dir = Path(model_dir)
     stems = {p.name[: -len("_HEAD.FITS.gz")] for p in model_dir.glob("*_HEAD.FITS.gz")}
     stems |= {
@@ -276,7 +351,18 @@ def chunk_stems(model_dir: Path) -> list[str]:
 
 
 def chunk_format(model_dir: Path, stem: str) -> str:
-    """``both``, ``fits`` or ``parquet``: the formats a chunk was written in."""
+    """The formats a chunk was written in.
+
+    Parameters
+    ----------
+    model_dir : Path
+    stem : str
+
+    Returns
+    -------
+    str
+        ``both``, ``fits`` or ``parquet``.
+    """
     model_dir = Path(model_dir)
     f = (model_dir / f"{stem}_HEAD.FITS.gz").exists()
     q = (model_dir / "parquet" / f"{stem}_HEAD.parquet").exists()
@@ -291,10 +377,18 @@ def _decode(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def read_chunk(model_dir: Path, stem: str) -> dict:
-    """Read one chunk back.
+    """Read one chunk back. Parquet is preferred (exact dtypes); FITS otherwise.
 
-    Returns {"head", "phot" (PHOT_COLS + SNID, no separator rows), "grid" (or None),
-    "provenance", "format"}.  Parquet is preferred (exact dtypes); FITS otherwise.
+    Parameters
+    ----------
+    model_dir : Path
+    stem : str
+
+    Returns
+    -------
+    dict
+        ``head``, ``phot`` (PHOT_COLS + SNID, no separator rows), ``grid`` (or None),
+        ``provenance`` and ``format``.
     """
     model_dir = Path(model_dir)
     fmt = chunk_format(model_dir, stem)
@@ -375,7 +469,21 @@ DUMP_COLS = [
 
 
 class ModelWriter:
-    """Streams accepted records to chunk files (``per_file`` objects each) and keeps only HEAD rows."""
+    """Stream simulated objects to chunk files, keeping only their HEAD rows in memory.
+
+    Parameters
+    ----------
+    model_dir : Path
+    prefix : str
+        File name start (``<GENVERSION>_<class>``).
+    fmt : {"both", "fits", "parquet"}, default "both"
+    per_file : int, default 1000
+        Objects per chunk.
+    provenance : dict, optional
+        Keys written into every file.
+    phot_extra : list of str, default ()
+        Optional PHOT columns this dataset stores.
+    """
 
     def __init__(
         self,
@@ -398,6 +506,12 @@ class ModelWriter:
         self.n_written = 0
 
     def add(self, records):
+        """Add simulated objects; full chunks are written right away.
+
+        Parameters
+        ----------
+        records : list of dict
+        """
         self.buffer.extend(records)
         while len(self.buffer) >= self.per_file:
             self._flush(self.buffer[: self.per_file])
@@ -412,6 +526,13 @@ class ModelWriter:
         self.n_written += len(chunk)
 
     def close(self, readme: dict):
+        """Write the last chunk and the DUMP, LIST and README files.
+
+        Parameters
+        ----------
+        readme : dict
+            Keys and values for the README.
+        """
         if self.buffer:
             self._flush(self.buffer)
             self.buffer = []
@@ -419,7 +540,15 @@ class ModelWriter:
 
 
 def write_dump(hdf: pd.DataFrame, model_dir: Path, prefix: str):
-    """SNANA-style DUMP truth table (one line per object)."""
+    """Write the SNANA-style DUMP truth table (one line per object).
+
+    Parameters
+    ----------
+    hdf : pandas.DataFrame
+        HEAD rows.
+    model_dir : Path
+    prefix : str
+    """
     extra = [
         c
         for c in hdf.columns
@@ -434,10 +563,19 @@ def write_dump(hdf: pd.DataFrame, model_dir: Path, prefix: str):
 
 
 def annotate_readme(model_dir: Path, prefix: str, entry: dict, data_changed: bool = True):
-    """Record an added survey in a model README (comment line + ``added_surveys`` list).
+    """Record an added survey in a model README (a comment line and the ``added_surveys`` list).
 
-    A resumed run replaces its earlier entry (same label and run_id); the earlier git hash is kept
-    when no chunk was rewritten (``data_changed=False``).
+    A resumed run replaces its earlier entry (same label and run_id); the earlier git hash is
+    kept when no chunk was rewritten.
+
+    Parameters
+    ----------
+    model_dir : Path
+    prefix : str
+    entry : dict
+        The survey label, run ID, date, git hash and settings.
+    data_changed : bool, default True
+        False if no chunk was rewritten.
     """
     path = Path(model_dir) / f"{prefix}.README"
     lines = path.read_text().splitlines() if path.exists() else []
@@ -466,6 +604,19 @@ def annotate_readme(model_dir: Path, prefix: str, entry: dict, data_changed: boo
 
 
 def write_dump_list_readme(heads, files, model_dir: Path, prefix: str, readme: dict):
+    """Write a model's DUMP, LIST and README files.
+
+    Parameters
+    ----------
+    heads : list of dict
+        HEAD rows of every object.
+    files : list of str
+        Chunk files written.
+    model_dir : Path
+    prefix : str
+    readme : dict
+        Keys and values for the README.
+    """
     hdf = pd.DataFrame(heads) if heads else pd.DataFrame(columns=DUMP_COLS)
     write_dump(hdf, model_dir, prefix)
     (model_dir / f"{prefix}.LIST").write_text("\n".join(files) + "\n")
@@ -488,7 +639,23 @@ def write_dump_list_readme(heads, files, model_dir: Path, prefix: str, readme: d
 def write_model_dir(
     records, model_dir: Path, prefix: str, fmt: str, per_file: int, readme: dict
 ) -> list[str]:
-    """Write all chunks for one model plus the DUMP/LIST/README files (non-streaming helper)."""
+    """Write all chunks of one model plus its DUMP, LIST and README files, in one go.
+
+    Parameters
+    ----------
+    records : list of dict
+    model_dir : Path
+    prefix : str
+    fmt : {"both", "fits", "parquet"}
+    per_file : int
+        Objects per chunk.
+    readme : dict
+
+    Returns
+    -------
+    list of str
+        Chunk files written.
+    """
     w = ModelWriter(model_dir, prefix, fmt, per_file)
     w.add(records)
     w.close(readme)
@@ -506,6 +673,20 @@ FORMAT_TEXT = (Path(__file__).parent / "output_format.txt").read_text()
 
 
 def write_top_level(dataset_dir: Path, genversion: str, summary: list[dict], cfg: dict) -> None:
+    """Write the dataset-level files.
+
+    ``A_MODEL_SUMMARY.json`` / ``.TXT`` (merged with models written by earlier runs),
+    ``A_FORMAT.TXT`` and ``classid_gentype_map.csv``.
+
+    Parameters
+    ----------
+    dataset_dir : Path
+    genversion : str
+    summary : list of dict
+        From :func:`elynx.pipeline.generate`.
+    cfg : dict
+        Run configuration.
+    """
     d = Path(dataset_dir)
     d.mkdir(parents=True, exist_ok=True)
     # merge with models written by earlier runs into the same GENVERSION

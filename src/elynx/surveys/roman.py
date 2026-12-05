@@ -40,10 +40,17 @@ DEFAULT_TIERS = {
 
 
 class HLTDSObsTable(RomanObsTable):
-    """RomanObsTable variant built directly from a synthetic visit table.
+    """A RomanObsTable built directly from a synthetic visit table.
 
-    (The upstream constructor needs an APT file and a MultiAccum table that are not
-    shipped with the conda package; we only need the noise characterisation tables.)
+    The upstream constructor needs an APT file and a MultiAccum table that are not shipped with
+    the conda package; only the noise tables are needed here.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        The visit table (from :func:`make_hltds_table`).
+    **kwargs
+        As for LightCurveLynx's ``RomanObsTable``.
     """
 
     def __init__(self, table: pd.DataFrame, **kwargs):
@@ -70,6 +77,20 @@ class HLTDSObsTable(RomanObsTable):
 
 
 def make_hltds_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
+    """Synthetic HLTDS visit table: every tier visited every ``cadence_days``.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration (``tiers``, ``start_mjd``, ``duration_days``,
+        ``cadence_days``, ``missed_visit_fraction``).
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per visit and filter.
+    """
     tiers = cfg.get("tiers", DEFAULT_TIERS)
     start = cfg.get("start_mjd", 61406.0)  # 2027-01-01
     duration = cfg.get("duration_days", 730.0)
@@ -87,6 +108,17 @@ def make_hltds_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
 
 
 def build_roman(cfg: dict) -> SurveySetup:
+    """Build the Roman HLTDS survey (location free: each object is placed in one tier).
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     seed = cfg.get("cadence_seed", 2027)
     rng = np.random.default_rng(seed)
     table = make_hltds_table(cfg, rng)

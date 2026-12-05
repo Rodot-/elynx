@@ -1,6 +1,7 @@
 """How fast does a loader deliver batches? ``loader_speed(loader)`` runs it and counts.
 
-Use this to choose settings (workers, in_memory, batch size) on a new machine before training."""
+Use this to choose settings (workers, in_memory, batch size) on a new machine before training.
+"""
 
 from __future__ import annotations
 
@@ -8,10 +9,24 @@ import time
 
 
 def loader_speed(loader, n_batches: int | None = 200, device=None, warmup: int = 5) -> dict:
-    """Run ``n_batches`` batches (None: one whole epoch) and report batches, objects and points per second
-    (points of all views together, for loaders with views).
+    """Measure how fast a loader gives batches.
 
-    With ``device`` (e.g. "cuda"), each batch is also copied there, as a training loop would."""
+    Parameters
+    ----------
+    loader : Loader or iterable of batches
+    n_batches : int or None, default 200
+        Batches to time; None runs one whole epoch.
+    device : str or torch.device, optional
+        Also copy each batch there (e.g. "cuda"), as a training loop would.
+    warmup : int, default 5
+        Batches run first and not timed.
+
+    Returns
+    -------
+    dict
+        ``batches``, ``seconds``, ``batches_per_s``, ``objects_per_s``, ``points_per_s`` (points
+        of all views together, for loaders with views) and ``padding_share``.
+    """
     import torch
 
     it = iter(loader)
@@ -26,9 +41,8 @@ def loader_speed(loader, n_batches: int | None = 200, device=None, warmup: int =
             b = to_device(b, device)
         n_b += 1
         n_obj += len(b["index"])
-        for part in ([b] if "length" in b else []) + list(
-            b.get("views", [])
-        ):  # points of the base and every view
+        # points of the base and every view
+        for part in ([b] if "length" in b else []) + list(b.get("views", [])):
             n_pts += int(part["length"].sum())
             n_pad += int(part["mask"].numel()) if "mask" in part else int(part["length"].sum())
         if n_batches is not None and n_b >= n_batches:

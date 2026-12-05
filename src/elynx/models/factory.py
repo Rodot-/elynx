@@ -20,6 +20,30 @@ LABEL = "src"
 
 @dataclass
 class ModelSpec:
+    """A class's model, ready to simulate: what :func:`build_model` returns.
+
+    Parameters
+    ----------
+    name : str
+        Class name.
+    model : object
+        The LightCurveLynx model.
+    sample : callable
+        ``sample(n, z, rng, ...)`` draws the parameters of ``n`` objects.
+    wave_range : callable
+        ``wave_range(params)`` gives the rest-frame wavelength range [Angstrom] of one object.
+    window_rest : tuple of float
+        (before, after) rest-frame days around t0 that are simulated.
+    meta : dict, default {}
+        Facts about the model, written to the README.
+    param_names : list of str, default []
+        Class-specific parameters to record as ``SIM_*`` columns.
+    lens : dict, optional
+        Strong-lensing settings (unresolved multiple images).
+    clip_negative : bool, default False
+        Set negative band fluxes to zero (run setting ``negative_flux: zero``).
+    """
+
     name: str
     model: object
     sample: Callable  # (n, z, rng) -> dict[str, np.ndarray]
@@ -28,13 +52,32 @@ class ModelSpec:
     meta: dict = field(default_factory=dict)
     param_names: list = field(default_factory=list)  # class-specific SIM_ parameters to record
     lens: dict | None = None  # strong-lensing configuration (unresolved multiple images)
-    clip_negative: bool = (
-        False  # set negative band fluxes to zero (run setting ``negative_flux: zero``)
-    )
+    # set negative band fluxes to zero (run setting ``negative_flux: zero``)
+    clip_negative: bool = False
 
     def flux(self, passbands, times, filters, state, params=None):
-        """Noiseless band fluxes [nJy].  For lensed classes: sum over images of
-        ``mu_k * F(t - dt_k)`` (images unresolved, as for ground-based surveys)."""
+        """Noiseless band fluxes.
+
+        For lensed classes: the sum over images of ``mu_k * F(t - dt_k)`` (images unresolved, as
+        for ground-based surveys).
+
+        Parameters
+        ----------
+        passbands : PassbandGroup
+        times : numpy.ndarray
+            MJDs.
+        filters : array-like of str
+            Filter of each time.
+        state : object
+            The model's sampled state.
+        params : dict, optional
+            This object's parameters (needed for lensing).
+
+        Returns
+        -------
+        numpy.ndarray
+            nJy.
+        """
         if not self.lens or params is None:
             return self._band_flux(passbands, times, filters, state)
         total = np.zeros(len(times))
@@ -49,7 +92,21 @@ class ModelSpec:
 
 
 def asym_gauss(rng, n, peak, sigma_minus, sigma_plus, lo=-np.inf, hi=np.inf):
-    """Draw from an asymmetric Gaussian (SNANA-style), truncated to [lo, hi]."""
+    """Draw from an asymmetric Gaussian (SNANA-style), truncated to [lo, hi].
+
+    Parameters
+    ----------
+    rng : numpy.random.Generator
+    n : int
+    peak : float
+    sigma_minus, sigma_plus : float
+        Widths below and above the peak.
+    lo, hi : float, default -inf, inf
+
+    Returns
+    -------
+    numpy.ndarray
+    """
     out = np.empty(n)
     filled = 0
     while filled < n:
@@ -83,21 +140,30 @@ def _time_extrapolation(cfg: dict):
 
 
 def _wave_extrapolation():
-    """Zero flux outside the model's wavelength range (bands must still pass the
-    ``min_band_coverage`` test, so this only affects passband wings)."""
+    """Zero flux outside the model's wavelength range.
+
+    Bands must still pass the ``min_band_coverage`` test, so this only affects passband wings.
+    """
     from lightcurvelynx.utils.extrapolate import ZeroPadding
 
     return (ZeroPadding(), ZeroPadding())
 
 
 class ClippedExtinctionEffect(ExtinctionEffect):
-    """ExtinctionEffect that tolerates wavelengths outside the dust law's validity range.
+    """An extinction effect that tolerates wavelengths outside the dust law's range.
 
-    LightCurveLynx evaluates SEDs on the union wavelength grid of a whole PassbandGroup,
-    so at high redshift rest-frame wavelengths can fall below 1000 A (outside CCM89/F99).
-    The extinction curve is evaluated at wavelengths clipped to [wave_min, wave_max] (i.e.
-    held constant beyond the edges).  Bands whose rest-frame coverage is outside the model
-    range are excluded elsewhere, so this only affects unused wavelengths and band wings.
+    LightCurveLynx evaluates SEDs on the union wavelength grid of a whole PassbandGroup, so at
+    high redshift rest-frame wavelengths can fall below 1000 A (outside CCM89/F99). The
+    extinction curve is evaluated at wavelengths clipped to [wave_min, wave_max] (held constant
+    beyond the edges). Bands whose rest-frame coverage is outside the model range are excluded
+    elsewhere, so this only affects unused wavelengths and band wings.
+
+    Parameters
+    ----------
+    *args, **kwargs
+        As for LightCurveLynx's ``ExtinctionEffect``.
+    wave_min, wave_max : float, default 1000.5, 33000.0
+        Clip range [Angstrom].
     """
 
     def __init__(self, *args, wave_min=1000.5, wave_max=33000.0, **kwargs):
@@ -105,6 +171,28 @@ class ClippedExtinctionEffect(ExtinctionEffect):
         self.wave_min, self.wave_max = wave_min, wave_max
 
     def apply(self, flux_density, times=None, wavelengths=None, ebv=None, **kwargs):
+        """Apply the extinction to a flux density.
+
+        Parameters
+        ----------
+        flux_density : numpy.ndarray
+        times : numpy.ndarray, optional
+        wavelengths : numpy.ndarray
+            Angstrom.
+        ebv : float
+            E(B-V); 0 leaves the flux unchanged.
+        **kwargs
+            May hold the E(B-V) under the effect's parameter name.
+
+        Returns
+        -------
+        numpy.ndarray
+
+        Raises
+        ------
+        ValueError
+            If no E(B-V) is given.
+        """
         if self.ebv_param_name != "ebv":
             ebv = kwargs.pop(self.ebv_param_name, None)
         if ebv is None:
@@ -141,10 +229,23 @@ def _add_dust_effects(model, host_dust: dict | None):
 
 
 def sample_host_av(rng, n, tau=0.0, sigma=0.0, ratio=0.0, av_min=0.0, av_max=3.0, wv07=False):
-    """Draw host A_V from the SNANA distribution  P(A_V) ~ exp(-A_V/tau) + ratio * exp(-A_V^2 / 2 sigma^2).
+    """Draw host A_V from the SNANA distribution.
 
-    ``wv07=True`` uses the Wood-Vasey et al. (2007) parameters adopted by SNANA's
-    ``GENAV_WV07`` option (tau = 0.334, sigma = 0.1, ratio = 3.0; approximation).
+    P(A_V) ~ exp(-A_V / tau) + ratio * exp(-A_V^2 / (2 sigma^2)).
+
+    Parameters
+    ----------
+    rng : numpy.random.Generator
+    n : int
+    tau, sigma, ratio : float, default 0.0
+    av_min, av_max : float, default 0.0, 3.0
+    wv07 : bool, default False
+        Use the Wood-Vasey et al. (2007) parameters adopted by SNANA's ``GENAV_WV07`` option
+        (tau = 0.334, sigma = 0.1, ratio = 3.0; an approximation).
+
+    Returns
+    -------
+    numpy.ndarray
     """
     if wv07:
         tau, sigma, ratio = 0.334, 0.1, 3.0
@@ -177,6 +278,17 @@ def _host_dust_sampler(cfg):
 
 # --------------------------------------------------------------------------- SALT3
 def build_salt3(cfg: dict) -> ModelSpec:
+    """SALT3 (or SALT2) SN Ia model via sncosmo.
+
+    Parameters
+    ----------
+    cfg : dict
+        Class configuration (see ``configs/classes``); its ``model`` section sets the model.
+
+    Returns
+    -------
+    ModelSpec
+    """
     from lightcurvelynx.models.sncosmo_models import SncosmoWrapperModel
 
     mcfg = cfg["model"]
@@ -226,6 +338,19 @@ def build_salt3(cfg: dict) -> ModelSpec:
 
 # --------------------------------------------------------------------------- template libraries
 def build_library(cfg: dict, lib=None) -> ModelSpec:
+    """SNANA SED template library (SIMSED or NON1A); one template is drawn per object.
+
+    Parameters
+    ----------
+    cfg : dict
+        Class configuration (see ``configs/classes``); its ``model`` section sets the model.
+    lib : TemplateLibrary, optional
+        Use this library instead of loading ``model.path``.
+
+    Returns
+    -------
+    ModelSpec
+    """
     from elynx.models.templates import ScaledTemplateModel, load_library
 
     mcfg = cfg["model"]
@@ -337,9 +462,20 @@ def build_library(cfg: dict, lib=None) -> ModelSpec:
 # --------------------------------------------------------------------------- sncosmo template
 # sources
 def build_sncosmo_templates(cfg: dict) -> ModelSpec:
-    """Any set of sncosmo ``TimeSeriesSource`` models (Nugent, Hsiao, SNANA, s11, v19, ...)
-    converted to a template library; one template is drawn per object (``weights`` /
-    ``normalize`` / ``mag_smear`` / ``host_dust`` work as for SNANA libraries)."""
+    """Any set of sncosmo ``TimeSeriesSource`` models, as a template library.
+
+    For example Nugent, Hsiao, SNANA, s11 or v19. One template is drawn per object;
+    ``weights``, ``normalize``, ``mag_smear`` and ``host_dust`` work as for SNANA libraries.
+
+    Parameters
+    ----------
+    cfg : dict
+        Class configuration (see ``configs/classes``); its ``model`` section sets the model.
+
+    Returns
+    -------
+    ModelSpec
+    """
     from elynx.models.templates import library_from_sncosmo
 
     mcfg = cfg["model"]
@@ -356,7 +492,17 @@ def build_sncosmo_templates(cfg: dict) -> ModelSpec:
 
 # --------------------------------------------------------------------------- redback
 def build_redback(cfg: dict) -> ModelSpec:
-    """Template library computed with a redback model (see :mod:`elynx.models.redback_lib`)."""
+    """Template library computed with a redback model (see :mod:`elynx.models.redback_lib`).
+
+    Parameters
+    ----------
+    cfg : dict
+        Class configuration (see ``configs/classes``); its ``model`` section sets the model.
+
+    Returns
+    -------
+    ModelSpec
+    """
     from elynx.models.redback_lib import library_from_redback
 
     spec = build_library(cfg, lib=library_from_redback(cfg["model"], cfg["name"]))
@@ -368,14 +514,23 @@ def build_redback(cfg: dict) -> ModelSpec:
 def build_bayesn(cfg: dict) -> ModelSpec:
     """BayeSN SN Ia SED model (Mandel et al. 2022, M20 training) via LightCurveLynx.
 
-    Per object: ``theta`` ~ N(0, 1), host ``Av`` ~ Exp(tau_A) (truncated), fixed ``Rv``, and
-    the amplitude set from ``M_B`` ~ N(MB, sigma_int) (rest-frame Bessell-B AB peak at theta=0,
+    Per object: ``theta`` ~ N(0, 1), host ``Av`` ~ Exp(tau_A) (truncated), fixed ``Rv``, and the
+    amplitude set from ``M_B`` ~ N(MB, sigma_int) (rest-frame Bessell-B AB peak at theta=0,
     Av=0), calibrated numerically against the model itself.
 
     ``model.phase_range`` (default [-10, 40], the M20 W-spline knot range) is the rest-frame
     phase range in which the SED is evaluated; outside it the class ``time_extrapolation``
-    applies.  LightCurveLynx's own range (-20, 85) extrapolates the W spline, which diverges
-    in the blue (fluxes > 1e40 nJy at phase ~85 below 3500 A).
+    applies. LightCurveLynx's own range (-20, 85) extrapolates the W spline, which diverges in
+    the blue (fluxes > 1e40 nJy at phase ~85 below 3500 A).
+
+    Parameters
+    ----------
+    cfg : dict
+        Class configuration (see ``configs/classes``); its ``model`` section sets the model.
+
+    Returns
+    -------
+    ModelSpec
     """
     import sncosmo
     from lightcurvelynx.models.bayesn import BayesnModel
@@ -384,9 +539,11 @@ def build_bayesn(cfg: dict) -> ModelSpec:
     ph_lo, ph_hi = map(float, mcfg.get("phase_range", [-10.0, 40.0]))
 
     class CachedBayesnModel(BayesnModel):
-        """BayesnModel with the (parameter-independent) Hsiao-template spline derivatives cached
-        (upstream recomputes them on every call, ~0.9 s per band evaluation) and the phase
-        range restricted to ``phase_range``."""
+        """BayesnModel with cached Hsiao-template spline derivatives.
+
+        The derivatives do not depend on the parameters, but upstream recomputes them on every
+        call (~0.9 s per band evaluation). The phase range is restricted to ``phase_range``.
+        """
 
         def minphase(self, **kwargs):
             return ph_lo
@@ -478,10 +635,22 @@ def sample_lens(lcfg: dict, n: int, rng) -> dict:
     """Unresolved strongly-lensed images: number of images, magnifications, time delays.
 
     Defaults are simple, configurable approximations to galaxy-scale lensed SNe (Oguri &
-    Marshall 2010; Goldstein et al. 2019): 80% doubles / 20% quads, total magnification
-    log-normal (median 8, 0.25 dex, >= 2), doubles with a flux ratio U(0.55, 0.85) of the
-    total in the first image and delay log-normal (median 20 d, 0.4 dex); quads with Dirichlet
-    flux fractions and delays U(0, dt_max) with dt_max log-normal (median 8 d, 0.4 dex).
+    Marshall 2010; Goldstein et al. 2019): 80% doubles and 20% quads; total magnification
+    log-normal (median 8, 0.25 dex, at least 2); doubles with a flux ratio U(0.55, 0.85) of the
+    total in the first image and a delay log-normal (median 20 d, 0.4 dex); quads with Dirichlet
+    flux fractions and delays U(0, dt_max), with dt_max log-normal (median 8 d, 0.4 dex).
+
+    Parameters
+    ----------
+    lcfg : dict
+        The class's ``lensing`` settings.
+    n : int
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    dict
+        Per-object arrays: number of images, magnification and delay of each image.
     """
     p4 = float(lcfg.get("quad_fraction", 0.2))
     mu_c = lcfg.get("mu_total", {"median": 8.0, "sigma_dex": 0.25, "min": 2.0})
@@ -541,6 +710,23 @@ _BUILDERS = {
 
 
 def build_model(class_cfg: dict) -> ModelSpec:
+    """Build the model of a class.
+
+    Parameters
+    ----------
+    class_cfg : dict
+        Class configuration; ``model.kind`` chooses the builder (salt3, salt2, simsed, non1a,
+        sncosmo_templates, redback, bayesn). Lensing is added if the class asks for it.
+
+    Returns
+    -------
+    ModelSpec
+
+    Raises
+    ------
+    ValueError
+        For an unknown model kind.
+    """
     kind = class_cfg["model"]["kind"]
     if kind not in _BUILDERS:
         raise ValueError(f"Unknown model kind '{kind}'. Known: {list(_BUILDERS)}")

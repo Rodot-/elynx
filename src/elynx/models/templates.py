@@ -32,7 +32,23 @@ _C_AA_S = 2.99792458e18  # speed of light in Angstrom / s
 
 @dataclass
 class TemplateLibrary:
-    """A set of SED templates (rest frame, F_lambda at 10 pc after ``flux_scale``)."""
+    """A set of SED templates: rest frame, F_lambda at 10 pc after ``flux_scale``.
+
+    Parameters
+    ----------
+    name : str
+    phases : list of numpy.ndarray
+        Rest-frame days of each template.
+    waves : list of numpy.ndarray
+        Wavelengths [Angstrom] of each template.
+    fluxes : list of numpy.ndarray
+        [phase, wave] flux of each template.
+    params : pandas.DataFrame
+        One row of parameters per template.
+    flux_scale : float, default 1.0
+    peak_absmag_b, peak_phase_b : numpy.ndarray, optional
+        Filled by :meth:`compute_peak_absmag`.
+    """
 
     name: str
     phases: list  # list of 1-D arrays
@@ -48,9 +64,16 @@ class TemplateLibrary:
 
     @property
     def wave_range(self):
+        """(shortest, longest) wavelength [Angstrom] over all templates."""
         return float(min(w[0] for w in self.waves)), float(max(w[-1] for w in self.waves))
 
     def sed_templates(self) -> list[SEDTemplate]:
+        """The templates as LightCurveLynx SED templates (linear interpolation).
+
+        Returns
+        -------
+        list of SEDTemplate
+        """
         out = []
         for ph, wv, fl in zip(self.phases, self.waves, self.fluxes, strict=True):
             out.append(
@@ -61,7 +84,15 @@ class TemplateLibrary:
         return out
 
     def compute_peak_absmag(self, band: str = "bessellb") -> None:
-        """Peak rest-frame AB magnitude (at 10 pc, after flux_scale) in ``band`` per template."""
+        """Peak rest-frame AB magnitude of each template, at 10 pc after ``flux_scale``.
+
+        Sets ``peak_absmag_b`` and ``peak_phase_b``.
+
+        Parameters
+        ----------
+        band : str, default "bessellb"
+            sncosmo band name.
+        """
         bp = sncosmo.get_bandpass(band)
         mags, phs = [], []
         for ph, wv, fl in zip(self.phases, self.waves, self.fluxes, strict=True):
@@ -135,7 +166,19 @@ def _parse_non1a_list(path: Path):
 
 
 def load_library(rel_path: str, kind: str = "simsed", use_cache: bool = True) -> TemplateLibrary:
-    """Load (and cache) an SNANA SED library located at ``data/<rel_path>``."""
+    """Load an SNANA SED library from ``data/<rel_path>`` (cached after the first read).
+
+    Parameters
+    ----------
+    rel_path : str
+        Folder of the library, relative to ``data/``.
+    kind : {"simsed", "non1a"}, default "simsed"
+    use_cache : bool, default True
+
+    Returns
+    -------
+    TemplateLibrary
+    """
     lib_dir = DATA_DIR / rel_path
     name = lib_dir.name
     cache = DATA_DIR / "derived" / "sedcache" / f"{name}.npz"
@@ -180,14 +223,15 @@ class ScaledTemplateModel(MultiSEDTemplateModel):
     """SED-template model with a per-object magnitude offset.
 
     Template fluxes are rest-frame F_lambda at 10 pc (times the library ``flux_scale``).
-    Per-object parameters (all normally supplied by :mod:`elynx.population`):
+    Per-object parameters: ``selected_template`` (template index), ``mag_offset`` (magnitudes
+    added to the template; 0 = the library's physical value), ``distance`` (luminosity distance
+    [pc]), ``redshift``, ``t0`` (template phase 0), ``ra`` and ``dec``.
 
-    * ``selected_template`` : template index
-    * ``mag_offset``        : magnitudes added to the template (0 = physical library value)
-    * ``distance``          : luminosity distance [pc]
-    * ``redshift``, ``t0``, ``ra``, ``dec``
-
-    ``t0`` corresponds to template phase 0.
+    Parameters
+    ----------
+    library : TemplateLibrary
+    **kwargs
+        As for LightCurveLynx's ``MultiSEDTemplateModel``.
     """
 
     def __init__(self, library: TemplateLibrary, **kwargs):
@@ -199,6 +243,20 @@ class ScaledTemplateModel(MultiSEDTemplateModel):
         )
 
     def compute_sed(self, times, wavelengths, graph_state):
+        """The SED at some times and wavelengths, scaled by the offset and distance.
+
+        Parameters
+        ----------
+        times, wavelengths : numpy.ndarray
+            Rest-frame days and Angstrom.
+        graph_state : GraphState
+            The objects' parameters.
+
+        Returns
+        -------
+        numpy.ndarray
+            f_nu [nJy].
+        """
         flam = super().compute_sed(times, wavelengths, graph_state)
         dist = self.get_param(graph_state, "distance")
         scale = (
@@ -218,8 +276,23 @@ class ScaledTemplateModel(MultiSEDTemplateModel):
 def library_from_sncosmo(
     sources: list[str], name: str = "sncosmo", phase_range=None, wave_range=None
 ) -> TemplateLibrary:
-    """Template library from sncosmo ``TimeSeriesSource`` models (arbitrary normalisation:
-    use the class ``normalize`` option to set the luminosity function)."""
+    """A template library from sncosmo ``TimeSeriesSource`` models.
+
+    The normalisation is arbitrary: use the class ``normalize`` option to set the luminosity
+    function.
+
+    Parameters
+    ----------
+    sources : list of str
+        sncosmo source names.
+    name : str, default "sncosmo"
+    phase_range, wave_range : tuple of float, optional
+        Cut the templates to these ranges.
+
+    Returns
+    -------
+    TemplateLibrary
+    """
     reg = sncosmo.registry._get_registry(sncosmo.Source).get_loaders_metadata()
     types = {m["name"]: m.get("type", "") for m in reg}
     phases, waves, fluxes, rows = [], [], [], []

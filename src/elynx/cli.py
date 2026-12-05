@@ -1,16 +1,23 @@
-"""Command-line interface:  ``elynx --help``.
+r"""Command-line interface: ``elynx --help``.
 
 Examples
 --------
-    elynx generate --output-dir output/MY_SNIA --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5
+::
+
+    elynx generate --output-dir output/MY_SNIA --class SNIa-SALT3 --n 400 --surveys rubin \
+        --zmin 0.1 --zmax 0.5
     elynx generate -c configs/runs/test_100.yaml --output-dir output/ELYNX_TEST_100 --overwrite
-    elynx generate --output-dir output/KN --class KN_K17 --n 100 --pre-detection-days 30 --post-detection-days 60
-    elynx generate -c configs/runs/train_02.yaml --output-dir $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_02   # rate-based sizes
-    elynx generate --output-dir $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_02 --append --class SNIa-Lensed --n 500  # add a class
-    elynx paths                             # the folders in use, and how to change them
+    elynx generate --output-dir output/KN --class KN_K17 --n 100 \
+        --pre-detection-days 30 --post-detection-days 60
+    # rate-based class sizes:
+    elynx generate -c configs/runs/train_02.yaml --output-dir $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_02
+    # add a class:
+    elynx generate --output-dir $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_02 --append \
+        --class SNIa-Lensed --n 500
+    elynx paths          # the folders in use, and how to change them
     elynx yields -c configs/runs/train_02.yaml
     elynx list-classes
-    elynx survey-cards                      # survey facts for elynx_data (filter curves, depth, PSF, ...)
+    elynx survey-cards   # survey facts for elynx_data (filter curves, depth, PSF, ...)
     elynx inspect output/ELYNX_TEST
     elynx plot output/ELYNX_TEST/ELYNX_TEST_SNIa-SALT3 --snid 1
 """
@@ -390,7 +397,7 @@ def add_survey(
         False, "--overwrite-survey", help="Redo a survey added earlier by add-survey."
     ),
 ):
-    """Add survey(s) to an existing dataset: new observations of the same objects (selection unchanged)."""
+    """Add surveys to an existing dataset: new observations of the same objects, same selection."""
     import json
 
     from elynx.augment import add_surveys
@@ -458,7 +465,7 @@ def survey_cards(
         help="Folder for the cards (default: the elynx_data package's cards folder).",
     ),
 ):
-    """Write survey cards: filter curves, depth, PSF width, pixel scale and other facts any survey would publish."""
+    """Write survey cards: filter curves, depth, PSF width, pixel size and other public facts."""
     from elynx.cards import write_cards
 
     warnings.filterwarnings("ignore")

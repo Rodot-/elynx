@@ -38,7 +38,26 @@ PHOTFLAG_SATURATED = 1024
 
 @dataclass
 class SimContext:
-    """Everything a worker needs to simulate batches of one class."""
+    """Everything a worker needs to simulate batches of one class.
+
+    Parameters
+    ----------
+    class_cfg : dict
+        Class configuration.
+    spec : ModelSpec
+        The class's model.
+    surveys : list of Survey
+    cfg : dict
+        Run configuration.
+    cosmo : astropy.cosmology.FlatLambdaCDM
+    zrange : tuple of float
+        (z_min, z_max) of the class.
+    hosts : HostLibrary, optional
+    dust : MWDust, optional
+    band_ok_cache : dict, default {}
+        Filled while running: which bands are covered by the model at which redshift.
+    zsampler : RedshiftSampler, optional
+    """
 
     class_cfg: dict
     spec: ModelSpec
@@ -54,6 +73,22 @@ class SimContext:
 
 # ----------------------------------------------------------------------------- sky positions
 def sample_positions(ctx: SimContext, n: int, rng) -> tuple[np.ndarray, np.ndarray]:
+    """Random sky positions inside the run's sky area.
+
+    Uniform on the sphere between ``sky.dec_min`` and ``sky.dec_max``, away from the Galactic
+    plane by at least ``sky.min_abs_gal_lat`` degrees.
+
+    Parameters
+    ----------
+    ctx : SimContext
+    n : int
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    ra, dec : numpy.ndarray
+        Degrees.
+    """
     sky = ctx.cfg.get("sky", {})
     dmin, dmax = sky.get("dec_min", -90.0), sky.get("dec_max", 90.0)
     min_b = sky.get("min_abs_gal_lat", 0.0)
@@ -89,7 +124,21 @@ def sample_positions(ctx: SimContext, n: int, rng) -> tuple[np.ndarray, np.ndarr
 
 # ----------------------------------------------------------------------------- helpers
 def passband_rest_ok(pb, z: float, wave_range: tuple, min_cov: float) -> bool:
-    """Fraction of the passband's transmission whose rest-frame wavelength is covered."""
+    """Say whether the model covers enough of a passband at redshift ``z``.
+
+    Parameters
+    ----------
+    pb : Passband
+    z : float
+    wave_range : tuple of float
+        Rest-frame wavelength range of the model [Angstrom].
+    min_cov : float
+        Share of the passband's transmission that must fall inside it.
+
+    Returns
+    -------
+    bool
+    """
     waves = pb.waves
     trans = pb.normalized_system_response[:, 1]
     rest = waves / (1.0 + z)
@@ -99,7 +148,24 @@ def passband_rest_ok(pb, z: float, wave_range: tuple, min_cov: float) -> bool:
 
 
 def find_trigger(times, detected, min_det: int, min_sep: float):
-    """Return the MJD at which the trigger condition is first met (or None)."""
+    """The MJD at which the trigger condition is first met.
+
+    Parameters
+    ----------
+    times : numpy.ndarray
+        MJDs of the observations.
+    detected : numpy.ndarray
+        bool per observation.
+    min_det : int
+        Detections needed.
+    min_sep : float
+        Days the detections must span.
+
+    Returns
+    -------
+    float or None
+        None if the condition is never met.
+    """
     t = np.sort(times[detected])
     if len(t) < min_det:
         return None
@@ -113,7 +179,18 @@ def find_trigger(times, detected, min_det: int, min_sep: float):
 
 
 def obs_zeropoint_mag(survey, idx):
-    """AB mag that gives 1 electron (SNANA-like ZEROPT) for the given observations."""
+    """AB magnitude that gives 1 electron (SNANA-like ZEROPT) for some observations.
+
+    Parameters
+    ----------
+    survey : Survey
+    idx : numpy.ndarray
+        Observation rows.
+
+    Returns
+    -------
+    numpy.ndarray
+    """
     zp = survey.obstable.get_value_per_row("zp", indices=idx)
     if survey.name.upper().startswith("ROMAN"):
         zp = zp / survey.obstable.get_value_per_row("exptime", indices=idx)
@@ -121,9 +198,23 @@ def obs_zeropoint_mag(survey, idx):
 
 
 def obs_noise_columns(s, idx) -> dict:
-    """PSF_SIG1 [pix], SKY_SIG [e-/pix], ZEROPT [AB mag for 1 e-] and EXPTIME [s] of observations ``idx`` of survey ``s``.
+    """Noise columns of some observations.
 
-    Used for the PHOT columns and for the survey cards (``elynx.cards``), so both use the same formulas."""
+    Used for the PHOT columns and for the survey cards (``elynx.cards``), so both use the same
+    formulas.
+
+    Parameters
+    ----------
+    s : Survey
+    idx : numpy.ndarray
+        Observation rows.
+
+    Returns
+    -------
+    dict of str to numpy.ndarray
+        PSF_SIG1 [pixels], SKY_SIG [electrons per pixel], ZEROPT [AB mag for 1 electron] and
+        EXPTIME [s].
+    """
     psf = s.obstable.get_value_per_row("psf_footprint", indices=idx, default=np.nan)
     if s.name.upper().startswith("ROMAN"):
         psf = s.obstable.get_value_per_row("N_Eff_Pix", indices=idx)
@@ -146,7 +237,34 @@ def obs_noise_columns(s, idx) -> dict:
 
 
 def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.DataFrame:
-    """Noisy photometry of one object for observations ``idx`` of survey ``s``."""
+    """Noisy photometry of one object.
+
+    Parameters
+    ----------
+    s : Survey
+        The survey.
+    spec : ModelSpec
+        The class's model.
+    state : object
+        The model's sampled state (from ``spec.sample``).
+    params_i : dict
+        This object's parameters.
+    t_common : numpy.ndarray
+        Times on the run's reference time axis [MJD].
+    t_native : numpy.ndarray
+        The same times on the survey's own axis [MJD].
+    filt : array-like of str
+        Filter of each observation.
+    idx : numpy.ndarray
+        Observation rows of the survey.
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per observation: the PHOT columns (FLUXCAL, FLUXCALERR, true flux, detection
+        and saturation flags, noise columns, ...).
+    """
     flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
     # Some templates go negative in the UV: negative counts would give a negative Poisson variance
     # (NaN).
@@ -180,9 +298,23 @@ def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.
 
 
 def param_column(name: str, head: dict) -> str:
-    """HEAD column for class parameter ``name``: ``SIM_<name>``, or ``SIM_PAR_<name>`` if that would
-    overwrite a column already in ``head`` (e.g. the POSSIS kilonova temperature ``T0`` vs the
-    explosion time ``SIM_T0``; datasets made before this fix have the parameter in ``SIM_T0``)."""
+    """HEAD column name for a class parameter.
+
+    ``SIM_PAR_<name>`` is used where ``SIM_<name>`` would overwrite a column already in
+    ``head`` (e.g. the POSSIS kilonova temperature ``T0`` against the explosion time
+    ``SIM_T0``). Datasets made before this fix have the parameter in ``SIM_T0``.
+
+    Parameters
+    ----------
+    name : str
+        Parameter name.
+    head : dict
+        The HEAD columns so far.
+
+    Returns
+    -------
+    str
+    """
     col = f"SIM_{name}"
     return f"SIM_PAR_{name}" if col in head else col
 
@@ -190,10 +322,33 @@ def param_column(name: str, head: dict) -> str:
 def followup_observations(
     s, spec, state, params_i, t_tr, z, valid: dict, rng
 ) -> pd.DataFrame | None:
-    """Triggered follow-up photometry (survey kind ``followup``) after trigger time ``t_tr``.
+    """Triggered follow-up photometry (survey kind ``followup``) after the trigger.
 
-    Returns None if the object is not followed up (no trigger, ``fraction``, z limits or no
-    valid filter).  Random draws: the fraction test, then the epoch jitter, then the noise.
+    Random draws come in this order: the fraction test, then the epoch jitter, then the noise.
+
+    Parameters
+    ----------
+    s : Survey
+        The survey.
+    spec : ModelSpec
+        The class's model.
+    state : object
+        The model's sampled state (from ``spec.sample``).
+    params_i : dict
+        This object's parameters.
+    t_tr : float or None
+        Trigger time [MJD].
+    z : float
+        Redshift.
+    valid : dict of str to bool
+        Which filters the model covers at this redshift.
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    pandas.DataFrame or None
+        As :func:`observe`; None if the object is not followed up (no trigger, ``fraction``,
+        redshift limits, or no valid filter).
     """
     fu = s.meta["followup"]
     if t_tr is None or rng.uniform() >= fu.get("fraction", 1.0):
@@ -213,7 +368,30 @@ def followup_observations(
 
 
 def truth_grid_rows(s, spec, state, params_i, tgrid, step: float, valid: dict) -> list[dict]:
-    """TRUEGRID rows (one per valid band of survey ``s``) on the time grid ``tgrid``."""
+    """Noiseless flux on a regular time grid (the TRUEGRID rows).
+
+    Parameters
+    ----------
+    s : Survey
+        The survey.
+    spec : ModelSpec
+        The class's model.
+    state : object
+        The model's sampled state (from ``spec.sample``).
+    params_i : dict
+        This object's parameters.
+    tgrid : numpy.ndarray
+        Times [MJD].
+    step : float
+        Days between grid times.
+    valid : dict of str to bool
+        Which filters the model covers at this redshift.
+
+    Returns
+    -------
+    list of dict
+        One row per valid band of the survey.
+    """
     fl = [f for f in s.filter_names if valid.get(f)]
     if not fl or len(tgrid) == 0:
         return []
@@ -236,7 +414,22 @@ def truth_grid_rows(s, spec, state, params_i, tgrid, step: float, valid: dict) -
 
 # ----------------------------------------------------------------------------- batch simulation
 def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
-    """Simulate ``n`` objects; return accepted records plus bookkeeping counts."""
+    """Simulate a batch of objects of one class.
+
+    Parameters
+    ----------
+    ctx : SimContext
+    n : int
+        Objects to simulate.
+    seed : int
+    id_offset : int
+        SNID of the batch's first object (object i gets ``id_offset + i``).
+
+    Returns
+    -------
+    dict
+        ``records`` (the objects that passed the trigger), ``n_sim`` and ``n_trigger_fail``.
+    """
     rng = np.random.default_rng(seed)
     spec, surveys, cfg = ctx.spec, ctx.surveys, ctx.cfg
     trig = cfg.get("trigger", {})
@@ -394,9 +587,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             phot["SATURATED"], PHOTFLAG_SATURATED, 0
         )
         if phot["DETECT"].any():
-            photflag[np.argmax(phot["DETECT"].to_numpy())] |= (
-                PHOTFLAG_TRIGGER  # first detection (6144)
-            )
+            # first detection (6144)
+            photflag[np.argmax(phot["DETECT"].to_numpy())] |= PHOTFLAG_TRIGGER
         phot["PHOTFLAG"] = photflag.astype(np.int32)
 
         # ---- truth: half-day grid over the light-curve duration
@@ -558,10 +750,36 @@ def run_class(
     sink=None,
     n_sim_max: int | None = None,
 ) -> dict:
-    """Simulate until ``n_target`` objects pass the trigger (or ``max_factor * n_target`` are tried).
+    """Simulate objects of one class until ``n_target`` pass the trigger.
 
-    Accepted records are passed to ``sink(records)`` as batches complete (streaming); if no
-    sink is given they are collected and returned in ``result["records"]``. The result is the same for any ``jobs``.
+    The result is the same for any number of ``jobs``.
+
+    Parameters
+    ----------
+    ctx : SimContext
+    n_target : int
+        Objects wanted.
+    seed : int
+    jobs : int, default 1
+        Worker processes.
+    batch_size : int, default 200
+        Objects per worker batch.
+    max_factor : float, default 500.0
+        Give up after ``max_factor * n_target`` objects have been tried.
+    id_start : int, default 1
+        First SNID.
+    progress : callable, optional
+        Called as ``progress(n_accepted, n_simulated)`` after each batch.
+    sink : callable, optional
+        Called with each batch's accepted records as batches complete (streaming). Without
+        it, the records are collected and returned.
+    n_sim_max : int, optional
+        Stop after this many objects have been simulated.
+
+    Returns
+    -------
+    dict
+        ``records`` (empty with a ``sink``), ``n_sim``, ``n_accepted`` and ``seconds``.
     """
     import multiprocessing as mp
     from collections import deque

@@ -41,6 +41,8 @@ DEFAULTS = {
 
 
 class EuclidObsTable(MaglimObsTable):
+    """Maglim ObsTable with the Euclid camera values (pixel scale, read noise, zero points)."""
+
     _default_survey_values = {
         **MaglimObsTable._default_survey_values,
         "pixel_scale": 0.1,  # overwritten per row through the seeing column (see build_euclid)
@@ -53,6 +55,19 @@ class EuclidObsTable(MaglimObsTable):
 
 
 def make_euclid_table(cfg: dict, rng) -> pd.DataFrame:
+    """Synthetic Euclid cadence (see the module description).
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per exposure: time, ra, dec, filter, maglim, seeing, exptime.
+    """
     p = {k: {**DEFAULTS[k], **(cfg.get(k) or {})} for k in DEFAULTS}
     start, dur = cfg.get("start_mjd", 60354.0), cfg.get("duration_days", 2190.0)
     bands = list(cfg.get("filters", list(EUCLID_SVO)))
@@ -86,6 +101,17 @@ def make_euclid_table(cfg: dict, rng) -> pd.DataFrame:
 
 
 def build_euclid(cfg: dict) -> SurveySetup:
+    """Build the Euclid survey.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     rng = np.random.default_rng(cfg.get("cadence_seed", 2024))
     table = make_euclid_table(cfg, rng).sort_values("time").reset_index(drop=True)
     p = {k: {**DEFAULTS[k], **(cfg.get(k) or {})} for k in DEFAULTS}
@@ -105,9 +131,8 @@ def build_euclid(cfg: dict) -> SurveySetup:
         cfg.get("tier_weights", {}).get("wide"),
         cfg.get("tier_weights", {}).get("deep"),
     )
-    sky_area = float(
-        cfg.get("sim_sky_area_deg2", 16270.0)
-    )  # area of the default dec band (-32, 15)
+    # area of the default dec band (-32, 15)
+    sky_area = float(cfg.get("sim_sky_area_deg2", 16270.0))
     w_deep = float(w_deep) if w_deep is not None else cfg.get("deep_area_deg2", 53.0) / sky_area
     w_wide = float(w_wide) if w_wide is not None else max(cov - w_deep, 0.0)
     weights = {g: w_wide / len(wide_groups) for g in wide_groups}

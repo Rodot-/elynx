@@ -1,11 +1,13 @@
-"""Shortcut check: can the class be guessed from things that should not matter?
+"""Shortcut check: whether the class can be guessed from things that should not matter.
 
-Uses only the length of each light curve, its time span, how many bands it has, and how many points each survey
-has. A nearest-neighbour guesser is trained on the train split and scored on the test split.
+Uses only the length of each light curve, its time span, how many bands it has, and how many
+points each survey has. A nearest-neighbour guesser is trained on the train split and scored
+on the test split.
 
-The score is the balanced accuracy: the share guessed right in each class, averaged over classes, so always
-naming the most common class does not score well. Chance is 1 / number of classes. A score well above chance
-means a model could learn the class from these shortcuts instead of from the light curve's shape.
+The score is the balanced accuracy: the share guessed right in each class, averaged over
+classes, so always naming the most common class does not score well. Chance is
+1 / number of classes. A score well above chance means a model could learn the class from
+these shortcuts instead of from the light curve's shape.
 """
 
 from __future__ import annotations
@@ -43,8 +45,11 @@ def _shortcut_features(reader: ExportReader, limit: int | None, seed: int):
 
 
 def _knn_score(xtr, ytr, xte, yte, k: int = 25) -> float:
-    """Balanced accuracy of a k-nearest-neighbour vote (rank-scaled features; votes weighted by 1 / class size,
-    so big classes do not win every vote)."""
+    """Balanced accuracy of a k-nearest-neighbour vote.
+
+    Features are rank-scaled; votes are weighted by 1 / class size, so big classes do not win
+    every vote.
+    """
     allx = np.vstack([xtr, xte])
     ranks = np.argsort(np.argsort(allx, axis=0, kind="stable"), axis=0) / max(len(allx) - 1, 1)
     rtr, rte = ranks[: len(xtr)], ranks[len(xtr) :]
@@ -62,7 +67,30 @@ def _knn_score(xtr, ytr, xte, yte, k: int = 25) -> float:
 
 
 def shortcut_check(export_dir, limit: int = 20000, seed: int = 0) -> dict:
-    """Scores for guessing the class from shortcuts, next to the chance level (1 / number of classes)."""
+    """Scores for guessing the class from shortcuts, next to the chance level.
+
+    Parameters
+    ----------
+    export_dir : str or Path
+        An export with a class target.
+    limit : int, default 20000
+        Use at most this many training objects, and a quarter as many test objects (a random
+        choice).
+    seed : int, default 0
+        Seed for that choice.
+
+    Returns
+    -------
+    dict
+        ``chance`` (1 / number of classes), ``n_train``, ``n_test``, and the balanced accuracy for
+        each set of shortcuts (``length``, ``span``, ``length+span``, and with bands
+        ``bands+surveys`` and ``all``).
+
+    Raises
+    ------
+    ValueError
+        If train or test is empty, or there is no class target.
+    """
     tr, te = ExportReader(export_dir, "train"), ExportReader(export_dir, "test")
     if len(tr) == 0 or len(te) == 0:
         raise ValueError("the export needs objects in train and test")

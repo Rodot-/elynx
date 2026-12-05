@@ -21,6 +21,8 @@ ZTF_ZP_PER_SEC = {"g": 24.6, "r": 24.5, "i": 24.1}
 
 
 class ZTFMaglimObsTable(MaglimObsTable):
+    """Maglim ObsTable with the ZTF camera values (pixel scale, read noise, zero points)."""
+
     _default_survey_values = {
         **MaglimObsTable._default_survey_values,
         "pixel_scale": 1.01,
@@ -34,6 +36,17 @@ class ZTFMaglimObsTable(MaglimObsTable):
 
 
 def build_ztf(cfg: dict) -> SurveySetup:
+    """Build the ZTF (from the public observation log) survey.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     df = pd.read_parquet(DATA_DIR / cfg["obslog"])
     df = df[df["maglim"].notna() & (df["maglim"] > 0) & df["seeing"].notna() & (df["seeing"] > 0)]
     if cfg.get("filters"):

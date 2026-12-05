@@ -1,6 +1,7 @@
 """elynx_data: turn finished elynx datasets into training, validation and test data.
 
-Reads datasets and never changes them. Does not import ``elynx`` (which changes thread and cache settings).
+Reads datasets and never changes them. Does not import ``elynx`` (which changes thread and cache
+settings).
 """
 
 __version__ = "0.1.0"

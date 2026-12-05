@@ -1,6 +1,7 @@
 """Catalog and splits on the real datasets (run with ``pytest -m slow``).
 
-The datasets are looked for in $ELYNX_OUTPUT_DIR; the tests are skipped when it is not set or they are not there."""
+The datasets are looked for in $ELYNX_OUTPUT_DIR; the tests are skipped when it is not set or they
+are not there."""
 
 import os
 from pathlib import Path
@@ -53,7 +54,8 @@ def test_export_two_models(tmp_path):
 
 
 def test_loaders_on_real_export(tmp_path):
-    """Loaders on a real export with band features: batches match the files; leave-one-survey-out works."""
+    """Loaders on a real export with band features: batches match the files; leave-one-survey-out
+    works."""
     import numpy as np
 
     from elynx_data import Balance, ExportReader, Prepare, export, leave_out, make_loader
@@ -92,7 +94,8 @@ def test_loaders_on_real_export(tmp_path):
 
 @pytest.mark.parametrize("name", NAMES)
 def test_noiseless_curve_matches_true_flux(tmp_path, name):
-    """The noiseless-curve target, read at the observation times, equals each observation's true flux."""
+    """The noiseless-curve target, read at the observation times, equals each observation's true
+    flux."""
     import numpy as np
 
     from elynx_data import ExportReader, Prepare, export

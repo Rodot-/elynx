@@ -1,35 +1,43 @@
-"""Export: write prepared objects to a folder of safetensors (or Parquet) files, ready for training.
+"""Export: write prepared objects to a folder of files, ready for training.
 
 Folder layout::
 
-    manifest.json              settings, band table, class map, counts, scaling numbers, file checksums
-    train-00000.safetensors    one or more shards per split
+    manifest.json            settings, band table, class map, counts, scaling numbers,
+                             file checksums
+    train-00000.safetensors  one or more shards per split
     val-00000.safetensors
     test-00000.safetensors
 
-Each shard stores the points of many objects end to end, with an ``offsets`` array: the points of object i are
-rows offsets[i]:offsets[i+1]. Arrays (names in the file)::
+Each shard stores the points of many objects end to end, with an ``offsets`` array: the
+points of object i are rows offsets[i]:offsets[i+1]. Arrays (names in the file)::
 
-    points.<column>            one value per point (time, flux, flux_err, band, ...); <column>_mask where values can be missing
-    offsets                    int64, n_objects + 1
-    object.features            float32 [n_objects, n_features]; object.features_mask (bool, True = present)
+    points.<column>          one value per point (time, flux, flux_err, band, ...);
+                             <column>_mask where values can be missing
+    offsets                  int64, n_objects + 1
+    object.features          float32 [n_objects, n_features];
+                             object.features_mask (bool, True = present)
     target.class, target.redshift, target.host (+ target.host_mask)
-    entry_offsets              int64, n_objects + 1 (only with the "noiseless" target): entries of object i are
-                               rows entry_offsets[i]:entry_offsets[i+1]
+    entry_offsets            int64, n_objects + 1 (only with the "noiseless" target):
+                             entries of object i are rows entry_offsets[i]:entry_offsets[i+1]
     entries.band, entries.flux, entries.mask
-                               one entry per band: noiseless flux [n_entries, n_times] at the manifest's
-                               true_curve["times"] (days from the anchor); mask False outside the simulated span
+                             one entry per band: noiseless flux [n_entries, n_times] at the
+                             manifest's true_curve["times"] (days from the anchor);
+                             mask False outside the simulated span
     meta.dataset, meta.snid, meta.model, meta.anchor_mjd, meta.rate_weight
-                               bookkeeping, never model inputs (meta.rate_weight: SIM_RATE_WEIGHT, 1 if absent)
+                             bookkeeping, never model inputs
+                             (meta.rate_weight: SIM_RATE_WEIGHT, 1 if absent)
 
-With ``file_format="parquet"`` the shards are ``train-00000.parquet`` etc.: one row per object, the point columns as
-list columns, ``object.features`` as fixed-size lists, and no ``offsets`` column (the lists hold the lengths).
+With ``file_format="parquet"`` the shards are ``train-00000.parquet`` etc.: one row per
+object, the point columns as list columns, ``object.features`` as fixed-size lists, and no
+``offsets`` column (the lists hold the lengths).
 
-``bands.safetensors`` (only with band features): ``band_features`` [n_bands, n_features] and ``band_features_mask``.
-Row k describes band k of the manifest's band table (``points.band`` holds k). Feature names are in the manifest.
+``bands.safetensors`` (only with band features): ``band_features`` [n_bands, n_features] and
+``band_features_mask``. Row k describes band k of the manifest's band table (``points.band``
+holds k). Feature names are in the manifest.
 
-The export is written to a temporary folder, checked, then renamed; an existing export is replaced only with
-``overwrite=True``. Scaling numbers (mean, std, percentiles) come from training objects only.
+The export is written to a temporary folder, checked, then renamed; an existing export is
+replaced only with ``overwrite=True``. Scaling numbers (mean, std, percentiles) come from
+training objects only.
 """
 
 from __future__ import annotations
@@ -90,7 +98,20 @@ def _phot_files(dataset_path: str, dataset: str, model: str) -> list[Path]:
 
 
 def band_table(catalog, surveys=None) -> pd.DataFrame:
-    """Every (survey, band) pair in the catalog's datasets and models, in a fixed order (survey, then band)."""
+    """Every (survey, band) pair in the catalog's datasets and models.
+
+    Parameters
+    ----------
+    catalog : Catalog
+    surveys : list of str, optional
+        Keep only these surveys.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns survey and band, in a fixed order (survey, then band). A point's ``band`` value is
+        its row number here.
+    """
     pairs = set()
     for (ds, model), _ in catalog.table.groupby(["DATASET", "MODEL"]):
         for f in _phot_files(catalog.paths[ds], ds, model):
@@ -103,7 +124,10 @@ def band_table(catalog, surveys=None) -> pd.DataFrame:
 
 
 def _band_indices(survey, band, band_index: dict) -> np.ndarray:
-    """Band-table index of every row (-1 if the pair is not in the table); looks up each distinct pair once."""
+    """Band-table index of every row (-1 if the pair is not in the table).
+
+    Each distinct pair is looked up once.
+    """
     pair = pd.MultiIndex.from_arrays([survey.astype(str), band.astype(str)])
     codes, uniq = pair.factorize()
     lut = np.array([band_index.get(u, -1) for u in uniq], np.int16)
@@ -113,9 +137,10 @@ def _band_indices(survey, band, band_index: dict) -> np.ndarray:
 class _Stats:
     """Count, mean, std and percentiles of a stream of numbers.
 
-    Percentiles come from a seeded sample of ``keep`` values. Every value seen has the same chance of being in the
-    sample ("reservoir sampling"), whatever order the values arrive in. The work per call is proportional to the
-    number of new values, so the total time grows only in step with the data.
+    Percentiles come from a seeded sample of ``keep`` values. Every value seen has the same chance
+    of being in the sample ("reservoir sampling"), whatever order the values arrive in. The work
+    per call is proportional to the number of new values, so the total time grows only in step with
+    the data.
     """
 
     def __init__(self, seed: int, keep: int = 200_000):
@@ -129,9 +154,8 @@ class _Stats:
         if not len(x):
             return
         if self.shift is None:
-            self.shift = float(
-                x[0]
-            )  # sums of (x - shift) keep the std accurate for large values such as MJDs
+            # sums of (x - shift) keep the std accurate for large values such as MJDs
+            self.shift = float(x[0])
         d = x - self.shift
         self.s += d.sum()
         self.ss += (d * d).sum()
@@ -145,9 +169,8 @@ class _Stats:
             pos = np.arange(n0 + fill, n0 + m)
             slot = self.rng.integers(0, pos + 1)
             hit = slot < self.keep
-            self.sample[slot[hit]] = x[fill:][
-                hit
-            ]  # with repeated slots the later value wins, as one at a time
+            # with repeated slots the later value wins, as one at a time
+            self.sample[slot[hit]] = x[fill:][hit]
 
     def result(self) -> dict:
         if not self.n:
@@ -201,9 +224,8 @@ class _ShardWriter:
         for name in objs[0]["arrays"]:
             arrays[name] = np.stack([o["arrays"][name] for o in objs])
         name = f"{self.split}-{len(self.shards):05d}.{self.file_format}"
-        meta = {
-            "format_version": str(FORMAT_VERSION)
-        }  # one key: safetensors writes several in random order
+        # one key: safetensors writes several in random order
+        meta = {"format_version": str(FORMAT_VERSION)}
         if self.file_format == "parquet":
             from elynx_data.store import write_parquet
 
@@ -222,8 +244,11 @@ class _ShardWriter:
 
 
 def _read_truegrid(phot_file: Path, snids, band_index: dict) -> dict | None:
-    """{SNID: (band numbers, start MJDs, steps, list of flux arrays)} from the TRUEGRID file next to a PHOT file.
-    Bands not in the band table are left out. None if there is no TRUEGRID file."""
+    """Read the TRUEGRID file next to a PHOT file.
+
+    Returns {SNID: (band numbers, start MJDs, steps, list of flux arrays)}, or None if there is
+    no TRUEGRID file. Bands not in the band table are left out.
+    """
     f = phot_file.with_name(phot_file.name.replace("_PHOT.parquet", "_TRUEGRID.parquet"))
     if not f.exists():
         return None
@@ -244,7 +269,9 @@ def _read_truegrid(phot_file: Path, snids, band_index: dict) -> dict | None:
 
 def _true_curve(rows, anchor: float, times: np.ndarray, want_bands) -> dict:
     """Noiseless flux of one object at ``times`` (days from the anchor), one entry per band.
-    Times outside the TRUEGRID span are masked; ``want_bands`` (None = all) chooses the bands."""
+
+    Times outside the TRUEGRID span are masked; ``want_bands`` (None = all) chooses the bands.
+    """
     n = len(times)
     if rows is None:
         return {
@@ -277,10 +304,49 @@ def export(
     file_format: str = "safetensors",
     log=print,
 ) -> dict:
-    """Write the prepared objects of ``catalog`` (split by ``split``) to ``out_dir``. Returns the manifest.
+    """Write the prepared objects of a catalog to a folder, split into train, val and test.
 
-    ``file_format``: ``safetensors`` (default; fastest to load, memory-mapped) or ``parquet`` (one row per object,
-    with list columns; readable by pandas, polars, Spark and others)."""
+    Parameters
+    ----------
+    catalog : Catalog
+        The objects.
+    split : Split
+        Which objects go to which split.
+    prepare : Prepare
+        What the model sees, and the targets.
+    out_dir : str or Path
+        Folder to write; must not exist unless ``overwrite``.
+    overwrite : bool, default False
+        Replace an existing folder.
+    shard_points : int, default 20000000
+        Points per file (shard).
+    file_format : {"safetensors", "parquet"}, default "safetensors"
+        ``safetensors`` is fastest to load (memory-mapped). ``parquet`` stores one row per object,
+        with list columns, readable by pandas, polars, Spark and others.
+    log : callable, default print
+        Where progress messages go.
+
+    Returns
+    -------
+    dict
+        The manifest (also written as ``manifest.json``): settings, band table, scaling numbers
+        from the training split, object counts and checksums.
+
+    Raises
+    ------
+    FileExistsError
+        If ``out_dir`` exists and ``overwrite`` is False.
+    ValueError
+        For an unknown ``file_format``, or a class target without a class map.
+    KeyError
+        If a needed column (e.g. a host target) is not in the catalog.
+    OSError
+        If the files written do not match their checksums.
+
+    Examples
+    --------
+    >>> export(cat, split, Prepare(targets=["class"]), "output/exports/my_export")
+    """
     if file_format not in ("safetensors", "parquet"):
         raise ValueError("file_format must be 'safetensors' or 'parquet'")
     out_dir = Path(out_dir)

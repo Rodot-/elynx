@@ -1,4 +1,5 @@
-"""Parquet exports, and loading on several GPUs (tested with several CPU processes, as on a cluster)."""
+"""Parquet exports, and loading on several GPUs (tested with several CPU processes, as on a
+cluster)."""
 
 import json
 import os
@@ -66,9 +67,8 @@ def _rank_worker(rank, world, init_file, out_dir, export_dir, balance):
     dist.init_process_group("gloo", init_method=f"file://{init_file}", rank=rank, world_size=world)
     try:
         kw = {"balance": ["class"]} if balance else {}
-        loader = make_loader(
-            export_dir, "train", batch_size=32, seed=7, **kw
-        )  # rank and world size from dist
+        # rank and world size from dist
+        loader = make_loader(export_dir, "train", batch_size=32, seed=7, **kw)
         seen = {}
         for epoch in range(2):
             loader.set_epoch(epoch)
@@ -111,9 +111,8 @@ def test_several_ranks(ex, tmp_path, world, balance):
         assert len({len(r["seen"][epoch]) for r in res}) == 1
         flat = [i for b in batches for i in b]
         if not balance:
-            assert set(flat) == set(
-                range(n)
-            )  # every object once (a few repeated to even out the ranks)
+            # every object once (a few repeated to even out the ranks)
+            assert set(flat) == set(range(n))
             assert len(flat) - n < world * 32
         # no batch is given to two ranks, except the few repeated so every rank has the same number
         tb = [tuple(b) for b in batches]

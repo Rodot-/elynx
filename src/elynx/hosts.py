@@ -34,6 +34,15 @@ COSMOS_PIXEL_SCALE = 0.15  # arcsec / pixel for FLUX_RADIUS
 
 
 class HostLibrary:
+    """Host galaxies from the COSMOS2020 catalogue, with photo-z errors from the G18 library.
+
+    Parameters
+    ----------
+    cfg : dict
+        The ``hosts`` section of the run configuration (``library``, ``photoz_library``, ...).
+    cosmology : astropy.cosmology.FlatLambdaCDM
+    """
+
     def __init__(self, cfg: dict, cosmology: FlatLambdaCDM):
         self.cfg = cfg
         self.cosmo = cosmology
@@ -73,6 +82,20 @@ class HostLibrary:
         return a  # ztrue, zphot, zphoterr
 
     def rate_weights(self, idx, weighting: str):
+        """How likely each galaxy is to host the transient.
+
+        Parameters
+        ----------
+        idx : numpy.ndarray
+            Galaxy rows.
+        weighting : {"mass", "sfr", "mass+sfr", "uniform"}
+            Stellar mass, star-formation rate, or the Sullivan et al. (2006) A+B model for SNe Ia.
+            Anything else gives equal weights.
+
+        Returns
+        -------
+        numpy.ndarray
+        """
         if weighting == "mass":
             return self.mass[idx]
         if weighting == "sfr":
@@ -84,7 +107,23 @@ class HostLibrary:
     def draw(
         self, z: np.ndarray, ra: np.ndarray, dec: np.ndarray, rng, weighting: str = "mass"
     ) -> pd.DataFrame:
-        """Return one host per object with HOSTGAL_* columns and the transient offset."""
+        """Draw one host per object.
+
+        Parameters
+        ----------
+        z : numpy.ndarray
+            Redshifts of the objects.
+        ra, dec : numpy.ndarray
+            Positions of the objects [deg].
+        rng : numpy.random.Generator
+        weighting : str, default "mass"
+            See :meth:`rate_weights`.
+
+        Returns
+        -------
+        pandas.DataFrame
+            HOSTGAL_* columns and the transient's offset from the host.
+        """
         n = len(z)
         dz0 = self.cfg.get("dz", 0.02)
         out = {
@@ -152,6 +191,22 @@ class HostLibrary:
         return pd.DataFrame(out)
 
     def photoz(self, z, rng):
+        """Host photometric redshifts.
+
+        Applies the ZPHOT - ZTRUE offset and the ZPHOTERR of a G18 galaxy at the same true
+        redshift; without the G18 file, a Gaussian error of 0.03 (1 + z).
+
+        Parameters
+        ----------
+        z : numpy.ndarray
+            True redshifts.
+        rng : numpy.random.Generator
+
+        Returns
+        -------
+        dict of str to numpy.ndarray
+            HOSTGAL_PHOTOZ and HOSTGAL_PHOTOZ_ERR.
+        """
         n = len(z)
         if self.pz is None:
             err = 0.03 * (1 + z)
@@ -168,7 +223,14 @@ class HostLibrary:
 
 
 class MWDust:
-    """Milky Way E(B-V) from the SFD98 map via ``dustmaps`` (data in data/dustmaps)."""
+    """Milky Way E(B-V) from the SFD98 map via ``dustmaps`` (data in data/dustmaps).
+
+    Parameters
+    ----------
+    cfg : dict
+        The ``mw_dust`` section of the run configuration: ``enabled`` (default True) and
+        ``sfd_scale`` (default 0.86, the Schlafly & Finkbeiner 2011 recalibration).
+    """
 
     def __init__(self, cfg: dict):
         self.enabled = cfg.get("enabled", True)
@@ -183,6 +245,18 @@ class MWDust:
             self._query = SFDQuery()
 
     def ebv(self, ra, dec):
+        """E(B-V) at some sky positions.
+
+        Parameters
+        ----------
+        ra, dec : array-like
+            Degrees.
+
+        Returns
+        -------
+        numpy.ndarray
+            Zeros when dust is turned off.
+        """
         if not self.enabled:
             return np.zeros(len(ra))
         from astropy.coordinates import SkyCoord

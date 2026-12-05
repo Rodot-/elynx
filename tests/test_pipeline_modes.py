@@ -111,9 +111,8 @@ def test_create_overwrite_append_resume(monkeypatch, tmp_path):
     pq = read_provenance(next((out / "DS_PISN" / "parquet").glob("*HEAD.parquet")))
     assert pq["APPENDED"] == "True" and "APPEND_DATE" in pq
     head = pd.read_parquet(next((out / "DS_PISN" / "parquet").glob("*HEAD.parquet")))
-    assert set(head["SIM_RUN_ID"]) == {
-        3
-    }  # runs: create, overwrite, append (refused runs are not counted)
+    # runs: create, overwrite, append (refused runs are not counted)
+    assert set(head["SIM_RUN_ID"]) == {3}
     summ = {s["model"]: s for s in json.loads((out / "A_MODEL_SUMMARY.json").read_text())}
     assert summ["PISN"]["appended"] and not summ["ILOT"]["appended"]
     hist = (out / "A_HISTORY.TXT").read_text()
@@ -156,7 +155,8 @@ def test_negative_flux_must_match_dataset(monkeypatch, tmp_path):
 
 
 def test_exptime_only_in_new_datasets(monkeypatch, tmp_path):
-    """New datasets store EXPTIME; datasets made before it never get it, also not with --append or --resume."""
+    """New datasets store EXPTIME; datasets made before it never get it, also not with --append or
+    --resume."""
     from astropy.table import Table
 
     _patch(monkeypatch, [])

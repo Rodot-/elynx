@@ -136,9 +136,8 @@ def test_template_split(datasets):
     assert v19.groupby("group")["split"].nunique().max() == 1
     assert set(v19["DATASET"]) == {"OLD_DS", "NEW_DS"}
     assert v19["group"].nunique() == 24
-    assert set(t.loc[t["MODEL"] == "SNII-NMF", "group"]) <= {
-        f"SNII-NMF:{k}" for k in range(147)
-    }  # no "7.0"
+    # no "7.0"
+    assert set(t.loc[t["MODEL"] == "SNII-NMF", "group"]) <= {f"SNII-NMF:{k}" for k in range(147)}
     # sizes close to the fractions, for each model
     for m in ("SNII+HostXT_V19", "SNII-NMF", "SNIa-SALT3"):
         share = t[t["MODEL"] == m]["split"].value_counts(normalize=True)
@@ -189,7 +188,8 @@ def test_bad_fractions(datasets):
 
 
 def test_open_by_name(datasets, monkeypatch):
-    """A dataset can be given by name when ELYNX_OUTPUT_DIR holds it; otherwise the error says how to fix it."""
+    """A dataset can be given by name when ELYNX_OUTPUT_DIR holds it; otherwise the error says how
+    to fix it."""
     old, new = datasets
     monkeypatch.setenv("ELYNX_OUTPUT_DIR", str(new.parent))
     monkeypatch.chdir(new.parent.parent)
