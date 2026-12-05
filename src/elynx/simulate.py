@@ -62,7 +62,9 @@ def sample_positions(ctx: SimContext, n: int, rng) -> tuple[np.ndarray, np.ndarr
     for _ in range(200):
         m = max(4 * need, 50)
         ra = rng.uniform(0, 360, m)
-        dec = np.degrees(np.arcsin(rng.uniform(np.sin(np.radians(dmin)), np.sin(np.radians(dmax)), m)))
+        dec = np.degrees(
+            np.arcsin(rng.uniform(np.sin(np.radians(dmin)), np.sin(np.radians(dmax)), m))
+        )
         ok = np.ones(m, bool)
         if min_b > 0:
             from astropy.coordinates import SkyCoord
@@ -184,7 +186,9 @@ def param_column(name: str, head: dict) -> str:
     return f"SIM_PAR_{name}" if col in head else col
 
 
-def followup_observations(s, spec, state, params_i, t_tr, z, valid: dict, rng) -> pd.DataFrame | None:
+def followup_observations(
+    s, spec, state, params_i, t_tr, z, valid: dict, rng
+) -> pd.DataFrame | None:
     """Triggered follow-up photometry (survey kind ``followup``) after trigger time ``t_tr``.
 
     Returns None if the object is not followed up (no trigger, ``fraction``, z limits or no
@@ -198,7 +202,9 @@ def followup_observations(s, spec, state, params_i, t_tr, z, valid: dict, rng) -
     fl = [f for f in fu["filters"] if valid.get(f)]
     if not fl:
         return None
-    delays = np.asarray(fu["delays_days"], float) + rng.uniform(0, fu.get("jitter_days", 0.0), len(fu["delays_days"]))
+    delays = np.asarray(fu["delays_days"], float) + rng.uniform(
+        0, fu.get("jitter_days", 0.0), len(fu["delays_days"])
+    )
     tt = np.concatenate([t_tr + d + 0.02 * np.arange(len(fl)) for d in delays])
     ff = np.tile(np.array(fl), len(delays))
     idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
@@ -214,8 +220,17 @@ def truth_grid_rows(s, spec, state, params_i, tgrid, step: float, valid: dict) -
     ff = np.repeat(np.array(fl), len(tgrid))
     vals = (spec.flux(s.passbands, tt, ff, state, params_i) * NJY_TO_FLUXCAL).astype(np.float32)
     vals = vals.reshape(len(fl), len(tgrid))
-    return [{"SURVEY": s.name, "BAND": f, "MJD_START": float(tgrid[0]), "MJD_STEP": float(step), "NGRID": len(tgrid),
-             "SIM_FLUXCAL_TRUE": vals[k]} for k, f in enumerate(fl)]
+    return [
+        {
+            "SURVEY": s.name,
+            "BAND": f,
+            "MJD_START": float(tgrid[0]),
+            "MJD_STEP": float(step),
+            "NGRID": len(tgrid),
+            "SIM_FLUXCAL_TRUE": vals[k],
+        }
+        for k, f in enumerate(fl)
+    ]
 
 
 # ----------------------------------------------------------------------------- batch simulation
@@ -276,7 +291,11 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     w_hi = t0 + wa * (1 + z) + (post or 0.0) + np.asarray(class_par.get("lens_dt_max", 0.0))
     if win.get("baseline_days"):  # same observer-frame span for every class, around the peak
         tmpl = np.asarray(class_par.get("selected_template", np.zeros(n)), int)
-        center = t0 + (np.asarray(spec.meta["peak_phase_b"], float)[tmpl] * (1 + z) if "peak_phase_b" in spec.meta else 0.0)
+        center = t0 + (
+            np.asarray(spec.meta["peak_phase_b"], float)[tmpl] * (1 + z)
+            if "peak_phase_b" in spec.meta
+            else 0.0
+        )
         off = float(win.get("random_offset_days") or 0.0)
         if off:
             center = center + rng.uniform(-off, off, n)
@@ -285,7 +304,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     for s in obs_surveys:
         if s.location_free:
             continue
-        matches[s.name] = s.obstable.range_search(ra, dec, t_min=w_lo + tshift[s.name], t_max=w_hi + tshift[s.name])
+        matches[s.name] = s.obstable.range_search(
+            ra, dec, t_min=w_lo + tshift[s.name], t_max=w_hi + tshift[s.name]
+        )
 
     records = []
     n_trig_fail = 0
@@ -293,13 +314,21 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         params_i = {k: (v[i] if np.ndim(v) else v) for k, v in class_par.items()}
         wr = spec.wave_range(params_i)
         phot = []
-        band_valid = {s.name: {f: passband_rest_ok(s.passbands[f], z[i], wr, min_cov) for f in s.filter_names}
-                      for s in surveys}
+        band_valid = {
+            s.name: {
+                f: passband_rest_ok(s.passbands[f], z[i], wr, min_cov) for f in s.filter_names
+            }
+            for s in surveys
+        }
         for s in obs_surveys:
             # candidate observation indices for this survey
             if s.location_free:
                 tt = s.times + 0.0
-                m = (s.field_groups() == fgroup[s.name][i]) & (tt >= w_lo[i] + tshift[s.name][i]) & (tt <= w_hi[i] + tshift[s.name][i])
+                m = (
+                    (s.field_groups() == fgroup[s.name][i])
+                    & (tt >= w_lo[i] + tshift[s.name][i])
+                    & (tt <= w_hi[i] + tshift[s.name][i])
+                )
                 idx = np.nonzero(m)[0]
             else:
                 idx = np.asarray(matches[s.name][i], dtype=int)
@@ -325,7 +354,10 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                 continue
             p = phot[phot["SURVEY"] == s.name]
             tt = find_trigger(
-                p["MJD"].to_numpy(), p["DETECT"].to_numpy(), trig.get("min_detections", 2), trig.get("min_sep_days", 0.02)
+                p["MJD"].to_numpy(),
+                p["DETECT"].to_numpy(),
+                trig.get("min_detections", 2),
+                trig.get("min_sep_days", 0.02),
             )
             if tt is not None:
                 trig_times[s.name] = tt
@@ -342,7 +374,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         fu_flags = {}
         for s in followups:
             t_tr = trig_times.get(s.meta["followup"].get("trigger_survey", "LSST"))
-            fphot = followup_observations(s, spec, state, params_i, t_tr, z[i], band_valid[s.name], rng)
+            fphot = followup_observations(
+                s, spec, state, params_i, t_tr, z[i], band_valid[s.name], rng
+            )
             fu_flags[s.name] = int(fphot is not None)
             if fphot is not None:
                 phot = pd.concat([phot, fphot], ignore_index=True)
@@ -355,9 +389,13 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             phot = phot[(phot["MJD"] >= lo) & (phot["MJD"] <= hi)].reset_index(drop=True)
         phot = phot.sort_values(["MJD", "SURVEY"]).reset_index(drop=True)
         mjd_trigger = min(trig_times[k] for k in passed)
-        photflag = np.where(phot["DETECT"], PHOTFLAG_DETECT, 0) + np.where(phot["SATURATED"], PHOTFLAG_SATURATED, 0)
+        photflag = np.where(phot["DETECT"], PHOTFLAG_DETECT, 0) + np.where(
+            phot["SATURATED"], PHOTFLAG_SATURATED, 0
+        )
         if phot["DETECT"].any():
-            photflag[np.argmax(phot["DETECT"].to_numpy())] |= PHOTFLAG_TRIGGER  # first detection (6144)
+            photflag[np.argmax(phot["DETECT"].to_numpy())] |= (
+                PHOTFLAG_TRIGGER  # first detection (6144)
+            )
         phot["PHOTFLAG"] = photflag.astype(np.int32)
 
         # ---- truth: half-day grid over the light-curve duration
@@ -393,7 +431,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             "SIM_DLMU": distmod[i],
             "SIM_MWEBV": mwebv[i],
             "SIM_T0": t0[i],
-            "SIM_PEAKMJD": t0[i] + spec.meta.get("peak_phase_b", np.zeros(1))[int(params_i.get("selected_template", 0))] * (1 + z[i])
+            "SIM_PEAKMJD": t0[i]
+            + spec.meta.get("peak_phase_b", np.zeros(1))[int(params_i.get("selected_template", 0))]
+            * (1 + z[i])
             if "peak_phase_b" in spec.meta
             else t0[i],
             "MJD_TRIGGER": mjd_trigger,
@@ -406,7 +446,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             head["SIM_WINDOW_LO"], head["SIM_WINDOW_HI"] = float(w_lo[i]), float(w_hi[i])
         if truth_cfg.get("template_key"):
             tk = params_i.get("selected_template")
-            head["SIM_TEMPLATE_KEY"] = f"{ctx.class_cfg['name']}:{'none' if tk is None else int(tk)}"
+            head["SIM_TEMPLATE_KEY"] = (
+                f"{ctx.class_cfg['name']}:{'none' if tk is None else int(tk)}"
+            )
         for k, v in params_i.items():
             head[param_column(k, head)] = v
         for s in surveys:
@@ -422,22 +464,36 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             head[f"SIM_TSHIFT_{s.name}"] = tshift[s.name][i]
             if s.location_free:
                 head[f"SIM_FIELDGROUP_{s.name}"] = fgroup[s.name][i]
-        records.append({"head": head, "phot": phot.drop(columns=["DETECT", "SATURATED"]), "grid": grid, "z": z[i]})
+        records.append(
+            {
+                "head": head,
+                "phot": phot.drop(columns=["DETECT", "SATURATED"]),
+                "grid": grid,
+                "z": z[i],
+            }
+        )
 
     # host galaxies for accepted objects only
     if records and ctx.hosts is not None:
         zz = np.array([r["head"]["REDSHIFT_HELIO"] for r in records])
         rr = np.array([r["head"]["RA"] for r in records])
         dd = np.array([r["head"]["DEC"] for r in records])
-        hosts = ctx.hosts.draw(zz, rr, dd, rng, weighting=ctx.class_cfg.get("host_weighting", "mass"))
+        hosts = ctx.hosts.draw(
+            zz, rr, dd, rng, weighting=ctx.class_cfg.get("host_weighting", "mass")
+        )
         specz_cfg = cfg.get("hosts", {}).get("specz", {})
         for j, r in enumerate(records):
             h = hosts.iloc[j].to_dict()
             r["head"].update(h)
             mag_r = h.get("HOSTGAL_MAG_r", 99)
-            has_specz = (0 < mag_r < specz_cfg.get("mag_limit", 22.5)) and rng.uniform() < specz_cfg.get("efficiency", 0.5)
+            has_specz = (
+                0 < mag_r < specz_cfg.get("mag_limit", 22.5)
+            ) and rng.uniform() < specz_cfg.get("efficiency", 0.5)
             zspec, zerr = r["head"]["REDSHIFT_HELIO"], 1e-4
-            scat, fout = float(specz_cfg.get("scatter") or 0.0), float(specz_cfg.get("outlier_fraction") or 0.0)
+            scat, fout = (
+                float(specz_cfg.get("scatter") or 0.0),
+                float(specz_cfg.get("outlier_fraction") or 0.0),
+            )
             if has_specz and (scat or fout):  # measurement error (and wrong redshifts)
                 zerr = scat * (1 + zspec) if scat else zerr
                 zspec = zspec + rng.normal(0.0, scat * (1 + zspec)) if scat else zspec
@@ -448,9 +504,14 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             r["head"]["HOSTGAL_SPECZ"] = zspec if has_specz else -9.0
             r["head"]["HOSTGAL_SPECZ_ERR"] = zerr if has_specz else -9.0
             if cfg["hosts"].get("safe_columns"):  # truth columns get the SIM_ prefix
-                for old, new in (("HOSTGAL_ZTRUE_LIB", "SIM_HOST_ZLIB"), ("HOSTGAL_OBJID", "SIM_HOST_OBJID")):
+                for old, new in (
+                    ("HOSTGAL_ZTRUE_LIB", "SIM_HOST_ZLIB"),
+                    ("HOSTGAL_OBJID", "SIM_HOST_OBJID"),
+                ):
                     r["head"][new] = r["head"].pop(old)
-                r["head"]["REDSHIFT_FINAL_SOURCE"] = "specz" if has_specz else ("photoz" if h["HOSTGAL_PHOTOZ"] >= 0 else "none")
+                r["head"]["REDSHIFT_FINAL_SOURCE"] = (
+                    "specz" if has_specz else ("photoz" if h["HOSTGAL_PHOTOZ"] >= 0 else "none")
+                )
             # SNANA convention: best redshift = specz, else photo-z
             if not has_specz:
                 r["head"]["REDSHIFT_HELIO"] = h["HOSTGAL_PHOTOZ"]
@@ -483,8 +544,18 @@ def _worker_batch(args):
     return out
 
 
-def run_class(ctx: SimContext, n_target: int, seed: int, jobs: int = 1, batch_size: int = 200, max_factor: float = 500.0,
-              id_start: int = 1, progress=None, sink=None, n_sim_max: int | None = None) -> dict:
+def run_class(
+    ctx: SimContext,
+    n_target: int,
+    seed: int,
+    jobs: int = 1,
+    batch_size: int = 200,
+    max_factor: float = 500.0,
+    id_start: int = 1,
+    progress=None,
+    sink=None,
+    n_sim_max: int | None = None,
+) -> dict:
     """Simulate until ``n_target`` objects pass the trigger (or ``max_factor * n_target`` are tried).
 
     Accepted records are passed to ``sink(records)`` as batches complete (streaming); if no

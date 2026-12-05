@@ -54,7 +54,8 @@ def build_ztf(cfg: dict) -> SurveySetup:
     filters = sorted(table["filter"].unique())
     passbands = PassbandGroup(
         given_passbands=[
-            Passband.from_sncosmo("ZTF", f, f"ztf{f}", delta_wave=cfg.get("delta_wave", 10.0)) for f in filters
+            Passband.from_sncosmo("ZTF", f, f"ztf{f}", delta_wave=cfg.get("delta_wave", 10.0))
+            for f in filters
         ]
     )
     return SurveySetup(

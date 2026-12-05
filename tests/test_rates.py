@@ -3,7 +3,14 @@
 import numpy as np
 from astropy.cosmology import FlatLambdaCDM
 
-from elynx.rates import RedshiftSampler, allocate_class_sizes, dndz, effective_rates, rate_function, sky_fraction
+from elynx.rates import (
+    RedshiftSampler,
+    allocate_class_sizes,
+    dndz,
+    effective_rates,
+    rate_function,
+    sky_fraction,
+)
 
 COSMO = FlatLambdaCDM(70, 0.315)
 IA = {"model": "powerlaw2", "terms": [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]]}
@@ -14,7 +21,9 @@ def test_rate_values():
     assert np.isclose(rate_function(IA)(2.0), 9.7e-5 * 3**-0.5)
     r_cc = rate_function({"model": "cc_s15"})(0.0)
     assert 4e-5 < r_cc < 9e-5  # local CC rate ~ 0.7e-4 /yr/Mpc^3
-    assert np.isclose(rate_function({"model": "md14", "r0": 1e-6, "scale": 2})(0.0), 2e-6, rtol=0.01)
+    assert np.isclose(
+        rate_function({"model": "md14", "r0": 1e-6, "scale": 2})(0.0), 2e-6, rtol=0.01
+    )
     assert rate_function({"model": "tde", "r0": 1e-6})(1.2) < 1e-6
     assert rate_function(None) is None
 
@@ -46,7 +55,9 @@ def test_no_rate_falls_back_to_uniform(rng):
 
 
 def test_allocate_class_sizes():
-    sizes = allocate_class_sizes({"a": 1000.0, "b": 10.0, "c": 0.0, "d": 90.0}, 2000, min_per_class=100)
+    sizes = allocate_class_sizes(
+        {"a": 1000.0, "b": 10.0, "c": 0.0, "d": 90.0}, 2000, min_per_class=100
+    )
     assert sizes["b"] == 100 and sizes["c"] == 100
     assert sizes["a"] > 10 * sizes["d"] / 2
     assert abs(sum(sizes.values()) - 2000) <= 2
@@ -55,7 +66,11 @@ def test_allocate_class_sizes():
 
 
 def test_rate_groups_share():
-    cfgs = {"x": {"rate": {"group": "g"}}, "y": {"rate": {"group": "g", "group_weight": 3}}, "z": {"rate": {}}}
+    cfgs = {
+        "x": {"rate": {"group": "g"}},
+        "y": {"rate": {"group": "g", "group_weight": 3}},
+        "z": {"rate": {}},
+    }
     f = effective_rates(cfgs)
     assert np.isclose(f["x"], 0.25) and np.isclose(f["y"], 0.75) and f["z"] == 1.0
 

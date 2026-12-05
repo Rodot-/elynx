@@ -39,14 +39,18 @@ def _rng(seed: int, *labels) -> np.random.Generator:
 def _fractions(fractions) -> np.ndarray:
     f = np.asarray(fractions, float)
     if f.shape != (3,) or (f < 0).any() or not np.isclose(f.sum(), 1.0):
-        raise ValueError(f"fractions must be 3 numbers >= 0 that add up to 1 (train, val, test), not {fractions}")
+        raise ValueError(
+            f"fractions must be 3 numbers >= 0 that add up to 1 (train, val, test), not {fractions}"
+        )
     return f
 
 
 def _split_objects(n: int, frac: np.ndarray, rng) -> np.ndarray:
     """Split n objects at random: exact counts (rounded), returned as split numbers 0/1/2."""
     counts = np.floor(frac * n).astype(int)
-    for k in np.argsort(-(frac * n - counts))[: n - counts.sum()]:  # hand out what rounding left over
+    for k in np.argsort(-(frac * n - counts))[
+        : n - counts.sum()
+    ]:  # hand out what rounding left over
         counts[k] += 1
     out = np.repeat(np.arange(3), counts)
     return out[rng.permutation(n)]
@@ -75,7 +79,9 @@ def _template_group(t: pd.DataFrame) -> pd.Series:
         tmpl = t["SIM_selected_template"]
         num = pd.to_numeric(tmpl, errors="coerce")
         if num.notna().sum() == tmpl.notna().sum() and (num.dropna() % 1 == 0).all():
-            tmpl = num.astype("Int64")  # 7 and 7.0 (a column with gaps after joining datasets) are the same template
+            tmpl = num.astype(
+                "Int64"
+            )  # 7 and 7.0 (a column with gaps after joining datasets) are the same template
         old = t["MODEL"].astype(str) + ":" + tmpl.astype("string")
         key = key.fillna(old.where(tmpl.notna()))
     return key
@@ -88,8 +94,15 @@ class Split:
 
     # ------------------------------------------------------------------ making
     @classmethod
-    def make(cls, catalog, method: str = "template", fractions=(0.8, 0.1, 0.1), seed: int = 0,
-             min_templates: int = 20, labels=None) -> Split:
+    def make(
+        cls,
+        catalog,
+        method: str = "template",
+        fractions=(0.8, 0.1, 0.1),
+        seed: int = 0,
+        min_templates: int = 20,
+        labels=None,
+    ) -> Split:
         frac = _fractions(fractions)
         if method not in METHODS:
             raise ValueError(f"method must be one of {METHODS}, or use Split.from_table")
@@ -99,8 +112,13 @@ class Split:
         t = t.iloc[order].reset_index(drop=True)
         split = np.full(len(t), -1)
         group = pd.Series("", index=t.index, dtype=object)
-        info = {"method": method, "fractions": frac.tolist(), "seed": int(seed), "min_templates": int(min_templates),
-                "random_fallback": {}}
+        info = {
+            "method": method,
+            "fractions": frac.tolist(),
+            "seed": int(seed),
+            "min_templates": int(min_templates),
+            "random_fallback": {},
+        }
 
         def by_object(idx, name):
             split[idx] = _split_objects(len(idx), frac, _rng(seed, "random", name))
@@ -141,8 +159,15 @@ class Split:
                 by_object(np.flatnonzero(~has), "no-host")
             idx = np.flatnonzero(has)
             by_group(idx, "host:" + h.iloc[idx].astype("int64").astype(str).to_numpy(), "all")
-        out = pd.DataFrame({"DATASET": t["DATASET"], "SNID": t["SNID"], "split": np.array(SPLITS)[split],
-                            "group": group.astype(str).to_numpy(), "MODEL": t["MODEL"]})
+        out = pd.DataFrame(
+            {
+                "DATASET": t["DATASET"],
+                "SNID": t["SNID"],
+                "split": np.array(SPLITS)[split],
+                "group": group.astype(str).to_numpy(),
+                "MODEL": t["MODEL"],
+            }
+        )
         return cls(out, info)
 
     @classmethod
@@ -161,11 +186,15 @@ class Split:
         if "group" not in t:
             t["group"] = t["DATASET"] + "/" + t["SNID"]
         if catalog is not None:
-            m = catalog.table[KEY + ["MODEL"]].merge(t.drop(columns=["MODEL"], errors="ignore"), on=KEY, how="left")
+            m = catalog.table[KEY + ["MODEL"]].merge(
+                t.drop(columns=["MODEL"], errors="ignore"), on=KEY, how="left"
+            )
             if m["split"].isna().any():
                 raise ValueError(f"{int(m['split'].isna().sum())} catalog objects have no split")
             t = m
-        return cls(t[KEY + ["split", "group"] + (["MODEL"] if "MODEL" in t else [])], {"method": "table"})
+        return cls(
+            t[KEY + ["split", "group"] + (["MODEL"] if "MODEL" in t else [])], {"method": "table"}
+        )
 
     # ------------------------------------------------------------------ use
     def keys(self, name: str) -> pd.DataFrame:
@@ -183,19 +212,31 @@ class Split:
             raise AssertionError("an object is in more than one split")
         per_group = self.table.groupby("group")["split"].nunique()
         if (per_group > 1).any():
-            raise AssertionError(f"groups in more than one split: {per_group[per_group > 1].index[:5].tolist()}")
+            raise AssertionError(
+                f"groups in more than one split: {per_group[per_group > 1].index[:5].tolist()}"
+            )
 
     def report(self, min_objects: int = 10) -> pd.DataFrame:
         """Objects and groups per model and split, the method used, and a warning where a split is small."""
         t = self.table
-        n = t.groupby(["MODEL", "split"]).size().unstack(fill_value=0).reindex(columns=list(SPLITS), fill_value=0)
+        n = (
+            t.groupby(["MODEL", "split"])
+            .size()
+            .unstack(fill_value=0)
+            .reindex(columns=list(SPLITS), fill_value=0)
+        )
         g = t.groupby("MODEL")["group"].nunique().rename("groups")
         rep = n.join(g)
         fb = self.info.get("random_fallback", {})
-        rep["method"] = [("random (" + str(fb[m]) + " templates)") if m in fb else self.info["method"] for m in rep.index]
+        rep["method"] = [
+            ("random (" + str(fb[m]) + " templates)") if m in fb else self.info["method"]
+            for m in rep.index
+        ]
         want = np.asarray(self.info.get("fractions", [1, 1, 1])) > 0
         small = (rep[list(SPLITS)].to_numpy() < min_objects) & want
-        rep["warning"] = ["few in " + ",".join(np.array(SPLITS)[row]) if row.any() else "" for row in small]
+        rep["warning"] = [
+            "few in " + ",".join(np.array(SPLITS)[row]) if row.any() else "" for row in small
+        ]
         return rep
 
     def save(self, path) -> None:
@@ -214,7 +255,11 @@ class Split:
         import json
 
         path = Path(path)
-        t = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, dtype={"SNID": str})
+        t = (
+            pd.read_parquet(path)
+            if path.suffix == ".parquet"
+            else pd.read_csv(path, dtype={"SNID": str})
+        )
         meta = path.with_suffix(".json")
         info = json.loads(meta.read_text()) if meta.exists() else {"method": "table"}
         return cls(t, info)

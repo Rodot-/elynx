@@ -28,7 +28,9 @@ class ModelSpec:
     meta: dict = field(default_factory=dict)
     param_names: list = field(default_factory=list)  # class-specific SIM_ parameters to record
     lens: dict | None = None  # strong-lensing configuration (unresolved multiple images)
-    clip_negative: bool = False  # set negative band fluxes to zero (run setting ``negative_flux: zero``)
+    clip_negative: bool = (
+        False  # set negative band fluxes to zero (run setting ``negative_flux: zero``)
+    )
 
     def flux(self, passbands, times, filters, state, params=None):
         """Noiseless band fluxes [nJy].  For lensed classes: sum over images of
@@ -116,7 +118,14 @@ class ClippedExtinctionEffect(ExtinctionEffect):
 
 def _add_dust_effects(model, host_dust: dict | None):
     model.add_effect(
-        ClippedExtinctionEffect("F99", ebv=0.0, frame="observer", r_v=3.1, backend="dust_extinction", ebv_param_name="mwebv")
+        ClippedExtinctionEffect(
+            "F99",
+            ebv=0.0,
+            frame="observer",
+            r_v=3.1,
+            backend="dust_extinction",
+            ebv_param_name="mwebv",
+        )
     )
     if host_dust:
         model.add_effect(
@@ -193,8 +202,12 @@ def build_salt3(cfg: dict) -> ModelSpec:
     wmin, wmax = model.source.minwave(), model.source.maxwave()
 
     def sample(n, z, rng, distmod):
-        x1 = asym_gauss(rng, n, x1c["peak"], x1c["sigma_minus"], x1c["sigma_plus"], *x1c.get("range", [-3, 3]))
-        c = asym_gauss(rng, n, cc["peak"], cc["sigma_minus"], cc["sigma_plus"], *cc.get("range", [-0.3, 0.5]))
+        x1 = asym_gauss(
+            rng, n, x1c["peak"], x1c["sigma_minus"], x1c["sigma_plus"], *x1c.get("range", [-3, 3])
+        )
+        c = asym_gauss(
+            rng, n, cc["peak"], cc["sigma_minus"], cc["sigma_plus"], *cc.get("range", [-0.3, 0.5])
+        )
         dm_int = rng.normal(0.0, sig_int, n)
         mb = mb_abs + distmod - alpha * x1 + beta * c + dm_int
         x0 = 10 ** (-0.4 * (mb - 10.635))
@@ -283,7 +296,11 @@ def build_library(cfg: dict, lib=None) -> ModelSpec:
             offset = offset + magoff[idx] + rng.normal(0, 1, n) * magsmear[idx]
         if smear > 0:
             offset = offset + rng.normal(0, smear, n)
-        out = {"selected_template": idx, "mag_offset": offset, "peak_absmag_B": lib.peak_absmag_b[idx] + offset}
+        out = {
+            "selected_template": idx,
+            "mag_offset": offset,
+            "peak_absmag_B": lib.peak_absmag_b[idx] + offset,
+        }
         for par in num_params:  # record the template's physical parameters (SIM_<par>)
             out[par] = params[par].to_numpy(float)[idx]
         if has_hd:
@@ -291,7 +308,11 @@ def build_library(cfg: dict, lib=None) -> ModelSpec:
         return out
 
     wranges = np.array([[w[0], w[-1]] for w in lib.waves])
-    num_params = [c for c in params.columns if c not in ("file", "subtype") and np.issubdtype(params[c].dtype, np.number)]
+    num_params = [
+        c
+        for c in params.columns
+        if c not in ("file", "subtype") and np.issubdtype(params[c].dtype, np.number)
+    ]
 
     return ModelSpec(
         name=cfg["name"],
@@ -299,7 +320,9 @@ def build_library(cfg: dict, lib=None) -> ModelSpec:
         sample=sample,
         wave_range=lambda p: tuple(wranges[int(p["selected_template"])]),
         window_rest=tuple(cfg.get("window_rest", [-30, 150])),
-        param_names=["selected_template", "mag_offset", "peak_absmag_B"] + (["host_ebv"] if has_hd else []) + num_params,
+        param_names=["selected_template", "mag_offset", "peak_absmag_B"]
+        + (["host_ebv"] if has_hd else [])
+        + num_params,
         meta={
             "library": lib.name,
             "n_templates": int((weights > 0).sum()),
@@ -318,8 +341,12 @@ def build_sncosmo_templates(cfg: dict) -> ModelSpec:
     from elynx.models.templates import library_from_sncosmo
 
     mcfg = cfg["model"]
-    lib = library_from_sncosmo(mcfg["sources"], name=cfg["name"], phase_range=mcfg.get("phase_range"),
-                               wave_range=mcfg.get("wave_range"))
+    lib = library_from_sncosmo(
+        mcfg["sources"],
+        name=cfg["name"],
+        phase_range=mcfg.get("phase_range"),
+        wave_range=mcfg.get("wave_range"),
+    )
     spec = build_library(cfg, lib=lib)
     spec.meta["sncosmo_sources"] = list(mcfg["sources"])
     return spec
@@ -388,14 +415,28 @@ def build_bayesn(cfg: dict) -> ModelSpec:
 
             def fx(yy):
                 m0, m1 = Mx[X0, yy], Mx[X1, yy]
-                return (ax**3 * m0 + bx**3 * m1) * hx / 6 + (ax * (z[X0, yy] - m0 * hx**2 / 6) + bx * (z[X1, yy] - m1 * hx**2 / 6))
+                return (ax**3 * m0 + bx**3 * m1) * hx / 6 + (
+                    ax * (z[X0, yy] - m0 * hx**2 / 6) + bx * (z[X1, yy] - m1 * hx**2 / 6)
+                )
 
             f0, f1 = fx(Y0), fx(Y1)
             my0, my1 = My[X0, Y0], My[X0, Y1]
-            return (ay**3 * my0 + by**3 * my1) * hy / 6 + (ay * (f0 - my0 * hy**2 / 6) + by * (f1 - my1 * hy**2 / 6))
+            return (ay**3 * my0 + by**3 * my1) * hy / 6 + (
+                ay * (f0 - my0 * hy**2 / 6) + by * (f1 - my1 * hy**2 / 6)
+            )
 
-    model = CachedBayesnModel(theta=0.0, Av=0.0, Rv=float(mcfg.get("Rv", 2.9)), t0=0.0, Amplitude=1.0, ra=0.0, dec=0.0,
-                        redshift=0.1, node_label=LABEL, time_extrapolation=_time_extrapolation(cfg))
+    model = CachedBayesnModel(
+        theta=0.0,
+        Av=0.0,
+        Rv=float(mcfg.get("Rv", 2.9)),
+        t0=0.0,
+        Amplitude=1.0,
+        ra=0.0,
+        dec=0.0,
+        redshift=0.1,
+        node_label=LABEL,
+        time_extrapolation=_time_extrapolation(cfg),
+    )
     _add_dust_effects(model, host_dust=None)
     # reference: rest-frame B AB magnitude of the Amplitude=1 model at phase 0 (no redshift / distance)
     st = model.sample_parameters(num_samples=1)
@@ -444,7 +485,9 @@ def sample_lens(lcfg: dict, n: int, rng) -> dict:
     dt2 = lcfg.get("double_delay", {"median": 20.0, "sigma_dex": 0.4})
     dt4 = lcfg.get("quad_delay", {"median": 8.0, "sigma_dex": 0.4})
     nimg = np.where(rng.uniform(size=n) < p4, 4, 2)
-    mu_tot = np.maximum(mu_c["median"] * 10 ** rng.normal(0, mu_c["sigma_dex"], n), mu_c.get("min", 1.0))
+    mu_tot = np.maximum(
+        mu_c["median"] * 10 ** rng.normal(0, mu_c["sigma_dex"], n), mu_c.get("min", 1.0)
+    )
     out = {"lens_nimg": nimg, "lens_mu_tot": mu_tot}
     mus, dts = np.zeros((n, 4)), np.zeros((n, 4))
     for i in range(n):
@@ -473,8 +516,12 @@ def _add_lensing(spec: ModelSpec, lcfg: dict) -> ModelSpec:
 
     spec.sample = sample
     spec.lens = dict(lcfg)
-    spec.param_names = spec.param_names + ["lens_nimg", "lens_mu_tot"] + [f"lens_mu{k}" for k in range(1, 5)] + [
-        f"lens_dt{k}" for k in range(1, 5)]
+    spec.param_names = (
+        spec.param_names
+        + ["lens_nimg", "lens_mu_tot"]
+        + [f"lens_mu{k}" for k in range(1, 5)]
+        + [f"lens_dt{k}" for k in range(1, 5)]
+    )
     return spec
 
 

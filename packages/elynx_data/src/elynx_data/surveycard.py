@@ -31,19 +31,40 @@ from pathlib import Path
 
 import numpy as np
 
-BAND_FEATURES = ["curve", "curve_summary", "throughput", "depth", "psf", "sky", "exposure", "saturation", "pixel_scale",
-                 "aperture", "space"]
+BAND_FEATURES = [
+    "curve",
+    "curve_summary",
+    "throughput",
+    "depth",
+    "psf",
+    "sky",
+    "exposure",
+    "saturation",
+    "pixel_scale",
+    "aperture",
+    "space",
+]
 DEFAULT_GRID = (1000.0, 300000.0, 128)  # 0.1 to 30 micron, log-spaced, in Angstrom
 FLUXCAL_ZP = 31.4
 GAUSS_SIGMA_TO_FWHM = 2.0 * np.sqrt(2.0 * np.log(2.0))
 REQUIRED = ["card_format", "survey", "bands"]
-BAND_FIELDS = ["depth_5sigma_mag", "psf_fwhm_arcsec", "sky_noise_njy_per_arcsec", "exposure_s", "saturation_mag",
-               "pixel_scale_arcsec"]
+BAND_FIELDS = [
+    "depth_5sigma_mag",
+    "psf_fwhm_arcsec",
+    "sky_noise_njy_per_arcsec",
+    "exposure_s",
+    "saturation_mag",
+    "pixel_scale_arcsec",
+]
 
 
 def builtin_cards() -> list[str]:
     """Labels of the cards that come with the package (LSST, ZTF, ...)."""
-    return sorted(p.name[:-5] for p in resources.files("elynx_data.cards").iterdir() if p.name.endswith(".yaml"))
+    return sorted(
+        p.name[:-5]
+        for p in resources.files("elynx_data.cards").iterdir()
+        if p.name.endswith(".yaml")
+    )
 
 
 def _median(v):
@@ -71,7 +92,9 @@ class SurveyCard:
 
     def __init__(self, info: dict, curves: dict):
         self.info, self.curves = info, curves
-        self.approximate = {b for b, d in info["bands"].items() if isinstance(d, dict) and d.get("approx_curve")}
+        self.approximate = {
+            b for b, d in info["bands"].items() if isinstance(d, dict) and d.get("approx_curve")
+        }
 
     # ------------------------------------------------------------------ loading
     @classmethod
@@ -82,19 +105,27 @@ class SurveyCard:
         if isinstance(spec, str) and spec.upper() in builtin_cards():
             root = resources.files("elynx_data.cards")
             info = yaml.safe_load(root.joinpath(spec.upper() + ".yaml").read_text())
-            curve_text = root.joinpath(info["curves"]["file"]).read_text() if info.get("curves") else None
+            curve_text = (
+                root.joinpath(info["curves"]["file"]).read_text() if info.get("curves") else None
+            )
         else:
             path = Path(spec)
             if not path.exists():
-                raise ValueError(f"no card {spec!r}; built-in cards: {builtin_cards()}, or give a YAML file")
+                raise ValueError(
+                    f"no card {spec!r}; built-in cards: {builtin_cards()}, or give a YAML file"
+                )
             info = yaml.safe_load(path.read_text())
             f = (info.get("curves") or {}).get("file")
-            curve_text = (path.parent / f).read_text() if f and (path.parent / f).exists() else None
+            curve_text = (
+                (path.parent / f).read_text() if f and (path.parent / f).exists() else None
+            )
         curves = cls._read_curves(curve_text) if curve_text else {}
         for b, d in (info.get("bands") or {}).items():
             ap = (d or {}).get("approx_curve")
             if ap and b not in curves:
-                curves[b] = approximate_curve(ap.get("shape", "gaussian"), float(ap["center_A"]), float(ap["width_A"]))
+                curves[b] = approximate_curve(
+                    ap.get("shape", "gaussian"), float(ap["center_A"]), float(ap["width_A"])
+                )
         return cls(info, curves)
 
     @staticmethod
@@ -102,7 +133,10 @@ class SurveyCard:
         import pandas as pd
 
         df = pd.read_csv(io.StringIO(text), dtype={"band": str})
-        return {b: g[["wavelength_A", "throughput"]].to_numpy(float) for b, g in df.groupby("band", sort=False)}
+        return {
+            b: g[["wavelength_A", "throughput"]].to_numpy(float)
+            for b, g in df.groupby("band", sort=False)
+        }
 
     @property
     def survey(self) -> str:
@@ -128,7 +162,11 @@ class SurveyCard:
                     bad.append(f"band {b}: throughput must be between 0 and 1")
             for k in BAND_FIELDS:
                 v = d.get(k)
-                if isinstance(v, dict) and all(q in v for q in ("p10", "p50", "p90")) and not v["p10"] <= v["p50"] <= v["p90"]:
+                if (
+                    isinstance(v, dict)
+                    and all(q in v for q in ("p10", "p50", "p90"))
+                    and not v["p10"] <= v["p50"] <= v["p90"]
+                ):
                     bad.append(f"band {b}: {k} percentiles are not in order")
             if d.get("pixel_scale_arcsec") is not None and not float(d["pixel_scale_arcsec"]) > 0:
                 bad.append(f"band {b}: pixel_scale_arcsec must be positive")
@@ -146,8 +184,13 @@ class SurveyCard:
         sd = np.sqrt(np.trapezoid(t * (w - mean) ** 2, w) / a)
         skew = np.trapezoid(t * (w - mean) ** 3, w) / a / sd**3
         pivot = np.sqrt(np.trapezoid(t * w, w) / np.trapezoid(t / w, w))
-        return {"pivot_A": float(pivot), "mean_A": float(mean), "width_A": float(sd), "skew": float(skew),
-                "peak": float(t.max())}
+        return {
+            "pivot_A": float(pivot),
+            "mean_A": float(mean),
+            "width_A": float(sd),
+            "skew": float(skew),
+            "peak": float(t.max()),
+        }
 
     def curve_on_grid(self, band: str, grid=DEFAULT_GRID) -> np.ndarray:
         """The curve on ``grid`` = (start, end, n) in Angstrom, log-spaced, scaled so its peak is 1 (0 outside it)."""
@@ -160,14 +203,18 @@ class SurveyCard:
         tf = np.interp(fine, c[:, 0], np.clip(c[:, 1], 0, None))
         k = np.searchsorted(edges, fine) - 1
         ok = (k >= 0) & (k < len(g))
-        out = np.bincount(k[ok], weights=tf[ok], minlength=len(g)) / np.maximum(np.bincount(k[ok], minlength=len(g)), 1)
+        out = np.bincount(k[ok], weights=tf[ok], minlength=len(g)) / np.maximum(
+            np.bincount(k[ok], minlength=len(g)), 1
+        )
         return out / out.max() if out.max() > 0 else out
 
     def band_value(self, band: str, field: str):
         """The median value of a band field (see the card's ``units``); None if missing."""
         return _median((self.info["bands"].get(band) or {}).get(field))
 
-    def band_features(self, band: str, features, grid=DEFAULT_GRID) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    def band_features(
+        self, band: str, features, grid=DEFAULT_GRID
+    ) -> tuple[np.ndarray, np.ndarray, list[str]]:
         """(values, present, names) for one band."""
         vals, mask, names = [], [], []
 
@@ -200,7 +247,9 @@ class SurveyCard:
             elif f == "psf":
                 add("log10_psf_fwhm_arcsec", log10(self.band_value(band, "psf_fwhm_arcsec")))
             elif f == "sky":
-                add("log10_sky_noise_njy", log10(self.band_value(band, "sky_noise_njy_per_arcsec")))
+                add(
+                    "log10_sky_noise_njy", log10(self.band_value(band, "sky_noise_njy_per_arcsec"))
+                )
             elif f == "exposure":
                 add("log10_exposure_s", log10(self.band_value(band, "exposure_s")))
             elif f == "saturation":
@@ -242,10 +291,20 @@ def band_feature_table(bands, features, cards: dict, grid=DEFAULT_GRID):
         rows.append(v)
         masks.append(m)
     if names is None:  # no band has a card: build the names from an empty card
-        _, _, names = SurveyCard({"survey": "-", "bands": {"-": {}}}, {}).band_features("-", features, grid)
+        _, _, names = SurveyCard({"survey": "-", "bands": {"-": {}}}, {}).band_features(
+            "-", features, grid
+        )
     n = len(names)
-    vals = np.stack([r if r is not None else np.zeros(n, np.float32) for r in rows]) if rows else np.zeros((0, n), np.float32)
-    mask = np.stack([m if m is not None else np.zeros(n, bool) for m in masks]) if masks else np.zeros((0, n), bool)
+    vals = (
+        np.stack([r if r is not None else np.zeros(n, np.float32) for r in rows])
+        if rows
+        else np.zeros((0, n), np.float32)
+    )
+    mask = (
+        np.stack([m if m is not None else np.zeros(n, bool) for m in masks])
+        if masks
+        else np.zeros((0, n), bool)
+    )
     return vals, mask, names
 
 

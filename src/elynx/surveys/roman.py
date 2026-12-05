@@ -18,14 +18,24 @@ import pandas as pd
 from lightcurvelynx.astro_utils.mag_flux import mag2flux
 from lightcurvelynx.astro_utils.passbands import PassbandGroup
 from lightcurvelynx.obstable.obs_table import ObsTable
-from lightcurvelynx.obstable.roman_obstable import RomanObsTable, RomanPoissonFluxNoiseModel, _get_roman_char
+from lightcurvelynx.obstable.roman_obstable import (
+    RomanObsTable,
+    RomanPoissonFluxNoiseModel,
+    _get_roman_char,
+)
 
 from elynx import DATA_DIR
 from elynx.surveys.base import SurveySetup
 
 DEFAULT_TIERS = {
-    "wide": {"area_deg2": 19.04, "filters": {"F062": 160.0, "F087": 100.0, "F106": 100.0, "F129": 100.0}},
-    "deep": {"area_deg2": 4.20, "filters": {"F106": 300.0, "F129": 300.0, "F158": 300.0, "F184": 900.0}},
+    "wide": {
+        "area_deg2": 19.04,
+        "filters": {"F062": 160.0, "F087": 100.0, "F106": 100.0, "F129": 100.0},
+    },
+    "deep": {
+        "area_deg2": 4.20,
+        "filters": {"F106": 300.0, "F129": 300.0, "F158": 300.0, "F184": 900.0},
+    },
 }
 
 
@@ -46,9 +56,15 @@ class HLTDSObsTable(RomanObsTable):
         for f in table["filter"].unique():
             m = table["filter"] == f
             table.loc[m, "zp_abmag"] = zp_tab.loc[zp_tab.element == f, "ABMag"].to_numpy()[0]
-            table.loc[m, "N_Eff_Pix"] = psf_tab.loc[psf_tab["Filter"] == f, "N_Eff_Pix"].to_numpy()[0]
-            table.loc[m, "zodi_countrate_min"] = zodi_tab.loc[zodi_tab["filter"] == f, "rate"].to_numpy()[0]
-            table.loc[m, "thermal_countrate"] = thermal_tab.loc[thermal_tab["filter"] == f, "rate"].to_numpy()[0]
+            table.loc[m, "N_Eff_Pix"] = psf_tab.loc[
+                psf_tab["Filter"] == f, "N_Eff_Pix"
+            ].to_numpy()[0]
+            table.loc[m, "zodi_countrate_min"] = zodi_tab.loc[
+                zodi_tab["filter"] == f, "rate"
+            ].to_numpy()[0]
+            table.loc[m, "thermal_countrate"] = thermal_tab.loc[
+                thermal_tab["filter"] == f, "rate"
+            ].to_numpy()[0]
         table["zp"] = mag2flux(table["zp_abmag"])  # nJy per (e-/s)
         ObsTable.__init__(self, table, **kwargs)
 

@@ -34,7 +34,9 @@ def fetch(ra0, ra1, imax, retries=4):
     data = urllib.parse.urlencode({"QUERY": q, "FORMAT": "csv"}).encode()
     for attempt in range(retries):
         try:
-            req = urllib.request.Request(TAP_URL, data=data, headers={"User-Agent": "elynx-research-sim"})
+            req = urllib.request.Request(
+                TAP_URL, data=data, headers={"User-Agent": "elynx-research-sim"}
+            )
             with urllib.request.urlopen(req, timeout=1200) as resp:
                 return pd.read_csv(io.BytesIO(resp.read()))
         except Exception as err:  # noqa: BLE001

@@ -39,9 +39,21 @@ def _phot(rng, snids, model_k: int, new_style: bool, name: str) -> pd.DataFrame:
             err = np.full(len(t), 20.0 if survey == "LSST" else 60.0)
             flux = true + rng.normal(0, err)
             flag = np.where(flux / err >= 5, 4096, 0)
-            d = {"MJD": t, "BAND": band, "SURVEY": survey, "PHOTFLAG": flag.astype(np.int32), "FLUXCAL": flux,
-                 "FLUXCALERR": err, "SIM_FLUXCAL_TRUE": true, "SIM_MAGOBS": 27.5, "PSF_SIG1": 1.5, "SKY_SIG": 30.0,
-                 "ZEROPT": 31.0, "MJD_NATIVE": t, "SNID": s}
+            d = {
+                "MJD": t,
+                "BAND": band,
+                "SURVEY": survey,
+                "PHOTFLAG": flag.astype(np.int32),
+                "FLUXCAL": flux,
+                "FLUXCALERR": err,
+                "SIM_FLUXCAL_TRUE": true,
+                "SIM_MAGOBS": 27.5,
+                "PSF_SIG1": 1.5,
+                "SKY_SIG": 30.0,
+                "ZEROPT": 31.0,
+                "MJD_NATIVE": t,
+                "SNID": s,
+            }
             if new_style:
                 d["EXPTIME"] = 30.0
             rows.append(pd.DataFrame(d))
@@ -57,8 +69,17 @@ def _truegrid(snids, model_k: int, name: str) -> pd.DataFrame:
         start, n = np.floor(t0), 620
         flux = model_flux(start + 0.5 * np.arange(n), t0, model_k).astype(np.float32)
         for survey, band in (("LSST", "g"), ("LSST", "r"), ("LSST", "i"), ("ZTF", "r")):
-            rows.append({"SNID": s, "SURVEY": survey, "BAND": band, "MJD_START": start, "MJD_STEP": 0.5, "NGRID": n,
-                         "SIM_FLUXCAL_TRUE": flux})
+            rows.append(
+                {
+                    "SNID": s,
+                    "SURVEY": survey,
+                    "BAND": band,
+                    "MJD_START": start,
+                    "MJD_STEP": 0.5,
+                    "NGRID": n,
+                    "SIM_FLUXCAL_TRUE": flux,
+                }
+            )
     return pd.DataFrame(rows)
 
 
@@ -73,9 +94,14 @@ def write_dataset(root, name, new_style: bool, seed: int, snid_start: int = 1, m
     for model, (cid, n, n_t) in (models or MODELS).items():
         pdir = ddir / f"{name}_{model}" / "parquet"
         pdir.mkdir(parents=True)
-        head = {"SNID": np.arange(snid, snid + n).astype(str), "SIM_CLASSID": np.full(n, cid),
-                "SIM_REDSHIFT_CMB": rng.uniform(0.01, 1.0, n), "NOBS": rng.integers(5, 500, n),
-                "NDET_LSST": rng.integers(0, 20, n), "NDET_ZTF": rng.integers(0, 3, n)}
+        head = {
+            "SNID": np.arange(snid, snid + n).astype(str),
+            "SIM_CLASSID": np.full(n, cid),
+            "SIM_REDSHIFT_CMB": rng.uniform(0.01, 1.0, n),
+            "NOBS": rng.integers(5, 500, n),
+            "NDET_LSST": rng.integers(0, 20, n),
+            "NDET_ZTF": rng.integers(0, 3, n),
+        }
         if n_t is not None:
             tmpl = rng.integers(0, n_t, n)
             head["SIM_selected_template"] = tmpl
@@ -91,16 +117,24 @@ def write_dataset(root, name, new_style: bool, seed: int, snid_start: int = 1, m
             ph = _phot(rng, sub["SNID"], k, new_style, name)
             first = ph[ph["PHOTFLAG"] > 0].groupby("SNID")["MJD"].min()
             sub["MJD_TRIGGER"] = sub["SNID"].map(first).fillna(-9.0).to_numpy()
-            sub["HOSTGAL_MAG_r"] = np.where(rng.uniform(size=len(sub)) < 0.1, -999.0, rng.uniform(18, 25, len(sub)))
+            sub["HOSTGAL_MAG_r"] = np.where(
+                rng.uniform(size=len(sub)) < 0.1, -999.0, rng.uniform(18, 25, len(sub))
+            )
             sub["HOSTGAL_PHOTOZ"] = sub["SIM_REDSHIFT_CMB"] + rng.normal(0, 0.05, len(sub))
             sub["HOSTGAL_PHOTOZ_ERR"] = 0.05
             sub["HOSTGAL_SPECZ"] = -9.0
-            sub["HOSTGAL_LOGMASS"] = np.where(rng.uniform(size=len(sub)) < 0.05, -9.0, rng.uniform(8, 11.5, len(sub)))
+            sub["HOSTGAL_LOGMASS"] = np.where(
+                rng.uniform(size=len(sub)) < 0.05, -9.0, rng.uniform(8, 11.5, len(sub))
+            )
             sub["HOSTGAL_LOGSFR"] = rng.uniform(-3, 1, len(sub))
             sub.to_parquet(pdir / f"{name}_{model}-{part}_HEAD.parquet", index=False)
             ph.to_parquet(pdir / f"{name}_{model}-{part}_PHOT.parquet", index=False)
-            if part == "0001" or not new_style:  # the new-style dataset's second chunk has no TRUEGRID file
-                _truegrid(sub["SNID"], k, name).to_parquet(pdir / f"{name}_{model}-{part}_TRUEGRID.parquet", index=False)
+            if (
+                part == "0001" or not new_style
+            ):  # the new-style dataset's second chunk has no TRUEGRID file
+                _truegrid(sub["SNID"], k, name).to_parquet(
+                    pdir / f"{name}_{model}-{part}_TRUEGRID.parquet", index=False
+                )
         snid += n
     return ddir
 
@@ -120,10 +154,22 @@ def _export(root, file_format):
     new = write_dataset(root, "NEW_DS", new_style=True, seed=2, snid_start=500)
     cat = Catalog.open([old, new])
     split = Split.make(cat, "random", seed=0)
-    prep = Prepare(points=["flux", "flux_err", "band", "detected", "exptime"], objects=["photoz"],
-                   targets=["class", "redshift"], band_features=["curve", "curve_summary", "depth", "space"],
-                   curve_grid=(1000, 300000, 32))
-    export(cat, split, prep, root / "ex", shard_points=60_000, file_format=file_format, log=lambda *a: None)
+    prep = Prepare(
+        points=["flux", "flux_err", "band", "detected", "exptime"],
+        objects=["photoz"],
+        targets=["class", "redshift"],
+        band_features=["curve", "curve_summary", "depth", "space"],
+        curve_grid=(1000, 300000, 32),
+    )
+    export(
+        cat,
+        split,
+        prep,
+        root / "ex",
+        shard_points=60_000,
+        file_format=file_format,
+        log=lambda *a: None,
+    )
     return root / "ex"
 
 

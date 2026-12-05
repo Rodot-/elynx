@@ -26,3 +26,16 @@ where = ["src"]
 testpaths = ["tests"]
 markers = ["slow: needs the real datasets in $ELYNX_OUTPUT_DIR (deselect with -m 'not slow')"]
 addopts = "-m 'not slow'"
+
+# Code style (see .claude/FUTURE_FEATURES.md section H): `ruff format` and `ruff check`; type checks with `mypy`.
+[tool.ruff]
+line-length = 99
+target-version = "py311"
+extend-exclude = ["env", "output", "data", "docs/_build", "*.md"]  # docs examples keep their hand layout
+
+[tool.ruff.lint]
+# PEP 8 (E, W), unused or undefined names (F), import order (I), naming (N), modern syntax (UP), likely bugs (B)
+select = ["E", "W", "F", "I", "N", "UP", "B"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"

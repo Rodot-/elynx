@@ -38,7 +38,9 @@ class ClassTarget(Target):
 
     def setup(self, store):
         if "target.class" not in store.objects:
-            raise ValueError("the export has no class target (export with Prepare(targets=['class', ...]))")
+            raise ValueError(
+                "the export has no class target (export with Prepare(targets=['class', ...]))"
+            )
         cm = store.manifest.get("class_map") or {}
         self.names = list(cm.get("labels", []))
         self.n_classes = len(self.names) or int(store.objects["target.class"].max()) + 1
@@ -59,7 +61,9 @@ class RedshiftTarget(Target):
 
     def setup(self, store):
         if "target.redshift" not in store.objects:
-            raise ValueError("the export has no redshift target (export with Prepare(targets=[..., 'redshift']))")
+            raise ValueError(
+                "the export has no redshift target (export with Prepare(targets=[..., 'redshift']))"
+            )
 
     def __call__(self, objects, store, fb=None):
         z = store.objects["target.redshift"][objects].astype(np.float32)
@@ -76,12 +80,16 @@ class HostTarget(Target):
 
     def setup(self, store):
         if "target.host" not in store.objects:
-            raise ValueError("the export has no host target (export with Prepare(targets=[..., 'host']))")
+            raise ValueError(
+                "the export has no host target (export with Prepare(targets=[..., 'host']))"
+            )
         self.names = list(store.manifest.get("host_targets", []))
 
     def __call__(self, objects, store):
-        return {"host": store.objects["target.host"][objects].astype(np.float32),
-                "host_mask": store.objects["target.host_mask"][objects].astype(bool)}
+        return {
+            "host": store.objects["target.host"][objects].astype(np.float32),
+            "host_mask": store.objects["target.host_mask"][objects].astype(bool),
+        }
 
 
 class NoiselessCurve(Target):
@@ -96,7 +104,9 @@ class NoiselessCurve(Target):
 
     def setup(self, store):
         if not store.entry_columns:
-            raise ValueError("the export has no noiseless target (export with Prepare(targets=[..., 'noiseless']))")
+            raise ValueError(
+                "the export has no noiseless target (export with Prepare(targets=[..., 'noiseless']))"
+            )
         self.times = np.asarray(store.manifest["true_curve"]["times"], np.float32)
 
     def __call__(self, objects, store, fb=None):
@@ -110,12 +120,20 @@ class NoiselessCurve(Target):
         flux[row, col], mask[row, col], band[row, col] = e["flux"], e["mask"], e["band"]
         times = np.broadcast_to(self.times, (n, nt)).copy()
         if fb is not None:
-            times = times * fb.time_stretch.cpu().numpy()[:, None] + fb.time_shift.cpu().numpy()[:, None]
+            times = (
+                times * fb.time_stretch.cpu().numpy()[:, None]
+                + fb.time_shift.cpu().numpy()[:, None]
+            )
             flux *= fb.flux_scale.cpu().numpy()[:, None, None]
         return {"true_flux": flux, "true_flux_mask": mask, "true_band": band, "true_time": times}
 
 
-BUILTIN = {"class": ClassTarget, "redshift": RedshiftTarget, "noiseless": NoiselessCurve, "host": HostTarget}
+BUILTIN = {
+    "class": ClassTarget,
+    "redshift": RedshiftTarget,
+    "noiseless": NoiselessCurve,
+    "host": HostTarget,
+}
 
 
 def make_targets(spec, store) -> list[Target]:
@@ -126,7 +144,9 @@ def make_targets(spec, store) -> list[Target]:
     for t in spec:
         if isinstance(t, str):
             if t not in BUILTIN:
-                raise ValueError(f"unknown target {t!r}; built in: {list(BUILTIN)}, or pass a Target object")
+                raise ValueError(
+                    f"unknown target {t!r}; built in: {list(BUILTIN)}, or pass a Target object"
+                )
             t = BUILTIN[t]()
         t.setup(store)
         out.append(t)

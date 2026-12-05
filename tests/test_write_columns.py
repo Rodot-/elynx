@@ -8,9 +8,21 @@ from elynx.io import read_chunk, write_frames
 
 
 def _phot(exptime):
-    d = {"SNID": ["1", "1", "2"], "MJD": [1.0, 2.0, 3.0], "BAND": "g", "SURVEY": "LSST", "PHOTFLAG": 0,
-         "FLUXCAL": 1.0, "FLUXCALERR": 0.1, "SIM_FLUXCAL_TRUE": 1.0, "SIM_MAGOBS": 27.5, "PSF_SIG1": 1.0,
-         "SKY_SIG": 1.0, "ZEROPT": 30.0, "MJD_NATIVE": [1.0, 2.0, 3.0]}
+    d = {
+        "SNID": ["1", "1", "2"],
+        "MJD": [1.0, 2.0, 3.0],
+        "BAND": "g",
+        "SURVEY": "LSST",
+        "PHOTFLAG": 0,
+        "FLUXCAL": 1.0,
+        "FLUXCALERR": 0.1,
+        "SIM_FLUXCAL_TRUE": 1.0,
+        "SIM_MAGOBS": 27.5,
+        "PSF_SIG1": 1.0,
+        "SKY_SIG": 1.0,
+        "ZEROPT": 30.0,
+        "MJD_NATIVE": [1.0, 2.0, 3.0],
+    }
     if exptime:
         d["EXPTIME"] = np.float32([30.0, 15.0, 30.0])
     return pd.DataFrame(d)

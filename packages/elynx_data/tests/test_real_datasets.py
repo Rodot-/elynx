@@ -18,7 +18,10 @@ NAMES = ["ELYNX_TRAIN_01", "ELYNX_TRAIN_02", "ELYNX_TRAIN_03"]
 def cat():
     if not all((ROOT / n).is_dir() for n in NAMES):
         pytest.skip("real datasets not found: set ELYNX_OUTPUT_DIR to the folder that holds them")
-    return Catalog.open([ROOT / n for n in NAMES], columns=["SIM_REDSHIFT_CMB", "NOBS", "HOSTGAL_OBJID", "SIM_HOST_OBJID"])
+    return Catalog.open(
+        [ROOT / n for n in NAMES],
+        columns=["SIM_REDSHIFT_CMB", "NOBS", "HOSTGAL_OBJID", "SIM_HOST_OBJID"],
+    )
 
 
 def test_all_objects_read(cat):
@@ -39,7 +42,9 @@ def test_export_two_models(tmp_path):
     if not (ROOT / "ELYNX_TRAIN_03").is_dir():
         pytest.skip("TRAIN_03 not found: set ELYNX_OUTPUT_DIR to the folder that holds it")
     c = Catalog.open([ROOT / "ELYNX_TRAIN_03"], models=["TDE", "SNIa-91bg"])
-    man = export(c, Split.make(c, seed=0), Prepare(objects=["photoz"]), tmp_path / "ex", log=lambda *a: None)
+    man = export(
+        c, Split.make(c, seed=0), Prepare(objects=["photoz"]), tmp_path / "ex", log=lambda *a: None
+    )
     n = sum(man["counts"][s]["objects"] for s in ("train", "val", "test"))
     assert n + sum(man["dropped"].values()) == len(c)
     r = ExportReader(tmp_path / "ex", "train")
@@ -57,12 +62,22 @@ def test_loaders_on_real_export(tmp_path):
     if not (ROOT / "ELYNX_TRAIN_03").is_dir():
         pytest.skip("TRAIN_03 not found: set ELYNX_OUTPUT_DIR to the folder that holds it")
     c = Catalog.open([ROOT / "ELYNX_TRAIN_03"], models=["TDE", "SNIa-91bg", "SNIax"])
-    prep = Prepare(points=["flux", "flux_err", "band", "psf_fwhm"], targets=["class", "redshift"],
-                   band_features=["curve_summary", "depth"])
+    prep = Prepare(
+        points=["flux", "flux_err", "band", "psf_fwhm"],
+        targets=["class", "redshift"],
+        band_features=["curve_summary", "depth"],
+    )
     export(c, Split.make(c, seed=0), prep, tmp_path / "ex", log=lambda *a: None)
     r = ExportReader(tmp_path / "ex", "train")
-    loader = make_loader(tmp_path / "ex", "train", batch_size=None, max_points=50_000, bucket=True,
-                         balance=Balance(by=["class"], max_repeat=5), num_workers=2)
+    loader = make_loader(
+        tmp_path / "ex",
+        "train",
+        batch_size=None,
+        max_points=50_000,
+        bucket=True,
+        balance=Balance(by=["class"], max_repeat=5),
+        num_workers=2,
+    )
     for b in loader:
         for row in range(0, len(b["index"]), 17):
             o = r[int(loader.dataset.objects[int(b["index"][row])])]
@@ -85,8 +100,13 @@ def test_noiseless_curve_matches_true_flux(tmp_path, name):
     if not (ROOT / name).is_dir():
         pytest.skip(f"{name} not found: set ELYNX_OUTPUT_DIR to the folder that holds it")
     c = Catalog.open([ROOT / name], models=["SNIa-SALT3", "TDE"])
-    prep = Prepare(points=["flux", "band", "true_flux"], targets=["class", "noiseless"], allow_truth=True,
-                   true_curve_step=0.5, true_curve_bands="all")
+    prep = Prepare(
+        points=["flux", "band", "true_flux"],
+        targets=["class", "noiseless"],
+        allow_truth=True,
+        true_curve_step=0.5,
+        true_curve_bands="all",
+    )
     man = export(c, Split.make(c, "random", seed=0), prep, tmp_path / "ex", log=lambda *a: None)
     assert man["true_curve"]["files_missing"] == 0
     times = np.array(man["true_curve"]["times"])

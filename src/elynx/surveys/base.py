@@ -103,11 +103,15 @@ class SurveySetup:
         radius = self.obstable.radius
         adjusted = 2.0 * np.sin(0.5 * np.radians(radius))
         return np.asarray(
-            self.obstable._spatial_data.query_ball_point(np.array([x, y, z]).T, adjusted, return_length=True)
+            self.obstable._spatial_data.query_ball_point(
+                np.array([x, y, z]).T, adjusted, return_length=True
+            )
         )
 
 
-def svo_passbands(survey: str, filters: dict, delta_wave: float = 10.0, trim_quantile: float = 1e-3):
+def svo_passbands(
+    survey: str, filters: dict, delta_wave: float = 10.0, trim_quantile: float = 1e-3
+):
     """PassbandGroup from SVO filter curves cached in ``data/passbands/svo`` (downloaded once).
 
     ``filters`` maps the elynx band name to the SVO id, e.g. ``{"VIS": "Euclid/VIS.vis"}``.
@@ -127,14 +131,23 @@ def svo_passbands(survey: str, filters: dict, delta_wave: float = 10.0, trim_qua
             d = SvoFps.get_transmission_data(svo_id)
             w = d["Wavelength"]
             w = (w.to(u.AA) if w.unit is not None else w * u.AA).value
-            t = Table({"wavelength_AA": np.asarray(w, float), "transmission": np.asarray(d["Transmission"], float)})
+            t = Table(
+                {
+                    "wavelength_AA": np.asarray(w, float),
+                    "transmission": np.asarray(d["Transmission"], float),
+                }
+            )
             t.meta.update({"svo_name": svo_id, "source": "SVO Filter Profile Service"})
             path.parent.mkdir(parents=True, exist_ok=True)
             t.write(path, overwrite=True)
         t = Table.read(path)
         tab = np.column_stack([t["wavelength_AA"], t["transmission"]])
         tab = tab[np.isfinite(tab).all(axis=1)]
-        out.append(Passband(tab, survey, band, delta_wave=delta_wave, trim_quantile=trim_quantile, units="A"))
+        out.append(
+            Passband(
+                tab, survey, band, delta_wave=delta_wave, trim_quantile=trim_quantile, units="A"
+            )
+        )
     return PassbandGroup(given_passbands=out)
 
 
@@ -166,12 +179,17 @@ class MaglimObsTable(ObsTable):
         filters = self._table["filter"].astype(str).to_numpy()
         exptime = np.broadcast_to(np.asarray(self["exptime"], dtype=float), (len(self._table),))
         zp_per_sec = self.survey_values["zp_per_sec"]
-        zp_mag_e = np.array([zp_per_sec[f] for f in filters], dtype=float) + 2.5 * np.log10(exptime)
+        zp_mag_e = np.array([zp_per_sec[f] for f in filters], dtype=float) + 2.5 * np.log10(
+            exptime
+        )
         zp_njy_per_e = mag2flux(zp_mag_e)
         self.add_column("zp_mag_e", zp_mag_e, overwrite=True)
         self.add_column("zp", zp_njy_per_e, overwrite=True)
 
-        n_eff = GAUSS_EFF_AREA2FWHM_SQ * (self._table["seeing"].to_numpy(float) / self.survey_values["pixel_scale"]) ** 2
+        n_eff = (
+            GAUSS_EFF_AREA2FWHM_SQ
+            * (self._table["seeing"].to_numpy(float) / self.survey_values["pixel_scale"]) ** 2
+        )
         self.add_column("psf_footprint", n_eff, overwrite=True)
 
         f5 = 10.0 ** (-0.4 * (self._table["maglim"].to_numpy(float) - zp_mag_e))  # electrons

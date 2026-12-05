@@ -6,15 +6,27 @@ import pytest
 from elynx.config import load_class_config
 from elynx.models.redback_lib import draw_prior
 
-CLASSES = ["SNIbn-CSM", "SNIcn-CSM", "SLSN-I-Magnetar", "FBOT-Magnetar", "LFBOT-Magnetar", "SNIIb-ShockCooling",
-           "SNIb-CSMShock", "GRB-Afterglow"]
+CLASSES = [
+    "SNIbn-CSM",
+    "SNIcn-CSM",
+    "SLSN-I-Magnetar",
+    "FBOT-Magnetar",
+    "LFBOT-Magnetar",
+    "SNIIb-ShockCooling",
+    "SNIb-CSMShock",
+    "GRB-Afterglow",
+]
 
 
 def test_draw_prior(rng):
     assert np.all(draw_prior(2, 5, rng) == 2.0)
-    for p, lo, hi in [({"uniform": [1, 2]}, 1, 2), ({"loguniform": [1e-3, 1]}, 1e-3, 1), ({"cosuniform": [0.0, 0.4]}, 0, 0.4),
-                      ({"normal": {"mean": 0, "sigma": 5, "range": [-1, 1]}}, -1, 1),
-                      ({"lognormal": {"median": 2, "sigma_dex": 1, "range": [1, 3]}}, 1, 3)]:
+    for p, lo, hi in [
+        ({"uniform": [1, 2]}, 1, 2),
+        ({"loguniform": [1e-3, 1]}, 1e-3, 1),
+        ({"cosuniform": [0.0, 0.4]}, 0, 0.4),
+        ({"normal": {"mean": 0, "sigma": 5, "range": [-1, 1]}}, -1, 1),
+        ({"lognormal": {"median": 2, "sigma_dex": 1, "range": [1, 3]}}, 1, 3),
+    ]:
         x = draw_prior(p, 2000, rng)
         assert x.min() >= lo and x.max() <= hi
     with pytest.raises(ValueError):
@@ -49,11 +61,23 @@ def test_rest_frame_flux_is_inverse_square():
     from elynx.models.redback_lib import _evaluate
 
     f = redback.model_library.all_models_dict["basic_magnetar_powered"]
-    p = dict(p0=3.0, bp=1.0, mass_ns=1.4, theta_pb=1.5, mej=5.0, vej=1e4, kappa=0.1, kappa_gamma=0.1, temperature_floor=6000.0)
+    p = dict(
+        p0=3.0,
+        bp=1.0,
+        mass_ns=1.4,
+        theta_pb=1.5,
+        mej=5.0,
+        vej=1e4,
+        kappa=0.1,
+        kappa_gamma=0.1,
+        temperature_floor=6000.0,
+    )
     w, ph, z = np.array([3000.0, 5000.0, 8000.0]), np.array([10.0, 30.0, 60.0]), 0.1
     ours = _evaluate(f, "basic_magnetar_powered", p, ph, w, {})
     o = f(ph, redshift=z, output_format="spectra", lambda_array=w * (1 + z), **p)
-    theirs = np.array([np.interp(ph * (1 + z), o.time, np.asarray(o.spectra.value)[:, j]) for j in range(3)]).T
+    theirs = np.array(
+        [np.interp(ph * (1 + z), o.time, np.asarray(o.spectra.value)[:, j]) for j in range(3)]
+    ).T
     d = Planck18.luminosity_distance(z).to_value("pc")
     ratio = theirs * (1 + z) * (d / 10) ** 2 / ours
     assert np.allclose(ratio, 1.0, rtol=0.02), ratio
@@ -63,7 +87,12 @@ def test_uv_cutoff():
     pytest.importorskip("redback")
     from elynx.models.redback_lib import library_from_redback
 
-    m = {**load_class_config("SLSN-I-Magnetar")["model"], "n_templates": 2, "n_phases": 30, "n_waves": 20}
+    m = {
+        **load_class_config("SLSN-I-Magnetar")["model"],
+        "n_templates": 2,
+        "n_phases": 30,
+        "n_waves": 20,
+    }
     a = library_from_redback(m, "x", use_cache=False)
     b = library_from_redback({**m, "uv_cutoff": None}, "x", use_cache=False)
     w = a.waves[0]

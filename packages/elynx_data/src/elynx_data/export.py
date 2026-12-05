@@ -46,7 +46,13 @@ import pyarrow.parquet as pq
 
 from elynx_data import __version__
 from elynx_data.classmap import DROPPED, ClassMap
-from elynx_data.prepare import CONVERTED, MASKED_POINT_COLUMNS, SPECZ_COLUMNS, Prepare, object_values
+from elynx_data.prepare import (
+    CONVERTED,
+    MASKED_POINT_COLUMNS,
+    SPECZ_COLUMNS,
+    Prepare,
+    object_values,
+)
 from elynx_data.surveycard import band_feature_table, load_cards
 
 FORMAT_VERSION = 1
@@ -67,12 +73,16 @@ def _dataset_meta(path: str) -> dict:
     if not f.exists():
         return {}
     m = json.loads(f.read_text())
-    return {"elynx_version": m.get("elynx_version"), "created_git": m.get("created_git"),
-            "created": m.get("created"), "fingerprint": m.get("fingerprint")}
+    return {
+        "elynx_version": m.get("elynx_version"),
+        "created_git": m.get("created_git"),
+        "created": m.get("created"),
+        "fingerprint": m.get("fingerprint"),
+    }
 
 
 def _specz_realistic(meta: dict) -> bool:
-    tr = ((meta.get("fingerprint") or {}).get("training") or {})
+    tr = (meta.get("fingerprint") or {}).get("training") or {}
     return bool(tr.get("specz_scatter"))
 
 
@@ -120,35 +130,51 @@ class _Stats:
         if not len(x):
             return
         if self.shift is None:
-            self.shift = float(x[0])  # sums of (x - shift) keep the std accurate for large values such as MJDs
+            self.shift = float(
+                x[0]
+            )  # sums of (x - shift) keep the std accurate for large values such as MJDs
         d = x - self.shift
         self.s += d.sum()
         self.ss += (d * d).sum()
         n0, m = self.n, len(x)
         self.n += m
         fill = max(0, min(self.keep - n0, m))  # the sample is not full yet: keep these values
-        self.sample[n0:n0 + fill] = x[:fill]
+        self.sample[n0 : n0 + fill] = x[:fill]
         if fill < m:
             # value number i (counting from 0) replaces a random slot with probability keep / (i + 1)
             pos = np.arange(n0 + fill, n0 + m)
             slot = self.rng.integers(0, pos + 1)
             hit = slot < self.keep
-            self.sample[slot[hit]] = x[fill:][hit]  # with repeated slots the later value wins, as one at a time
+            self.sample[slot[hit]] = x[fill:][
+                hit
+            ]  # with repeated slots the later value wins, as one at a time
 
     def result(self) -> dict:
         if not self.n:
             return {"count": 0}
         mean = self.s / self.n
-        allx = self.sample[:min(self.n, self.keep)]
+        allx = self.sample[: min(self.n, self.keep)]
         q = np.percentile(allx, [1, 5, 25, 50, 75, 95, 99])
-        return {"count": int(self.n), "mean": float(mean + self.shift),
-                "std": float(np.sqrt(max(self.ss / self.n - mean**2, 0.0))),
-                "percentiles": dict(zip(["1", "5", "25", "50", "75", "95", "99"], map(float, q), strict=True))}
+        return {
+            "count": int(self.n),
+            "mean": float(mean + self.shift),
+            "std": float(np.sqrt(max(self.ss / self.n - mean**2, 0.0))),
+            "percentiles": dict(
+                zip(["1", "5", "25", "50", "75", "95", "99"], map(float, q), strict=True)
+            ),
+        }
 
 
 class _ShardWriter:
-    def __init__(self, folder: Path, split: str, max_points: int, file_format: str = "safetensors"):
-        self.folder, self.split, self.max_points, self.file_format = folder, split, max_points, file_format
+    def __init__(
+        self, folder: Path, split: str, max_points: int, file_format: str = "safetensors"
+    ):
+        self.folder, self.split, self.max_points, self.file_format = (
+            folder,
+            split,
+            max_points,
+            file_format,
+        )
         self.objs, self.n_points, self.shards = [], 0, []
 
     def add(self, obj: dict):
@@ -175,14 +201,23 @@ class _ShardWriter:
         for name in objs[0]["arrays"]:
             arrays[name] = np.stack([o["arrays"][name] for o in objs])
         name = f"{self.split}-{len(self.shards):05d}.{self.file_format}"
-        meta = {"format_version": str(FORMAT_VERSION)}  # one key: safetensors writes several in random order
+        meta = {
+            "format_version": str(FORMAT_VERSION)
+        }  # one key: safetensors writes several in random order
         if self.file_format == "parquet":
             from elynx_data.store import write_parquet
 
             write_parquet(arrays, self.folder / name, meta)
         else:
             save_file(arrays, str(self.folder / name), metadata=meta)
-        self.shards.append({"file": name, "split": self.split, "n_objects": len(objs), "n_points": int(lengths.sum())})
+        self.shards.append(
+            {
+                "file": name,
+                "split": self.split,
+                "n_objects": len(objs),
+                "n_points": int(lengths.sum()),
+            }
+        )
         self.objs, self.n_points = [], 0
 
 
@@ -198,8 +233,12 @@ def _read_truegrid(phot_file: Path, snids, band_index: dict) -> dict | None:
     t = t[t["band_index"] >= 0]
     out = {}
     for snid, g in t.groupby("SNID", sort=False):
-        out[str(snid)] = (g["band_index"].to_numpy(), g["MJD_START"].to_numpy(float), g["MJD_STEP"].to_numpy(float),
-                          list(g["SIM_FLUXCAL_TRUE"]))
+        out[str(snid)] = (
+            g["band_index"].to_numpy(),
+            g["MJD_START"].to_numpy(float),
+            g["MJD_STEP"].to_numpy(float),
+            list(g["SIM_FLUXCAL_TRUE"]),
+        )
     return out
 
 
@@ -208,9 +247,15 @@ def _true_curve(rows, anchor: float, times: np.ndarray, want_bands) -> dict:
     Times outside the TRUEGRID span are masked; ``want_bands`` (None = all) chooses the bands."""
     n = len(times)
     if rows is None:
-        return {"band": np.zeros(0, np.int16), "flux": np.zeros((0, n), np.float32), "mask": np.zeros((0, n), bool)}
+        return {
+            "band": np.zeros(0, np.int16),
+            "flux": np.zeros((0, n), np.float32),
+            "mask": np.zeros((0, n), bool),
+        }
     bands, start, step, fluxes = rows
-    keep = [k for k in np.argsort(bands, kind="stable") if want_bands is None or bands[k] in want_bands]
+    keep = [
+        k for k in np.argsort(bands, kind="stable") if want_bands is None or bands[k] in want_bands
+    ]
     flux = np.zeros((len(keep), n), np.float32)
     mask = np.zeros((len(keep), n), bool)
     for r, k in enumerate(keep):
@@ -222,8 +267,16 @@ def _true_curve(rows, anchor: float, times: np.ndarray, want_bands) -> dict:
     return {"band": bands[keep].astype(np.int16), "flux": flux, "mask": mask}
 
 
-def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, shard_points: int = 20_000_000,
-           file_format: str = "safetensors", log=print) -> dict:
+def export(
+    catalog,
+    split,
+    prepare: Prepare,
+    out_dir,
+    overwrite: bool = False,
+    shard_points: int = 20_000_000,
+    file_format: str = "safetensors",
+    log=print,
+) -> dict:
     """Write the prepared objects of ``catalog`` (split by ``split``) to ``out_dir``. Returns the manifest.
 
     ``file_format``: ``safetensors`` (default; fastest to load, memory-mapped) or ``parquet`` (one row per object,
@@ -244,19 +297,31 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
     obj_cols = prepare.object_columns(specz_ok)
     missing_cols = [c for c in obj_cols if c not in catalog.table]
     if missing_cols:
-        raise KeyError(f"object columns {missing_cols} are not in the catalog (open it with these columns)")
+        raise KeyError(
+            f"object columns {missing_cols} are not in the catalog (open it with these columns)"
+        )
     cmap = ClassMap.load(prepare.classes) if prepare.classes is not None else None
     labels = cmap.assign(catalog) if cmap is not None else np.zeros(len(catalog), np.int64)
     if "class" in prepare.targets and cmap is None:
         raise ValueError("target 'class' needs a class map (prepare.classes)")
     split_of = split.of(catalog)
     bands = band_table(catalog, prepare.surveys)
-    band_index = {(s, b): i for i, (s, b) in enumerate(zip(bands["survey"], bands["band"], strict=True))}
+    band_index = {
+        (s, b): i for i, (s, b) in enumerate(zip(bands["survey"], bands["band"], strict=True))
+    }
     datasets = list(catalog.paths)
     models = catalog.models
     need_true = prepare.drop_negative_true_flux or "true_flux" in prepare.points
-    need_extra = {"psf_sig": ["PSF_SIG1"], "sky_sig": ["SKY_SIG"], "zeropt": ["ZEROPT"], "exptime": ["EXPTIME"], **CONVERTED}
-    need_phot = sorted({src for p, srcs in need_extra.items() if p in prepare.points for src in srcs})
+    need_extra = {
+        "psf_sig": ["PSF_SIG1"],
+        "sky_sig": ["SKY_SIG"],
+        "zeropt": ["ZEROPT"],
+        "exptime": ["EXPTIME"],
+        **CONVERTED,
+    }
+    need_phot = sorted(
+        {src for p, srcs in need_extra.items() if p in prepare.points for src in srcs}
+    )
 
     # ---- survey cards: per-band pixel scale and typical exposure time, and the band features
     cards = load_cards(bands["survey"].unique(), prepare.cards) if prepare.needs_cards() else {}
@@ -266,18 +331,36 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
         v = c.band_value(band, field) if c is not None and band in c.info["bands"] else None
         return np.nan if v is None else v
 
-    pix_of_band = np.array([_card_value(s, b, "pixel_scale_arcsec") for s, b in zip(bands["survey"], bands["band"])] + [np.nan])
-    exp_of_band = np.array([_card_value(s, b, "exposure_s") for s, b in zip(bands["survey"], bands["band"])] + [np.nan])
+    pix_of_band = np.array(
+        [_card_value(s, b, "pixel_scale_arcsec") for s, b in zip(bands["survey"], bands["band"])]
+        + [np.nan]
+    )
+    exp_of_band = np.array(
+        [_card_value(s, b, "exposure_s") for s, b in zip(bands["survey"], bands["band"])]
+        + [np.nan]
+    )
     band_info = None
     if prepare.band_features:
-        bf, bfm, bf_names = band_feature_table(bands, prepare.band_features, cards, prepare.curve_grid)
+        bf, bfm, bf_names = band_feature_table(
+            bands, prepare.band_features, cards, prepare.curve_grid
+        )
         from safetensors.numpy import save_file
 
-        save_file({"band_features": bf, "band_features_mask": bfm}, str(tmp / "bands.safetensors"),
-                  metadata={"format_version": str(FORMAT_VERSION)})
-        band_info = {"file": "bands.safetensors", "names": bf_names, "features": prepare.band_features,
-                     "bands_without_card": [f"{s}:{b}" for (s, b), m in zip(zip(bands["survey"], bands["band"]), bfm)
-                                            if not m.any()]}
+        save_file(
+            {"band_features": bf, "band_features_mask": bfm},
+            str(tmp / "bands.safetensors"),
+            metadata={"format_version": str(FORMAT_VERSION)},
+        )
+        band_info = {
+            "file": "bands.safetensors",
+            "names": bf_names,
+            "features": prepare.band_features,
+            "bands_without_card": [
+                f"{s}:{b}"
+                for (s, b), m in zip(zip(bands["survey"], bands["band"]), bfm)
+                if not m.any()
+            ],
+        }
 
     host_cols = list(prepare.host_targets) if "host" in prepare.targets else []
     missing_host = [c for c in host_cols if c not in catalog.table]
@@ -288,7 +371,11 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
     true_info = {"objects_without": 0, "files_missing": 0}
 
     writers = {s: _ShardWriter(tmp, s, shard_points, file_format) for s in SPLITS}
-    stats = {c: _Stats(seed=k) for k, c in enumerate(prepare.points) if c not in ("band", "detected", "saturated")}
+    stats = {
+        c: _Stats(seed=k)
+        for k, c in enumerate(prepare.points)
+        if c not in ("band", "detected", "saturated")
+    }
     fstats = [_Stats(seed=100 + k) for k in range(len(obj_cols))]
     dropped = {"class map": 0, "no split": 0}
     counts = {s: {} for s in SPLITS}
@@ -340,11 +427,19 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
                         pts[c + "_mask"] = ok & pts[c + "_mask"] if c + "_mask" in pts else ok
                         pts[c] = np.nan_to_num(pts[c], nan=0.0)
                 fv, fm = object_values(head, obj_cols)
-                arrays = {"object.features": fv, "object.features_mask": fm,
-                          "meta.dataset": np.int16(datasets.index(ds)), "meta.snid": np.int64(int(snid)),
-                          "meta.model": np.int16(models.index(model)), "meta.anchor_mjd": np.float64(anchor),
-                          "meta.rate_weight": np.float32(head.get("SIM_RATE_WEIGHT", 1.0)
-                                                         if np.isfinite(head.get("SIM_RATE_WEIGHT", 1.0)) else 1.0)}
+                arrays = {
+                    "object.features": fv,
+                    "object.features_mask": fm,
+                    "meta.dataset": np.int16(datasets.index(ds)),
+                    "meta.snid": np.int64(int(snid)),
+                    "meta.model": np.int16(models.index(model)),
+                    "meta.anchor_mjd": np.float64(anchor),
+                    "meta.rate_weight": np.float32(
+                        head.get("SIM_RATE_WEIGHT", 1.0)
+                        if np.isfinite(head.get("SIM_RATE_WEIGHT", 1.0))
+                        else 1.0
+                    ),
+                }
                 if "class" in prepare.targets:
                     arrays["target.class"] = np.int64(head["_label"])
                 if "redshift" in prepare.targets:
@@ -354,8 +449,15 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
                     arrays["target.host"], arrays["target.host_mask"] = hv, hm
                 entries = None
                 if noiseless:
-                    want = np.unique(pts["band"]) if prepare.true_curve_bands == "observed" and "band" in pts else \
-                        (np.unique(one["band_index"]) if prepare.true_curve_bands == "observed" else None)
+                    want = (
+                        np.unique(pts["band"])
+                        if prepare.true_curve_bands == "observed" and "band" in pts
+                        else (
+                            np.unique(one["band_index"])
+                            if prepare.true_curve_bands == "observed"
+                            else None
+                        )
+                    )
                     entries = _true_curve(grid.get(snid), anchor, true_t, want)
                     if not len(entries["band"]):
                         true_info["objects_without"] += 1
@@ -391,20 +493,37 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
         "bands": bands.to_dict(orient="records"),
         "point_columns": prepare.points,
         "band_features": band_info,
-        "cards": {k: {"made_by": c.info.get("made_by"), "card_format": c.info.get("card_format"),
-                      "source": (prepare.cards or {}).get(k, "built-in"), "approximate_curves": sorted(c.approximate)}
-                  for k, c in cards.items()},
+        "cards": {
+            k: {
+                "made_by": c.info.get("made_by"),
+                "card_format": c.info.get("card_format"),
+                "source": (prepare.cards or {}).get(k, "built-in"),
+                "approximate_curves": sorted(c.approximate),
+            }
+            for k, c in cards.items()
+        },
         "object_columns": obj_cols,
         "specz_realistic": specz_ok,
         "targets": prepare.targets,
         "host_targets": host_cols,
-        "true_curve": ({"times": true_t.tolist(), "bands": prepare.true_curve_bands, **true_info} if noiseless else None),
-        "counts": {s: {"objects": sum(counts[s].values()),
-                       "points": sum(sh["n_points"] for sh in writers[s].shards),
-                       "per_label": {str(k): v for k, v in sorted(counts[s].items())}} for s in SPLITS},
+        "true_curve": (
+            {"times": true_t.tolist(), "bands": prepare.true_curve_bands, **true_info}
+            if noiseless
+            else None
+        ),
+        "counts": {
+            s: {
+                "objects": sum(counts[s].values()),
+                "points": sum(sh["n_points"] for sh in writers[s].shards),
+                "per_label": {str(k): v for k, v in sorted(counts[s].items())},
+            }
+            for s in SPLITS
+        },
         "dropped": dropped,
-        "scaling": {"points": {c: st.result() for c, st in stats.items()},
-                    "objects": {c: fstats[k].result() for k, c in enumerate(obj_cols)}},
+        "scaling": {
+            "points": {c: st.result() for c, st in stats.items()},
+            "objects": {c: fstats[k].result() for k, c in enumerate(obj_cols)},
+        },
         "shards": shards,
     }
     (tmp / "manifest.json").write_text(json.dumps(manifest, indent=1, default=str))
@@ -412,7 +531,10 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
     if out_dir.exists():
         shutil.rmtree(out_dir)
     tmp.rename(out_dir)
-    log(f"export written to {out_dir}: " + ", ".join(f"{s} {manifest['counts'][s]['objects']}" for s in SPLITS))
+    log(
+        f"export written to {out_dir}: "
+        + ", ".join(f"{s} {manifest['counts'][s]['objects']}" for s in SPLITS)
+    )
     return manifest
 
 
@@ -427,7 +549,10 @@ def _verify(folder: Path, manifest: dict):
         if _sha256(folder / bi["file"]) != bi["sha256"]:
             raise OSError(f"checksum differs for {folder / bi['file']}")
         with safe_open(str(folder / bi["file"]), framework="np") as f:
-            if f.get_slice("band_features").get_shape() != [len(manifest["bands"]), len(bi["names"])]:
+            if f.get_slice("band_features").get_shape() != [
+                len(manifest["bands"]),
+                len(bi["names"]),
+            ]:
                 raise OSError("band features do not match the band table")
 
     for sh in manifest["shards"]:

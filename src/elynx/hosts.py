@@ -39,7 +39,11 @@ class HostLibrary:
         self.cosmo = cosmology
         path = DATA_DIR / cfg.get("library", "hosts/cosmos2020_hostlib.parquet")
         df = pd.read_parquet(path)
-        df = df[np.isfinite(df["lp_zpdf"]) & np.isfinite(df["hsc_i_mag_auto"]) & (df["flux_radius"] > 0)]
+        df = df[
+            np.isfinite(df["lp_zpdf"])
+            & np.isfinite(df["hsc_i_mag_auto"])
+            & (df["flux_radius"] > 0)
+        ]
         df = df.sort_values("lp_zpdf").reset_index(drop=True)
         self.df = df
         self.z = df["lp_zpdf"].to_numpy()
@@ -47,8 +51,12 @@ class HostLibrary:
         sfr = 10 ** np.nan_to_num(df["lp_sfr_med"].to_numpy(), nan=-3.0)
         self.mass, self.sfr = mass, sfr
         # photo-z library
-        self.pz = self._load_g18(DATA_DIR / cfg.get("photoz_library", "hosts/LSST_photoz_G18.HOSTLIB.gz"))
-        logger.info(f"Host library: {len(df)} COSMOS2020 galaxies, {len(self.pz)} G18 photo-z entries")
+        self.pz = self._load_g18(
+            DATA_DIR / cfg.get("photoz_library", "hosts/LSST_photoz_G18.HOSTLIB.gz")
+        )
+        logger.info(
+            f"Host library: {len(df)} COSMOS2020 galaxies, {len(self.pz)} G18 photo-z entries"
+        )
 
     @staticmethod
     def _load_g18(path):
@@ -73,11 +81,16 @@ class HostLibrary:
             return 5.3e-14 * self.mass[idx] + 3.9e-4 * self.sfr[idx]
         return np.ones(len(idx))
 
-    def draw(self, z: np.ndarray, ra: np.ndarray, dec: np.ndarray, rng, weighting: str = "mass") -> pd.DataFrame:
+    def draw(
+        self, z: np.ndarray, ra: np.ndarray, dec: np.ndarray, rng, weighting: str = "mass"
+    ) -> pd.DataFrame:
         """Return one host per object with HOSTGAL_* columns and the transient offset."""
         n = len(z)
         dz0 = self.cfg.get("dz", 0.02)
-        out = {k: np.full(n, -999.0) for k in ["HOSTGAL_RA", "HOSTGAL_DEC", "HOSTGAL_SNSEP", "HOSTGAL_DDLR"]}
+        out = {
+            k: np.full(n, -999.0)
+            for k in ["HOSTGAL_RA", "HOSTGAL_DEC", "HOSTGAL_SNSEP", "HOSTGAL_DDLR"]
+        }
         for b in HOST_MAG_COLS:
             out[f"HOSTGAL_MAG_{b}"] = np.full(n, -999.0)
             out[f"HOSTGAL_MAGERR_{b}"] = np.full(n, -999.0)
@@ -108,9 +121,13 @@ class HostLibrary:
                     out[f"HOSTGAL_MAG_{b}"][i] = m + dm
                     out[f"HOSTGAL_MAGERR_{b}"][i] = 0.01 + 0.03 * 10 ** (0.4 * (m + dm - 25.0))
             # transient position: exponential disk with half-light radius r_e
-            r_e = row["flux_radius"] * COSMOS_PIXEL_SCALE * (
-                self.cosmo.angular_diameter_distance(zlib).value
-                / self.cosmo.angular_diameter_distance(max(z[i], 1e-4)).value
+            r_e = (
+                row["flux_radius"]
+                * COSMOS_PIXEL_SCALE
+                * (
+                    self.cosmo.angular_diameter_distance(zlib).value
+                    / self.cosmo.angular_diameter_distance(max(z[i], 1e-4)).value
+                )
             )
             h = r_e / 1.678
             r = rng.gamma(2.0, h)

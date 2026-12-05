@@ -40,12 +40,39 @@ from astropy.cosmology import FlatLambdaCDM
 
 from elynx import __version__
 from elynx.config import load_class_config
-from elynx.io import FORMAT_TEXT, OPTIONAL_PHOT_COLS, annotate_readme, chunk_format, chunk_stems, read_chunk, write_dump, write_frames
+from elynx.io import (
+    FORMAT_TEXT,
+    OPTIONAL_PHOT_COLS,
+    annotate_readme,
+    chunk_format,
+    chunk_stems,
+    read_chunk,
+    write_dump,
+    write_frames,
+)
 from elynx.models.factory import LABEL, build_model
-from elynx.pipeline import (COMPAT_KEYS, MAX_JOBS, _class_hash, _history, _load_meta, _now, _save_meta,
-                            build_surveys, compat_value, git_commit, negative_flux)
-from elynx.simulate import (PHOTFLAG_DETECT, PHOTFLAG_SATURATED, find_trigger, followup_observations, observe,
-                            passband_rest_ok, truth_grid_rows)
+from elynx.pipeline import (
+    COMPAT_KEYS,
+    MAX_JOBS,
+    _class_hash,
+    _history,
+    _load_meta,
+    _now,
+    _save_meta,
+    build_surveys,
+    compat_value,
+    git_commit,
+    negative_flux,
+)
+from elynx.simulate import (
+    PHOTFLAG_DETECT,
+    PHOTFLAG_SATURATED,
+    find_trigger,
+    followup_observations,
+    observe,
+    passband_rest_ok,
+    truth_grid_rows,
+)
 from elynx.surveys import build_survey
 
 _CTX: dict | None = None
@@ -54,7 +81,17 @@ _CTX: dict | None = None
 # ----------------------------------------------------------------------------- model state from HEAD
 # SIM_* HEAD columns written before the class parameters (a parameter with one of these names
 # overwrote the column in datasets made before simulate.param_column existed)
-_RESERVED = {"TYPE_INDEX", "CLASSID", "TYPE_NAME", "REDSHIFT_CMB", "DLMU", "MWEBV", "T0", "PEAKMJD", "RATE_WEIGHT"}
+_RESERVED = {
+    "TYPE_INDEX",
+    "CLASSID",
+    "TYPE_NAME",
+    "REDSHIFT_CMB",
+    "DLMU",
+    "MWEBV",
+    "T0",
+    "PEAKMJD",
+    "RATE_WEIGHT",
+}
 
 
 def object_params(spec, head: pd.DataFrame) -> dict:
@@ -80,9 +117,15 @@ def explosion_time(spec, head: pd.DataFrame, par: dict) -> np.ndarray:
     if not legacy:
         return head["SIM_T0"].to_numpy(float)
     if legacy != ["T0"] or "peak_phase_b" not in spec.meta:
-        raise ValueError(f"class parameters {legacy} overwrote HEAD columns; the objects cannot be rebuilt")
-    ppb = np.asarray(spec.meta["peak_phase_b"], float)[np.asarray(par.get("selected_template", 0), int)]
-    return head["SIM_PEAKMJD"].to_numpy(float) - ppb * (1 + head["SIM_REDSHIFT_CMB"].to_numpy(float))
+        raise ValueError(
+            f"class parameters {legacy} overwrote HEAD columns; the objects cannot be rebuilt"
+        )
+    ppb = np.asarray(spec.meta["peak_phase_b"], float)[
+        np.asarray(par.get("selected_template", 0), int)
+    ]
+    return head["SIM_PEAKMJD"].to_numpy(float) - ppb * (
+        1 + head["SIM_REDSHIFT_CMB"].to_numpy(float)
+    )
 
 
 def rebuild_states(spec, head: pd.DataFrame, cosmo) -> tuple[list, list[dict]]:
@@ -90,16 +133,22 @@ def rebuild_states(spec, head: pd.DataFrame, cosmo) -> tuple[list, list[dict]]:
     n = len(head)
     z = head["SIM_REDSHIFT_CMB"].to_numpy(float)
     par = object_params(spec, head)
-    given = {"ra": head["RA"].to_numpy(float), "dec": head["DEC"].to_numpy(float), "redshift": z,
-             "t0": explosion_time(spec, head, par), "distance": cosmo.luminosity_distance(z).to_value("pc"),
-             "mwebv": head["SIM_MWEBV"].to_numpy()}
+    given = {
+        "ra": head["RA"].to_numpy(float),
+        "dec": head["DEC"].to_numpy(float),
+        "redshift": z,
+        "t0": explosion_time(spec, head, par),
+        "distance": cosmo.luminosity_distance(z).to_value("pc"),
+        "mwebv": head["SIM_MWEBV"].to_numpy(),
+    }
     for k, v in par.items():
         if k in spec.model.setters:
             given[k] = np.asarray(v)
     if n == 1:  # single-sample graphs want scalars
         given = {k: np.asarray(v).reshape(-1)[0].item() for k, v in given.items()}
-    states = spec.model.sample_parameters(given_args={LABEL: given}, num_samples=n,
-                                          rng_info=np.random.default_rng(0))
+    states = spec.model.sample_parameters(
+        given_args={LABEL: given}, num_samples=n, rng_info=np.random.default_rng(0)
+    )
     states = [states] if n == 1 else list(states)
     params = [{k: (v[i] if np.ndim(v) else v) for k, v in par.items()} for i in range(n)]
     return states, params
@@ -113,11 +162,15 @@ def _object_grid(grid: pd.DataFrame | None, snid: str):
     if len(g) == 0:
         return None
     r = g.iloc[0]
-    return float(r["MJD_START"]) + float(r["MJD_STEP"]) * np.arange(int(r["NGRID"])), float(r["MJD_STEP"])
+    return float(r["MJD_START"]) + float(r["MJD_STEP"]) * np.arange(int(r["NGRID"])), float(
+        r["MJD_STEP"]
+    )
 
 
 # ----------------------------------------------------------------------------- verification
-def verify_class(spec, chunk: dict, surveys_by_name: dict, cosmo, cfg, n: int = 3, rtol: float = 1e-3) -> dict:
+def verify_class(
+    spec, chunk: dict, surveys_by_name: dict, cosmo, cfg, n: int = 3, rtol: float = 1e-3
+) -> dict:
     """Recompute stored TRUEGRID fluxes of an existing survey for ``n`` objects."""
     head, grid = chunk["head"], chunk["grid"]
     if grid is None or n <= 0:
@@ -132,7 +185,9 @@ def verify_class(spec, chunk: dict, surveys_by_name: dict, cosmo, cfg, n: int = 
             s = surveys_by_name[r["SURVEY"]]
             t = float(r["MJD_START"]) + float(r["MJD_STEP"]) * np.arange(int(r["NGRID"]))
             ref = np.asarray(r["SIM_FLUXCAL_TRUE"], float)
-            new = truth_grid_rows(s, spec, states[i], params[i], t, float(r["MJD_STEP"]), {r["BAND"]: True})
+            new = truth_grid_rows(
+                s, spec, states[i], params[i], t, float(r["MJD_STEP"]), {r["BAND"]: True}
+            )
             val = np.asarray(new[0]["SIM_FLUXCAL_TRUE"], float)
             scale = max(np.max(np.abs(ref)), 1e-30)
             worst = max(worst, float(np.max(np.abs(val - ref)) / scale))
@@ -141,8 +196,14 @@ def verify_class(spec, chunk: dict, surveys_by_name: dict, cosmo, cfg, n: int = 
 
 # ----------------------------------------------------------------------------- one chunk
 def _seed(seed: int, cname: str, label: str, snid: str) -> np.random.Generator:
-    ss = np.random.SeedSequence([int(seed), zlib.crc32(cname.encode()), zlib.crc32(f"addsurvey:{label}".encode()),
-                                 int(snid)])
+    ss = np.random.SeedSequence(
+        [
+            int(seed),
+            zlib.crc32(cname.encode()),
+            zlib.crc32(f"addsurvey:{label}".encode()),
+            int(snid),
+        ]
+    )
     return np.random.default_rng(ss)
 
 
@@ -157,8 +218,15 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
     phot = phot[~phot["SURVEY"].isin(labels)]
     if grid is not None:
         grid = grid[~grid["SURVEY"].isin(labels)]
-    drop = [c for c in head.columns if any(c.endswith(f"_{lab}") and c.split("_")[0] in
-                                           ("NOBS", "NDET", "TRIGGER", "FOLLOWUP", "SIM") for lab in labels)]
+    drop = [
+        c
+        for c in head.columns
+        if any(
+            c.endswith(f"_{lab}")
+            and c.split("_")[0] in ("NOBS", "NDET", "TRIGGER", "FOLLOWUP", "SIM")
+            for lab in labels
+        )
+    ]
     head = head.drop(columns=drop)
 
     trig = cfg.get("trigger", {})
@@ -196,11 +264,21 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                     w = np.array([s.field_weights[g] for g in groups], float)
                     fg = groups[rng.choice(len(groups), p=w / w.sum())]
                     cols.setdefault(f"SIM_FIELDGROUP_{s.name}", []).append(fg)
-                    idx = np.nonzero((s.field_groups() == fg) & (s.times >= w_lo + tshift) & (s.times <= w_hi + tshift))[0]
+                    idx = np.nonzero(
+                        (s.field_groups() == fg)
+                        & (s.times >= w_lo + tshift)
+                        & (s.times <= w_hi + tshift)
+                    )[0]
                 else:
-                    idx = np.asarray(s.obstable.range_search(np.array([h["RA"]]), np.array([h["DEC"]]),
-                                                             t_min=np.array([w_lo + tshift]),
-                                                             t_max=np.array([w_hi + tshift]))[0], dtype=int)
+                    idx = np.asarray(
+                        s.obstable.range_search(
+                            np.array([h["RA"]]),
+                            np.array([h["DEC"]]),
+                            t_min=np.array([w_lo + tshift]),
+                            t_max=np.array([w_hi + tshift]),
+                        )[0],
+                        dtype=int,
+                    )
                 if len(idx):
                     filt = s.filters[idx]
                     keep = np.array([valid.get(f, False) for f in filt])
@@ -212,7 +290,11 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                     ph = observe(s, spec, state, p_i, t_native - tshift, t_native, filt, idx, rng)
             elif s.kind == "followup":
                 trig_label = s.meta["followup"].get("trigger_survey", "LSST")
-                t_tr = float(h["MJD_TRIGGER"]) if int(h.get(f"TRIGGER_{trig_label}", 0) or 0) == 1 else None
+                t_tr = (
+                    float(h["MJD_TRIGGER"])
+                    if int(h.get(f"TRIGGER_{trig_label}", 0) or 0) == 1
+                    else None
+                )
                 ph = followup_observations(s, spec, state, p_i, t_tr, z, valid, rng)
                 cols.setdefault(f"FOLLOWUP_{s.name}", []).append(int(ph is not None))
             if s.kind != "truth":
@@ -225,17 +307,32 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                 cols.setdefault(f"NOBS_{s.name}", []).append(nob)
                 cols.setdefault(f"NDET_{s.name}", []).append(ndet)
                 if s.kind == "survey":
-                    tt = None if ph is None or not len(ph) else find_trigger(
-                        ph["MJD"].to_numpy(), ph["DETECT"].to_numpy(), trig.get("min_detections", 2),
-                        trig.get("min_sep_days", 0.02))
+                    tt = (
+                        None
+                        if ph is None or not len(ph)
+                        else find_trigger(
+                            ph["MJD"].to_numpy(),
+                            ph["DETECT"].to_numpy(),
+                            trig.get("min_detections", 2),
+                            trig.get("min_sep_days", 0.02),
+                        )
+                    )
                     cols.setdefault(f"TRIGGER_{s.name}", []).append(int(tt is not None))
                 if ph is not None and len(ph):
-                    flag = np.where(ph["DETECT"], PHOTFLAG_DETECT, 0) + np.where(ph["SATURATED"], PHOTFLAG_SATURATED, 0)
-                    new_phot.append(ph.assign(PHOTFLAG=flag.astype(np.int32), SNID=snid)
-                                      .drop(columns=["DETECT", "SATURATED", "OBS_INDEX"]))
+                    flag = np.where(ph["DETECT"], PHOTFLAG_DETECT, 0) + np.where(
+                        ph["SATURATED"], PHOTFLAG_SATURATED, 0
+                    )
+                    new_phot.append(
+                        ph.assign(PHOTFLAG=flag.astype(np.int32), SNID=snid).drop(
+                            columns=["DETECT", "SATURATED", "OBS_INDEX"]
+                        )
+                    )
                     n_obs += len(ph)
             if tg is not None:
-                new_grid += [dict(r, SNID=snid) for r in truth_grid_rows(s, spec, state, p_i, tg[0], tg[1], valid)]
+                new_grid += [
+                    dict(r, SNID=snid)
+                    for r in truth_grid_rows(s, spec, state, p_i, tg[0], tg[1], valid)
+                ]
 
     # merge (existing values untouched; rows in time order per object). Optional columns follow the chunk:
     # a chunk written without EXPTIME (elynx < 0.3.0) does not get one.
@@ -248,13 +345,26 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
     if grid is not None:
         if new_grid:
             grid = pd.concat([grid, pd.DataFrame(new_grid)], ignore_index=True)
-        grid = grid.iloc[np.argsort(grid["SNID"].map(order).to_numpy(), kind="stable")].reset_index(drop=True)
+        grid = grid.iloc[
+            np.argsort(grid["SNID"].map(order).to_numpy(), kind="stable")
+        ].reset_index(drop=True)
     for k, v in cols.items():
         head[k] = v
-    head["NOBS"] = phot.groupby("SNID").size().reindex(head["SNID"]).fillna(0).astype(head["NOBS"].dtype).to_numpy()
+    head["NOBS"] = (
+        phot.groupby("SNID")
+        .size()
+        .reindex(head["SNID"])
+        .fillna(0)
+        .astype(head["NOBS"].dtype)
+        .to_numpy()
+    )
 
     prov = dict(ch["provenance"])
-    prev = [x for x in str(prov.get("ADDED_SURVEYS", "")).split(",") if x and x.split("@")[0] not in labels]
+    prev = [
+        x
+        for x in str(prov.get("ADDED_SURVEYS", "")).split(",")
+        if x and x.split("@")[0] not in labels
+    ]
     prov["ADDED_SURVEYS"] = ",".join(prev + [f"{lab}@{run_id}" for lab in labels])
     prov["ADDED_SURVEYS_DATE"] = ctx["run_date"]
 
@@ -274,8 +384,11 @@ def _chunk_done(model_dir: Path, stem: str, labels: list[str], run_id: int) -> b
     from elynx.io import read_provenance
 
     fmt = chunk_format(model_dir, stem)
-    path = (Path(model_dir) / "parquet" / f"{stem}_HEAD.parquet") if fmt != "fits" else \
-        (Path(model_dir) / f"{stem}_HEAD.FITS.gz")
+    path = (
+        (Path(model_dir) / "parquet" / f"{stem}_HEAD.parquet")
+        if fmt != "fits"
+        else (Path(model_dir) / f"{stem}_HEAD.FITS.gz")
+    )
     have = str(read_provenance(path).get("ADDED_SURVEYS", "")).split(",")
     return all(f"{lab}@{run_id}" in have for lab in labels)
 
@@ -287,8 +400,17 @@ def _worker(args):
 
 
 # ----------------------------------------------------------------------------- driver
-def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list[str] | None = None, jobs: int = 1,
-                verify: int = 3, force: bool = False, overwrite_survey: bool = False, log=print) -> dict:
+def add_surveys(
+    cfg: dict,
+    dataset: Path,
+    survey_names: list[str],
+    classes: list[str] | None = None,
+    jobs: int = 1,
+    verify: int = 3,
+    force: bool = False,
+    overwrite_survey: bool = False,
+    log=print,
+) -> dict:
     """Add ``survey_names`` (survey config names, e.g. ``decam``) to an existing dataset."""
     global _CTX
     ddir = Path(dataset)
@@ -299,16 +421,24 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
     fp = meta["fingerprint"]
 
     # ---- compatibility of the run configuration with the dataset
-    diff = [k for k in COMPAT_KEYS if k not in ("surveys", "survey_overrides")
-            and json.dumps(compat_value(fp, k), sort_keys=True, default=str)
-            != json.dumps(compat_value(cfg, k), sort_keys=True, default=str)]
+    diff = [
+        k
+        for k in COMPAT_KEYS
+        if k not in ("surveys", "survey_overrides")
+        and json.dumps(compat_value(fp, k), sort_keys=True, default=str)
+        != json.dumps(compat_value(cfg, k), sort_keys=True, default=str)
+    ]
     if not set(cfg["surveys"]) <= set(fp["surveys"]):
         diff.append("surveys")
     if diff and not force:
-        raise ValueError(f"add-survey: configuration differs from the dataset in {diff}; pass the config used to make "
-                         "the dataset (or --force).")
+        raise ValueError(
+            f"add-survey: configuration differs from the dataset in {diff}; pass the config used to make "
+            "the dataset (or --force)."
+        )
     cosmo = FlatLambdaCDM(H0=cfg["cosmology"]["H0"], Om0=cfg["cosmology"]["Om0"])
-    old_cfg = dict(cfg, surveys=list(fp["surveys"]), survey_overrides=fp.get("survey_overrides") or {})
+    old_cfg = dict(
+        cfg, surveys=list(fp["surveys"]), survey_overrides=fp.get("survey_overrides") or {}
+    )
     old_surveys = build_surveys(old_cfg)
     old_labels = {s.name for s in old_surveys}
     added_before = {a["label"] for a in meta.get("added_surveys", [])}
@@ -317,35 +447,69 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
     labels = [s.name for s in new_surveys]
     for s in new_surveys:
         if s.name in old_labels and not (overwrite_survey and s.name in added_before):
-            raise ValueError(f"survey {s.name} is already in the dataset"
-                             + (" (added by add-survey; use --overwrite-survey to redo it)" if s.name in added_before
-                                else " (part of the original run; it cannot be replaced)"))
+            raise ValueError(
+                f"survey {s.name} is already in the dataset"
+                + (
+                    " (added by add-survey; use --overwrite-survey to redo it)"
+                    if s.name in added_before
+                    else " (part of the original run; it cannot be replaced)"
+                )
+            )
     old_surveys = [s for s in old_surveys if s.name not in labels]
     ref = old_surveys[0]
 
     # ---- run record (an unfinished add-survey run of the same labels is continued)
     runs = meta.setdefault("runs", [])
-    prev = [r for r in runs if r.get("mode") == "add_survey" and r.get("labels") == labels and r.get("status") != "done"]
+    prev = [
+        r
+        for r in runs
+        if r.get("mode") == "add_survey"
+        and r.get("labels") == labels
+        and r.get("status") != "done"
+    ]
     if prev:
         run = prev[-1]
         git_now = git_commit()
         log(f"  continuing unfinished add-survey run {run['run_id']} for {labels}")
-        resume = {"date": _now(), "git": git_now, "elynx_version": __version__, "command": " ".join(sys.argv)}
+        resume = {
+            "date": _now(),
+            "git": git_now,
+            "elynx_version": __version__,
+            "command": " ".join(sys.argv),
+        }
         run.setdefault("resumes", []).append(resume)
         _save_meta(ddir, meta)
-        _history(ddir, f"RUN {run['run_id']:03d} RESUME {resume['date']} git={git_now} elynx={__version__}")
+        _history(
+            ddir,
+            f"RUN {run['run_id']:03d} RESUME {resume['date']} git={git_now} elynx={__version__}",
+        )
     else:
-        run = {"run_id": len(runs) + 1, "date": _now(), "mode": "add_survey", "git": git_commit(),
-               "elynx_version": __version__, "command": " ".join(sys.argv), "surveys": list(survey_names),
-               "labels": labels, "status": "running", "overwrite_survey": bool(overwrite_survey), "force": bool(force)}
+        run = {
+            "run_id": len(runs) + 1,
+            "date": _now(),
+            "mode": "add_survey",
+            "git": git_commit(),
+            "elynx_version": __version__,
+            "command": " ".join(sys.argv),
+            "surveys": list(survey_names),
+            "labels": labels,
+            "status": "running",
+            "overwrite_survey": bool(overwrite_survey),
+            "force": bool(force),
+        }
         git_now = run["git"]
         runs.append(run)
         _save_meta(ddir, meta)
-        _history(ddir, f"RUN {run['run_id']:03d} START {run['date']} mode=add_survey git={run['git']} elynx={__version__} "
-                       f"surveys={','.join(labels)}")
+        _history(
+            ddir,
+            f"RUN {run['run_id']:03d} START {run['date']} mode=add_survey git={run['git']} elynx={__version__} "
+            f"surveys={','.join(labels)}",
+        )
         _history(ddir, f"RUN {run['run_id']:03d} CMD   {run['command']}")
         if diff:
-            _history(ddir, f"RUN {run['run_id']:03d} NOTE  --force: configuration differs in {diff}")
+            _history(
+                ddir, f"RUN {run['run_id']:03d} NOTE  --force: configuration differs in {diff}"
+            )
     run_id = run["run_id"]
 
     all_classes = sorted(meta.get("snid_blocks", {}))
@@ -361,19 +525,42 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
         ccfg = load_class_config(cname)
         h_old = (meta.get("class_hashes") or {}).get(cname)
         if h_old and h_old != _class_hash(ccfg) and not force:
-            raise ValueError(f"[{cname}] class config changed since the dataset was made (hash {h_old} != "
-                             f"{_class_hash(ccfg)}); use --force to add surveys anyway.")
+            raise ValueError(
+                f"[{cname}] class config changed since the dataset was made (hash {h_old} != "
+                f"{_class_hash(ccfg)}); use --force to add surveys anyway."
+            )
         spec = build_model(ccfg)
-        spec.clip_negative = negative_flux(fp) == "zero"  # as the dataset was made, also with --force
+        spec.clip_negative = (
+            negative_flux(fp) == "zero"
+        )  # as the dataset was made, also with --force
         if verify > 0:
-            v = verify_class(spec, read_chunk(mdir, stems[0]), {s.name: s for s in old_surveys}, cosmo, cfg, verify)
-            log(f"  [{cname}] verify: rebuilt TRUEGRID of {v['checked']} objects, max rel. error {v['max_rel_err']:.2e}")
+            v = verify_class(
+                spec,
+                read_chunk(mdir, stems[0]),
+                {s.name: s for s in old_surveys},
+                cosmo,
+                cfg,
+                verify,
+            )
+            log(
+                f"  [{cname}] verify: rebuilt TRUEGRID of {v['checked']} objects, max rel. error {v['max_rel_err']:.2e}"
+            )
             if v["checked"] and not v.get("ok", False) and not force:
-                raise ValueError(f"[{cname}] the model state rebuilt from HEAD does not reproduce the stored true fluxes "
-                                 f"(max rel. error {v['max_rel_err']:.2e}); class config or code changed? (--force)")
+                raise ValueError(
+                    f"[{cname}] the model state rebuilt from HEAD does not reproduce the stored true fluxes "
+                    f"(max rel. error {v['max_rel_err']:.2e}); class config or code changed? (--force)"
+                )
         todo = [s for s in stems if not _chunk_done(mdir, s, labels, run_id)]
-        _CTX = {"spec": spec, "cfg": cfg, "cosmo": cosmo, "class": cname, "new_surveys": new_surveys, "ref": ref,
-                "run_id": run_id, "run_date": run["date"]}
+        _CTX = {
+            "spec": spec,
+            "cfg": cfg,
+            "cosmo": cosmo,
+            "class": cname,
+            "new_surveys": new_surveys,
+            "ref": ref,
+            "run_id": run_id,
+            "run_date": run["date"],
+        }
         results = []
         if jobs <= 1 or len(todo) <= 1:
             results = [augment_chunk(_CTX, mdir, s) for s in todo]
@@ -381,7 +568,9 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
             import multiprocessing as mp
             from concurrent.futures import ProcessPoolExecutor
 
-            with ProcessPoolExecutor(max_workers=min(jobs, len(todo)), mp_context=mp.get_context("fork")) as ex:
+            with ProcessPoolExecutor(
+                max_workers=min(jobs, len(todo)), mp_context=mp.get_context("fork")
+            ) as ex:
                 results = list(ex.map(_worker, [(str(mdir), s) for s in todo]))
         tmp = mdir / ".addsurvey_tmp"
         if tmp.exists():
@@ -392,15 +581,36 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
         write_dump(hdf, mdir, prefix)
         n_obs = int(sum(hdf.get(f"NOBS_{lab}", pd.Series(dtype=int)).sum() for lab in labels))
         n_with = int(sum((hdf[f"NOBS_{lab}"] > 0).sum() for lab in labels if f"NOBS_{lab}" in hdf))
-        annotate_readme(mdir, prefix, {"label": ",".join(labels), "surveys": list(survey_names), "date": run["date"],
-                                       "run_id": run_id, "git": git_now, "n_objects": n_with, "n_obs": n_obs},
-                        data_changed=bool(todo))
-        summary[cname] = {"chunks": len(stems), "chunks_done_now": len(results), "objects": len(hdf),
-                          "objects_with_obs": n_with, "n_obs": n_obs}
-        log(f"  [{cname}] {len(results)}/{len(stems)} chunks updated: {n_with}/{len(hdf)} objects with "
-            f"{','.join(labels)} data, {n_obs} observations")
-        _history(ddir, f"RUN {run_id:03d} MODEL {_now()} {prefix} surveys={','.join(labels)} objects_with_obs={n_with} "
-                       f"nobs={n_obs}")
+        annotate_readme(
+            mdir,
+            prefix,
+            {
+                "label": ",".join(labels),
+                "surveys": list(survey_names),
+                "date": run["date"],
+                "run_id": run_id,
+                "git": git_now,
+                "n_objects": n_with,
+                "n_obs": n_obs,
+            },
+            data_changed=bool(todo),
+        )
+        summary[cname] = {
+            "chunks": len(stems),
+            "chunks_done_now": len(results),
+            "objects": len(hdf),
+            "objects_with_obs": n_with,
+            "n_obs": n_obs,
+        }
+        log(
+            f"  [{cname}] {len(results)}/{len(stems)} chunks updated: {n_with}/{len(hdf)} objects with "
+            f"{','.join(labels)} data, {n_obs} observations"
+        )
+        _history(
+            ddir,
+            f"RUN {run_id:03d} MODEL {_now()} {prefix} surveys={','.join(labels)} objects_with_obs={n_with} "
+            f"nobs={n_obs}",
+        )
 
     # ---- dataset bookkeeping
     meta = _load_meta(ddir)
@@ -411,20 +621,38 @@ def add_surveys(cfg: dict, dataset: Path, survey_names: list[str], classes: list
             meta["fingerprint"]["surveys"].append(name)
         if overrides.get(name):
             meta["fingerprint"].setdefault("survey_overrides", {})
-            meta["fingerprint"]["survey_overrides"] = {**(meta["fingerprint"]["survey_overrides"] or {}),
-                                                       name: overrides[name]}
+            meta["fingerprint"]["survey_overrides"] = {
+                **(meta["fingerprint"]["survey_overrides"] or {}),
+                name: overrides[name],
+            }
         meta.setdefault("added_surveys", [])
         meta["added_surveys"] = [a for a in meta["added_surveys"] if a["label"] != s.name]
-        meta["added_surveys"].append({"label": s.name, "survey": name, "run_id": run_id, "date": run["date"],
-                                      "git": run["git"], "overrides": overrides.get(name) or {}})
+        meta["added_surveys"].append(
+            {
+                "label": s.name,
+                "survey": name,
+                "run_id": run_id,
+                "date": run["date"],
+                "git": run["git"],
+                "overrides": overrides.get(name) or {},
+            }
+        )
     _save_meta(ddir, meta)
     msum = ddir / "A_MODEL_SUMMARY.TXT"
     if msum.exists():
         lines = msum.read_text().splitlines()
         lines = [ln for ln in lines if not ln.startswith("# added surveys:")]
-        lines.insert(2, "# added surveys: " + ", ".join(f"{a['label']} (run {a['run_id']}, {a['date']})"
-                                                         for a in meta["added_surveys"]))
+        lines.insert(
+            2,
+            "# added surveys: "
+            + ", ".join(
+                f"{a['label']} (run {a['run_id']}, {a['date']})" for a in meta["added_surveys"]
+            ),
+        )
         msum.write_text("\n".join(lines) + "\n")
     (ddir / "A_FORMAT.TXT").write_text(FORMAT_TEXT)
-    _history(ddir, f"RUN {run_id:03d} END   {_now()} add_survey {','.join(labels)} classes={len(classes)}")
+    _history(
+        ddir,
+        f"RUN {run_id:03d} END   {_now()} add_survey {','.join(labels)} classes={len(classes)}",
+    )
     return {"run_id": run_id, "labels": labels, "classes": summary}

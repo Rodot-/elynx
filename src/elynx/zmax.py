@@ -36,7 +36,9 @@ def survey_depths(survey, quantile: float = 0.95, nrows: int = 300, seed: int = 
         rows = rng.choice(rows, size=min(nrows, len(rows)), replace=False)
         flux = np.full(len(rows), 1000.0)  # nJy
         for _ in range(30):
-            sig = survey.noise_model.compute_flux_error(flux, obs_table=survey.obstable, indices=rows, rng=rng)
+            sig = survey.noise_model.compute_flux_error(
+                flux, obs_table=survey.obstable, indices=rows, rng=rng
+            )
             flux = 5.0 * np.asarray(sig)
         mags = 31.4 - 2.5 * np.log10(flux)
         out[f] = float(np.quantile(mags, quantile))
@@ -49,8 +51,14 @@ def _bright_peak_mags(spec, survey, z, cfg, cosmo, rng):
     dist = cosmo.luminosity_distance(z).to_value("pc")
     dm = 5 * np.log10(dist / 10)
     par = spec.sample(n, np.full(n, z), rng, np.full(n, dm))
-    given = {"ra": np.zeros(n), "dec": np.zeros(n), "redshift": np.full(n, z), "t0": np.zeros(n),
-             "distance": np.full(n, dist), "mwebv": np.zeros(n)}
+    given = {
+        "ra": np.zeros(n),
+        "dec": np.zeros(n),
+        "redshift": np.full(n, z),
+        "t0": np.zeros(n),
+        "distance": np.full(n, dist),
+        "mwebv": np.zeros(n),
+    }
     for k, v in par.items():
         if k in spec.model.setters:
             given[k] = np.zeros(n) if k == "host_ebv" else np.asarray(v)
@@ -61,7 +69,11 @@ def _bright_peak_mags(spec, survey, z, cfg, cosmo, rng):
     for i, st in enumerate(states):
         p_i = {k: (v[i] if np.ndim(v) else v) for k, v in par.items()}
         wr = spec.wave_range(p_i)
-        fl = [f for f in survey.filter_names if passband_rest_ok(survey.passbands[f], z, wr, cfg.get("min_band_coverage", 0.95))]
+        fl = [
+            f
+            for f in survey.filter_names
+            if passband_rest_ok(survey.passbands[f], z, wr, cfg.get("min_band_coverage", 0.95))
+        ]
         if not fl:
             continue
         tt = np.tile(t, len(fl))
@@ -91,7 +103,11 @@ def estimate_zmax(spec, surveys, cfg, cosmo, seed=0, cache_key=None) -> float:
         return cache[cache_key]
     rng = np.random.default_rng(seed)
     depths = {s.name: survey_depths(s) for s in surveys}
-    grid = [z for z in [0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0] if z <= zhi_cfg]
+    grid = [
+        z
+        for z in [0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
+        if z <= zhi_cfg
+    ]
     last_ok, first_bad = None, None
     for z in grid:
         if detectable(spec, surveys, depths, z, cfg, cosmo, rng):

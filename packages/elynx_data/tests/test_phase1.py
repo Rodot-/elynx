@@ -36,7 +36,13 @@ def test_catalog_columns_and_models(datasets):
 
 def test_catalog_filter(datasets):
     cat = Catalog.open(datasets)
-    f = cat.filter(classids=[2224], z_true=(0.2, 0.5), surveys=["LSST", "ZTF"], min_detections=2, min_points=50)
+    f = cat.filter(
+        classids=[2224],
+        z_true=(0.2, 0.5),
+        surveys=["LSST", "ZTF"],
+        min_detections=2,
+        min_points=50,
+    )
     t = f.table
     assert len(f) > 0 and (t["SIM_CLASSID"] == 2224).all()
     assert t["SIM_REDSHIFT_CMB"].between(0.2, 0.5).all()
@@ -82,7 +88,9 @@ def test_model_map_is_fixed_after_first_use(datasets):
 
 def test_custom_map_rules(datasets, tmp_path):
     cat = Catalog.open(datasets)
-    cm = ClassMap.load({"name": "x", "unlisted": "other", "classes": {"Ia": ["SNIa-*"], "II": [2224]}})
+    cm = ClassMap.load(
+        {"name": "x", "unlisted": "other", "classes": {"Ia": ["SNIa-*"], "II": [2224]}}
+    )
     assert cm.labels == ["Ia", "II", "other"]
     lab = cm.assign(cat)
     assert (lab[cat.table["MODEL"] == "TDE"] == 2).all()
@@ -124,7 +132,9 @@ def test_template_split(datasets):
     assert v19.groupby("group")["split"].nunique().max() == 1
     assert set(v19["DATASET"]) == {"OLD_DS", "NEW_DS"}
     assert v19["group"].nunique() == 24
-    assert set(t.loc[t["MODEL"] == "SNII-NMF", "group"]) <= {f"SNII-NMF:{k}" for k in range(147)}  # no "7.0"
+    assert set(t.loc[t["MODEL"] == "SNII-NMF", "group"]) <= {
+        f"SNII-NMF:{k}" for k in range(147)
+    }  # no "7.0"
     # sizes close to the fractions, for each model
     for m in ("SNII+HostXT_V19", "SNII-NMF", "SNIa-SALT3"):
         share = t[t["MODEL"] == m]["split"].value_counts(normalize=True)

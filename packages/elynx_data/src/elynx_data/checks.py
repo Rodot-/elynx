@@ -17,7 +17,11 @@ from elynx_data.reader import ExportReader
 
 def _shortcut_features(reader: ExportReader, limit: int | None, seed: int):
     n = len(reader)
-    idx = np.arange(n) if limit is None or n <= limit else np.sort(np.random.default_rng(seed).choice(n, limit, False))
+    idx = (
+        np.arange(n)
+        if limit is None or n <= limit
+        else np.sort(np.random.default_rng(seed).choice(n, limit, False))
+    )
     bands = reader.manifest["bands"]
     surveys = sorted({b["survey"] for b in bands})
     band_survey = np.array([surveys.index(b["survey"]) for b in bands])
@@ -32,7 +36,9 @@ def _shortcut_features(reader: ExportReader, limit: int | None, seed: int):
             f += list(np.bincount(band_survey[b], minlength=len(surveys)))
         rows.append(f)
         labels.append(int(o["targets"]["class"]))
-    names = ["points", "span_days"] + (["bands"] + [f"points_{s}" for s in surveys] if "band" in reader[0]["points"] else [])
+    names = ["points", "span_days"] + (
+        ["bands"] + [f"points_{s}" for s in surveys] if "band" in reader[0]["points"] else []
+    )
     return np.array(rows, float), np.array(labels), names
 
 
@@ -41,14 +47,16 @@ def _knn_score(xtr, ytr, xte, yte, k: int = 25) -> float:
     so big classes do not win every vote)."""
     allx = np.vstack([xtr, xte])
     ranks = np.argsort(np.argsort(allx, axis=0, kind="stable"), axis=0) / max(len(allx) - 1, 1)
-    rtr, rte = ranks[: len(xtr)], ranks[len(xtr):]
+    rtr, rte = ranks[: len(xtr)], ranks[len(xtr) :]
     n_cls = int(max(ytr.max(), yte.max())) + 1
     w = 1.0 / np.maximum(np.bincount(ytr, minlength=n_cls), 1)
     pred = np.empty(len(rte), int)
     for a in range(0, len(rte), 2000):
-        d = ((rte[a:a + 2000, None, :] - rtr[None, :, :]) ** 2).sum(-1)
+        d = ((rte[a : a + 2000, None, :] - rtr[None, :, :]) ** 2).sum(-1)
         nn = np.argpartition(d, min(k, len(rtr) - 1), axis=1)[:, :k]
-        pred[a:a + 2000] = [np.bincount(r, weights=w[r], minlength=n_cls).argmax() for r in ytr[nn]]
+        pred[a : a + 2000] = [
+            np.bincount(r, weights=w[r], minlength=n_cls).argmax() for r in ytr[nn]
+        ]
     recall = [np.mean(pred[yte == c] == c) for c in np.unique(yte)]
     return float(np.mean(recall))
 

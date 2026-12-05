@@ -78,7 +78,9 @@ class Balance:
             elif k == "model":
                 out[k] = np.asarray(store.manifest["models"])[store.objects["meta.model"][idx]]
             elif k == "dataset":
-                out[k] = np.asarray([d["name"] for d in store.manifest["datasets"]])[store.objects["meta.dataset"][idx]]
+                out[k] = np.asarray([d["name"] for d in store.manifest["datasets"]])[
+                    store.objects["meta.dataset"][idx]
+                ]
             elif k == "redshift":
                 z = _need(store, "target.redshift", "redshift").astype(float)
                 edges = np.linspace(z.min(), z.max(), self.z_bins + 1)
@@ -87,7 +89,9 @@ class Balance:
             elif k == "length":
                 ln = np.log10(np.maximum(store.lengths, 1))
                 edges = np.linspace(ln.min(), ln.max() + 1e-9, self.length_bins + 1)
-                b = np.clip(np.searchsorted(edges, ln[idx], side="right") - 1, 0, self.length_bins - 1)
+                b = np.clip(
+                    np.searchsorted(edges, ln[idx], side="right") - 1, 0, self.length_bins - 1
+                )
                 out[k] = [f"{10 ** edges[i]:.0f}-{10 ** edges[i + 1]:.0f}" for i in b]
             elif k == "survey":
                 m = survey_sets(store) if survey_mask is None else survey_mask
@@ -115,7 +119,7 @@ class Balance:
         size = np.bincount(gid)[gid].astype(float)
         if self.per_class is not None:
             return self.per_class / size
-        w = size ** -self.power
+        w = size**-self.power
         exp = w / w.sum() * total
         if self.max_repeat is not None:
             for _ in range(100):  # cap, then share what was cut among the objects below the cap
@@ -138,7 +142,11 @@ class Balance:
         ``groups`` if given) and counted off with one random start ("systematic sampling"), so the total, and each
         group's total, is within 1 of what is expected."""
         n = len(expected)
-        order = rng.permutation(n) if groups is None else np.lexsort((rng.random(n), np.asarray(groups)))
+        order = (
+            rng.permutation(n)
+            if groups is None
+            else np.lexsort((rng.random(n), np.asarray(groups)))
+        )
         cum = np.concatenate([[0.0], np.cumsum(expected[order])])
         hits = np.floor(cum + rng.random())
         counts = np.empty(n, np.int64)
@@ -148,8 +156,11 @@ class Balance:
     def report(self, store, objects=None, survey_mask=None) -> pd.DataFrame:
         """Objects per group before balancing, and the expected number of uses per epoch after."""
         idx = np.arange(len(store)) if objects is None else np.asarray(objects)
-        keys = self.group_keys(store, idx, survey_mask) if self.per_class is None else \
-            pd.DataFrame({"class": _need(store, "target.class", "class")[idx]})
+        keys = (
+            self.group_keys(store, idx, survey_mask)
+            if self.per_class is None
+            else pd.DataFrame({"class": _need(store, "target.class", "class")[idx]})
+        )
         keys["before"] = 1
         keys["after"] = self.expected_counts(store, idx, survey_mask)
         cols = [c for c in keys.columns if c not in ("before", "after")]
@@ -170,5 +181,7 @@ def class_weights(store, power: float = 1.0, n_classes: int | None = None) -> np
 
 def _need(store, name, target):
     if name not in store.objects:
-        raise ValueError(f"the export has no {target} target (export with Prepare(targets=[..., '{target}']))")
+        raise ValueError(
+            f"the export has no {target} target (export with Prepare(targets=[..., '{target}']))"
+        )
     return np.asarray(store.objects[name])

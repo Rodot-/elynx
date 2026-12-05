@@ -31,7 +31,9 @@ def band_table(x, standardize: bool = True, device=None):
     store = x if hasattr(x, "manifest") and hasattr(x, "objects") else _store(x)
     bi = store.manifest.get("band_features")
     if not bi:
-        raise ValueError("the export has no band features (export with Prepare(band_features=[...]))")
+        raise ValueError(
+            "the export has no band features (export with Prepare(band_features=[...]))"
+        )
     a = load_file(str(store.folder / bi["file"]))
     v, m, names = a["band_features"].astype(np.float32), a["band_features_mask"], list(bi["names"])
     if standardize:
@@ -64,11 +66,15 @@ def rest_frame_curves(curves: torch.Tensor, grid, z: torch.Tensor) -> torch.Tens
     step = np.log(grid[1] / grid[0])
     g = curves.shape[-1]
     shift = torch.log1p(z.to(curves.dtype)) / step  # in grid cells, [B]
-    pos = torch.arange(g, device=curves.device, dtype=curves.dtype)[None, :] + shift[:, None]  # [B, G]
+    pos = (
+        torch.arange(g, device=curves.device, dtype=curves.dtype)[None, :] + shift[:, None]
+    )  # [B, G]
     lo = pos.floor().long()
     frac = (pos - lo.to(pos.dtype))[:, None, :]
+
     def at(i):
         ok = (i >= 0) & (i < g)
         v = curves[:, i.clamp(0, g - 1)].permute(1, 0, 2)  # [B, n_bands, G]
         return v * ok[:, None, :]
+
     return at(lo) * (1 - frac) + at(lo + 1) * frac

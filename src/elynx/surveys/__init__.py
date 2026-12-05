@@ -16,8 +16,18 @@ def _register():
     from elynx.surveys.jwst import build_jwst, build_truth_bands
     from elynx.surveys.ztf import build_ztf
 
-    _BUILDERS.update({"rubin": build_rubin, "ztf": build_ztf, "ps1": build_ps1, "roman": build_roman,
-                      "euclid": build_euclid, "decam": build_decam, "jwst": build_jwst, "truth": build_truth_bands})
+    _BUILDERS.update(
+        {
+            "rubin": build_rubin,
+            "ztf": build_ztf,
+            "ps1": build_ps1,
+            "roman": build_roman,
+            "euclid": build_euclid,
+            "decam": build_decam,
+            "jwst": build_jwst,
+            "truth": build_truth_bands,
+        }
+    )
 
 
 def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:

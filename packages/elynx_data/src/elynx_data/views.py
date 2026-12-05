@@ -27,7 +27,14 @@ different objects, so their views differ too.
 
 from __future__ import annotations
 
-from elynx_data.transforms import CropDays, KeepBands, KeepSurveys, MaskBlocks, PointDropout, TimeShift
+from elynx_data.transforms import (
+    CropDays,
+    KeepBands,
+    KeepSurveys,
+    MaskBlocks,
+    PointDropout,
+    TimeShift,
+)
 
 
 class View:
@@ -36,8 +43,15 @@ class View:
     ``relative_to`` (number of an earlier view) with ``overlap="within"`` or ``"outside"`` first keeps only the
     points inside (or outside) that view's time span."""
 
-    def __init__(self, transforms=(), name: str | None = None, min_points: int = 1, min_detections: int = 0,
-                 relative_to: int | None = None, overlap: str = "within"):
+    def __init__(
+        self,
+        transforms=(),
+        name: str | None = None,
+        min_points: int = 1,
+        min_detections: int = 0,
+        relative_to: int | None = None,
+        overlap: str = "within",
+    ):
         if overlap not in ("within", "outside"):
             raise ValueError("overlap must be 'within' or 'outside'")
         self.transforms, self.name = list(transforms), name
@@ -48,9 +62,19 @@ class View:
         return f"View({self.name or ''}: {self.transforms})"
 
 
-def GlobalLocalViews(n_global: int = 2, n_local: int = 4, global_days=(80.0, 130.0), local_days=(5.0, 20.0),
-                     local_bands=None, local_surveys=None, point_dropout: float = 0.1, time_shift: float = 0.0,
-                     overlap: str = "any", min_points: int = 3, min_detections: int = 0) -> list[View]:
+def GlobalLocalViews(
+    n_global: int = 2,
+    n_local: int = 4,
+    global_days=(80.0, 130.0),
+    local_days=(5.0, 20.0),
+    local_bands=None,
+    local_surveys=None,
+    point_dropout: float = 0.1,
+    time_shift: float = 0.0,
+    overlap: str = "any",
+    min_points: int = 3,
+    min_detections: int = 0,
+) -> list[View]:
     """Global views (long stretch of ``global_days``, all surveys, some points dropped) and local views (short
     stretch of ``local_days``, optionally only ``local_bands`` = (low, high) bands or ``local_surveys`` = (low, high)
     surveys). Sizes are in days; for sizes in points use ``View([KeepPoints((lo, hi))])``."""
@@ -75,8 +99,16 @@ def GlobalLocalViews(n_global: int = 2, n_local: int = 4, global_days=(80.0, 130
         if time_shift:
             tf.append(TimeShift(time_shift))
         rel = 0 if overlap != "any" else None
-        views.append(View(tf, f"local{k}", min_points, min_detections, relative_to=rel,
-                          overlap=overlap if overlap != "any" else "within"))
+        views.append(
+            View(
+                tf,
+                f"local{k}",
+                min_points,
+                min_detections,
+                relative_to=rel,
+                overlap=overlap if overlap != "any" else "within",
+            )
+        )
     return views
 
 
@@ -84,4 +116,6 @@ def survey_split(targets=None, where=None, n_targets: int = 1, min_context: int 
     """Hide whole surveys as targets: the named ``targets`` (e.g. ``["EUCLID", "JWST"]``), those where
     ``where(card)`` is True (e.g. ``lambda c: c is not None and c.info["site"] == "space"``), or ``n_targets``
     random ones. The rest is the context. Objects with only one survey have no targets (``valid`` is False)."""
-    return MaskBlocks(by="survey", n_blocks=n_targets, min_context=min_context, targets=targets, where=where)
+    return MaskBlocks(
+        by="survey", n_blocks=n_targets, min_context=min_context, targets=targets, where=where
+    )

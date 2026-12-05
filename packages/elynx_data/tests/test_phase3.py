@@ -29,7 +29,11 @@ def test_batches_match_the_files(ex):
             for row, i in enumerate(b["index"].tolist()):
                 o = r[int(ds.objects[i])]
                 n = int(b["length"][row])
-                assert n == len(o["points"]["time"]) and b["mask"][row].sum() == n and not b["mask"][row, n:].any()
+                assert (
+                    n == len(o["points"]["time"])
+                    and b["mask"][row].sum() == n
+                    and not b["mask"][row, n:].any()
+                )
                 for c in ("time", "flux", "flux_err"):
                     assert np.array_equal(b[c][row, :n].numpy(), o["points"][c])
                 assert np.array_equal(b["band"][row, :n].numpy(), o["points"]["band"])
@@ -45,7 +49,9 @@ def test_batches_match_the_files(ex):
     assert (b["batch"].bincount() == b["length"]).all()
     surveys = make_loader(ex, "train").dataset.surveys
     names = make_loader(ex, "train").dataset.band_names
-    assert [surveys[int(s)] for s in b["survey"][:3]] == [names[int(k)].split(":")[0] for k in b["band"][:3]]
+    assert [surveys[int(s)] for s in b["survey"][:3]] == [
+        names[int(k)].split(":")[0] for k in b["band"][:3]
+    ]
     one = make_loader(ex, "train").dataset[0]
     assert one["flux"].ndim == 1 and one["class"].ndim == 0
 
@@ -75,11 +81,16 @@ def test_workers_started_with_spawn(ex):
 
 def test_ranks_share_the_work(ex):
     n = len(make_loader(ex, "train").dataset)
-    parts = [_keyset(make_loader(ex, "train", batch_size=32, rank=r, world_size=3, drop_last=True)) for r in range(3)]
+    parts = [
+        _keyset(make_loader(ex, "train", batch_size=32, rank=r, world_size=3, drop_last=True))
+        for r in range(3)
+    ]
     assert len({len(p) for p in parts}) == 1
     flat = [i for p in parts for b in p for i in b]
     assert len(flat) == len(set(flat)) and len(flat) > n - 3 * 32 * 2
-    full = [_keyset(make_loader(ex, "train", batch_size=32, rank=r, world_size=3)) for r in range(3)]
+    full = [
+        _keyset(make_loader(ex, "train", batch_size=32, rank=r, world_size=3)) for r in range(3)
+    ]
     assert {i for p in full for b in p for i in b} == set(range(n))
     assert len({len(p) for p in full}) == 1
 
@@ -136,7 +147,9 @@ def test_balancing(ex):
     assert half.max() > full.max() and np.ptp(full) < 1
 
     # several keys at once, and loss weights
-    rep = Balance(by=["class", "survey", "redshift", "length"], z_bins=3, length_bins=3).report(store)
+    rep = Balance(by=["class", "survey", "redshift", "length"], z_bins=3, length_bins=3).report(
+        store
+    )
     assert set(rep.index.names) == {"class", "survey", "redshift", "length"}
     w = class_weights(store)
     assert np.isclose((w[lab]).mean(), 1.0) and w[np.argmax(natural)] == w[natural > 0].min()
@@ -151,7 +164,9 @@ def test_survey_dropout(ex):
         assert (a["length"] > 0).all() and (a["length"] <= b["length"]).all()
         fewer += int((a["length"] < b["length"]).sum())
         for row in range(len(a["index"])):
-            assert set(a["survey"][row][a["mask"][row]].tolist()) <= set(b["survey"][row][b["mask"][row]].tolist())
+            assert set(a["survey"][row][a["mask"][row]].tolist()) <= set(
+                b["survey"][row][b["mask"][row]].tolist()
+            )
     assert fewer > 0
     loader.set_epoch(0)
     again = make_loader(ex, "train", batch_size=64, survey_dropout=0.5, seed=1)
@@ -190,7 +205,9 @@ def test_band_table_and_rest_frame(ex):
     assert torch.equal(raw[:, cc], vals[:, cc])
     grid = curve_grid(loader)
     curves = vals[:, cc]
-    z = torch.tensor([0.0, np.exp(np.log(grid[1] / grid[0]) * 3) - 1])  # z that shifts by exactly 3 grid cells
+    z = torch.tensor(
+        [0.0, np.exp(np.log(grid[1] / grid[0]) * 3) - 1]
+    )  # z that shifts by exactly 3 grid cells
     rf = rest_frame_curves(curves, grid, z)
     assert rf.shape == (2, 3, 32)
     assert torch.allclose(rf[0], curves)
@@ -208,7 +225,13 @@ def test_targets_custom_and_transform(ex):
 
     from elynx_data.targets import RedshiftTarget
 
-    b = next(iter(make_loader(ex, "val", targets=["class", RedshiftTarget("log1p"), Faint()], batch_size=16)))
+    b = next(
+        iter(
+            make_loader(
+                ex, "val", targets=["class", RedshiftTarget("log1p"), Faint()], batch_size=16
+            )
+        )
+    )
     r = next(iter(make_loader(ex, "val", batch_size=16)))
     assert torch.allclose(b["redshift"], torch.log1p(r["redshift"]))
     assert torch.equal(b["faint"], r["redshift"] > 0.5)
@@ -247,10 +270,17 @@ class TinyModel(torch.nn.Module):
 
     def __init__(self, n_band_features, n_obj, n_classes, width=48):
         super().__init__()
-        self.point = torch.nn.Sequential(torch.nn.Linear(3 + n_band_features, width), torch.nn.GELU(),
-                                         torch.nn.Linear(width, width), torch.nn.GELU())
-        self.head = torch.nn.Sequential(torch.nn.Linear(2 * width + 2 * n_obj, width), torch.nn.GELU(),
-                                        torch.nn.Linear(width, n_classes + 1))
+        self.point = torch.nn.Sequential(
+            torch.nn.Linear(3 + n_band_features, width),
+            torch.nn.GELU(),
+            torch.nn.Linear(width, width),
+            torch.nn.GELU(),
+        )
+        self.head = torch.nn.Sequential(
+            torch.nn.Linear(2 * width + 2 * n_obj, width),
+            torch.nn.GELU(),
+            torch.nn.Linear(width, n_classes + 1),
+        )
 
     def forward(self, b, bands):
         f = torch.asinh(b["flux"] / 100.0)
@@ -277,13 +307,17 @@ def train_tiny(ex, device="cpu", epochs=12, **kw):
     bands, present, _ = band_table(train, device=device)
     bands = bands * present
     n_cls = len(train.dataset.manifest["class_map"]["labels"])
-    model = TinyModel(bands.shape[1], train.dataset.store.objects["object.features"].shape[1], n_cls).to(device)
+    model = TinyModel(
+        bands.shape[1], train.dataset.store.objects["object.features"].shape[1], n_cls
+    ).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
     for _ in range(epochs):
         for b in train:
             b = {k: v.to(device) for k, v in b.items()}
             logits, z = model(b, bands)
-            loss = torch.nn.functional.cross_entropy(logits, b["class"]) + torch.nn.functional.mse_loss(z, b["redshift"])
+            loss = torch.nn.functional.cross_entropy(
+                logits, b["class"]
+            ) + torch.nn.functional.mse_loss(z, b["redshift"])
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -298,7 +332,12 @@ def train_tiny(ex, device="cpu", epochs=12, **kw):
             zs.append(z.cpu())
             zt.append(b["redshift"].cpu())
     p, y, z, t = (torch.cat(x).numpy() for x in (preds, ys, zs, zt))
-    return _balanced_accuracy(p, y), 1 / len(np.unique(y)), float(np.mean((z - t) ** 2)), float(np.var(t))
+    return (
+        _balanced_accuracy(p, y),
+        1 / len(np.unique(y)),
+        float(np.mean((z - t) ** 2)),
+        float(np.var(t)),
+    )
 
 
 def test_tiny_model_learns(ex):

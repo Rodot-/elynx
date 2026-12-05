@@ -23,7 +23,10 @@ def box(lo, hi):
 @pytest.fixture
 def toy_survey(toy_obs_table):
     pbs = PassbandGroup(
-        given_passbands=[Passband(box(4000, 5500), "TOY", "g"), Passband(box(5500, 7000), "TOY", "r")]
+        given_passbands=[
+            Passband(box(4000, 5500), "TOY", "g"),
+            Passband(box(5500, 7000), "TOY", "r"),
+        ]
     )
     return SurveySetup(
         name="TOY",
@@ -53,10 +56,23 @@ def toy_library():
 @pytest.fixture
 def ctx(toy_survey, toy_library, monkeypatch):
     monkeypatch.setattr("elynx.models.templates.load_library", lambda *a, **k: toy_library)
-    ccfg = {"name": "TOY", "gentype": 99, "classid": 9999, "window_rest": [-40, 120],
-            "model": {"kind": "simsed", "path": "unused"}, "host_dust": {"tau": 0.3}}
+    ccfg = {
+        "name": "TOY",
+        "gentype": 99,
+        "classid": 9999,
+        "window_rest": [-40, 120],
+        "model": {"kind": "simsed", "path": "unused"},
+        "host_dust": {"tau": 0.3},
+    }
     spec = factory.build_model(ccfg)
-    cfg = load_config(overrides={"hosts.enabled": False, "sky.dec_min": -90, "sky.dec_max": 90, "trigger.surveys": "any"})
+    cfg = load_config(
+        overrides={
+            "hosts.enabled": False,
+            "sky.dec_min": -90,
+            "sky.dec_max": 90,
+            "trigger.surveys": "any",
+        }
+    )
     return SimContext(ccfg, spec, [toy_survey], cfg, FlatLambdaCDM(70, 0.3), (0.01, 0.1))
 
 
@@ -73,7 +89,9 @@ def test_batch_detections_and_truth(ctx):
     p = r["phot"]
     # detections carry PHOTFLAG 4096, exactly one first-detection flag (6144)
     assert ((p["PHOTFLAG"] & 2048) > 0).sum() == 1
-    assert (p.loc[p["PHOTFLAG"] >= 4096, "FLUXCAL"] / p.loc[p["PHOTFLAG"] >= 4096, "FLUXCALERR"]).min() >= 5.0 - 1e-9
+    assert (
+        p.loc[p["PHOTFLAG"] >= 4096, "FLUXCAL"] / p.loc[p["PHOTFLAG"] >= 4096, "FLUXCALERR"]
+    ).min() >= 5.0 - 1e-9
     # half-day grid: spacing 0.5 d, spans the light curve, and agrees with flux_true at obs times
     from elynx.io import expand_grid
 
@@ -87,7 +105,9 @@ def test_batch_detections_and_truth(ctx):
     assert np.allclose(interp, pg["SIM_FLUXCAL_TRUE"], rtol=0.05, atol=0.5)
     # SIM_MAGOBS consistent with true flux
     ok = pg["SIM_FLUXCAL_TRUE"] > 0
-    assert np.allclose(27.5 - 2.5 * np.log10(pg.loc[ok, "SIM_FLUXCAL_TRUE"]), pg.loc[ok, "SIM_MAGOBS"], atol=1e-6)
+    assert np.allclose(
+        27.5 - 2.5 * np.log10(pg.loc[ok, "SIM_FLUXCAL_TRUE"]), pg.loc[ok, "SIM_MAGOBS"], atol=1e-6
+    )
     h = r["head"]
     assert h["NOBS"] == len(p) and h["TRIGGER_TOY"] == 1 and "SIM_host_ebv" in h
 
@@ -106,11 +126,24 @@ def test_true_flux_scales_with_distance(ctx):
     spec = ctx.spec
     z = np.array([0.02, 0.04])
     d = ctx.cosmo.luminosity_distance(z).to_value("pc")
-    given = {"ra": np.zeros(2), "dec": np.zeros(2), "redshift": z, "t0": np.zeros(2), "distance": d,
-             "mwebv": np.zeros(2), "host_ebv": np.zeros(2), "selected_template": np.array([0, 0]),
-             "mag_offset": np.zeros(2)}
+    given = {
+        "ra": np.zeros(2),
+        "dec": np.zeros(2),
+        "redshift": z,
+        "t0": np.zeros(2),
+        "distance": d,
+        "mwebv": np.zeros(2),
+        "host_ebv": np.zeros(2),
+        "selected_template": np.array([0, 0]),
+        "mag_offset": np.zeros(2),
+    }
     st = spec.model.sample_parameters(given_args={factory.LABEL: given}, num_samples=2)
-    f = [spec.model.evaluate_bandfluxes(ctx.surveys[0].passbands, np.array([0.0]), np.array(["r"]), s)[0] for s in st]
+    f = [
+        spec.model.evaluate_bandfluxes(
+            ctx.surveys[0].passbands, np.array([0.0]), np.array(["r"]), s
+        )[0]
+        for s in st
+    ]
     # inverse square law, plus (1+z) bandwidth compression of a flat-fnu source
     expected = (d[0] / d[1]) ** 2 * (1 + z[1]) / (1 + z[0])
     assert np.isclose(f[1] / f[0], expected, rtol=0.02)

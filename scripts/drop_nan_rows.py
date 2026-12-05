@@ -26,7 +26,9 @@ CNT = ["PTROBS_MIN", "PTROBS_MAX", "NOBS"]
 work, removed = [], []
 for mdir in sorted(p for p in ds.iterdir() if p.is_dir()):
     for stem in chunk_stems(mdir):
-        f = pd.read_parquet(mdir / "parquet" / f"{stem}_PHOT.parquet", columns=["FLUXCAL", "FLUXCALERR"])
+        f = pd.read_parquet(
+            mdir / "parquet" / f"{stem}_PHOT.parquet", columns=["FLUXCAL", "FLUXCALERR"]
+        )
         if not np.isfinite(f.to_numpy()).all():
             work.append((mdir, stem))
 print(len(work), "chunks affected")
@@ -49,7 +51,12 @@ for mdir, stem in work:
         q = tmp / "parquet" / f"{stem}_{x}.parquet"
         if "ELYNXVER" not in read_provenance(mdir / "parquet" / q.name):
             t = pq.read_table(q)
-            pq.write_table(t.replace_schema_metadata({k: v for k, v in t.schema.metadata.items() if k != b"ELYNXVER"}), q)
+            pq.write_table(
+                t.replace_schema_metadata(
+                    {k: v for k, v in t.schema.metadata.items() if k != b"ELYNXVER"}
+                ),
+                q,
+            )
     # ---- checks of the new files
     n2 = pd.read_parquet(tmp / "parquet" / f"{stem}_PHOT.parquet")
     h2 = pd.read_parquet(tmp / "parquet" / f"{stem}_HEAD.parquet")
@@ -60,18 +67,26 @@ for mdir, stem in work:
     pd.testing.assert_frame_equal(h1.drop(columns=chg), h2.drop(columns=chg))
     assert list(h1.columns) == list(h2.columns) and (h1.dtypes == h2.dtypes).all()
     for x in ("HEAD", "PHOT"):
-        old_p, new_p = (read_provenance(r / "parquet" / f"{stem}_{x}.parquet") for r in (mdir, tmp))
+        old_p, new_p = (
+            read_provenance(r / "parquet" / f"{stem}_{x}.parquet") for r in (mdir, tmp)
+        )
         assert old_p == new_p
         old_f, new_f = (read_provenance(r / f"{stem}_{x}.FITS.gz") for r in (mdir, tmp))
         assert old_f == new_f
     size = n2.groupby("SNID").size().reindex(h2["SNID"]).fillna(0).to_numpy()
     assert (h2["NOBS"].to_numpy() == size).all()
     assert (h2["NOBS"] == h2["PTROBS_MAX"] - h2["PTROBS_MIN"] + 1).all()
-    with fits.open(tmp / f"{stem}_HEAD.FITS.gz") as a, fits.open(tmp / f"{stem}_PHOT.FITS.gz") as c, \
-         fits.open(mdir / f"{stem}_PHOT.FITS.gz") as o, fits.open(mdir / f"{stem}_HEAD.FITS.gz") as oh:
+    with (
+        fits.open(tmp / f"{stem}_HEAD.FITS.gz") as a,
+        fits.open(tmp / f"{stem}_PHOT.FITS.gz") as c,
+        fits.open(mdir / f"{stem}_PHOT.FITS.gz") as o,
+        fits.open(mdir / f"{stem}_HEAD.FITS.gz") as oh,
+    ):
         hd, pd2 = a[1].data, c[1].data
         assert len(pd2) == len(o[1].data) - len(b) and len(hd) == len(oh[1].data)
-        assert (hd["NOBS"] == h2["NOBS"].to_numpy()).all() and (hd["PTROBS_MIN"] == h2["PTROBS_MIN"].to_numpy()).all()
+        assert (hd["NOBS"] == h2["NOBS"].to_numpy()).all() and (
+            hd["PTROBS_MIN"] == h2["PTROBS_MIN"].to_numpy()
+        ).all()
         obs = pd2["MJD"] > -700
         assert np.isfinite(pd2["FLUXCAL"][obs]).all() and np.isfinite(pd2["FLUXCALERR"][obs]).all()
         assert np.array_equal(pd2["FLUXCAL"][obs], n2["FLUXCAL"].to_numpy())
@@ -79,7 +94,9 @@ for mdir, stem in work:
     # ---- DUMP: edit only the count columns of the changed objects
     staged.append((mdir, stem, tmp, h2, b))
 rem = pd.concat(removed)
-print(len(rem), "rows from", rem["SNID"].nunique(), "objects;", rem.groupby("MODEL").size().to_dict())
+print(
+    len(rem), "rows from", rem["SNID"].nunique(), "objects;", rem.groupby("MODEL").size().to_dict()
+)
 rem.to_csv(csv, index=False)
 if not apply:
     for d in {s[2] for s in staged}:
@@ -99,11 +116,16 @@ if (ds / "A_HISTORY.TXT").exists():
     shutil.copy2(ds / "A_HISTORY.TXT", backup / "A_HISTORY.TXT")
 
 date, git = _now(), git_commit()
-_history(ds, f"FIX START {date} git={git}: removing rows with NaN FLUXCAL/FLUXCALERR (scripts/drop_nan_rows.py)")
+_history(
+    ds,
+    f"FIX START {date} git={git}: removing rows with NaN FLUXCAL/FLUXCALERR (scripts/drop_nan_rows.py)",
+)
 for mdir, stem, tmp, _, _ in staged:
     for x in ("PHOT", "HEAD"):
         os.replace(tmp / f"{stem}_{x}.FITS.gz", mdir / f"{stem}_{x}.FITS.gz")
-        os.replace(tmp / "parquet" / f"{stem}_{x}.parquet", mdir / "parquet" / f"{stem}_{x}.parquet")
+        os.replace(
+            tmp / "parquet" / f"{stem}_{x}.parquet", mdir / "parquet" / f"{stem}_{x}.parquet"
+        )
 for mdir in sorted({s[0] for s in staged}):
     shutil.rmtree(mdir / ".nanfix_tmp")
     mine = [s for s in staged if s[0] == mdir]
@@ -129,7 +151,13 @@ for mdir in sorted({s[0] for s in staged}):
     rd = mdir / f"{mdir.name}.README"
     lines = rd.read_text().splitlines()
     k = next(i for i, ln in enumerate(lines) if ln.startswith("{"))
-    lines.insert(k, f"# FIXED {date} (git {git}): removed {n} rows with NaN FLUXCAL/FLUXCALERR; NOBS, PTROBS and DUMP updated")
+    lines.insert(
+        k,
+        f"# FIXED {date} (git {git}): removed {n} rows with NaN FLUXCAL/FLUXCALERR; NOBS, PTROBS and DUMP updated",
+    )
     rd.write_text("\n".join(lines) + "\n")
-_history(ds, f"FIX END   {_now()} removed {len(rem)} rows from {rem['SNID'].nunique()} objects in {len(staged)} chunks")
+_history(
+    ds,
+    f"FIX END   {_now()} removed {len(rem)} rows from {rem['SNID'].nunique()} objects in {len(staged)} chunks",
+)
 print("applied")

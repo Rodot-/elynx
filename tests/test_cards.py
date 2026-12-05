@@ -44,4 +44,6 @@ def test_card_files(ztf, tmp_path):
     assert g["pixel_scale_arcsec"] == 1.01 and g["exposure_s"]["p50"] == 30.0
     assert 19.5 < g["depth_5sigma_mag"]["p50"] < 21.5 and 1.5 < g["psf_fwhm_arcsec"]["p50"] < 3.0
     lines = files[1].read_text().splitlines()
-    assert lines[0] == "band,wavelength_A,throughput" and len(lines) == 1 + sum(len(c) for c in curves.values())
+    assert lines[0] == "band,wavelength_A,throughput" and len(lines) == 1 + sum(
+        len(c) for c in curves.values()
+    )

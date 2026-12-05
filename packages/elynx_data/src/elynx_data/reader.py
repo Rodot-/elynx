@@ -21,7 +21,9 @@ class ExportReader:
         self.manifest = json.loads((self.folder / "manifest.json").read_text())
         self.split = split
         self.shards = [s for s in self.manifest["shards"] if s["split"] == split]
-        self.starts = np.concatenate([[0], np.cumsum([s["n_objects"] for s in self.shards])]).astype(np.int64)
+        self.starts = np.concatenate(
+            [[0], np.cumsum([s["n_objects"] for s in self.shards])]
+        ).astype(np.int64)
         self.cache_shards = cache_shards
         self._cache: dict[int, dict] = {}
         self.datasets = [d["name"] for d in self.manifest["datasets"]]
@@ -36,7 +38,10 @@ class ExportReader:
 
             if len(self._cache) >= self.cache_shards:
                 self._cache.pop(next(iter(self._cache)))
-            self._cache[k] = {n: np.asarray(v) for n, v in open_shard(self.folder / self.shards[k]["file"]).items()}
+            self._cache[k] = {
+                n: np.asarray(v)
+                for n, v in open_shard(self.folder / self.shards[k]["file"]).items()
+            }
         return self._cache[k]
 
     def __getitem__(self, i: int) -> dict:
@@ -57,9 +62,13 @@ class ExportReader:
             "features": a["object.features"][j],
             "features_mask": a["object.features_mask"][j],
             "targets": {name[7:]: v[j] for name, v in a.items() if name.startswith("target.")},
-            "meta": {"dataset": self.datasets[int(a["meta.dataset"][j])], "snid": int(a["meta.snid"][j]),
-                     "model": self.models[int(a["meta.model"][j])], "anchor_mjd": float(a["meta.anchor_mjd"][j]),
-                     "rate_weight": float(a["meta.rate_weight"][j])},
+            "meta": {
+                "dataset": self.datasets[int(a["meta.dataset"][j])],
+                "snid": int(a["meta.snid"][j]),
+                "model": self.models[int(a["meta.model"][j])],
+                "anchor_mjd": float(a["meta.anchor_mjd"][j]),
+                "rate_weight": float(a["meta.rate_weight"][j]),
+            },
         }
 
     def band_features(self) -> tuple[np.ndarray, np.ndarray, list[str]] | None:
@@ -77,7 +86,9 @@ class ExportReader:
         """One per-object array (e.g. ``target.class``, ``meta.model``) for the whole split, without the points."""
         from elynx_data.store import open_shard
 
-        parts = [np.asarray(open_shard(self.folder / s["file"], [name])[name]) for s in self.shards]
+        parts = [
+            np.asarray(open_shard(self.folder / s["file"], [name])[name]) for s in self.shards
+        ]
         return np.concatenate(parts) if parts else np.array([])
 
     def lengths(self) -> np.ndarray:

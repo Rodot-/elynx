@@ -26,7 +26,11 @@ DROPPED = -1  # label number of objects that are left out
 
 
 def builtin_maps() -> list[str]:
-    return sorted(p.name[:-5] for p in resources.files("elynx_data.maps").iterdir() if p.name.endswith(".yaml"))
+    return sorted(
+        p.name[:-5]
+        for p in resources.files("elynx_data.maps").iterdir()
+        if p.name.endswith(".yaml")
+    )
 
 
 class ClassMap:
@@ -35,8 +39,14 @@ class ClassMap:
         if unlisted not in UNLISTED:
             raise ValueError(f"unlisted must be one of {UNLISTED}, not {unlisted!r}")
         self.name, self.unlisted = name, unlisted
-        self.classes = None if classes is None else {str(k): list(v if isinstance(v, (list, tuple)) else [v])
-                                                     for k, v in classes.items()}
+        self.classes = (
+            None
+            if classes is None
+            else {
+                str(k): list(v if isinstance(v, (list, tuple)) else [v])
+                for k, v in classes.items()
+            }
+        )
         if self.classes is not None and unlisted == "other" and "other" in self.classes:
             raise ValueError("a label called 'other' cannot be used with unlisted: other")
 
@@ -47,20 +57,29 @@ class ClassMap:
         if isinstance(spec, ClassMap):
             return spec
         if isinstance(spec, dict):
-            return cls(spec.get("name", "custom"), spec.get("classes"), spec.get("unlisted", "drop"))
+            return cls(
+                spec.get("name", "custom"), spec.get("classes"), spec.get("unlisted", "drop")
+            )
         spec = str(spec)
         if spec in builtin_maps():
             text = resources.files("elynx_data.maps").joinpath(spec + ".yaml").read_text()
         elif Path(spec).is_file():
             text = Path(spec).read_text()
         else:
-            raise ValueError(f"unknown class map {spec!r}; built-in: {builtin_maps()}, or give a YAML file")
+            raise ValueError(
+                f"unknown class map {spec!r}; built-in: {builtin_maps()}, or give a YAML file"
+            )
         d = yaml.safe_load(text)
         return cls(d.get("name", Path(spec).stem), d.get("classes"), d.get("unlisted", "drop"))
 
     def to_dict(self) -> dict:
         """Everything needed to rebuild the map (saved with every export)."""
-        return {"name": self.name, "unlisted": self.unlisted, "classes": self.classes, "labels": self.labels}
+        return {
+            "name": self.name,
+            "unlisted": self.unlisted,
+            "classes": self.classes,
+            "labels": self.labels,
+        }
 
     def save(self, path):
         Path(path).write_text(yaml.safe_dump(self.to_dict(), sort_keys=False))
@@ -87,7 +106,11 @@ class ClassMap:
 
     def model_labels(self, models_and_ids) -> dict[str, int]:
         """{model: label number} for (model, class ID) pairs; DROPPED (-1) for left-out models."""
-        pairs = list(dict.fromkeys((str(m), None if c is None or pd.isna(c) else int(c)) for m, c in models_and_ids))
+        pairs = list(
+            dict.fromkeys(
+                (str(m), None if c is None or pd.isna(c) else int(c)) for m, c in models_and_ids
+            )
+        )
         if self.classes is None:  # one label per model, in name order; fixed from now on
             self.classes = {m: [m] for m in sorted({m for m, _ in pairs})}
         labels = self.labels
@@ -95,7 +118,9 @@ class ClassMap:
         for m, c in pairs:
             hits = self._match(m, c)
             if len(hits) > 1:
-                raise ValueError(f"class map {self.name!r}: model {m} matches several labels {hits}")
+                raise ValueError(
+                    f"class map {self.name!r}: model {m} matches several labels {hits}"
+                )
             if hits:
                 num = labels.index(hits[0])
             elif self.unlisted == "other":
@@ -104,10 +129,14 @@ class ClassMap:
                 num = DROPPED
                 missing.append(m)
             if m in out and out[m] != num:
-                raise ValueError(f"class map {self.name!r}: model {m} gets different labels for different class IDs")
+                raise ValueError(
+                    f"class map {self.name!r}: model {m} gets different labels for different class IDs"
+                )
             out[m] = num
         if missing and self.unlisted == "error":
-            raise ValueError(f"class map {self.name!r} has no label for models {sorted(set(missing))}")
+            raise ValueError(
+                f"class map {self.name!r} has no label for models {sorted(set(missing))}"
+            )
         return out
 
     def assign(self, catalog) -> np.ndarray:
@@ -122,5 +151,10 @@ class ClassMap:
         t = catalog.table
         lab = self.assign(catalog)
         names = np.array(self.labels + ["(dropped)"])[np.where(lab >= 0, lab, len(self.labels))]
-        return (pd.DataFrame({"label": names, "MODEL": t["MODEL"].to_numpy()})
-                .groupby(["label", "MODEL"]).size().rename("objects").reset_index())
+        return (
+            pd.DataFrame({"label": names, "MODEL": t["MODEL"].to_numpy()})
+            .groupby(["label", "MODEL"])
+            .size()
+            .rename("objects")
+            .reset_index()
+        )

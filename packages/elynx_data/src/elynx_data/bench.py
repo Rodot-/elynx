@@ -26,7 +26,9 @@ def loader_speed(loader, n_batches: int | None = 200, device=None, warmup: int =
             b = to_device(b, device)
         n_b += 1
         n_obj += len(b["index"])
-        for part in ([b] if "length" in b else []) + list(b.get("views", [])):  # points of the base and every view
+        for part in ([b] if "length" in b else []) + list(
+            b.get("views", [])
+        ):  # points of the base and every view
             n_pts += int(part["length"].sum())
             n_pad += int(part["mask"].numel()) if "mask" in part else int(part["length"].sum())
         if n_batches is not None and n_b >= n_batches:
@@ -34,6 +36,11 @@ def loader_speed(loader, n_batches: int | None = 200, device=None, warmup: int =
     if device is not None and torch.device(device).type == "cuda":
         torch.cuda.synchronize()
     dt = time.perf_counter() - t0
-    return {"batches": n_b, "seconds": round(dt, 3), "batches_per_s": round(n_b / dt, 1),
-            "objects_per_s": round(n_obj / dt), "points_per_s": round(n_pts / dt),
-            "padding_share": round(1 - n_pts / max(n_pad, 1), 3)}
+    return {
+        "batches": n_b,
+        "seconds": round(dt, 3),
+        "batches_per_s": round(n_b / dt, 1),
+        "objects_per_s": round(n_obj / dt),
+        "points_per_s": round(n_pts / dt),
+        "padding_share": round(1 - n_pts / max(n_pad, 1), 3),
+    }

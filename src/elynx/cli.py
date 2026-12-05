@@ -26,7 +26,10 @@ import typer
 
 import elynx  # noqa: F401  (sets cache environment variables first)
 
-app = typer.Typer(add_completion=False, help="ELAsTiCC-like multi-survey light-curve simulations (LightCurveLynx).")
+app = typer.Typer(
+    add_completion=False,
+    help="ELAsTiCC-like multi-survey light-curve simulations (LightCurveLynx).",
+)
 
 
 def _show_version(value: bool):
@@ -36,45 +39,102 @@ def _show_version(value: bool):
 
 
 @app.callback()
-def main(version: bool = typer.Option(False, "--version", callback=_show_version, is_eager=True,
-                                      help="Show the version and exit.")):
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=_show_version,
+        is_eager=True,
+        help="Show the version and exit.",
+    ),
+):
     """ELAsTiCC-like multi-survey light-curve simulations (LightCurveLynx)."""
 
 
 @app.command()
 def generate(
-    output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Dataset directory (required). Must not exist "
-                                    "unless --overwrite, --append or --resume is given."),
-    config: Optional[Path] = typer.Option(None, "--config", "-c", help="Run YAML (overrides configs/default.yaml)."),
-    classes: Optional[List[str]] = typer.Option(None, "--class", help="Class name(s); repeatable. Default: from config."),
-    n: Optional[int] = typer.Option(None, "--n", help="Same number of objects for every class (sets class_sizes.mode=fixed)."),
-    n_class: Optional[List[str]] = typer.Option(None, "--n-class", help="Per-class size NAME=N; repeatable (other classes "
-                                                "follow class_sizes.mode)."),
-    n_total: Optional[int] = typer.Option(None, "--n-total", help="Total objects for rate-based class sizes (mode=rate)."),
-    zdist: Optional[str] = typer.Option(None, "--zdist", help="Redshift distribution: rate | uniform | rate_weighted_uniform."),
-    overwrite: bool = typer.Option(False, "--overwrite", help="Allow an existing output directory (warning); model "
-                                   "folders written by this run are replaced."),
-    append: bool = typer.Option(False, "--append", help="Add classes to an existing dataset (marked as appended)."),
-    force_append: bool = typer.Option(False, "--force-append", help="Append even if surveys/trigger/cosmology differ."),
-    surveys: Optional[str] = typer.Option(None, help="Comma list, first = reference time axis, e.g. 'rubin,ztf'."),
+    output_dir: Path = typer.Option(
+        ...,
+        "--output-dir",
+        "-o",
+        help="Dataset directory (required). Must not exist "
+        "unless --overwrite, --append or --resume is given.",
+    ),
+    config: Optional[Path] = typer.Option(
+        None, "--config", "-c", help="Run YAML (overrides configs/default.yaml)."
+    ),
+    classes: Optional[List[str]] = typer.Option(
+        None, "--class", help="Class name(s); repeatable. Default: from config."
+    ),
+    n: Optional[int] = typer.Option(
+        None, "--n", help="Same number of objects for every class (sets class_sizes.mode=fixed)."
+    ),
+    n_class: Optional[List[str]] = typer.Option(
+        None,
+        "--n-class",
+        help="Per-class size NAME=N; repeatable (other classes follow class_sizes.mode).",
+    ),
+    n_total: Optional[int] = typer.Option(
+        None, "--n-total", help="Total objects for rate-based class sizes (mode=rate)."
+    ),
+    zdist: Optional[str] = typer.Option(
+        None, "--zdist", help="Redshift distribution: rate | uniform | rate_weighted_uniform."
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Allow an existing output directory (warning); model "
+        "folders written by this run are replaced.",
+    ),
+    append: bool = typer.Option(
+        False, "--append", help="Add classes to an existing dataset (marked as appended)."
+    ),
+    force_append: bool = typer.Option(
+        False, "--force-append", help="Append even if surveys/trigger/cosmology differ."
+    ),
+    surveys: Optional[str] = typer.Option(
+        None, help="Comma list, first = reference time axis, e.g. 'rubin,ztf'."
+    ),
     zmin: Optional[float] = typer.Option(None, help="Minimum redshift."),
-    zmax: Optional[float] = typer.Option(None, help="Maximum redshift (before the detectability cut)."),
-    no_zmax_cut: bool = typer.Option(False, "--no-zmax-cut", help="Disable the a-priori detectability z_max cut."),
-    pre_detection_days: Optional[float] = typer.Option(None, help="Keep obs from first detection minus this many days."),
-    post_detection_days: Optional[float] = typer.Option(None, help="Keep obs until last detection plus this many days."),
-    trigger_surveys: Optional[str] = typer.Option(None, help="'any' or comma list of survey labels (e.g. LSST)."),
+    zmax: Optional[float] = typer.Option(
+        None, help="Maximum redshift (before the detectability cut)."
+    ),
+    no_zmax_cut: bool = typer.Option(
+        False, "--no-zmax-cut", help="Disable the a-priori detectability z_max cut."
+    ),
+    pre_detection_days: Optional[float] = typer.Option(
+        None, help="Keep obs from first detection minus this many days."
+    ),
+    post_detection_days: Optional[float] = typer.Option(
+        None, help="Keep obs until last detection plus this many days."
+    ),
+    trigger_surveys: Optional[str] = typer.Option(
+        None, help="'any' or comma list of survey labels (e.g. LSST)."
+    ),
     min_detections: Optional[int] = typer.Option(None, help="Detections needed for the trigger."),
-    no_truegrid: bool = typer.Option(False, "--no-truegrid", help="Skip the half-day true-flux grid."),
-    grid_step: Optional[float] = typer.Option(None, help="True-flux grid step in days (default 0.5)."),
-    genversion: Optional[str] = typer.Option(None, help="Model-folder prefix (default: output directory name)."),
+    no_truegrid: bool = typer.Option(
+        False, "--no-truegrid", help="Skip the half-day true-flux grid."
+    ),
+    grid_step: Optional[float] = typer.Option(
+        None, help="True-flux grid step in days (default 0.5)."
+    ),
+    genversion: Optional[str] = typer.Option(
+        None, help="Model-folder prefix (default: output directory name)."
+    ),
     fmt: Optional[str] = typer.Option(None, "--format", help="fits | parquet | both"),
     jobs: Optional[int] = typer.Option(None, help="Worker processes (max 16)."),
     batch_size: Optional[int] = typer.Option(None, help="Objects per worker batch."),
     seed: Optional[int] = typer.Option(None, help="Random seed."),
     time_shift: Optional[str] = typer.Option(None, help="random | fixed"),
     ps1_mode: Optional[str] = typer.Option(None, help="PS1 cadence: 3pi | mds"),
-    resume: bool = typer.Option(False, "--resume", help="Continue an interrupted run: skip complete classes (same seeds/SNIDs)."),
-    set_: Optional[List[str]] = typer.Option(None, "--set", help="Generic override KEY=VALUE (YAML value), repeatable."),
+    resume: bool = typer.Option(
+        False,
+        "--resume",
+        help="Continue an interrupted run: skip complete classes (same seeds/SNIDs).",
+    ),
+    set_: Optional[List[str]] = typer.Option(
+        None, "--set", help="Generic override KEY=VALUE (YAML value), repeatable."
+    ),
     verbose: bool = typer.Option(False, "-v", help="Verbose logging."),
 ):
     """Generate light curves."""
@@ -83,7 +143,10 @@ def generate(
     from elynx.config import load_config
     from elynx.pipeline import generate as run
 
-    logging.basicConfig(level=logging.INFO if verbose else logging.WARNING, format="%(asctime)s %(name)s %(message)s")
+    logging.basicConfig(
+        level=logging.INFO if verbose else logging.WARNING,
+        format="%(asctime)s %(name)s %(message)s",
+    )
     if not verbose:
         warnings.filterwarnings("ignore")
     if sum([append, resume]) > 1:
@@ -100,7 +163,9 @@ def generate(
         "force_append": force_append or None,
         "classes": list(classes) if classes else None,
         "n_per_class": n,
-        "class_sizes.mode": "fixed" if n is not None else ("rate" if n_total is not None else None),
+        "class_sizes.mode": "fixed"
+        if n is not None
+        else ("rate" if n_total is not None else None),
         "class_sizes.n_total": n_total,
         "redshift.distribution": zdist,
         "surveys": surveys.split(",") if surveys else None,
@@ -109,7 +174,11 @@ def generate(
         "redshift.zmax_cut": False if no_zmax_cut else None,
         "window.pre_detection_days": pre_detection_days,
         "window.post_detection_days": post_detection_days,
-        "trigger.surveys": (trigger_surveys if trigger_surveys == "any" else trigger_surveys.split(",")) if trigger_surveys else None,
+        "trigger.surveys": (
+            trigger_surveys if trigger_surveys == "any" else trigger_surveys.split(",")
+        )
+        if trigger_surveys
+        else None,
         "trigger.min_detections": min_detections,
         "truth.grid": False if no_truegrid else None,
         "truth.grid_step_days": grid_step,
@@ -141,8 +210,10 @@ def list_classes():
 
     for c in available_classes():
         cc = load_class_config(c)
-        typer.echo(f"{c:<24} GENTYPE {cc.get('gentype', '-'):>4}  classId {cc.get('classid', '-'):>5}  "
-                   f"{cc.get('category', 'transient'):<10} model: {cc['model']['kind']}")
+        typer.echo(
+            f"{c:<24} GENTYPE {cc.get('gentype', '-'):>4}  classId {cc.get('classid', '-'):>5}  "
+            f"{cc.get('category', 'transient'):<10} model: {cc['model']['kind']}"
+        )
 
 
 @app.command("list-surveys")
@@ -163,12 +234,19 @@ def inspect(path: Path = typer.Argument(..., help="GENVERSION directory or a mod
     if not heads:
         typer.echo("No parquet HEAD files found.")
         raise typer.Exit(1)
-    df = pd.concat([pd.read_parquet(h).assign(_dir=h.parent.parent.name) for h in heads], ignore_index=True)
+    df = pd.concat(
+        [pd.read_parquet(h).assign(_dir=h.parent.parent.name) for h in heads], ignore_index=True
+    )
     surveys = [c[5:] for c in df.columns if c.startswith("NOBS_")]
-    typer.echo(f"{'model':<34}{'N':>7}{'<z>':>7}{'zmax':>7}" + "".join(f"{'trig_' + s:>12}" for s in surveys))
+    typer.echo(
+        f"{'model':<34}{'N':>7}{'<z>':>7}{'zmax':>7}"
+        + "".join(f"{'trig_' + s:>12}" for s in surveys)
+    )
     for d, g in df.groupby("_dir"):
         trig = "".join(f"{g['TRIGGER_' + s].mean():>12.2f}" for s in surveys)
-        typer.echo(f"{d:<34}{len(g):>7}{g['SIM_REDSHIFT_CMB'].mean():>7.2f}{g['SIM_REDSHIFT_CMB'].max():>7.2f}{trig}")
+        typer.echo(
+            f"{d:<34}{len(g):>7}{g['SIM_REDSHIFT_CMB'].mean():>7.2f}{g['SIM_REDSHIFT_CMB'].max():>7.2f}{trig}"
+        )
     summ = path / "A_MODEL_SUMMARY.TXT"
     if summ.exists():
         typer.echo("\n" + summ.read_text())
@@ -178,7 +256,9 @@ def inspect(path: Path = typer.Argument(..., help="GENVERSION directory or a mod
 def plot(
     model_dir: Path = typer.Argument(..., help="Model directory, e.g. output/V/V_SNIa-SALT3"),
     snid: Optional[str] = typer.Option(None, help="Object id (default: first)."),
-    out: Optional[Path] = typer.Option(None, help="Output PNG (default: <model_dir>/plots/<SNID>.png)."),
+    out: Optional[Path] = typer.Option(
+        None, help="Output PNG (default: <model_dir>/plots/<SNID>.png)."
+    ),
 ):
     """Plot one object's light curves (data, true flux and the half-day true-flux grid)."""
     from elynx.plotting import plot_object
@@ -208,7 +288,9 @@ def zmax(
     surveys = trigger_surveys(cfg, surveys)
     for c in resolve_classes(cfg.get("classes")):
         spec = build_model(load_class_config(c))
-        typer.echo(f"{c:<24} z_max = {estimate_zmax(spec, surveys, cfg, cosmo, cache_key=f'{c}|{key}'):.3f}")
+        typer.echo(
+            f"{c:<24} z_max = {estimate_zmax(spec, surveys, cfg, cosmo, cache_key=f'{c}|{key}'):.3f}"
+        )
 
 
 @app.command()
@@ -223,40 +305,91 @@ def yields(
 
     from elynx.config import load_config
     from elynx.hosts import HostLibrary, MWDust
-    from elynx.pipeline import MAX_JOBS, class_sizes, build_surveys, estimate_yields, resolve_classes, trigger_surveys
+    from elynx.pipeline import (
+        MAX_JOBS,
+        class_sizes,
+        build_surveys,
+        estimate_yields,
+        resolve_classes,
+        trigger_surveys,
+    )
 
     warnings.filterwarnings("ignore")
-    cfg = load_config(config, {"classes": list(classes) if classes else None, "class_sizes.n_total": n_total, "jobs": jobs})
+    cfg = load_config(
+        config,
+        {
+            "classes": list(classes) if classes else None,
+            "class_sizes.n_total": n_total,
+            "jobs": jobs,
+        },
+    )
     cosmo = FlatLambdaCDM(H0=cfg["cosmology"]["H0"], Om0=cfg["cosmology"]["Om0"])
     surveys = build_surveys(cfg)
     trig = trigger_surveys(cfg, surveys)
     hosts = HostLibrary(cfg["hosts"], cosmo) if cfg.get("hosts", {}).get("enabled", True) else None
     cl = resolve_classes(cfg.get("classes"))
-    y = estimate_yields(cfg, cl, surveys, trig, cosmo, hosts, MWDust(cfg.get("mw_dust", {})),
-                        min(int(cfg.get("jobs", 8)), MAX_JOBS), log=typer.echo)
+    y = estimate_yields(
+        cfg,
+        cl,
+        surveys,
+        trig,
+        cosmo,
+        hosts,
+        MWDust(cfg.get("mw_dust", {})),
+        min(int(cfg.get("jobs", 8)), MAX_JOBS),
+        log=typer.echo,
+    )
     cs = cfg.get("class_sizes", {})
-    sizes = class_sizes({**cfg, "class_sizes": {**cs, "mode": cs.get("mode", "rate") if cs.get("mode") != "fixed" else "rate"}},
-                        cl, lambda need: {c: y[c] for c in need})
+    sizes = class_sizes(
+        {
+            **cfg,
+            "class_sizes": {
+                **cs,
+                "mode": cs.get("mode", "rate") if cs.get("mode") != "fixed" else "rate",
+            },
+        },
+        cl,
+        lambda need: {c: y[c] for c in need},
+    )
     typer.echo(f"{'class':<22}{'zmax':>6}{'N/yr sky':>12}{'eff':>7}{'Nobs/yr':>11}{'size':>8}")
     for c in cl:
         r = y[c]
-        typer.echo(f"{c:<22}{r.get('zmax', float('nan')):>6.2f}{r.get('n_per_yr_sky', 0):>12.3g}{r['eff']:>7.3f}"
-                   f"{r['n_obs_per_yr']:>11.3g}{sizes[c]:>8}")
-    typer.echo("N/yr sky: intrinsic events per observer year in the simulated sky band (z < zmax); "
-               "Nobs/yr: times the trigger efficiency.")
+        typer.echo(
+            f"{c:<22}{r.get('zmax', float('nan')):>6.2f}{r.get('n_per_yr_sky', 0):>12.3g}{r['eff']:>7.3f}"
+            f"{r['n_obs_per_yr']:>11.3g}{sizes[c]:>8}"
+        )
+    typer.echo(
+        "N/yr sky: intrinsic events per observer year in the simulated sky band (z < zmax); "
+        "Nobs/yr: times the trigger efficiency."
+    )
 
 
 @app.command("add-survey")
 def add_survey(
     dataset: Path = typer.Option(..., "--dataset", "-d", help="Existing dataset directory."),
-    surveys: List[str] = typer.Option(..., "--survey", "-s", help="Survey config name(s) to add (e.g. decam); repeatable."),
-    config: Optional[Path] = typer.Option(None, "--config", "-c", help="Run YAML used to make the dataset (default: the "
-                                          "config stored in A_DATASET.json, if any)."),
-    classes: Optional[List[str]] = typer.Option(None, "--class", help="Only these classes (default: all)."),
+    surveys: List[str] = typer.Option(
+        ..., "--survey", "-s", help="Survey config name(s) to add (e.g. decam); repeatable."
+    ),
+    config: Optional[Path] = typer.Option(
+        None,
+        "--config",
+        "-c",
+        help="Run YAML used to make the dataset (default: the "
+        "config stored in A_DATASET.json, if any).",
+    ),
+    classes: Optional[List[str]] = typer.Option(
+        None, "--class", help="Only these classes (default: all)."
+    ),
     jobs: Optional[int] = typer.Option(None, help="Worker processes (max 16)."),
-    verify: int = typer.Option(3, help="Objects per class whose stored true fluxes are recomputed first (0 = skip)."),
-    force: bool = typer.Option(False, "--force", help="Proceed despite config / class-hash / verification mismatches."),
-    overwrite_survey: bool = typer.Option(False, "--overwrite-survey", help="Redo a survey added earlier by add-survey."),
+    verify: int = typer.Option(
+        3, help="Objects per class whose stored true fluxes are recomputed first (0 = skip)."
+    ),
+    force: bool = typer.Option(
+        False, "--force", help="Proceed despite config / class-hash / verification mismatches."
+    ),
+    overwrite_survey: bool = typer.Option(
+        False, "--overwrite-survey", help="Redo a survey added earlier by add-survey."
+    ),
 ):
     """Add survey(s) to an existing dataset: new observations of the same objects (selection unchanged)."""
     import json
@@ -270,20 +403,32 @@ def add_survey(
         cfg = json.loads(meta_file.read_text())["config"]
         typer.echo("  using the configuration stored in A_DATASET.json")
     elif config is None:
-        typer.echo("error: this dataset stores no configuration; pass the run config with -c", err=True)
+        typer.echo(
+            "error: this dataset stores no configuration; pass the run config with -c", err=True
+        )
         raise typer.Exit(2)
     else:
         cfg = load_config(config, {})
     try:
-        out = add_surveys(cfg, dataset, list(surveys), classes=list(classes) if classes else None,
-                          jobs=jobs if jobs is not None else cfg.get("jobs", 8), verify=verify, force=force,
-                          overwrite_survey=overwrite_survey, log=typer.echo)
+        out = add_surveys(
+            cfg,
+            dataset,
+            list(surveys),
+            classes=list(classes) if classes else None,
+            jobs=jobs if jobs is not None else cfg.get("jobs", 8),
+            verify=verify,
+            force=force,
+            overwrite_survey=overwrite_survey,
+            log=typer.echo,
+        )
     except (FileNotFoundError, ValueError) as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(2) from e
     tot = sum(c["n_obs"] for c in out["classes"].values())
     nobj = sum(c["objects_with_obs"] for c in out["classes"].values())
-    typer.echo(f"added {','.join(out['labels'])} (run {out['run_id']}): {nobj} objects with data, {tot} observations")
+    typer.echo(
+        f"added {','.join(out['labels'])} (run {out['run_id']}): {nobj} objects with data, {tot} observations"
+    )
 
 
 @app.command()
@@ -295,15 +440,23 @@ def paths():
 
     for var, folder in PATH_SETTINGS.items():
         how = "set" if var in os.environ else "default"
-        typer.echo(f"{var:<17} {folder}  ({how}{', missing' if not Path(folder).exists() else ''})")
+        typer.echo(
+            f"{var:<17} {folder}  ({how}{', missing' if not Path(folder).exists() else ''})"
+        )
     typer.echo("Change one with, for example:  export ELYNX_OUTPUT_DIR=/path/to/big/disk")
 
 
 @app.command("survey-cards")
 def survey_cards(
-    surveys: Optional[List[str]] = typer.Option(None, "--survey", "-s", help="Survey config names (default: all 7)."),
-    out: Optional[Path] = typer.Option(None, "--out", "-o",
-                                       help="Folder for the cards (default: the elynx_data package's cards folder)."),
+    surveys: Optional[List[str]] = typer.Option(
+        None, "--survey", "-s", help="Survey config names (default: all 7)."
+    ),
+    out: Optional[Path] = typer.Option(
+        None,
+        "--out",
+        "-o",
+        help="Folder for the cards (default: the elynx_data package's cards folder).",
+    ),
 ):
     """Write survey cards: filter curves, depth, PSF width, pixel scale and other facts any survey would publish."""
     from elynx.cards import write_cards

@@ -82,8 +82,12 @@ def make_ps1_3pi_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
                     depth = PS1_3PI_DEPTH[f] + rng.normal(0, depth_scatter)
                     seeing = PS1_SEEING[f] * np.exp(rng.normal(0, 0.15))
                     for t in (t1, t1 + 15.0 / 1440.0):
-                        rows.append((t, fld.ra, fld.dec, f, depth, seeing, PS1_3PI_EXPTIME[f], "3pi"))
-    return pd.DataFrame(rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"])
+                        rows.append(
+                            (t, fld.ra, fld.dec, f, depth, seeing, PS1_3PI_EXPTIME[f], "3pi")
+                        )
+    return pd.DataFrame(
+        rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"]
+    )
 
 
 def make_ps1_mds_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
@@ -116,7 +120,9 @@ def make_ps1_mds_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
                         "mds",
                     )
                 )
-    return pd.DataFrame(rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"])
+    return pd.DataFrame(
+        rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"]
+    )
 
 
 def build_ps1(cfg: dict) -> SurveySetup:
@@ -134,7 +140,8 @@ def build_ps1(cfg: dict) -> SurveySetup:
     obstable = PS1MaglimObsTable(table, saturation_mags={f: 13.5 for f in PS1_FILTERS})
     passbands = PassbandGroup(
         given_passbands=[
-            Passband.from_sncosmo("PS1", f, f"ps1::{f}", delta_wave=cfg.get("delta_wave", 10.0)) for f in PS1_FILTERS
+            Passband.from_sncosmo("PS1", f, f"ps1::{f}", delta_wave=cfg.get("delta_wave", 10.0))
+            for f in PS1_FILTERS
         ]
     )
     return SurveySetup(

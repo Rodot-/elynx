@@ -15,9 +15,20 @@ from pathlib import Path
 
 import numpy as np
 
-_DTYPES = {"F64": np.float64, "F32": np.float32, "F16": np.float16, "I64": np.int64, "I32": np.int32,
-           "I16": np.int16, "I8": np.int8, "U8": np.uint8, "U16": np.uint16, "U32": np.uint32, "U64": np.uint64,
-           "BOOL": np.bool_}
+_DTYPES = {
+    "F64": np.float64,
+    "F32": np.float32,
+    "F16": np.float16,
+    "I64": np.int64,
+    "I32": np.int32,
+    "I16": np.int16,
+    "I8": np.int8,
+    "U8": np.uint8,
+    "U16": np.uint16,
+    "U32": np.uint32,
+    "U64": np.uint64,
+    "BOOL": np.bool_,
+}
 
 
 def open_safetensors(path) -> dict[str, np.ndarray]:
@@ -61,8 +72,12 @@ def open_parquet(path, names=None) -> dict[str, np.ndarray]:
     out = {}
     for name in cols:
         a = t.column(name).combine_chunks()
-        if (pa.types.is_large_list(a.type) or pa.types.is_list(a.type)) and not name.startswith(("points.", "entries.")):
-            out[name] = np.zeros((len(a), 0), a.type.value_type.to_pandas_dtype())  # an object array with no columns
+        if (pa.types.is_large_list(a.type) or pa.types.is_list(a.type)) and not name.startswith(
+            ("points.", "entries.")
+        ):
+            out[name] = np.zeros(
+                (len(a), 0), a.type.value_type.to_pandas_dtype()
+            )  # an object array with no columns
         elif pa.types.is_large_list(a.type) or pa.types.is_list(a.type):
             off = a.offsets.to_numpy().astype(np.int64)
             key = "entry_offsets" if name.startswith("entries.") else "offsets"
@@ -99,10 +114,18 @@ def write_parquet(arrays: dict, path, metadata: dict) -> None:
         if name.startswith("points."):
             cols[name] = pa.LargeListArray.from_arrays(off, pa.array(v))
         elif name.startswith("entries."):
-            inner = pa.FixedSizeListArray.from_arrays(pa.array(v.reshape(-1)), v.shape[1]) if v.ndim == 2 else pa.array(v)
+            inner = (
+                pa.FixedSizeListArray.from_arrays(pa.array(v.reshape(-1)), v.shape[1])
+                if v.ndim == 2
+                else pa.array(v)
+            )
             cols[name] = pa.LargeListArray.from_arrays(eoff, inner)
-        elif v.ndim == 2 and v.shape[1] == 0:  # Parquet has no fixed-size list of size 0: empty lists
-            cols[name] = pa.LargeListArray.from_arrays(pa.array(np.zeros(len(v) + 1, np.int64)), pa.array(v.reshape(-1)))
+        elif (
+            v.ndim == 2 and v.shape[1] == 0
+        ):  # Parquet has no fixed-size list of size 0: empty lists
+            cols[name] = pa.LargeListArray.from_arrays(
+                pa.array(np.zeros(len(v) + 1, np.int64)), pa.array(v.reshape(-1))
+            )
         elif v.ndim == 2:
             cols[name] = pa.FixedSizeListArray.from_arrays(pa.array(v.reshape(-1)), v.shape[1])
         else:
@@ -139,9 +162,13 @@ class PointStore:
         self.in_memory = bool(in_memory)
         maps = self._maps()
         self.point_columns = sorted({k[7:] for m in maps for k in m if k.startswith("points.")})
-        object_names = sorted({k for m in maps for k in m if k.split(".")[0] in ("object", "target", "meta")})
-        self.objects = {k: np.concatenate([np.asarray(m[k]) for m in maps]) if maps else np.zeros(0)
-                        for k in object_names}
+        object_names = sorted(
+            {k for m in maps for k in m if k.split(".")[0] in ("object", "target", "meta")}
+        )
+        self.objects = {
+            k: np.concatenate([np.asarray(m[k]) for m in maps]) if maps else np.zeros(0)
+            for k in object_names
+        }
         offsets = [np.asarray(m["offsets"], np.int64) for m in maps]
         self.n_objects = sum(len(o) - 1 for o in offsets)
         sizes = [len(o) - 1 for o in offsets]
@@ -153,16 +180,27 @@ class PointStore:
         self._points = self._point_arrays(maps)
         # entries (one per band of the noiseless-curve target), stored like the points with their own offsets
         self.entry_columns = sorted({k[8:] for m in maps for k in m if k.startswith("entries.")})
-        eoff = [np.asarray(m["entry_offsets"], np.int64) for m in maps] if self.entry_columns else []
-        self.elo = np.concatenate([o[:-1] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
-        self.ehi = np.concatenate([o[1:] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
+        eoff = (
+            [np.asarray(m["entry_offsets"], np.int64) for m in maps] if self.entry_columns else []
+        )
+        self.elo = (
+            np.concatenate([o[:-1] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
+        )
+        self.ehi = (
+            np.concatenate([o[1:] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
+        )
         self._entries = self._entry_arrays(maps)
-        if self.in_memory and len(maps) > 1:  # one joined shard: shift the point rows of later shards
+        if (
+            self.in_memory and len(maps) > 1
+        ):  # one joined shard: shift the point rows of later shards
             base = np.concatenate([[0], np.cumsum([o[-1] for o in offsets])[:-1]])
             self.lo, self.hi = self.lo + base[self.shard_of], self.hi + base[self.shard_of]
             if eoff:
                 ebase = np.concatenate([[0], np.cumsum([o[-1] for o in eoff])[:-1]])
-                self.elo, self.ehi = self.elo + ebase[self.shard_of], self.ehi + ebase[self.shard_of]
+                self.elo, self.ehi = (
+                    self.elo + ebase[self.shard_of],
+                    self.ehi + ebase[self.shard_of],
+                )
             self.shard_of = np.zeros(len(self.lo), np.int64)
 
         bands = self.manifest["bands"]
@@ -177,7 +215,11 @@ class PointStore:
     def _point_arrays(self, maps):
         cols = self.point_columns
         if self.in_memory:
-            return [{c: np.concatenate([np.asarray(m[f"points.{c}"]) for m in maps]) for c in cols}] if maps else []
+            return (
+                [{c: np.concatenate([np.asarray(m[f"points.{c}"]) for m in maps]) for c in cols}]
+                if maps
+                else []
+            )
         return [{c: m[f"points.{c}"] for c in cols} for m in maps]
 
     def _entry_arrays(self, maps):
@@ -185,7 +227,9 @@ class PointStore:
         if not cols:
             return []
         if self.in_memory:
-            return [{c: np.concatenate([np.asarray(m[f"entries.{c}"]) for m in maps]) for c in cols}]
+            return [
+                {c: np.concatenate([np.asarray(m[f"entries.{c}"]) for m in maps]) for c in cols}
+            ]
         return [{c: m[f"entries.{c}"] for c in cols} for m in maps]
 
     def __getstate__(self):
@@ -222,7 +266,6 @@ class PointStore:
                     v[sel] = parts[k][c][src[sel]]
                 out[c] = v
         return out, counts
-
 
     def __len__(self) -> int:
         return self.n_objects

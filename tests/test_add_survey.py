@@ -12,7 +12,13 @@ from elynx.io import annotate_readme, read_chunk, write_chunk
 from elynx.simulate import simulate_batch
 from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
-PROV = {"RUN_ID": 1, "RUN_DATE": "2026-01-01T00:00:00", "APPENDED": False, "ELYNXGIT": "abc", "DATASET_CREATED": "x"}
+PROV = {
+    "RUN_ID": 1,
+    "RUN_DATE": "2026-01-01T00:00:00",
+    "APPENDED": False,
+    "ELYNXGIT": "abc",
+    "DATASET_CREATED": "x",
+}
 
 
 @pytest.fixture
@@ -24,8 +30,16 @@ def chunk(ctx, tmp_path):
 
 
 def _aug_ctx(ctx, survey, run_id=2):
-    return {"spec": ctx.spec, "cfg": ctx.cfg, "cosmo": ctx.cosmo, "class": "TOY", "new_surveys": [survey],
-            "ref": ctx.surveys[0], "run_id": run_id, "run_date": "2026-02-02T00:00:00"}
+    return {
+        "spec": ctx.spec,
+        "cfg": ctx.cfg,
+        "cosmo": ctx.cosmo,
+        "class": "TOY",
+        "new_surveys": [survey],
+        "ref": ctx.surveys[0],
+        "run_id": run_id,
+        "run_date": "2026-02-02T00:00:00",
+    }
 
 
 def test_rebuilt_state_reproduces_truegrid(ctx, chunk):
@@ -47,7 +61,12 @@ def test_add_survey_keeps_existing_data(ctx, chunk):
     old = p1[p1["SURVEY"] != "TOY2"].reset_index(drop=True)[before["phot"].columns]
     pd.testing.assert_frame_equal(before["phot"].reset_index(drop=True), old)
     assert (h1["NOBS"] - h0["NOBS"]).equals(h1["NOBS_TOY2"])
-    assert h1["NOBS_TOY2"].sum() > 0 and {"NDET_TOY2", "TRIGGER_TOY2", "SIM_TSHIFT_TOY2", "SIM_FIELDGROUP_TOY2"} <= set(h1)
+    assert h1["NOBS_TOY2"].sum() > 0 and {
+        "NDET_TOY2",
+        "TRIGGER_TOY2",
+        "SIM_TSHIFT_TOY2",
+        "SIM_FIELDGROUP_TOY2",
+    } <= set(h1)
     assert set(after["grid"]["SURVEY"]) == {"TOY", "TOY2"}
     assert after["provenance"]["ADDED_SURVEYS"] == "TOY2@2" and after["provenance"]["RUN_ID"] == 1
     assert after["provenance"]["APPENDED"] is False
@@ -88,9 +107,16 @@ def test_param_name_collision():
 
     assert param_column("T0", {"SIM_T0": 1.0}) == "SIM_PAR_T0"
     assert param_column("MEJ", {"SIM_T0": 1.0}) == "SIM_MEJ"
-    spec = SimpleNamespace(param_names=["selected_template", "T0"], meta={"peak_phase_b": np.array([1.0, 2.0])})
-    head = pd.DataFrame({"SIM_T0": [9000.0, 3000.0], "SIM_PEAKMJD": [60002.2, 61004.0],
-                         "SIM_REDSHIFT_CMB": [0.1, 1.0]})
+    spec = SimpleNamespace(
+        param_names=["selected_template", "T0"], meta={"peak_phase_b": np.array([1.0, 2.0])}
+    )
+    head = pd.DataFrame(
+        {
+            "SIM_T0": [9000.0, 3000.0],
+            "SIM_PEAKMJD": [60002.2, 61004.0],
+            "SIM_REDSHIFT_CMB": [0.1, 1.0],
+        }
+    )
     t0 = explosion_time(spec, head, {"selected_template": np.array([1, 1])})
     assert np.allclose(t0, [60002.2 - 2.2, 61004.0 - 4.0])
     head2 = head.assign(SIM_PAR_T0=[9000.0, 3000.0], SIM_T0=[60000.0, 61000.0])
@@ -98,12 +124,20 @@ def test_param_name_collision():
 
 
 def test_annotate_readme_resume_replaces_entry(tmp_path):
-    e = {"label": "DECAM", "surveys": ["decam"], "date": "d", "run_id": 2, "git": "aaa", "n_objects": 1, "n_obs": 5}
+    e = {
+        "label": "DECAM",
+        "surveys": ["decam"],
+        "date": "d",
+        "run_id": 2,
+        "git": "aaa",
+        "n_objects": 1,
+        "n_obs": 5,
+    }
     path = tmp_path / "X.README"
 
     def state():
         text = path.read_text()
-        body = json.loads(text[text.index("{"):])
+        body = json.loads(text[text.index("{") :])
         lines = [ln for ln in text.splitlines() if ln.startswith("# ADDED")]
         return lines, [(a["run_id"], a["git"]) for a in body["added_surveys"]]
 
@@ -112,7 +146,9 @@ def test_annotate_readme_resume_replaces_entry(tmp_path):
     lines, entries = state()
     assert len(lines) == 1 and "git aaa" in lines[0] and entries == [(2, "aaa")]
     annotate_readme(tmp_path, "X", {**e, "git": "bbb"})  # chunks rewritten by the resume
-    annotate_readme(tmp_path, "X", {**e, "run_id": 3, "git": "ccc"})  # a different run is kept separately
+    annotate_readme(
+        tmp_path, "X", {**e, "run_id": 3, "git": "ccc"}
+    )  # a different run is kept separately
     lines, entries = state()
     assert len(lines) == 2 and entries == [(2, "bbb"), (3, "ccc")]
 
@@ -122,7 +158,9 @@ def test_add_survey_follows_the_chunk_exptime(ctx, tmp_path, has_exptime):
     """Chunks made before EXPTIME existed must not get the column (or a column of NaN) from add-survey."""
     recs = simulate_batch(ctx, 12, seed=21, id_offset=500)["records"]
     mdir = tmp_path / "V_TOY"
-    write_chunk(recs, mdir, "V_TOY-0001", "both", PROV, phot_extra=("EXPTIME",) if has_exptime else ())
+    write_chunk(
+        recs, mdir, "V_TOY-0001", "both", PROV, phot_extra=("EXPTIME",) if has_exptime else ()
+    )
     toy2 = dataclasses.replace(ctx.surveys[0], name="TOY2", meta={})
     augment_chunk(_aug_ctx(ctx, toy2), mdir, "V_TOY-0001")
     phot = read_chunk(mdir, "V_TOY-0001")["phot"]

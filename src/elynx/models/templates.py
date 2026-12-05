@@ -53,7 +53,11 @@ class TemplateLibrary:
     def sed_templates(self) -> list[SEDTemplate]:
         out = []
         for ph, wv, fl in zip(self.phases, self.waves, self.fluxes, strict=True):
-            out.append(SEDTemplate.from_components(ph, wv, fl, interpolation_type="linear", periodic=False))
+            out.append(
+                SEDTemplate.from_components(
+                    ph, wv, fl, interpolation_type="linear", periodic=False
+                )
+            )
         return out
 
     def compute_peak_absmag(self, band: str = "bessellb") -> None:
@@ -190,12 +194,18 @@ class ScaledTemplateModel(MultiSEDTemplateModel):
         self.library_name = library.name
         self.flux_scale = library.flux_scale
         super().__init__(library.sed_templates(), **kwargs)
-        self.add_parameter("mag_offset", 0.0, allow_gradient=False, description="Magnitude offset.")
+        self.add_parameter(
+            "mag_offset", 0.0, allow_gradient=False, description="Magnitude offset."
+        )
 
     def compute_sed(self, times, wavelengths, graph_state):
         flam = super().compute_sed(times, wavelengths, graph_state)
         dist = self.get_param(graph_state, "distance")
-        scale = self.flux_scale * 10 ** (-0.4 * self.get_param(graph_state, "mag_offset")) * (10.0 / dist) ** 2
+        scale = (
+            self.flux_scale
+            * 10 ** (-0.4 * self.get_param(graph_state, "mag_offset"))
+            * (10.0 / dist) ** 2
+        )
         return flam_to_fnu(
             flux_flam=flam * scale,
             wavelengths=wavelengths,
@@ -205,7 +215,9 @@ class ScaledTemplateModel(MultiSEDTemplateModel):
         )
 
 
-def library_from_sncosmo(sources: list[str], name: str = "sncosmo", phase_range=None, wave_range=None) -> TemplateLibrary:
+def library_from_sncosmo(
+    sources: list[str], name: str = "sncosmo", phase_range=None, wave_range=None
+) -> TemplateLibrary:
     """Template library from sncosmo ``TimeSeriesSource`` models (arbitrary normalisation:
     use the class ``normalize`` option to set the luminosity function)."""
     reg = sncosmo.registry._get_registry(sncosmo.Source).get_loaders_metadata()

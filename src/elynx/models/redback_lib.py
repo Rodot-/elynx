@@ -48,7 +48,9 @@ def draw_prior(p, n, rng):
     if kind == "normal":
         return np.clip(rng.normal(v["mean"], v["sigma"], n), *v.get("range", [-np.inf, np.inf]))
     if kind == "lognormal":
-        return np.clip(v["median"] * 10 ** rng.normal(0, v["sigma_dex"], n), *v.get("range", [0, np.inf]))
+        return np.clip(
+            v["median"] * 10 ** rng.normal(0, v["sigma_dex"], n), *v.get("range", [0, np.inf])
+        )
     raise ValueError(f"Unknown prior '{kind}'")
 
 
@@ -57,7 +59,9 @@ def _evaluate(func, name, pars, phases, waves, fixed):
     kw = {**pars, **fixed, "redshift": 0.0, "cosmology": _TenParsec()}
     if name == "tophat":  # monochromatic flux density [mJy]
         t, nu = np.meshgrid(phases, _C_AA_S / waves, indexing="ij")
-        fnu = np.asarray(func(t.ravel(), frequency=nu.ravel(), output_format="flux_density", **kw), float)
+        fnu = np.asarray(
+            func(t.ravel(), frequency=nu.ravel(), output_format="flux_density", **kw), float
+        )
         return fnu.reshape(t.shape) * 1e-26 * _C_AA_S / waves**2
     out = func(phases, output_format="spectra", lambda_array=waves, **kw)
     spec = np.asarray(getattr(out.spectra, "value", out.spectra), float)
@@ -70,7 +74,12 @@ def _evaluate(func, name, pars, phases, waves, fixed):
 
 def library_from_redback(mcfg: dict, name: str, use_cache: bool = True) -> TemplateLibrary:
     blob = json.dumps([_CACHE_VERSION, version("redback"), mcfg], sort_keys=True, default=str)
-    cache = DATA_DIR / "derived" / "sedcache" / f"redback_{name}_{hashlib.md5(blob.encode()).hexdigest()[:10]}.npz"
+    cache = (
+        DATA_DIR
+        / "derived"
+        / "sedcache"
+        / f"redback_{name}_{hashlib.md5(blob.encode()).hexdigest()[:10]}.npz"
+    )
     if use_cache and cache.exists():
         z = np.load(cache, allow_pickle=False)
         ph, wv, fl = z["phases"], z["waves"], z["fluxes"]
@@ -80,11 +89,19 @@ def library_from_redback(mcfg: dict, name: str, use_cache: bool = True) -> Templ
         if use_cache:
             cache.parent.mkdir(parents=True, exist_ok=True)
             tmp = cache.with_suffix(".tmp.npz")
-            np.savez_compressed(tmp, phases=ph, waves=wv, fluxes=fl, **{f"par_{c}": params[c].to_numpy() for c in params})
+            np.savez_compressed(
+                tmp,
+                phases=ph,
+                waves=wv,
+                fluxes=fl,
+                **{f"par_{c}": params[c].to_numpy() for c in params},
+            )
             tmp.replace(cache)
     params = params.copy()
     params.insert(0, "file", [f"{mcfg['redback_model']}:{i}" for i in range(len(params))])
-    lib = TemplateLibrary(name, [ph] * len(fl), [wv] * len(fl), [f.astype(float) for f in fl], params, 1.0)
+    lib = TemplateLibrary(
+        name, [ph] * len(fl), [wv] * len(fl), [f.astype(float) for f in fl], params, 1.0
+    )
     lib.raw_flux_scale = 1.0
     lib.compute_peak_absmag()
     return lib
@@ -107,7 +124,9 @@ def _build(mcfg, name):
     fl, rows, tried, bad = [], [], 0, 0
     while len(fl) < n:
         if tried >= 100 * n:
-            raise RuntimeError(f"{name}: only {len(fl)}/{n} redback templates accepted after {tried} draws")
+            raise RuntimeError(
+                f"{name}: only {len(fl)}/{n} redback templates accepted after {tried} draws"
+            )
         tried += 1
         pars = {k: float(draw_prior(p, 1, rng)[0]) for k, p in mcfg["priors"].items()}
         try:

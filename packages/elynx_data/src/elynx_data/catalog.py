@@ -28,7 +28,7 @@ def _model_folders(ddir: Path, name: str) -> dict[str, Path]:
     out = {}
     for d in sorted(ddir.iterdir()):
         if d.is_dir() and d.name.startswith(name + "_") and (d / "parquet").is_dir():
-            out[d.name[len(name) + 1:]] = d
+            out[d.name[len(name) + 1 :]] = d
     return out
 
 
@@ -56,7 +56,11 @@ def find_dataset(path) -> Path:
     root = os.environ.get("ELYNX_OUTPUT_DIR")
     if root and not ddir.is_absolute() and (Path(root) / ddir).is_dir():
         return Path(root) / ddir
-    where = f"; also not in ELYNX_OUTPUT_DIR ({root})" if root else "; set ELYNX_OUTPUT_DIR to find datasets by name"
+    where = (
+        f"; also not in ELYNX_OUTPUT_DIR ({root})"
+        if root
+        else "; set ELYNX_OUTPUT_DIR to find datasets by name"
+    )
     raise FileNotFoundError(f"{path} is not a folder{where}")
 
 
@@ -67,14 +71,18 @@ class Catalog:
     Columns a dataset does not have are missing values (NaN) for its objects; see ``columns_by_dataset``.
     """
 
-    def __init__(self, table: pd.DataFrame, columns_by_dataset: dict[str, list[str]], paths: dict[str, str]):
+    def __init__(
+        self, table: pd.DataFrame, columns_by_dataset: dict[str, list[str]], paths: dict[str, str]
+    ):
         self.table = table.reset_index(drop=True)
         self.columns_by_dataset = columns_by_dataset
         self.paths = paths
 
     # ------------------------------------------------------------------ opening
     @classmethod
-    def open(cls, datasets, columns: list[str] | None = None, models: list[str] | None = None) -> Catalog:
+    def open(
+        cls, datasets, columns: list[str] | None = None, models: list[str] | None = None
+    ) -> Catalog:
         """Read the HEAD tables of one or more dataset folders.
 
         ``datasets``: folder paths, or names of folders inside $ELYNX_OUTPUT_DIR (e.g. ``"ELYNX_TRAIN_03"``).
@@ -84,7 +92,12 @@ class Catalog:
         if isinstance(datasets, (str, Path)):
             datasets = [datasets]
         if columns is not None:
-            columns = list(dict.fromkeys(["SNID", "SIM_CLASSID", "SIM_TEMPLATE_KEY", "SIM_selected_template"] + list(columns)))
+            columns = list(
+                dict.fromkeys(
+                    ["SNID", "SIM_CLASSID", "SIM_TEMPLATE_KEY", "SIM_selected_template"]
+                    + list(columns)
+                )
+            )
         frames, cols_by_ds, paths = [], {}, {}
         for path in datasets:
             ddir = find_dataset(path)
@@ -93,7 +106,9 @@ class Catalog:
                 raise ValueError(f"two datasets are called {name!r}: {paths[name]} and {ddir}")
             folders = _model_folders(ddir, name)
             if not folders:
-                raise ValueError(f"{ddir} has no model folders with Parquet files ({name}_<MODEL>/parquet)")
+                raise ValueError(
+                    f"{ddir} has no model folders with Parquet files ({name}_<MODEL>/parquet)"
+                )
             have = set()
             for model, folder in folders.items():
                 if models is not None and model not in models:
@@ -121,8 +136,10 @@ class Catalog:
         return len(self.table)
 
     def __repr__(self) -> str:
-        return (f"Catalog({len(self)} objects, {self.table['MODEL'].nunique()} models, "
-                f"datasets {list(self.paths)})")
+        return (
+            f"Catalog({len(self)} objects, {self.table['MODEL'].nunique()} models, "
+            f"datasets {list(self.paths)})"
+        )
 
     @property
     def models(self) -> list[str]:
@@ -139,8 +156,17 @@ class Catalog:
         return Catalog(self.table[np.asarray(mask, bool)], self.columns_by_dataset, self.paths)
 
     # ------------------------------------------------------------------ filtering
-    def filter(self, models=None, classids=None, datasets=None, z_true=None, surveys=None,
-               min_detections: int = 1, min_points: int | None = None, where=None) -> Catalog:
+    def filter(
+        self,
+        models=None,
+        classids=None,
+        datasets=None,
+        z_true=None,
+        surveys=None,
+        min_detections: int = 1,
+        min_points: int | None = None,
+        where=None,
+    ) -> Catalog:
         """A new catalog with the objects that pass every given condition.
 
         * ``models``, ``classids``, ``datasets``: keep only these.
@@ -165,7 +191,7 @@ class Catalog:
             col = f"NDET_{s.upper()}"
             if col not in t:
                 raise KeyError(f"no column {col}: no dataset has survey {s}")
-            keep &= (t[col].fillna(-1).to_numpy() >= min_detections)
+            keep &= t[col].fillna(-1).to_numpy() >= min_detections
         if min_points is not None:
             keep &= t["NOBS"].to_numpy() >= min_points
         if where is not None:
