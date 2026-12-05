@@ -38,3 +38,19 @@ conda env config vars set -p ./env ELYNX_OUTPUT_DIR=/path/to/big/disk   # or kee
 Run the tests with `pytest` (fast, no downloads) or `pytest -m slow` (uses the real data).
 
 Build this documentation with `sphinx-build -b html docs docs/_build/html`.
+
+## Code style
+
+The code follows PEP 8 with lines of up to 99 characters. Three tools keep it that way:
+
+- `ruff format .` lays out the code (it works like black);
+- `ruff check .` checks style, unused names, import order and docstrings;
+- `mypy` checks the type hints (its settings are in `pyproject.toml`).
+
+Run all three from the top folder before you commit. The tools are in `environment.yml`.
+`tests/test_code_style.py` runs them too, when they are installed. It also checks that every
+function, class and method on the API page has a numpy-style docstring and type hints.
+
+Docstrings use the numpy layout (Parameters, Returns, Raises, Examples). The wording stays plain.
+To skip the formatting commit when you use `git blame`, run
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` once.

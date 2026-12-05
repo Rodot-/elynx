@@ -31,6 +31,12 @@ Input data must be downloaded first (see `data/README.md` and `docs/data.md`).
 Datasets are big (a full one is about 55 GB). To keep them on another disk, set `ELYNX_OUTPUT_DIR`:
 `export ELYNX_OUTPUT_DIR=/path/to/big/disk`. `elynx paths` shows the folders in use (see `docs/installation.md`).
 
+## Code style
+
+PEP 8, lines up to 99 characters, numpy-style docstrings and type hints on the user-facing API. Run
+`ruff format .`, `ruff check .` and `mypy` before you commit; see "Code style" in
+`docs/installation.md`.
+
 ## Layout
 
 | Path | Contents |

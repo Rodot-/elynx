@@ -29,6 +29,11 @@ dependencies:
   - sphinx_rtd_theme
   - myst-parser
   - sphinx-autodoc-typehints
+  # code style (tests/test_code_style.py)
+  - ruff
+  - mypy
+  - pandas-stubs
+  - types-pyyaml
   - bilby=2.8.2
   - lxml
   - regex

@@ -286,6 +286,16 @@ Size: each extra survey adds rows; estimate before running.
 
 ## H. Docstrings, type hints and code style (user request 2026-12-05; after ML_API_PLAN phase 6)
 
+Status: DONE 2026-12-05 on branch `code-style` (commits a-d plus docs). Differences from the plan below:
+- "byte-identical" was not possible: FITS headers hold the creation time (DSCREATE, RUN_DATE), so two runs of the
+  same code already differ in bytes. Checked instead: every table value is the same (scratchpad `same.py`).
+- ruff's ANN rules were not used; `tests/test_code_style.py` checks docstrings and hints on the API-page items.
+- ruff ignores D401 (first word a verb: the plain-language summaries often start with a noun) and D105 (special
+  methods); D102 is off for transforms.py and targets.py (`__call__`/`setup` documented once on the base class).
+- mypy skips (ignore_errors) elynx.cli, augment, plotting, rates, surveys.{decam,euclid,jwst,rubin,ztf,__init__} and
+  models.redback_lib: not on the user-facing list yet.
+- CLI command docstrings are the --help text, so they stay short (no numpy sections).
+
 Goal: every user-facing function, class and method has a numpy-style docstring and type hints, and all code follows
 PEP 8, checked by tools so it stays that way.
 

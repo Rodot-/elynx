@@ -99,8 +99,11 @@ existing one with `elynx add-survey`. They give many more surveys for testing mo
 
 ## Docstrings, type hints and code style
 
-Planned after the data module's last phase:
+Done (not yet released):
 - numpy-style docstrings for every user-facing function, class and method;
 - type hints on the same functions and methods, checked with `mypy`;
-- the whole codebase formatted to PEP 8 with `ruff`, with a check that keeps it so;
+- the whole codebase formatted to PEP 8 with `ruff`, with a test that keeps it so;
 - the same results before and after, checked with the tests and a seeded run.
+
+Still to do: type checking for the command-line module, `elynx add-survey`, plotting, rates and
+the individual survey builders.

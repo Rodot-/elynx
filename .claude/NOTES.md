@@ -173,3 +173,9 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   A view starts from the base's visible points (the base's hidden points stay in the base).
   PR #3 was merged before the plan-H commit was pushed: cherry-picked onto this branch (no history rewrite).
   User decision 2026-12-05: line length 99 for plan H.
+- Plan H, code style (2026-12-05, branch code-style): commits (a) ruff format, (b) ruff check fixes,
+  (c) numpy docstrings, (d) type hints + mypy. Tools in ./env: ruff 0.17.6, mypy 2.4.1, pandas-stubs, types-pyyaml.
+  Result check: FITS headers hold creation times, so runs are never byte-identical; compared every table value of a
+  seeded run instead (SNIa-SALT3 + TDE, n 30, seed 7): same after each step. CLI help unchanged except 2 lines.
+  mypy found a wrong docstring (targets return NumPy arrays, not tensors) and an undeclared attribute
+  (TemplateLibrary.raw_flux_scale, set but never read). `tests/test_code_style.py` keeps it all in place.
