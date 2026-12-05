@@ -9,7 +9,7 @@ The version is set in one place, `src/elynx/__init__.py`, and each release has a
 Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TRAIN_03 say
 `ELYNXVER = 0.1.0`, although they were made at different commits: use `ELYNXGIT` to tell them apart.
 
-## Unreleased
+## 0.4.0 (2026-12-05)
 
 - New separate package `elynx_data` (`packages/elynx_data`, version 0.1.0). It turns finished datasets into training
   data, and it does not import `elynx`.
@@ -31,6 +31,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     (`leave_out`); band tables and rest-frame filter curves for models (`elynx_data.encodings`); a speed tool
     (`elynx_data.bench`). A tiny test-only model learns through the loaders. On TRAIN_03 it also shows that times and
     bands alone give away much of the class (see the limitations page).
+  - Phase 4: Parquet export (`export(..., file_format="parquet")`): one row per object, points as lists, readable by
+    pandas, polars and others; half the size of safetensors and as fast once opened. Loading on several GPUs tested
+    with several processes, including a model trained with `DistributedDataParallel`. New docs page "Training data
+    for PyTorch", and the package is in the API reference.
+  - `elynx_data` 0.1.0 is its first release. It is released together with elynx 0.4.0.
+- No simulated values change in 0.4.0.
 - New command `elynx survey-cards`: writes the survey cards from the surveys as simulated.
 - New setting `ELYNX_OUTPUT_DIR`: the folder where your datasets are kept (default: `output/`). `elynx_data` can open a
   dataset in it by name, and its slow tests look there. New command `elynx paths` shows the folders in use.

@@ -1,0 +1,122 @@
+(training-data)=
+# Training data for PyTorch (`elynx_data`)
+
+`elynx_data` turns finished datasets into training, validation and test data for PyTorch. It is a separate
+package in `packages/elynx_data`. It only reads datasets, never changes them, and does not import `elynx`, so a
+training machine does not need the simulator.
+
+```bash
+pip install -e packages/elynx_data --no-deps   # needs numpy, pandas, pyarrow, pyyaml, safetensors, torch
+export ELYNX_OUTPUT_DIR=/path/to/datasets      # optional: open datasets by name
+```
+
+## The steps
+
+```text
+datasets -> Catalog -> Split -> Prepare -> export -> make_loader -> your model
+```
+
+```python
+from elynx_data import Balance, Catalog, Prepare, Split, export, make_loader, shortcut_check
+
+cat = Catalog.open(["ELYNX_TRAIN_03"])                       # HEAD tables only
+split = Split.make(cat, "template", seed=0)                  # 80 / 10 / 10 by default
+prep = Prepare(points=["flux", "flux_err", "band"], objects=["photoz"],
+               targets=["class", "redshift"], band_features=["curve", "depth"])
+export(cat, split, prep, "output/exports/my_export")        # about 3 minutes for all of TRAIN_03
+print(shortcut_check("output/exports/my_export"))           # can the class be guessed without the light curve?
+
+train = make_loader("output/exports/my_export", "train", batch_size=None, max_points=65536, bucket=True,
+                    balance=Balance(by=["class"], max_repeat=10))
+for batch in train:
+    ...   # batch["flux"], batch["mask"], batch["class"], ...: plain tensors
+```
+
+### Catalog
+`Catalog.open` reads the HEAD tables of one or more datasets. Objects are identified by (dataset, SNID), because the
+same SNID can appear in two datasets. `cat.filter(...)` keeps objects by model, class, redshift, survey detections
+or length.
+
+### Class maps
+Which label each model gets. Built in: `broad` (the default: 12 classes in TRAIN_03), `model` (all 40), and
+`thermonuclear_vs_cc`. Your own map is a short YAML file; models it does not list are dropped, or cause an error.
+
+### Splits
+`Split.make(cat, method)`, where `method` is one of:
+- `template` (default): every template stays in one split, so the model is tested on templates it has not seen.
+  Models with fewer than 20 templates fall back to a random split, and `split.report()` lists them.
+- `random`: objects are split one by one.
+- `model`: whole models are held out.
+- `host`: every host galaxy stays in one split.
+
+You can also pass your own table. The same inputs and seed always give the same split.
+
+### Prepare
+You list everything the model sees; nothing is shown by default, not even a redshift.
+- **Point columns:** `flux`, `flux_err`, `band`, `detected`, `exptime`, `psf_fwhm`, `sky_noise`, and others.
+- **Object columns:** host magnitudes, photo-z, position, and others.
+
+Columns that give away the answer (`SIM_*`, spec-z in datasets where it equals the true redshift) are refused.
+
+The default time window is 30 days before to 100 days after the first detection. Without a window, the length of a
+light curve gives away the class.
+
+### Export
+One folder with `manifest.json` and files for each split: safetensors (default) or Parquet (`file_format="parquet"`).
+
+| | safetensors | Parquet |
+|---|---|---|
+| TRAIN_03 (200,000 objects) | 1.2 GB | 609 MB |
+| Opening the training split | 0.01 s (memory-mapped) | 1 s (read into memory) |
+| Batches per second afterwards | the same | the same |
+| Workers | share the same memory | each worker started with `spawn` reads its own copy |
+| Readable by | `elynx_data`, safetensors | also pandas, polars, Spark, DuckDB: one row per object, points as lists |
+
+Scaling numbers (mean, spread, percentiles) come from the training split only, and are saved in the manifest.
+
+## Survey cards
+A card holds facts that any survey publishes: filter curves, depth, PSF width, pixel size, exposure times and
+telescope size. A model that reads these, instead of a learned survey ID, can be tried on a survey it has never
+seen. The 7 simulated surveys have cards (`elynx survey-cards`; see {doc}`surveys`). With `band_features=[...]`
+the export stores one row per band; `elynx_data.encodings.band_table(loader)` gives it as tensors, and
+`table[batch["band"]]` looks up every point's band.
+
+## Loaders
+
+- **Batches** are dicts of tensors. Padded batches are [objects, longest light curve] with a `mask`. Packed batches
+  (`padded=False`) put all points end to end, with `offsets`.
+- **Batch size:** a number of objects (`batch_size`), or as many as fit in `max_points` padded points. Add
+  `bucket=True` to group light curves of similar length. With plain random batches of 256 TRAIN_03 objects, 93% of a
+  batch is padding.
+- **Where the data lives:** memory-mapped files (default), `in_memory=True`, or `in_memory="cuda"`: the whole export
+  on the GPU, with batches built there.
+- **Same seed, same batches:** with any number of workers.
+- **Several GPUs:** each rank gets an equal share of the batches. Rank and world size are read from
+  `torch.distributed`. Tested with 2 and 3 processes, including a model trained with `DistributedDataParallel`.
+- **Stop and resume:** `loader.state_dict()` and `loader.load_state_dict()` continue part way through an epoch.
+- **Balancing** (`Balance`): by class, model, redshift, length, survey and dataset, with a limit on repeats.
+  `class_weights` gives weights for a loss function instead.
+- **Targets:** class and redshift; make your own by subclassing `Target`.
+- **Dropout:** `survey_dropout` and `band_dropout` hide whole surveys or bands of an object at random.
+- **New-survey tests:** `leave_out(export, survey="DECAM")` trains without DECam. It then tests on the surveys seen
+  in training and on DECam alone, separately.
+
+Speed on one machine (TRAIN_03, 256 objects per batch, 32-core CPU, RTX 5070 Ti):
+
+| Setting | objects per second |
+|---|---|
+| memory-mapped files | 20,000 |
+| read into memory | 48,000 |
+| on the GPU | 250,000 |
+| `max_points=65536, bucket=True`, 4 workers | 54,000 |
+
+Measure your own machine with `elynx_data.bench.loader_speed(loader)`.
+
+## Things to know
+
+- **Times and bands give away much of the class.** A small test model that sees only when each point was taken and
+  in which band gets a balanced accuracy of 0.36 on TRAIN_03's 12 broad classes (chance 0.083). The flux errors also
+  carry the light curve, since they grow with brightness. See {doc}`limitations`.
+- **Unseen surveys are hard.** The same small model, trained without DECam, scores 0.15 on DECam alone (chance 0.10).
+- **Very small classes** cannot be fixed by balancing: repeating an object adds no new information.
+- The package README (`packages/elynx_data/README.md`) has more examples; every function is in the {doc}`api`.

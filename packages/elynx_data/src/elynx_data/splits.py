@@ -4,7 +4,8 @@ A split is a table with one row per object: DATASET, SNID, split ("train", "val"
 Objects in the same group always land in the same split. The same catalog, method, fractions and seed
 always give the same split, whatever order the objects were read in.
 
-Methods
+Methods:
+
 * ``template`` (default): group = (model, template). A template used for training is never used for testing.
   Models with fewer than ``min_templates`` templates (or no template column) fall back to ``random``;
   the report lists them.

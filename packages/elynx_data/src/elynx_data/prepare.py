@@ -3,7 +3,8 @@
 Nothing is assumed: the user lists which point columns and which object columns the model sees.
 Columns that reveal the true answer are refused unless ``allow_truth=True``.
 
-Point columns (one value per observation; names on the left):
+Point columns (one value per observation; names on the left)::
+
     time       days since the anchor (always included)
     flux       FLUXCAL            flux_err   FLUXCALERR
     band       index into the export's band table (survey + filter)
@@ -20,8 +21,10 @@ Point columns (one value per observation; names on the left):
 Band features (``band_features``): facts about each band from the survey cards (see ``elynx_data.surveycard``),
 stored once per band, not per point. Set ``cards`` to add or replace cards ({survey label: YAML path}).
 
-Object column groups (or single HEAD column names):
+Object column groups (or single HEAD column names)::
+
     host_mags, host_mag_errs, host_properties, host_position, position, mwebv, photoz, specz
+
 Missing values (NaN, or the elynx markers -9, -99, -999) get a mask.
 """
 

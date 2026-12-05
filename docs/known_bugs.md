@@ -3,6 +3,9 @@
 Bugs in the code or in the finished datasets. Deliberate simplifications are in {doc}`limitations`;
 fixes are in the {doc}`changelog`. Counts were measured on 2026-12-03.
 
+`elynx_data` 0.1.0 has no known bugs. What to keep in mind when training is under "Things to know" in
+{doc}`training_data`.
+
 ## At a glance
 
 | Bug | TRAIN_01 | TRAIN_02 | TRAIN_03 | Code |

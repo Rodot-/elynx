@@ -8,7 +8,7 @@ written outside the project folder.
 import os
 from pathlib import Path
 
-__version__ = "0.3.0"  # the only place the version is set; see CHANGELOG.md
+__version__ = "0.4.0"  # the only place the version is set; see CHANGELOG.md
 
 # Folders. Each can be changed with an environment variable (`elynx paths` shows the ones in use):
 #   ELYNX_DATA_DIR    downloaded input data and caches      (default: <project>/data)

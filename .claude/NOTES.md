@@ -155,3 +155,8 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   Tiny model, 6 min GPU, 1 GB: balanced acc 0.92 (chance 0.083). Probes: no flux 0.78 (errors carry flux), no flux+host
   0.72, times+bands only 0.36, times only 0.14 -> class leaks through when/which bands (kNN shortcut check said 0.17).
   Not explained yet; in docs/limitations.md. Leave-out: DECam unseen 0.15 (chance 0.10), ZTF unseen 0.10 (0.083).
+- elynx_data phase 4 (2026-12-05, branch elynx-data-phase4): Parquet export: TRAIN_03 609 MB (zstd) vs 1.2 GB safetensors,
+  same loader speed (28k obj/s bucketed, no workers), 1 s to open (read into memory; not shared by spawn workers).
+  Multi-rank: mp.spawn + gloo file init, 2 and 3 ranks, DDP weights equal. Uneven batch counts are evened out by
+  repeating the first batches (as DistributedSampler). Sphinx needed module docstrings fixed (literal blocks).
+  Version: elynx 0.4.0 (plan said "0.3.0", written before 0.3.0 was used for EXPTIME). Tag after the PR is merged.

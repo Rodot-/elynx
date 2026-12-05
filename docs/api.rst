@@ -36,3 +36,48 @@ API reference
 
 .. automodule:: elynx.cards
    :members:
+
+Training data (``elynx_data``)
+------------------------------
+
+.. automodule:: elynx_data.catalog
+   :members:
+
+.. automodule:: elynx_data.classmap
+   :members:
+
+.. automodule:: elynx_data.splits
+   :members:
+
+.. automodule:: elynx_data.prepare
+   :members:
+
+.. automodule:: elynx_data.export
+   :members: export, band_table
+
+.. automodule:: elynx_data.reader
+   :members:
+
+.. automodule:: elynx_data.surveycard
+   :members:
+
+.. automodule:: elynx_data.torch_data
+   :members: make_loader, leave_out, LightCurveDataset, BatchSampler, Loader
+
+.. automodule:: elynx_data.balance
+   :members:
+
+.. automodule:: elynx_data.targets
+   :members:
+
+.. automodule:: elynx_data.encodings
+   :members:
+
+.. automodule:: elynx_data.store
+   :members: PointStore, open_shard
+
+.. automodule:: elynx_data.checks
+   :members: shortcut_check
+
+.. automodule:: elynx_data.bench
+   :members:
