@@ -70,6 +70,9 @@ Training data (``elynx_data``)
 .. automodule:: elynx_data.targets
    :members:
 
+.. automodule:: elynx_data.transforms
+   :members:
+
 .. automodule:: elynx_data.encodings
    :members:
 

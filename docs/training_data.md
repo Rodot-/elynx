@@ -112,6 +112,30 @@ Speed on one machine (TRAIN_03, 256 objects per batch, 32-core CPU, RTX 5070 Ti)
 
 Measure your own machine with `elynx_data.bench.loader_speed(loader)`.
 
+## More targets, early-time data and augmentations
+
+Not yet released (see the changelog).
+
+- **Targets:**
+  - `noiseless`: the noiseless light curve from the TRUEGRID files, put on a grid of times from the anchor. It
+    matches each observation's true flux in TRAIN_01-03.
+  - `host`: host stellar mass and star-formation rate.
+  - Filling in hidden points (`Interpolate`) and forecasting (`Forecast`). The hidden points are returned as
+    `query_time`, `query_band`, `query_flux`, ... and are left out of the inputs.
+- **Early-time data:** `Truncate(days=(0, 30))` cuts each light curve at a random time after the first detection.
+  A tiny model trained this way on TRAIN_03 reaches a balanced accuracy of 0.52 after 5 days and 0.82 after 30
+  (chance 0.083).
+- **Augmentations:** dropping points, shifting time, cropping, adding noise, and scaling brightness, from
+  `elynx_data.transforms`. Each one says which targets it makes untrue: scaling the brightness no longer fits the
+  redshift, so that pair is refused unless allowed.
+
+```python
+from elynx_data.transforms import Forecast, PointDropout, TimeShift
+
+prep = Prepare(points=["flux", "flux_err", "band"], targets=["class", "noiseless", "host"])
+train = make_loader(export_dir, "train", transforms=[TimeShift(5), PointDropout(0.2), Forecast(days=(0, 30))])
+```
+
 ## Things to know
 
 - **Times and bands give away much of the class.** A small test model that sees only when each point was taken and

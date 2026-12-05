@@ -73,3 +73,40 @@ def test_loaders_on_real_export(tmp_path):
     lo = leave_out(tmp_path / "ex", survey="ZTF", batch_size=128)
     ztf = [k for k, n in enumerate(loader.dataset.band_names) if n.startswith("ZTF:")]
     assert all(not np.isin(b["band"][b["mask"]].numpy(), ztf).any() for b in lo["train"])
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_noiseless_curve_matches_true_flux(tmp_path, name):
+    """The noiseless-curve target, read at the observation times, equals each observation's true flux."""
+    import numpy as np
+
+    from elynx_data import ExportReader, Prepare, export
+
+    if not (ROOT / name).is_dir():
+        pytest.skip(f"{name} not found: set ELYNX_OUTPUT_DIR to the folder that holds it")
+    c = Catalog.open([ROOT / name], models=["SNIa-SALT3", "TDE"])
+    prep = Prepare(points=["flux", "band", "true_flux"], targets=["class", "noiseless"], allow_truth=True,
+                   true_curve_step=0.5, true_curve_bands="all")
+    man = export(c, Split.make(c, "random", seed=0), prep, tmp_path / "ex", log=lambda *a: None)
+    assert man["true_curve"]["files_missing"] == 0
+    times = np.array(man["true_curve"]["times"])
+    r = ExportReader(tmp_path / "ex", "test")
+    n_pts, bad = 0, 0
+    for i in range(0, len(r), max(len(r) // 200, 1)):
+        o = r[i]
+        p, e = o["points"], o["entries"]
+        for row, b in enumerate(e["band"]):
+            sel = p["band"] == b
+            m = e["mask"][row]
+            if not sel.any() or m.sum() < 2:
+                continue
+            t = p["time"][sel]
+            inside = (t >= times[m].min()) & (t <= times[m].max())
+            if not inside.any():
+                continue
+            got = np.interp(t[inside], times[m], e["flux"][row][m])
+            want = p["true_flux"][sel][inside]
+            # the grid is 0.5 days apart, so allow for the curve changing between grid points
+            bad += int((np.abs(got - want) > 0.05 * np.abs(want).max() + 1.0).sum())
+            n_pts += int(inside.sum())
+    assert n_pts > 1000 and bad / n_pts < 0.01, (bad, n_pts)

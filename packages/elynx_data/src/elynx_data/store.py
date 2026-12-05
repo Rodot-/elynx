@@ -55,16 +55,26 @@ def open_parquet(path, names=None) -> dict[str, np.ndarray]:
         cols = [c for c in cols if c in want]
         if "offsets" in want and not any(c.startswith("points.") for c in cols):
             cols.append(next(c for c in schema.names if c.startswith("points.")))
+        if "entry_offsets" in want and not any(c.startswith("entries.") for c in cols):
+            cols += [c for c in schema.names if c.startswith("entries.")][:1]
     t = pq.read_table(path, columns=cols, memory_map=True)
     out = {}
     for name in cols:
         a = t.column(name).combine_chunks()
-        if pa.types.is_large_list(a.type) or pa.types.is_list(a.type):
+        if (pa.types.is_large_list(a.type) or pa.types.is_list(a.type)) and not name.startswith(("points.", "entries.")):
+            out[name] = np.zeros((len(a), 0), a.type.value_type.to_pandas_dtype())  # an object array with no columns
+        elif pa.types.is_large_list(a.type) or pa.types.is_list(a.type):
             off = a.offsets.to_numpy().astype(np.int64)
-            if "offsets" not in out:
-                out["offsets"] = off - off[0]
+            key = "entry_offsets" if name.startswith("entries.") else "offsets"
+            if key not in out:
+                out[key] = off - off[0]
             if names is None or name in names:
-                out[name] = a.flatten().to_numpy(zero_copy_only=False)
+                v = a.flatten()
+                if pa.types.is_fixed_size_list(v.type):  # one row of values per entry
+                    size = v.type.list_size
+                    out[name] = v.flatten().to_numpy(zero_copy_only=False).reshape(len(v), size)
+                else:
+                    out[name] = v.to_numpy(zero_copy_only=False)
         elif pa.types.is_fixed_size_list(a.type):
             size = a.type.list_size
             v = a.flatten().to_numpy(zero_copy_only=False)
@@ -81,12 +91,18 @@ def write_parquet(arrays: dict, path, metadata: dict) -> None:
     import pyarrow.parquet as pq
 
     off = pa.array(arrays["offsets"], pa.int64())
+    eoff = pa.array(arrays["entry_offsets"], pa.int64()) if "entry_offsets" in arrays else None
     cols = {}
     for name, v in arrays.items():
-        if name == "offsets":
+        if name in ("offsets", "entry_offsets"):
             continue
         if name.startswith("points."):
             cols[name] = pa.LargeListArray.from_arrays(off, pa.array(v))
+        elif name.startswith("entries."):
+            inner = pa.FixedSizeListArray.from_arrays(pa.array(v.reshape(-1)), v.shape[1]) if v.ndim == 2 else pa.array(v)
+            cols[name] = pa.LargeListArray.from_arrays(eoff, inner)
+        elif v.ndim == 2 and v.shape[1] == 0:  # Parquet has no fixed-size list of size 0: empty lists
+            cols[name] = pa.LargeListArray.from_arrays(pa.array(np.zeros(len(v) + 1, np.int64)), pa.array(v.reshape(-1)))
         elif v.ndim == 2:
             cols[name] = pa.FixedSizeListArray.from_arrays(pa.array(v.reshape(-1)), v.shape[1])
         else:
@@ -135,9 +151,18 @@ class PointStore:
         self.hi = np.concatenate([o[1:] for o in offsets]) if offsets else np.zeros(0, np.int64)
         self.lengths = (self.hi - self.lo).astype(np.int64)
         self._points = self._point_arrays(maps)
+        # entries (one per band of the noiseless-curve target), stored like the points with their own offsets
+        self.entry_columns = sorted({k[8:] for m in maps for k in m if k.startswith("entries.")})
+        eoff = [np.asarray(m["entry_offsets"], np.int64) for m in maps] if self.entry_columns else []
+        self.elo = np.concatenate([o[:-1] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
+        self.ehi = np.concatenate([o[1:] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
+        self._entries = self._entry_arrays(maps)
         if self.in_memory and len(maps) > 1:  # one joined shard: shift the point rows of later shards
             base = np.concatenate([[0], np.cumsum([o[-1] for o in offsets])[:-1]])
             self.lo, self.hi = self.lo + base[self.shard_of], self.hi + base[self.shard_of]
+            if eoff:
+                ebase = np.concatenate([[0], np.cumsum([o[-1] for o in eoff])[:-1]])
+                self.elo, self.ehi = self.elo + ebase[self.shard_of], self.ehi + ebase[self.shard_of]
             self.shard_of = np.zeros(len(self.lo), np.int64)
 
         bands = self.manifest["bands"]
@@ -155,17 +180,48 @@ class PointStore:
             return [{c: np.concatenate([np.asarray(m[f"points.{c}"]) for m in maps]) for c in cols}] if maps else []
         return [{c: m[f"points.{c}"] for c in cols} for m in maps]
 
+    def _entry_arrays(self, maps):
+        cols = self.entry_columns
+        if not cols:
+            return []
+        if self.in_memory:
+            return [{c: np.concatenate([np.asarray(m[f"entries.{c}"]) for m in maps]) for c in cols}]
+        return [{c: m[f"entries.{c}"] for c in cols} for m in maps]
+
     def __getstate__(self):
         # memory maps are reopened in a worker process instead of being copied into it
         d = dict(self.__dict__)
         if not self.in_memory:
-            d["_points"] = None
+            d["_points"] = d["_entries"] = None
         return d
 
     def __setstate__(self, d):
         self.__dict__.update(d)
         if self._points is None:
-            self._points = self._point_arrays(self._maps())
+            maps = self._maps()
+            self._points = self._point_arrays(maps)
+            self._entries = self._entry_arrays(maps)
+
+    def gather_entries(self, objects, columns=None):
+        """Entries of ``objects`` end to end: ({column: array}, number of entries per object)."""
+        objects = np.asarray(objects, np.int64)
+        lo, hi = self.elo[objects], self.ehi[objects]
+        counts = hi - lo
+        src = _ranges(lo, hi)
+        src_shard = np.repeat(self.shard_of[objects], counts)
+        out = {}
+        for c in columns or self.entry_columns:
+            parts = self._entries
+            if len(parts) == 1:
+                out[c] = np.asarray(parts[0][c][src])
+            else:
+                first = parts[0][c]
+                v = np.empty((len(src),) + first.shape[1:], first.dtype)
+                for k in np.unique(src_shard):
+                    sel = src_shard == k
+                    v[sel] = parts[k][c][src[sel]]
+                out[c] = v
+        return out, counts
 
 
     def __len__(self) -> int:

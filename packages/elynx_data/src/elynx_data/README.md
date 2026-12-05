@@ -13,8 +13,9 @@
 | `store.py` | `PointStore`: memory-mapped access to one split of an export; gathers the points of many objects at once |
 | `torch_data.py` | `make_loader`, `LightCurveDataset`, `BatchSampler`, `Loader`, `leave_out`: PyTorch loading |
 | `balance.py` | `Balance`: how often each training object is used per epoch; `class_weights` for a loss |
-| `targets.py` | `Target`, `ClassTarget`, `RedshiftTarget`: what the model predicts; your own targets |
+| `targets.py` | `Target`, `ClassTarget`, `RedshiftTarget`, `NoiselessCurve`, `HostTarget`: what the model predicts; your own targets |
 | `encodings.py` | band tables from the survey cards as tensors; filter curves in the rest frame |
+| `transforms.py` | changes to a batch's points: augmentations, early-time cuts (`Truncate`), hiding points for interpolation and forecasting |
 | `bench.py` | `loader_speed`: how fast a loader delivers batches |
 | `maps/` | built-in class maps (YAML) |
 | `cards/` | built-in survey cards for the 7 simulated surveys (YAML + filter curves), made by `elynx survey-cards` |
