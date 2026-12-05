@@ -8,13 +8,15 @@ Install (into this project's environment): `pip install -e packages/elynx_data -
 Datasets can be given as folder paths, or by name if `ELYNX_OUTPUT_DIR` is set to the folder that holds them
 (`export ELYNX_OUTPUT_DIR=/path/to/datasets`). The slow tests (`pytest -m slow`) use the same setting.
 
-Status: phases 1 to 3 of `.claude/ML_API_PLAN.md` are done:
+Version 0.1.0, released with elynx 0.4.0. The user guide is the docs page "Training data for PyTorch"
+(`docs/training_data.md`). Phases 1 to 4 of `.claude/ML_API_PLAN.md` are done:
 - catalog, class maps and splits
 - preparing light curves, export to safetensors, reading exports back, shortcut check
 - survey cards: facts about each survey (filter curves, depth, image sharpness, pixel size) that a model can read
 - PyTorch loaders, balancing, class and redshift targets, leave-one-survey-out tests
+- Parquet export (`export(..., file_format="parquet")`), and loading on several GPUs
 
-Parquet export and multi-GPU tests come next (phase 4).
+Next (phase 5): more targets (interpolation, forecasting, noiseless curves, hosts) and augmentation.
 
 ```python
 from elynx_data import Catalog, ClassMap, ExportReader, Prepare, Split, export, shortcut_check

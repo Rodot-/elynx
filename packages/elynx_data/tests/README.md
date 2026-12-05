@@ -9,4 +9,5 @@ Tests for `elynx_data`. Run `pytest` in `packages/elynx_data`.
 | `test_phase2.py` | prepare, export, reading back, shortening, anchors, shortcut check, scaling numbers |
 | `test_cards.py` | survey cards: built-in cards are valid, bad cards are caught, unit conversion, cards in an export |
 | `test_phase3.py` | PyTorch loaders (match the files; same batches with workers, spawn, ranks; resume), batching by length, balancing, dropout, leave-one-survey-out, band tables, rest frame, targets, GPU batches, and a tiny test-only model that must learn |
+| `test_phase4.py` | Parquet exports match safetensors exactly and are one row per object; several ranks (CPU processes with `gloo`) share the batches and train one model together |
 | `test_real_datasets.py` | the same on TRAIN_01-03 (`pytest -m slow`) |

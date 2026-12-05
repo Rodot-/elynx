@@ -48,7 +48,11 @@ for class "shortcuts", and survey cards. Exporting all of TRAIN_03 (200,000 obje
 the GPU), batches grouped by length, balancing, survey dropout, class and redshift targets, and leave-one-survey-out
 loaders. On this machine the loaders deliver 20,000-250,000 objects per second.
 
-**Still to do:** parquet export, multi-GPU tests, and more targets (interpolation, forecasting, noiseless curves, hosts).
+**Also built (phase 4, released in 0.4.0):** Parquet export, loading on several GPUs (tested with several processes), and
+a docs page ({doc}`training_data`).
+
+**Still to do:** more targets (interpolation, forecasting, noiseless curves, hosts), early-time data, augmentation,
+and views for JEPA-style training.
 
 * **Catalog:** open one or more datasets and filter objects.
 * **Class maps:** 12 broad classes by default, all 40, or the user's own (for example thermonuclear vs. core-collapse).

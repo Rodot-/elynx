@@ -1,6 +1,7 @@
 """PointStore: fast, batched access to one split of an export (numpy; no PyTorch needed).
 
-The shards are opened as memory maps: nothing is read until it is used, and worker processes share the same pages.
+Safetensors shards are opened as memory maps: nothing is read until it is used, and worker processes share the same
+pages. Parquet shards are read into memory when opened.
 With ``in_memory=True`` every point column is read into memory once (and the shards are joined into one).
 
 ``gather(objects)`` returns the points of many objects at once, end to end, with their lengths. Points can be
@@ -37,6 +38,69 @@ def open_safetensors(path) -> dict[str, np.ndarray]:
         else:
             out[name] = np.memmap(path, dtype=dt, mode="r", offset=8 + n + start, shape=shape)
     return out
+
+
+def open_parquet(path, names=None) -> dict[str, np.ndarray]:
+    """A Parquet shard (one row per object) as the same arrays a safetensors shard holds.
+
+    List columns (the points) become flat arrays plus ``offsets``; fixed-size lists become 2-D arrays.
+    ``names``: read only these arrays (``offsets`` comes from the first point column read)."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    schema = pq.read_schema(path)
+    cols = list(schema.names)
+    if names is not None:
+        want = set(names)
+        cols = [c for c in cols if c in want]
+        if "offsets" in want and not any(c.startswith("points.") for c in cols):
+            cols.append(next(c for c in schema.names if c.startswith("points.")))
+    t = pq.read_table(path, columns=cols, memory_map=True)
+    out = {}
+    for name in cols:
+        a = t.column(name).combine_chunks()
+        if pa.types.is_large_list(a.type) or pa.types.is_list(a.type):
+            off = a.offsets.to_numpy().astype(np.int64)
+            if "offsets" not in out:
+                out["offsets"] = off - off[0]
+            if names is None or name in names:
+                out[name] = a.flatten().to_numpy(zero_copy_only=False)
+        elif pa.types.is_fixed_size_list(a.type):
+            size = a.type.list_size
+            v = a.flatten().to_numpy(zero_copy_only=False)
+            out[name] = v.reshape(len(a), size) if size else np.zeros((len(a), 0), v.dtype)
+        else:
+            out[name] = a.to_numpy(zero_copy_only=False)
+    return out
+
+
+def write_parquet(arrays: dict, path, metadata: dict) -> None:
+    """Write shard arrays (as for safetensors: ``offsets``, ``points.*`` and per-object arrays) as Parquet,
+    one row per object."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    off = pa.array(arrays["offsets"], pa.int64())
+    cols = {}
+    for name, v in arrays.items():
+        if name == "offsets":
+            continue
+        if name.startswith("points."):
+            cols[name] = pa.LargeListArray.from_arrays(off, pa.array(v))
+        elif v.ndim == 2:
+            cols[name] = pa.FixedSizeListArray.from_arrays(pa.array(v.reshape(-1)), v.shape[1])
+        else:
+            cols[name] = pa.array(v)
+    table = pa.table(cols).replace_schema_metadata({k: str(v) for k, v in metadata.items()})
+    pq.write_table(table, str(path), compression="zstd", row_group_size=max(len(off) - 1, 1))
+
+
+def open_shard(path, names=None) -> dict[str, np.ndarray]:
+    """A shard of either format: memory maps for safetensors, arrays read into memory for Parquet."""
+    if str(path).endswith(".parquet"):
+        return open_parquet(path, names)
+    m = open_safetensors(path)
+    return m if names is None else {k: v for k, v in m.items() if k in names}
 
 
 def _ranges(lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
@@ -83,7 +147,7 @@ class PointStore:
 
     def _maps(self):
         shards = [s for s in self.manifest["shards"] if s["split"] == self.split]
-        return [open_safetensors(self.folder / s["file"]) for s in shards]
+        return [open_shard(self.folder / s["file"]) for s in shards]
 
     def _point_arrays(self, maps):
         cols = self.point_columns

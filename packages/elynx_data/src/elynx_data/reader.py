@@ -32,11 +32,11 @@ class ExportReader:
 
     def _shard(self, k: int) -> dict:
         if k not in self._cache:
-            from safetensors.numpy import load_file
+            from elynx_data.store import open_shard
 
             if len(self._cache) >= self.cache_shards:
                 self._cache.pop(next(iter(self._cache)))
-            self._cache[k] = load_file(str(self.folder / self.shards[k]["file"]))
+            self._cache[k] = {n: np.asarray(v) for n, v in open_shard(self.folder / self.shards[k]["file"]).items()}
         return self._cache[k]
 
     def __getitem__(self, i: int) -> dict:
@@ -70,12 +70,9 @@ class ExportReader:
 
     def column(self, name: str) -> np.ndarray:
         """One per-object array (e.g. ``target.class``, ``meta.model``) for the whole split, without the points."""
-        from safetensors import safe_open
+        from elynx_data.store import open_shard
 
-        parts = []
-        for s in self.shards:
-            with safe_open(str(self.folder / s["file"]), framework="np") as f:
-                parts.append(f.get_tensor(name))
+        parts = [np.asarray(open_shard(self.folder / s["file"], [name])[name]) for s in self.shards]
         return np.concatenate(parts) if parts else np.array([])
 
     def lengths(self) -> np.ndarray:
@@ -85,7 +82,6 @@ class ExportReader:
         return np.concatenate([np.diff(self._offsets(s)) for s in self.shards]).astype(np.int64)
 
     def _offsets(self, shard: dict) -> np.ndarray:
-        from safetensors import safe_open
+        from elynx_data.store import open_shard
 
-        with safe_open(str(self.folder / shard["file"]), framework="np") as f:
-            return f.get_tensor("offsets")
+        return np.asarray(open_shard(self.folder / shard["file"], ["offsets"])["offsets"])

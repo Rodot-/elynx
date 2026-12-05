@@ -84,3 +84,29 @@ def datasets(tmp_path):
     old = write_dataset(tmp_path, "OLD_DS", new_style=False, seed=1)
     new = write_dataset(tmp_path, "NEW_DS", new_style=True, seed=2, snid_start=500)
     return old, new
+
+
+def _export(root, file_format):
+    from elynx_data import Catalog, Prepare, Split, export
+
+    old = write_dataset(root, "OLD_DS", new_style=False, seed=1)
+    new = write_dataset(root, "NEW_DS", new_style=True, seed=2, snid_start=500)
+    cat = Catalog.open([old, new])
+    split = Split.make(cat, "random", seed=0)
+    prep = Prepare(points=["flux", "flux_err", "band", "detected", "exptime"], objects=["photoz"],
+                   targets=["class", "redshift"], band_features=["curve", "curve_summary", "depth", "space"],
+                   curve_grid=(1000, 300000, 32))
+    export(cat, split, prep, root / "ex", shard_points=60_000, file_format=file_format, log=lambda *a: None)
+    return root / "ex"
+
+
+@pytest.fixture(scope="session")
+def ex(tmp_path_factory):
+    """An export with several shards per split, band features, an object feature (photo-z), class and redshift."""
+    return _export(tmp_path_factory.mktemp("ex"), "safetensors")
+
+
+@pytest.fixture(scope="session")
+def ex_parquet(tmp_path_factory):
+    """The same export, written as Parquet."""
+    return _export(tmp_path_factory.mktemp("exp"), "parquet")

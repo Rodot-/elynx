@@ -7,27 +7,11 @@ import numpy as np
 import pytest
 import torch
 
-from conftest import write_dataset
-from elynx_data import Balance, Catalog, ExportReader, Prepare, Split, class_weights, export, leave_out, make_loader
+from elynx_data import Balance, ExportReader, class_weights, leave_out, make_loader
 from elynx_data.encodings import band_table, curve_columns, curve_grid, rest_frame_curves
 from elynx_data.targets import Target
 
 QUIET = {"log": lambda *a: None}
-
-
-@pytest.fixture(scope="module")
-def ex(tmp_path_factory):
-    """An export with several shards per split, band features, an object feature (photo-z), class and redshift."""
-    root = tmp_path_factory.mktemp("p3")
-    old = write_dataset(root, "OLD_DS", new_style=False, seed=1)
-    new = write_dataset(root, "NEW_DS", new_style=True, seed=2, snid_start=500)
-    cat = Catalog.open([old, new])
-    split = Split.make(cat, "random", seed=0)
-    prep = Prepare(points=["flux", "flux_err", "band", "detected", "exptime"], objects=["photoz"],
-                   targets=["class", "redshift"], band_features=["curve", "curve_summary", "depth", "space"],
-                   curve_grid=(1000, 300000, 32))
-    export(cat, split, prep, root / "ex", shard_points=60_000, **QUIET)
-    return root / "ex"
 
 
 def _keyset(loader):

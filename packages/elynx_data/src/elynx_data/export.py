@@ -1,4 +1,4 @@
-"""Export: write prepared objects to a folder of safetensors files, ready for training.
+"""Export: write prepared objects to a folder of safetensors (or Parquet) files, ready for training.
 
 Folder layout::
 
@@ -8,17 +8,20 @@ Folder layout::
     test-00000.safetensors
 
 Each shard stores the points of many objects end to end, with an ``offsets`` array: the points of object i are
-rows offsets[i]:offsets[i+1]. Arrays (names in the file):
+rows offsets[i]:offsets[i+1]. Arrays (names in the file)::
 
     points.<column>            one value per point (time, flux, flux_err, band, ...); <column>_mask where values can be missing
     offsets                    int64, n_objects + 1
     object.features            float32 [n_objects, n_features]; object.features_mask (bool, True = present)
     target.class, target.redshift
+    meta.dataset, meta.snid, meta.model, meta.anchor_mjd, meta.rate_weight
+                               bookkeeping, never model inputs (meta.rate_weight: SIM_RATE_WEIGHT, 1 if absent)
+
+With ``file_format="parquet"`` the shards are ``train-00000.parquet`` etc.: one row per object, the point columns as
+list columns, ``object.features`` as fixed-size lists, and no ``offsets`` column (the lists hold the lengths).
 
 ``bands.safetensors`` (only with band features): ``band_features`` [n_bands, n_features] and ``band_features_mask``.
 Row k describes band k of the manifest's band table (``points.band`` holds k). Feature names are in the manifest.
-    meta.dataset, meta.snid, meta.model, meta.anchor_mjd, meta.rate_weight
-                               bookkeeping, never model inputs (meta.rate_weight: SIM_RATE_WEIGHT, 1 if absent)
 
 The export is written to a temporary folder, checked, then renamed; an existing export is replaced only with
 ``overwrite=True``. Scaling numbers (mean, std, percentiles) come from training objects only.
@@ -139,8 +142,8 @@ class _Stats:
 
 
 class _ShardWriter:
-    def __init__(self, folder: Path, split: str, max_points: int):
-        self.folder, self.split, self.max_points = folder, split, max_points
+    def __init__(self, folder: Path, split: str, max_points: int, file_format: str = "safetensors"):
+        self.folder, self.split, self.max_points, self.file_format = folder, split, max_points, file_format
         self.objs, self.n_points, self.shards = [], 0, []
 
     def add(self, obj: dict):
@@ -161,15 +164,26 @@ class _ShardWriter:
             arrays[f"points.{col}"] = np.concatenate([o["points"][col] for o in objs])
         for name in objs[0]["arrays"]:
             arrays[name] = np.stack([o["arrays"][name] for o in objs])
-        name = f"{self.split}-{len(self.shards):05d}.safetensors"
-        save_file(arrays, str(self.folder / name), metadata={"format_version": str(FORMAT_VERSION)})  # one key: safetensors writes several in random order
+        name = f"{self.split}-{len(self.shards):05d}.{self.file_format}"
+        meta = {"format_version": str(FORMAT_VERSION)}  # one key: safetensors writes several in random order
+        if self.file_format == "parquet":
+            from elynx_data.store import write_parquet
+
+            write_parquet(arrays, self.folder / name, meta)
+        else:
+            save_file(arrays, str(self.folder / name), metadata=meta)
         self.shards.append({"file": name, "split": self.split, "n_objects": len(objs), "n_points": int(lengths.sum())})
         self.objs, self.n_points = [], 0
 
 
 def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, shard_points: int = 20_000_000,
-           log=print) -> dict:
-    """Write the prepared objects of ``catalog`` (split by ``split``) to ``out_dir``. Returns the manifest."""
+           file_format: str = "safetensors", log=print) -> dict:
+    """Write the prepared objects of ``catalog`` (split by ``split``) to ``out_dir``. Returns the manifest.
+
+    ``file_format``: ``safetensors`` (default; fastest to load, memory-mapped) or ``parquet`` (one row per object,
+    with list columns; readable by pandas, polars, Spark and others)."""
+    if file_format not in ("safetensors", "parquet"):
+        raise ValueError("file_format must be 'safetensors' or 'parquet'")
     out_dir = Path(out_dir)
     if out_dir.exists() and not overwrite:
         raise FileExistsError(f"{out_dir} exists; use overwrite=True to replace it")
@@ -219,7 +233,7 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
                      "bands_without_card": [f"{s}:{b}" for (s, b), m in zip(zip(bands["survey"], bands["band"]), bfm)
                                             if not m.any()]}
 
-    writers = {s: _ShardWriter(tmp, s, shard_points) for s in SPLITS}
+    writers = {s: _ShardWriter(tmp, s, shard_points, file_format) for s in SPLITS}
     stats = {c: _Stats(seed=k) for k, c in enumerate(prepare.points) if c not in ("band", "detected", "saturated")}
     fstats = [_Stats(seed=100 + k) for k in range(len(obj_cols))]
     dropped = {"class map": 0, "no split": 0}
@@ -298,6 +312,7 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
         sh["sha256"] = _sha256(tmp / sh["file"])
     manifest = {
         "format_version": FORMAT_VERSION,
+        "file_format": file_format,
         "created": datetime.datetime.now().isoformat(timespec="seconds"),
         "elynx_data_version": __version__,
         "datasets": [{"name": n, "path": catalog.paths[n], **ds_meta[n]} for n in datasets],
@@ -335,6 +350,8 @@ def _verify(folder: Path, manifest: dict):
     """Re-open every shard: checksums, object counts and offsets must agree with the manifest."""
     from safetensors import safe_open
 
+    from elynx_data.store import open_shard
+
     bi = manifest.get("band_features")
     if bi:
         if _sha256(folder / bi["file"]) != bi["sha256"]:
@@ -347,9 +364,9 @@ def _verify(folder: Path, manifest: dict):
         path = folder / sh["file"]
         if _sha256(path) != sh["sha256"]:
             raise OSError(f"checksum differs for {path}")
-        with safe_open(str(path), framework="np") as f:
-            off = f.get_tensor("offsets")
-            if len(off) != sh["n_objects"] + 1 or off[-1] != sh["n_points"]:
-                raise OSError(f"{path}: offsets do not match the manifest")
-            if f.get_slice("points.time").get_shape()[0] != sh["n_points"]:
-                raise OSError(f"{path}: wrong number of points")
+        a = open_shard(path, ["offsets", "points.time"])
+        off = a["offsets"]
+        if len(off) != sh["n_objects"] + 1 or off[-1] != sh["n_points"]:
+            raise OSError(f"{path}: offsets do not match the manifest")
+        if len(a["points.time"]) != sh["n_points"]:
+            raise OSError(f"{path}: wrong number of points")

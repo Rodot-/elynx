@@ -33,6 +33,7 @@ data
 configuration
 cli
 datasets
+training_data
 ```
 
 ```{toctree}

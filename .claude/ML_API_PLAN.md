@@ -7,7 +7,9 @@ Phase 3 (branch elynx-data-phase3, PR for review): PointStore (memory-mapped), m
 BatchSampler/Loader (padded or packed, __getitems__ batches, ranks, resume, in_memory cpu/cuda), Balance +
 class_weights, targets (class, redshift, custom), survey/band dropout, leave_out, encodings (band_table,
 rest_frame_curves), bench.loader_speed, tiny test-only model. Not done from 3.8: a Dataset reading a dataset directly
-(without an export); the export takes 3 min for TRAIN_03, so it was not needed. Next: phase 4.
+(without an export); the export takes 3 min for TRAIN_03, so it was not needed. Phase 4 (branch elynx-data-phase4): Parquet export (file_format; list columns, zstd; 609 MB vs 1.2 GB for TRAIN_03,
+same batch speed, 1 s to open), multi-rank tests with gloo + DDP (2 and 3 processes), docs page training_data.md,
+API docs, elynx 0.4.0 (elynx_data 0.1.0 first release). Next: phase 5.
 
 ## 1. Goal and limits
 
