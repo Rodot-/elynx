@@ -160,3 +160,10 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   Multi-rank: mp.spawn + gloo file init, 2 and 3 ranks, DDP weights equal. Uneven batch counts are evened out by
   repeating the first batches (as DistributedSampler). Sphinx needed module docstrings fixed (literal blocks).
   Version: elynx 0.4.0 (plan said "0.3.0", written before 0.3.0 was used for EXPTIME). Tag after the PR is merged.
+- elynx_data phase 5 (2026-12-05, branch elynx-data-phase5): noiseless + host targets, transforms.
+  TRAIN_03 export with noiseless (observed bands, 1 day, -30..100) + host: 314 s, 6.0 GB peak, 2.5 GB.
+  Noiseless curve vs PHOT SIM_FLUXCAL_TRUE at obs times: agree in TRAIN_01/02/03 (slow test; <1% of points off by
+  >5% of peak, from the 0.5-day grid). Early-time tiny model (Truncate 0-30 d, 6 min GPU): balanced acc 5 d 0.52,
+  10 d 0.65, 20 d 0.77, 30 d 0.82, whole window 0.36 (never trained on long curves).
+  Test-data bug caught: the two fake datasets share SNIDs, so per-object start times must be keyed by dataset too.
+  Parquet cannot hold a fixed-size list of size 0 (export with no object inputs): stored as empty lists.

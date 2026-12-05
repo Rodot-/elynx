@@ -15,8 +15,10 @@ Version 0.1.0, released with elynx 0.4.0. The user guide is the docs page "Train
 - survey cards: facts about each survey (filter curves, depth, image sharpness, pixel size) that a model can read
 - PyTorch loaders, balancing, class and redshift targets, leave-one-survey-out tests
 - Parquet export (`export(..., file_format="parquet")`), and loading on several GPUs
+- (phase 5, not yet released) more targets: noiseless light curves, host galaxies, filling in hidden points,
+  forecasting; early-time data; augmentations
 
-Next (phase 5): more targets (interpolation, forecasting, noiseless curves, hosts) and augmentation.
+Next (phase 6): views and masks for JEPA-style training.
 
 ```python
 from elynx_data import Catalog, ClassMap, ExportReader, Prepare, Split, export, shortcut_check
@@ -93,6 +95,40 @@ Speed on this machine (TRAIN_03 train split, 160,000 objects; batches of 256; 32
 
 With padded random batches, most of the time goes into padding. Workers send whole padded batches between processes,
 so they help only when there is little padding.
+
+## More targets, early-time data and augmentations
+
+```python
+from elynx_data.transforms import AddNoise, Forecast, Interpolate, PointDropout, TimeShift, Truncate
+
+prep = Prepare(points=["flux", "flux_err", "band"], targets=["class", "noiseless", "host"])
+export(cat, Split.make(cat, "host"), prep, "output/exports/more_targets")
+train = make_loader("output/exports/more_targets", "train",
+                    transforms=[TimeShift(5), PointDropout(0.2), AddNoise(0.5), Forecast(days=(0, 30))])
+batch = next(iter(train))
+# batch["time"], batch["flux"]: the visible points; batch["query_time"], batch["query_flux"]: the hidden ones
+# batch["true_flux"] [objects, bands, times], batch["true_band"], batch["true_time"]: the noiseless light curve
+# batch["host"], batch["host_mask"]: host stellar mass and star-formation rate
+```
+
+- **Noiseless light curve** (`noiseless`): the model flux without noise, from the TRUEGRID files. It is put on a grid
+  of times from the anchor: by default every day over the window, in the bands the object was observed in
+  (`true_curve_bands="all"` gives every band). On real data it matches each observation's true flux. TRAIN_03 with
+  this target: 5 minutes to export, 6 GB of memory, 2.5 GB of files.
+- **Host galaxy** (`host`): stellar mass and star-formation rate by default (`host_targets`), with a mask for missing
+  values. They cannot also be inputs. Use a `host` split, as host galaxies repeat.
+- **Filling in and forecasting:** `Interpolate(fraction)` hides a random share of the points. `Forecast(days)` hides
+  every point after a random time. The hidden points come back as `query_*`. These two are tasks, not
+  augmentations, so `leave_out` keeps them for validation and testing too.
+- **Early-time data:** `Truncate(days=(0, 30))` keeps only the points up to a random time after the first detection.
+  A tiny model trained this way on TRAIN_03 reaches a balanced accuracy of 0.52 after 5 days, 0.65 after 10, 0.77
+  after 20 and 0.82 after 30 (chance 0.083). On whole light curves it scores only 0.36, since it never saw them in
+  training.
+- **Augmentations:** `PointDropout`, `TimeShift`, `TimeCrop`, `AddNoise`, `FluxScale`, plus `survey_dropout` and
+  `band_dropout`. They are seeded, so the same seed gives the same batches.
+  - Each lists in `breaks` the targets it makes untrue. `FluxScale` changes the brightness, so the redshift no longer
+    fits it, and a loader refuses that pair unless `allow_broken_targets=True`.
+  - `TimeShift` and `FluxScale` are applied to the noiseless curve too, so it stays true.
 
 ## Survey cards
 

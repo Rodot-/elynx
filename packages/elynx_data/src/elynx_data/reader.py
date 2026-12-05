@@ -11,7 +11,7 @@ import numpy as np
 class ExportReader:
     """Objects of one split of an export. ``reader[i]`` is a dict of numpy arrays:
 
-    ``points`` (column -> array), ``features``, ``features_mask``, ``targets`` (name -> value) and ``meta``
+    ``points`` (column -> array), ``entries`` (noiseless-curve rows, if exported), ``features``, ``features_mask``, ``targets`` (name -> value) and ``meta``
     (dataset name, snid, model name, anchor_mjd, rate_weight). Shards are loaded whole when first needed;
     ``cache_shards`` of them are kept in memory.
     """
@@ -47,8 +47,13 @@ class ExportReader:
         j = i - int(self.starts[k])
         lo, hi = int(a["offsets"][j]), int(a["offsets"][j + 1])
         pts = {name[7:]: v[lo:hi] for name, v in a.items() if name.startswith("points.")}
+        ent = {}
+        if "entry_offsets" in a:
+            elo, ehi = int(a["entry_offsets"][j]), int(a["entry_offsets"][j + 1])
+            ent = {name[8:]: v[elo:ehi] for name, v in a.items() if name.startswith("entries.")}
         return {
             "points": pts,
+            "entries": ent,
             "features": a["object.features"][j],
             "features_mask": a["object.features_mask"][j],
             "targets": {name[7:]: v[j] for name, v in a.items() if name.startswith("target.")},

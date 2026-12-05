@@ -18,15 +18,24 @@ MODELS = {
 }
 
 
-def _phot(rng, snids, model_k: int, new_style: bool) -> pd.DataFrame:
+def model_flux(t, t0, model_k: int):
+    """The noiseless light curve of every made-up object: a Gaussian peaking at t0 + 100, wider for later models."""
+    width = 10.0 + 5.0 * model_k
+    return 1000.0 * np.exp(-0.5 * ((t - t0 - 100) / width) ** 2)
+
+
+T0 = {}  # (dataset, snid) -> start time, so the TRUEGRID files can be made to match
+
+
+def _phot(rng, snids, model_k: int, new_style: bool, name: str) -> pd.DataFrame:
     """LSST g/r every 3 days and ZTF r every 2 days for 300 days; peak at day 100; longer-lived for later models."""
     rows = []
     for s in snids:
         t0 = 60000.0 + rng.uniform(0, 50)
+        T0[(name, s)] = t0
         for survey, band, step in (("LSST", "g", 3.0), ("LSST", "r", 3.0), ("ZTF", "r", 2.0)):
             t = t0 + np.arange(0, 300, step) + rng.uniform(0, 1)
-            width = 10.0 + 5.0 * model_k
-            true = 1000.0 * np.exp(-0.5 * ((t - t0 - 100) / width) ** 2)
+            true = model_flux(t, t0, model_k)
             err = np.full(len(t), 20.0 if survey == "LSST" else 60.0)
             flux = true + rng.normal(0, err)
             flag = np.where(flux / err >= 5, 4096, 0)
@@ -37,6 +46,20 @@ def _phot(rng, snids, model_k: int, new_style: bool) -> pd.DataFrame:
                 d["EXPTIME"] = 30.0
             rows.append(pd.DataFrame(d))
     return pd.concat(rows, ignore_index=True)
+
+
+def _truegrid(snids, model_k: int, name: str) -> pd.DataFrame:
+    """Noiseless fluxes every 0.5 days from the first to the last observation, in LSST g, r, i and ZTF r
+    (LSST i is never observed, like the many bands a real TRUEGRID has)."""
+    rows = []
+    for s in snids:
+        t0 = T0[(name, s)]
+        start, n = np.floor(t0), 620
+        flux = model_flux(start + 0.5 * np.arange(n), t0, model_k).astype(np.float32)
+        for survey, band in (("LSST", "g"), ("LSST", "r"), ("LSST", "i"), ("ZTF", "r")):
+            rows.append({"SNID": s, "SURVEY": survey, "BAND": band, "MJD_START": start, "MJD_STEP": 0.5, "NGRID": n,
+                         "SIM_FLUXCAL_TRUE": flux})
+    return pd.DataFrame(rows)
 
 
 def write_dataset(root, name, new_style: bool, seed: int, snid_start: int = 1, models=None):
@@ -65,15 +88,19 @@ def write_dataset(root, name, new_style: bool, seed: int, snid_start: int = 1, m
         k = list(models or MODELS).index(model)
         for part, sl in (("0001", slice(None, half)), ("0002", slice(half, None))):
             sub = df.iloc[sl].copy()
-            ph = _phot(rng, sub["SNID"], k, new_style)
+            ph = _phot(rng, sub["SNID"], k, new_style, name)
             first = ph[ph["PHOTFLAG"] > 0].groupby("SNID")["MJD"].min()
             sub["MJD_TRIGGER"] = sub["SNID"].map(first).fillna(-9.0).to_numpy()
             sub["HOSTGAL_MAG_r"] = np.where(rng.uniform(size=len(sub)) < 0.1, -999.0, rng.uniform(18, 25, len(sub)))
             sub["HOSTGAL_PHOTOZ"] = sub["SIM_REDSHIFT_CMB"] + rng.normal(0, 0.05, len(sub))
             sub["HOSTGAL_PHOTOZ_ERR"] = 0.05
             sub["HOSTGAL_SPECZ"] = -9.0
+            sub["HOSTGAL_LOGMASS"] = np.where(rng.uniform(size=len(sub)) < 0.05, -9.0, rng.uniform(8, 11.5, len(sub)))
+            sub["HOSTGAL_LOGSFR"] = rng.uniform(-3, 1, len(sub))
             sub.to_parquet(pdir / f"{name}_{model}-{part}_HEAD.parquet", index=False)
             ph.to_parquet(pdir / f"{name}_{model}-{part}_PHOT.parquet", index=False)
+            if part == "0001" or not new_style:  # the new-style dataset's second chunk has no TRUEGRID file
+                _truegrid(sub["SNID"], k, name).to_parquet(pdir / f"{name}_{model}-{part}_TRUEGRID.parquet", index=False)
         snid += n
     return ddir
 

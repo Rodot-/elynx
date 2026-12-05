@@ -13,7 +13,12 @@ rows offsets[i]:offsets[i+1]. Arrays (names in the file)::
     points.<column>            one value per point (time, flux, flux_err, band, ...); <column>_mask where values can be missing
     offsets                    int64, n_objects + 1
     object.features            float32 [n_objects, n_features]; object.features_mask (bool, True = present)
-    target.class, target.redshift
+    target.class, target.redshift, target.host (+ target.host_mask)
+    entry_offsets              int64, n_objects + 1 (only with the "noiseless" target): entries of object i are
+                               rows entry_offsets[i]:entry_offsets[i+1]
+    entries.band, entries.flux, entries.mask
+                               one entry per band: noiseless flux [n_entries, n_times] at the manifest's
+                               true_curve["times"] (days from the anchor); mask False outside the simulated span
     meta.dataset, meta.snid, meta.model, meta.anchor_mjd, meta.rate_weight
                                bookkeeping, never model inputs (meta.rate_weight: SIM_RATE_WEIGHT, 1 if absent)
 
@@ -162,6 +167,11 @@ class _ShardWriter:
         arrays = {"offsets": np.concatenate([[0], np.cumsum(lengths)]).astype(np.int64)}
         for col in objs[0]["points"]:
             arrays[f"points.{col}"] = np.concatenate([o["points"][col] for o in objs])
+        if objs[0].get("entries"):
+            n_e = np.array([len(next(iter(o["entries"].values()))) for o in objs], np.int64)
+            arrays["entry_offsets"] = np.concatenate([[0], np.cumsum(n_e)]).astype(np.int64)
+            for col in objs[0]["entries"]:
+                arrays[f"entries.{col}"] = np.concatenate([o["entries"][col] for o in objs])
         for name in objs[0]["arrays"]:
             arrays[name] = np.stack([o["arrays"][name] for o in objs])
         name = f"{self.split}-{len(self.shards):05d}.{self.file_format}"
@@ -174,6 +184,42 @@ class _ShardWriter:
             save_file(arrays, str(self.folder / name), metadata=meta)
         self.shards.append({"file": name, "split": self.split, "n_objects": len(objs), "n_points": int(lengths.sum())})
         self.objs, self.n_points = [], 0
+
+
+def _read_truegrid(phot_file: Path, snids, band_index: dict) -> dict | None:
+    """{SNID: (band numbers, start MJDs, steps, list of flux arrays)} from the TRUEGRID file next to a PHOT file.
+    Bands not in the band table are left out. None if there is no TRUEGRID file."""
+    f = phot_file.with_name(phot_file.name.replace("_PHOT.parquet", "_TRUEGRID.parquet"))
+    if not f.exists():
+        return None
+    t = pq.read_table(f).to_pandas()
+    t = t[t["SNID"].astype(str).isin(snids)]
+    t["band_index"] = _band_indices(t["SURVEY"], t["BAND"], band_index)
+    t = t[t["band_index"] >= 0]
+    out = {}
+    for snid, g in t.groupby("SNID", sort=False):
+        out[str(snid)] = (g["band_index"].to_numpy(), g["MJD_START"].to_numpy(float), g["MJD_STEP"].to_numpy(float),
+                          list(g["SIM_FLUXCAL_TRUE"]))
+    return out
+
+
+def _true_curve(rows, anchor: float, times: np.ndarray, want_bands) -> dict:
+    """Noiseless flux of one object at ``times`` (days from the anchor), one entry per band.
+    Times outside the TRUEGRID span are masked; ``want_bands`` (None = all) chooses the bands."""
+    n = len(times)
+    if rows is None:
+        return {"band": np.zeros(0, np.int16), "flux": np.zeros((0, n), np.float32), "mask": np.zeros((0, n), bool)}
+    bands, start, step, fluxes = rows
+    keep = [k for k in np.argsort(bands, kind="stable") if want_bands is None or bands[k] in want_bands]
+    flux = np.zeros((len(keep), n), np.float32)
+    mask = np.zeros((len(keep), n), bool)
+    for r, k in enumerate(keep):
+        v = np.asarray(fluxes[k], np.float64)
+        gt = start[k] - anchor + step[k] * np.arange(len(v))
+        ok = (times >= gt[0] - 1e-6) & (times <= gt[-1] + 1e-6)
+        flux[r, ok] = np.interp(times[ok], gt, v)
+        mask[r] = ok
+    return {"band": bands[keep].astype(np.int16), "flux": flux, "mask": mask}
 
 
 def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, shard_points: int = 20_000_000,
@@ -233,6 +279,14 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
                      "bands_without_card": [f"{s}:{b}" for (s, b), m in zip(zip(bands["survey"], bands["band"]), bfm)
                                             if not m.any()]}
 
+    host_cols = list(prepare.host_targets) if "host" in prepare.targets else []
+    missing_host = [c for c in host_cols if c not in catalog.table]
+    if missing_host:
+        raise KeyError(f"host targets {missing_host} are not in the catalog")
+    noiseless = "noiseless" in prepare.targets
+    true_t = prepare.true_curve_times() if noiseless else None
+    true_info = {"objects_without": 0, "files_missing": 0}
+
     writers = {s: _ShardWriter(tmp, s, shard_points, file_format) for s in SPLITS}
     stats = {c: _Stats(seed=k) for k, c in enumerate(prepare.points) if c not in ("band", "detected", "saturated")}
     fstats = [_Stats(seed=100 + k) for k in range(len(obj_cols))]
@@ -263,6 +317,10 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
             if cards:  # index -1 (band not in the table) picks the NaN at the end
                 arr["_pixel_scale"] = pix_of_band[arr["band_index"]]
                 arr["_card_exptime"] = exp_of_band[arr["band_index"]]
+            grid = _read_truegrid(f, heads.index, band_index) if noiseless else {}
+            if noiseless and grid is None:
+                true_info["files_missing"] += 1
+                grid = {}
             snids, starts = np.unique(arr["SNID"], return_index=True)
             ends = np.append(starts[1:], len(ph))
             for snid, a, b in zip(snids, starts, ends, strict=True):
@@ -291,8 +349,18 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
                     arrays["target.class"] = np.int64(head["_label"])
                 if "redshift" in prepare.targets:
                     arrays["target.redshift"] = np.float32(head["SIM_REDSHIFT_CMB"])
+                if host_cols:
+                    hv, hm = object_values(head, host_cols)
+                    arrays["target.host"], arrays["target.host_mask"] = hv, hm
+                entries = None
+                if noiseless:
+                    want = np.unique(pts["band"]) if prepare.true_curve_bands == "observed" and "band" in pts else \
+                        (np.unique(one["band_index"]) if prepare.true_curve_bands == "observed" else None)
+                    entries = _true_curve(grid.get(snid), anchor, true_t, want)
+                    if not len(entries["band"]):
+                        true_info["objects_without"] += 1
                 s = head["_split"]
-                writers[s].add({"points": pts, "arrays": arrays})
+                writers[s].add({"points": pts, "arrays": arrays, "entries": entries})
                 lab = int(head["_label"])
                 counts[s][lab] = counts[s].get(lab, 0) + 1
                 if s == "train":
@@ -329,6 +397,8 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
         "object_columns": obj_cols,
         "specz_realistic": specz_ok,
         "targets": prepare.targets,
+        "host_targets": host_cols,
+        "true_curve": ({"times": true_t.tolist(), "bands": prepare.true_curve_bands, **true_info} if noiseless else None),
         "counts": {s: {"objects": sum(counts[s].values()),
                        "points": sum(sh["n_points"] for sh in writers[s].shards),
                        "per_label": {str(k): v for k, v in sorted(counts[s].items())}} for s in SPLITS},

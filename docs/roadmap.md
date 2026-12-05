@@ -51,8 +51,10 @@ loaders. On this machine the loaders deliver 20,000-250,000 objects per second.
 **Also built (phase 4, released in 0.4.0):** Parquet export, loading on several GPUs (tested with several processes), and
 a docs page ({doc}`training_data`).
 
-**Still to do:** more targets (interpolation, forecasting, noiseless curves, hosts), early-time data, augmentation,
-and views for JEPA-style training.
+**Also built (phase 5, not yet released):** noiseless-curve and host targets, filling in and forecasting hidden points,
+early-time data, and augmentations.
+
+**Still to do:** views and masks for JEPA-style training.
 
 * **Catalog:** open one or more datasets and filter objects.
 * **Class maps:** 12 broad classes by default, all 40, or the user's own (for example thermonuclear vs. core-collapse).

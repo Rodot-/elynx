@@ -9,7 +9,10 @@ class_weights, targets (class, redshift, custom), survey/band dropout, leave_out
 rest_frame_curves), bench.loader_speed, tiny test-only model. Not done from 3.8: a Dataset reading a dataset directly
 (without an export); the export takes 3 min for TRAIN_03, so it was not needed. Phase 4 (branch elynx-data-phase4): Parquet export (file_format; list columns, zstd; 609 MB vs 1.2 GB for TRAIN_03,
 same batch speed, 1 s to open), multi-rank tests with gloo + DDP (2 and 3 processes), docs page training_data.md,
-API docs, elynx 0.4.0 (elynx_data 0.1.0 first release). Next: phase 5.
+API docs, elynx 0.4.0 (elynx_data 0.1.0 first release), tag v0.4.0.
+Phase 5 (branch elynx-data-phase5): targets noiseless (TRUEGRID resampled to window grid, entries.* + entry_offsets)
+and host; transforms.py (FlatBatch; PointDropout, TimeShift, TimeCrop, AddNoise, FluxScale, Truncate, Interpolate,
+Forecast; breaks + allow_broken_targets). Next: phase 6 (views, JEPA masks, MultiViewLoader).
 
 ## 1. Goal and limits
 

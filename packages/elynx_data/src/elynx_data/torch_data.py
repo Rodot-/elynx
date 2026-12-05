@@ -32,6 +32,7 @@ import torch
 from elynx_data.balance import Balance, survey_sets
 from elynx_data.store import PointStore
 from elynx_data.targets import make_targets
+from elynx_data.transforms import FlatBatch
 
 INT_COLUMNS = ("band",)
 
@@ -78,12 +79,14 @@ class LightCurveDataset(torch.utils.data.Dataset):
     * ``in_memory``: False (memory-mapped), True or "cpu" (read into memory), or "cuda" (on the GPU; then use
       ``num_workers=0``). Batches are built on that device.
     * ``padded``: padded [B, L] (default) or packed [N] batches.
+    * ``transforms``: changes to the points while a batch is built (``elynx_data.transforms``): augmentations,
+      early-time cuts, and hiding points for interpolation and forecasting (``query_*`` keys).
     """
 
     def __init__(self, export_dir, split: str, columns=None, targets=None, surveys=None, drop_surveys=None,
                  bands=None, drop_bands=None, min_points: int = 1, survey_dropout: float = 0.0,
                  band_dropout: float = 0.0, standardize=None, in_memory=False, padded: bool = True,
-                 seed: int = 0):
+                 seed: int = 0, transforms=None, allow_broken_targets: bool = False):
         self.store = PointStore(export_dir, split, in_memory=bool(in_memory))
         st = self.store
         self.split = split
@@ -98,6 +101,15 @@ class LightCurveDataset(torch.utils.data.Dataset):
                 self.columns.append(c + "_mask")
         self._read = list(self.columns) + (["band"] if "band" not in self.columns and "band" in st.point_columns else [])
         self.targets = make_targets(targets, st)
+        self.transforms = list(transforms or [])
+        if sum(getattr(t, "hides", False) for t in self.transforms) > 1:
+            raise ValueError("only one transform can hide points (Interpolate or Forecast)")
+        names = {t.name for t in self.targets}
+        for tf in self.transforms:
+            broken = names & set(getattr(tf, "breaks", ()))
+            if broken and not allow_broken_targets:
+                raise ValueError(f"{tf!r} makes the {sorted(broken)} target(s) untrue; leave them out, or set "
+                                 "allow_broken_targets=True")
         self.keep_bands = _band_mask(st, surveys, drop_surveys, bands, drop_bands)
         if (survey_dropout or band_dropout or self.keep_bands is not None) and "band" not in st.point_columns:
             raise ValueError("band filters and dropout need the 'band' point column in the export")
@@ -152,9 +164,18 @@ class LightCurveDataset(torch.utils.data.Dataset):
     def __getitem__(self, key):
         """One object, unbatched: point columns [L], object values as 0-d tensors."""
         b = self._batch([key], padded=False)
-        n = int(b["length"][0])
-        return {k: (v if k in self._read or k == "survey" else v[0]) for k, v in b.items()
-                if k not in ("offsets", "batch") and (k not in self._read or len(v) == n)}
+        flat = set(self._read) | {"survey"}
+        flat |= {"query_" + c for c in flat}
+        return {k: (v if k in flat else v[0]) for k, v in b.items()
+                if k not in ("offsets", "batch", "query_offsets", "query_batch")}
+
+    def _transform_rng(self, keys):
+        """One random generator per batch, from the seed, the epoch and the batch's slots."""
+        if all(isinstance(k, tuple) for k in keys) and keys:
+            slots = np.array([k[2] for k in keys], np.int64)
+            return _rng(self.seed, keys[0][1], zlib.crc32(slots.tobytes()), "transforms")
+        pos = np.array([k[0] if isinstance(k, tuple) else k for k in keys], np.int64)
+        return _rng(self.seed, "direct", zlib.crc32(pos.tobytes()), "transforms")
 
     def __getitems__(self, keys):
         """A whole batch at once. Keys are positions in this dataset, or (position, epoch, slot) from the sampler."""
@@ -222,40 +243,68 @@ class LightCurveDataset(torch.utils.data.Dataset):
                 pts[c] = pts[c].long()
         if "band" in pts:
             pts["survey"] = torch.from_numpy(st.survey_of_band).to(pts["band"].device)[pts["band"]]
-        for c, (m, s) in self.scale.items():
-            pts[c] = (pts[c] - m) / s
+        dev = next(iter(pts.values())).device if pts else torch.device("cpu")
+        n_obj = len(objects)
+        fb = FlatBatch(pts, torch.repeat_interleave(torch.arange(n_obj), torch.from_numpy(lengths)).to(dev), n_obj,
+                       torch.zeros(n_obj, device=dev), torch.ones(n_obj, device=dev))
+        if self.transforms:
+            rng = self._transform_rng(keys)
+            for tf in self.transforms:
+                fb = tf(fb, rng)
+        for part in (fb.points, fb.query):  # scaling comes after the transforms (they work in flux units)
+            for c, (m, sd) in self.scale.items():
+                if part is not None and c in part:
+                    part[c] = (part[c] - m) / sd
         out = {}
-        lengths_t = torch.from_numpy(lengths)
-        if padded:
-            n_obj, width = len(objects), int(lengths.max()) if len(lengths) else 0
-            row = torch.repeat_interleave(torch.arange(n_obj), lengths_t)
-            start = torch.cumsum(lengths_t, 0) - lengths_t
-            col = torch.arange(int(lengths.sum())) - torch.repeat_interleave(start, lengths_t)
-            dev = next(iter(pts.values())).device if pts else torch.device("cpu")
-            row, col = row.to(dev), col.to(dev)
-            for c, v in pts.items():
-                p = torch.zeros((n_obj, width), dtype=v.dtype, device=dev)
-                p[row, col] = v
-                out[c] = p
-            mask = torch.zeros((n_obj, width), dtype=torch.bool, device=dev)
-            mask[row, col] = True
-            out["mask"] = mask
-        else:
-            out.update(pts)
-            out["offsets"] = torch.cat([torch.zeros(1, dtype=torch.int64), torch.cumsum(lengths_t, 0)])
-            out["batch"] = torch.repeat_interleave(torch.arange(len(objects)), lengths_t)
+        lengths_t = fb.counts().cpu()
+        _place(out, fb.points, fb.owner, lengths_t, n_obj, padded, "")
         out["length"] = lengths_t
+        if fb.query is not None:
+            q_len = torch.bincount(fb.query_owner, minlength=n_obj).cpu()
+            _place(out, fb.query, fb.query_owner, q_len, n_obj, padded, "query_")
+            out["query_length"] = q_len
         o = st.objects
         if "object.features" in o:
             out["features"] = torch.from_numpy(np.ascontiguousarray(o["object.features"][objects]))
             out["features_mask"] = torch.from_numpy(np.ascontiguousarray(o["object.features_mask"][objects]))
         for t in self.targets:
-            for name, v in t(objects, st).items():
-                out[name] = torch.from_numpy(np.ascontiguousarray(v))
+            for name, v in _call_target(t, objects, st, fb).items():
+                out[name] = v if isinstance(v, torch.Tensor) else torch.from_numpy(np.ascontiguousarray(v))
         out["index"] = torch.from_numpy(pos)
         if self.device.type == "cuda":
             out = {k: v.to(self.device, non_blocking=True) for k, v in out.items()}
         return out
+
+
+def _place(out, pts, owner, lengths, n_obj, padded, prefix):
+    """Padded [n_obj, longest] columns with a mask, or flat columns with offsets, into ``out``."""
+    if padded:
+        dev = owner.device
+        width = int(lengths.max()) if len(lengths) else 0
+        start = (torch.cumsum(lengths, 0) - lengths).to(dev)
+        col = torch.arange(len(owner), device=dev) - start[owner]
+        for c, v in pts.items():
+            p = torch.zeros((n_obj, width), dtype=v.dtype, device=dev)
+            p[owner, col] = v
+            out[prefix + c] = p
+        mask = torch.zeros((n_obj, width), dtype=torch.bool, device=dev)
+        mask[owner, col] = True
+        out[prefix + "mask"] = mask
+    else:
+        for c, v in pts.items():
+            out[prefix + c] = v
+        out[prefix + "offsets"] = torch.cat([torch.zeros(1, dtype=torch.int64), torch.cumsum(lengths, 0)])
+        out[prefix + "batch"] = owner
+
+
+def _call_target(t, objects, store, fb):
+    import inspect
+
+    try:
+        n = len(inspect.signature(t.__call__).parameters)
+    except (TypeError, ValueError):
+        n = 2
+    return t(objects, store, fb) if n >= 3 else t(objects, store)
 
 
 def _identity(x):
@@ -423,7 +472,8 @@ def make_loader(export_dir, split: str = "train", batch_size: int | None = 256, 
                 padded: bool = True, num_workers: int = 0, pin_memory: bool = False, in_memory=False,
                 survey_dropout: float = 0.0, band_dropout: float = 0.0, surveys=None, drop_surveys=None, bands=None,
                 drop_bands=None, min_points: int = 1, standardize=None, seed: int = 0, rank: int | None = None,
-                world_size: int | None = None, drop_last: bool = False, **dataloader_kwargs) -> Loader:
+                world_size: int | None = None, drop_last: bool = False, transforms=None,
+                allow_broken_targets: bool = False, **dataloader_kwargs) -> Loader:
     """A ``Loader`` for one split of an export. See ``LightCurveDataset`` and ``BatchSampler`` for the settings.
 
     ``balance``: a ``Balance``, or a list of keys (``["class", "redshift"]``) for ``Balance(by=keys)``.
@@ -437,7 +487,8 @@ def make_loader(export_dir, split: str = "train", batch_size: int | None = 256, 
     ds = LightCurveDataset(export_dir, split, columns=columns, targets=targets, surveys=surveys,
                            drop_surveys=drop_surveys, bands=bands, drop_bands=drop_bands, min_points=min_points,
                            survey_dropout=survey_dropout, band_dropout=band_dropout, standardize=standardize,
-                           in_memory=in_memory, padded=padded, seed=seed)
+                           in_memory=in_memory, padded=padded, seed=seed, transforms=transforms,
+                           allow_broken_targets=allow_broken_targets)
     sampler = BatchSampler(ds, batch_size=batch_size, max_points=max_points, shuffle=shuffle, balance=balance,
                            bucket=bucket, drop_last=drop_last, seed=seed, rank=rank, world_size=world_size)
     if num_workers:
@@ -457,7 +508,10 @@ def leave_out(export_dir, survey: str | None = None, band: str | None = None, **
     out_kw = {"drop_surveys": [survey]} if survey else {"drop_bands": [band]}
     in_kw = {"surveys": [survey]} if survey else {"bands": [band]}
     train_kw = {k: v for k, v in kwargs.items()}
-    eval_kw = {k: v for k, v in kwargs.items() if k not in ("balance", "survey_dropout", "band_dropout")}
+    eval_kw = {k: v for k, v in kwargs.items() if k not in ("balance", "survey_dropout", "band_dropout", "transforms")}
+    hide = [t for t in kwargs.get("transforms") or [] if getattr(t, "hides", False)]
+    if hide:  # the task (interpolation or forecasting) applies to every loader; augmentations only to training
+        eval_kw["transforms"] = hide
     return {"train": make_loader(export_dir, "train", **out_kw, **train_kw),
             "val": make_loader(export_dir, "val", **out_kw, **eval_kw),
             "test_seen": make_loader(export_dir, "test", **out_kw, **eval_kw),

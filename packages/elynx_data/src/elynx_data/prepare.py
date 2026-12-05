@@ -67,6 +67,7 @@ def truth_column(name: str) -> bool:
             or name in ("HOSTGAL_ZTRUE_LIB", "HOSTGAL_OBJID", "SNID", "PTROBS_MIN", "PTROBS_MAX"))
 
 
+TARGETS = ("class", "redshift", "noiseless", "host")
 ANCHORS = ("first_detection", "trigger", "peak", "first_point")
 SHORTEN = ("even", "first", "last", "random", "brightest")
 
@@ -87,7 +88,14 @@ class Prepare:
     * ``min_points``: drop objects with fewer points left (default 1).
     * cleaning: ``min_snr`` (drop points below), ``drop_saturated``, ``drop_negative_true_flux`` (for TRAIN_01-03,
       where these rows have too-small errors; this reads a truth column to choose rows, which is a small leak).
-    * ``targets``: ``class`` (needs ``classes``) and/or ``redshift`` (true redshift, SIM_REDSHIFT_CMB).
+    * ``targets``: any of
+        - ``class`` (needs ``classes``),
+        - ``redshift`` (true redshift, SIM_REDSHIFT_CMB),
+        - ``noiseless``: the noiseless model flux (from the TRUEGRID files) on a grid of times from the anchor:
+          ``true_curve_span`` (default: the window) every ``true_curve_step`` days, in the bands the object has points
+          in (``true_curve_bands="observed"``) or every band of the band table that the file has (``"all"``),
+        - ``host``: host-galaxy columns (``host_targets``, default stellar mass and star-formation rate), with a mask.
+          Use a ``host`` split, as host galaxies repeat.
     * ``allow_truth``: allow truth columns as inputs (for tests and diagnostics only).
     """
 
@@ -104,6 +112,10 @@ class Prepare:
     drop_saturated: bool = False
     drop_negative_true_flux: bool = False
     targets: list = dataclasses.field(default_factory=lambda: ["class"])
+    host_targets: list = dataclasses.field(default_factory=lambda: ["HOSTGAL_LOGMASS", "HOSTGAL_LOGSFR"])
+    true_curve_step: float = 1.0
+    true_curve_span: tuple | None = None
+    true_curve_bands: str = "observed"
     classes: object = "broad"
     allow_truth: bool = False
     seed: int = 0
@@ -128,9 +140,18 @@ class Prepare:
             self.window = (float(self.window[0]), float(self.window[1]))
             if self.window[0] >= self.window[1]:
                 raise ValueError("window must be (start, end) with start < end, in days from the anchor")
-        bad = [t for t in self.targets if t not in ("class", "redshift")]
+        bad = [t for t in self.targets if t not in TARGETS]
         if bad:
-            raise ValueError(f"unknown targets {bad}; available: class, redshift")
+            raise ValueError(f"unknown targets {bad}; available: {', '.join(TARGETS)}")
+        if "noiseless" in self.targets:
+            span = self.true_curve_span if self.true_curve_span is not None else self.window
+            if span is None:
+                raise ValueError("target 'noiseless' needs a window or true_curve_span (start, end) in days")
+            self.true_curve_span = (float(span[0]), float(span[1]))
+            if self.true_curve_step <= 0 or self.true_curve_span[0] >= self.true_curve_span[1]:
+                raise ValueError("true_curve_step must be > 0 and true_curve_span must be (start, end) with start < end")
+            if self.true_curve_bands not in ("observed", "all"):
+                raise ValueError("true_curve_bands must be 'observed' or 'all'")
         if self.surveys is not None:
             self.surveys = [s.upper() for s in self.surveys]
         from elynx_data.surveycard import BAND_FEATURES
@@ -142,6 +163,11 @@ class Prepare:
         if self.cards is not None:
             self.cards = {str(k).upper(): str(v) for k, v in self.cards.items()}
 
+    def true_curve_times(self) -> np.ndarray:
+        """Times (days from the anchor) of the noiseless-curve target."""
+        a, b = self.true_curve_span
+        return (a + self.true_curve_step * np.arange(int(np.floor((b - a) / self.true_curve_step + 1e-9)) + 1)).astype(np.float32)
+
     def needs_cards(self) -> bool:
         return bool(self.band_features) or bool({"exptime", "psf_fwhm", "sky_noise"} & set(self.points))
 
@@ -152,6 +178,10 @@ class Prepare:
         for item in self.objects:
             cols += OBJECT_GROUPS.get(item, [item])
         cols = list(dict.fromkeys(cols))
+        if "host" in self.targets:
+            both = sorted(set(cols) & set(self.host_targets))
+            if both:
+                raise ValueError(f"{both} are host targets, so they cannot also be inputs")
         if not self.allow_truth:
             leak = [c for c in cols if truth_column(c)]
             if leak:
