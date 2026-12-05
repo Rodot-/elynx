@@ -283,3 +283,49 @@ many different surveys, not just the seven real or planned ones.
 Checks: measured depth matches the request; a copy of DECam or ZTF made this way matches the built-in one; add-survey leaves old data unchanged;
 bands outside a model's wavelength range are skipped as now; TRAIN_01 stays frozen (copy a dataset, or use a new one).
 Size: each extra survey adds rows; estimate before running.
+
+## H. Docstrings, type hints and code style (user request 2026-12-05; after ML_API_PLAN phase 6)
+
+Goal: every user-facing function, class and method has a numpy-style docstring and type hints, and all code follows
+PEP 8, checked by tools so it stays that way.
+
+1. Tool: ruff, from conda-forge, into ./env. Dry run first: stop and report if any other package would change.
+   - `ruff format` (formats like black) and `ruff check` (PEP 8 rules E/W, unused names F, import order I, docstrings D).
+   - Settings in `pyproject.toml` (and the same in `packages/elynx_data/pyproject.toml`).
+   - Covers `src/elynx`, `packages/elynx_data`, `tests` and `scripts`. Leaves out `env/`, `output/`, `data/` and
+     `docs/_build/`.
+2. Line length: 99 (decided by the user, 2026-12-05). The code now uses up to 120, so many lines get rewrapped;
+   this has no effect on how the code runs. Docstrings and comments wrap at 99 as well.
+3. Docstrings in numpy style (Parameters, Returns, Raises, and Examples where short) for:
+   - everything in `elynx_data.__all__`, its public modules and their public methods;
+   - the elynx functions behind CLI commands, and the public API listed in `docs/api.rst`.
+   Private helpers (leading `_`) and tests keep short one-line docstrings. Enforced with ruff's `D` rules
+   (`convention = "numpy"`) on public modules only.
+   Sphinx gets `sphinx.ext.napoleon`, so the API page shows the sections. The docs must build without warnings.
+   Keep the plain-language rule: the words stay simple; only the layout changes.
+3b. Type hints (user request 2026-12-05) on the parameters and return values of the same user-facing functions and
+   methods, and on public class attributes.
+   - Modern style: `list[str]`, `X | None`, `np.ndarray`, `torch.Tensor`, `pd.DataFrame`; `from __future__ import
+     annotations` in every module (most already have it), so the hints cost nothing when the code runs.
+   - Checked with mypy from conda-forge (dry run first, as for ruff). Run it on `elynx_data` and on the public parts
+     of `elynx`. Libraries without type information (LightCurveLynx, sncosmo, redback) are told to mypy as
+     untyped instead of being worked around in the code.
+   - ruff's `ANN` rules on public functions catch missing hints.
+   - The types in the docstrings must agree with the hints. `sphinx_autodoc_typehints` (already used) shows the hints
+     on the API page.
+   - Hints change nothing at run time. The checks in item 4 (same results before and after) still apply.
+4. Safety: style changes must not change results.
+   - The full test suites pass before and after (simulator, `elynx_data`, and `-m slow`).
+   - A seeded run gives byte-identical files before and after, as for earlier refactors.
+   - The TRAIN_02/03 rebuild checks are unchanged.
+   - Only ruff's safe fixes are applied automatically. Anything else is fixed by hand and reviewed.
+   - No changes while a simulation run is going (standing rule).
+5. Commits on one branch and PR, kept apart so review is easy:
+   - (a) settings plus `ruff format` only (mechanical, listed in `.git-blame-ignore-revs` so `git blame` skips it);
+   - (b) `ruff check` fixes;
+   - (c) docstrings;
+   - (d) type hints, plus mypy settings.
+6. Keeping it: a short "Code style" section in `docs/installation.md` and the READMEs (`ruff format`,
+   `ruff check`, `mypy`), and tests that run `ruff check` and `mypy` when they are installed.
+Effort: about 1 day for formatting and checks, 1-2 days for docstrings and 1 day for type hints (about 150 public
+functions and methods).

@@ -8,7 +8,8 @@ import time
 
 
 def loader_speed(loader, n_batches: int | None = 200, device=None, warmup: int = 5) -> dict:
-    """Run ``n_batches`` batches (None: one whole epoch) and report batches, objects and points per second.
+    """Run ``n_batches`` batches (None: one whole epoch) and report batches, objects and points per second
+    (points of all views together, for loaders with views).
 
     With ``device`` (e.g. "cuda"), each batch is also copied there, as a training loop would."""
     import torch
@@ -20,11 +21,14 @@ def loader_speed(loader, n_batches: int | None = 200, device=None, warmup: int =
     t0 = time.perf_counter()
     for b in it:
         if device is not None:
-            b = {k: v.to(device, non_blocking=True) for k, v in b.items()}
+            from elynx_data.torch_data import to_device
+
+            b = to_device(b, device)
         n_b += 1
-        n_obj += len(b["length"])
-        n_pts += int(b["length"].sum())
-        n_pad += int(b["mask"].numel()) if "mask" in b else int(b["length"].sum())
+        n_obj += len(b["index"])
+        for part in ([b] if "length" in b else []) + list(b.get("views", [])):  # points of the base and every view
+            n_pts += int(part["length"].sum())
+            n_pad += int(part["mask"].numel()) if "mask" in part else int(part["length"].sum())
         if n_batches is not None and n_b >= n_batches:
             break
     if device is not None and torch.device(device).type == "cuda":

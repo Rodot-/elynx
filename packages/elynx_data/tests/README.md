@@ -11,4 +11,5 @@ Tests for `elynx_data`. Run `pytest` in `packages/elynx_data`.
 | `test_phase3.py` | PyTorch loaders (match the files; same batches with workers, spawn, ranks; resume), batching by length, balancing, dropout, leave-one-survey-out, band tables, rest frame, targets, GPU batches, and a tiny test-only model that must learn |
 | `test_phase4.py` | Parquet exports match safetensors exactly and are one row per object; several ranks (CPU processes with `gloo`) share the batches and train one model together |
 | `test_phase5.py` | noiseless curves match the model that made them, host target, Parquet entries, interpolation and forecasting (hidden + visible = all points), early-time cuts, every augmentation, repeatable with workers, on the GPU, and a tiny model that learns to fill in hidden points |
+| `test_phase6.py` | gaps, crops, runs of points, keeping bands or surveys, redshift augmentation, JEPA masks (no target point in the context), global and local views, repeatable and seeded views, very short light curves, ready-made loaders, GPU, speed with many views |
 | `test_real_datasets.py` | the same on TRAIN_01-03 (`pytest -m slow`) |

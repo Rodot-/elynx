@@ -21,6 +21,13 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   - Exports can hold per-object rows of a fixed width, used for the noiseless curves, in both file formats.
   - Exports with no object inputs can now be written as Parquet.
 
+- `elynx_data` phase 6:
+  - Views for self-supervised training (`elynx_data.views`: `View`, `GlobalLocalViews`, `survey_split`;
+    `make_loader(views=...)`, `multi_view_loader`).
+  - JEPA masks by time, band or survey (`MaskBlocks`).
+  - More augmentations: `Gaps`, `CropDays`, `KeepPoints`, `KeepBands`, `KeepSurveys`, and `Redshift` (approximate).
+  - Ready-made loaders by use case (`elynx_data.recipes`), and `to_device` for batches with views.
+
 ## 0.4.0 (2026-12-05)
 
 - New separate package `elynx_data` (`packages/elynx_data`, version 0.1.0). It turns finished datasets into training

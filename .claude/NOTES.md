@@ -167,3 +167,9 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   10 d 0.65, 20 d 0.77, 30 d 0.82, whole window 0.36 (never trained on long curves).
   Test-data bug caught: the two fake datasets share SNIDs, so per-object start times must be keyed by dataset too.
   Parquet cannot hold a fixed-size list of size 0 (export with no object inputs): stored as empty lists.
+- elynx_data phase 6 (2026-12-05, branch elynx-data-phase6): views, JEPA masks, more augmentations, recipes.
+  Speed on TRAIN_03 (max_points 65536, bucket): no views 25k obj/s; 8 views 4 workers 8.3k, GPU 13.4k (was 7.9k
+  before vectorizing band/survey choice); recipes.jepa on GPU 11.8k; GPU peak 1.1 GB.
+  A view starts from the base's visible points (the base's hidden points stay in the base).
+  PR #3 was merged before the plan-H commit was pushed: cherry-picked onto this branch (no history rewrite).
+  User decision 2026-12-05: line length 99 for plan H.

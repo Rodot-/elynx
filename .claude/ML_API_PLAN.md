@@ -12,7 +12,10 @@ same batch speed, 1 s to open), multi-rank tests with gloo + DDP (2 and 3 proces
 API docs, elynx 0.4.0 (elynx_data 0.1.0 first release), tag v0.4.0.
 Phase 5 (branch elynx-data-phase5): targets noiseless (TRUEGRID resampled to window grid, entries.* + entry_offsets)
 and host; transforms.py (FlatBatch; PointDropout, TimeShift, TimeCrop, AddNoise, FluxScale, Truncate, Interpolate,
-Forecast; breaks + allow_broken_targets). Next: phase 6 (views, JEPA masks, MultiViewLoader).
+Forecast; breaks + allow_broken_targets).
+Phase 6 (branch elynx-data-phase6): views.py (View, GlobalLocalViews, survey_split), MaskBlocks (time/band/survey),
+Gaps, CropDays, KeepPoints, KeepBands, KeepSurveys, Redshift (approximate), recipes.py, multi_view_loader, to_device.
+All phases built. Next: FUTURE_FEATURES H (docstrings, type hints, ruff at line length 99, mypy).
 
 ## 1. Goal and limits
 

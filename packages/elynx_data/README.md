@@ -17,8 +17,10 @@ Version 0.1.0, released with elynx 0.4.0. The user guide is the docs page "Train
 - Parquet export (`export(..., file_format="parquet")`), and loading on several GPUs
 - (phase 5, not yet released) more targets: noiseless light curves, host galaxies, filling in hidden points,
   forecasting; early-time data; augmentations
+- (phase 6, not yet released) views and masks for self-supervised (JEPA-style) training, more augmentations, and
+  ready-made loaders by use case
 
-Next (phase 6): views and masks for JEPA-style training.
+All planned phases are done. Next: docstrings, type hints and code style (plan H).
 
 ```python
 from elynx_data import Catalog, ClassMap, ExportReader, Prepare, Split, export, shortcut_check
@@ -129,6 +131,54 @@ batch = next(iter(train))
   - Each lists in `breaks` the targets it makes untrue. `FluxScale` changes the brightness, so the redshift no longer
     fits it, and a loader refuses that pair unless `allow_broken_targets=True`.
   - `TimeShift` and `FluxScale` are applied to the noiseless curve too, so it stays true.
+
+## Views and JEPA masks (self-supervised training)
+
+```python
+from elynx_data import make_loader, recipes
+from elynx_data.transforms import KeepBands, MaskBlocks
+from elynx_data.views import GlobalLocalViews, View, survey_split
+
+views = GlobalLocalViews(n_global=2, n_local=4, local_days=(5, 20), overlap="within")
+views += [View([survey_split(where=lambda card: card is not None and card.info["site"] == "space")])]
+loader = make_loader("output/exports/my_export", "train", views=views, keep_base=False)
+batch = next(iter(loader))
+for v in batch["views"]:      # one dict per view: time, flux, band, mask, ..., valid, span, bands
+    ...
+loaders = recipes.jepa("output/exports/my_export")   # or recipes.classify / redshift / forecast
+```
+
+- **A view** is a list of transforms applied to its own copy of each object's points. `batch["views"]` has one dict
+  per view.
+  - `valid` flags objects with too little data in that view (`min_points`, `min_detections`). They are kept, so the
+    batch shape does not change.
+  - `span` and `bands` say which part of the noiseless curve a view covers.
+- **`GlobalLocalViews`:** global views cover a long stretch and most surveys. Local views cover a short stretch
+  (sizes in days), or a few bands or surveys. `overlap` puts the local views anywhere, inside the first global view,
+  or outside it. For sizes in points, use `View([KeepPoints((lo, hi))])`.
+- **JEPA masks** (`MaskBlocks`): hide blocks of time, whole bands, or whole surveys as targets (`query_*`, with
+  `query_block`).
+  - The context never holds a target point, unless `overlap=True`.
+  - Give the predictor only `query_time` and `query_band`; the hidden fluxes are for the target encoder.
+  - `survey_split` picks the target surveys by name, by a property from the survey card, or at random.
+- **More augmentations:** `Gaps`, `CropDays`, `KeepPoints`, `KeepBands` and `KeepSurveys`, which choose by name, by
+  property (for example `pivot_A`, the band's central wavelength from the cards) or at random.
+  - `Redshift(dz_max)` moves an object to a new redshift. It stretches the times and changes the brightness, and
+    updates the redshift and noiseless targets to match.
+  - `Redshift` is only approximate (`approximate = True`): the spectrum is not moved through the filters, and the
+    survey's selection is not redone.
+- **Seeds:** every view of every batch has its own random numbers. Batches are the same with any number of workers,
+  and the same object gets different views at different places in an epoch.
+- **Ready-made loaders** (`elynx_data.recipes`): `classify`, `redshift`, `forecast` and `jepa`. Each gives train, val
+  and test loaders with sensible settings, which you can change.
+- **Speed** on TRAIN_03, in objects per second (batches of up to 65,536 padded points):
+
+  | Setting | objects/s |
+  |---|---|
+  | no views | 25,000 |
+  | 8 views, 4 workers | 8,300 |
+  | 8 views, on the GPU | 13,400 |
+  | `recipes.jepa` (on the GPU) | 11,800 |
 
 ## Survey cards
 

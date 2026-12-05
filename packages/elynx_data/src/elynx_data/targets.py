@@ -61,8 +61,10 @@ class RedshiftTarget(Target):
         if "target.redshift" not in store.objects:
             raise ValueError("the export has no redshift target (export with Prepare(targets=[..., 'redshift']))")
 
-    def __call__(self, objects, store):
+    def __call__(self, objects, store, fb=None):
         z = store.objects["target.redshift"][objects].astype(np.float32)
+        if fb is not None and "redshift" in fb.extra:  # after a Redshift transform
+            z = fb.extra["redshift"].cpu().numpy().astype(np.float32)
         return {"redshift": np.log1p(z) if self.transform == "log1p" else z}
 
 
@@ -88,7 +90,7 @@ class NoiselessCurve(Target):
     ``true_flux`` [B, E, T], ``true_flux_mask`` [B, E, T] (False outside the simulated span or for padding),
     ``true_band`` [B, E] (band numbers; -1 for padding) and ``true_time`` [B, T] (days from the anchor).
     E is the largest number of bands in the batch; T is set by ``Prepare.true_curve_step`` and ``true_curve_span``.
-    ``TimeShift`` and ``FluxScale`` transforms are applied to it too."""
+    ``TimeShift``, ``FluxScale`` and ``Redshift`` transforms are applied to it too."""
 
     name = "noiseless"
 
@@ -108,7 +110,7 @@ class NoiselessCurve(Target):
         flux[row, col], mask[row, col], band[row, col] = e["flux"], e["mask"], e["band"]
         times = np.broadcast_to(self.times, (n, nt)).copy()
         if fb is not None:
-            times += fb.time_shift.cpu().numpy()[:, None]
+            times = times * fb.time_stretch.cpu().numpy()[:, None] + fb.time_shift.cpu().numpy()[:, None]
             flux *= fb.flux_scale.cpu().numpy()[:, None, None]
         return {"true_flux": flux, "true_flux_mask": mask, "true_band": band, "true_time": times}
 
