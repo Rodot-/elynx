@@ -8,10 +8,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
 
 KEY = ["DATASET", "SNID"]
 
@@ -46,7 +50,7 @@ def _read_heads(folder: Path, columns: list[str] | None) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
-def find_dataset(path) -> Path:
+def find_dataset(path: str | Path) -> Path:
     """Find a dataset folder.
 
     Parameters
@@ -106,7 +110,10 @@ class Catalog:
     # ------------------------------------------------------------------ opening
     @classmethod
     def open(
-        cls, datasets, columns: list[str] | None = None, models: list[str] | None = None
+        cls,
+        datasets: str | Path | Iterable[str | Path],
+        columns: list[str] | None = None,
+        models: list[str] | None = None,
     ) -> Catalog:
         """Read the HEAD tables of one or more dataset folders.
 
@@ -147,7 +154,9 @@ class Catalog:
                     + list(columns)
                 )
             )
-        frames, cols_by_ds, paths = [], {}, {}
+        frames: list[pd.DataFrame] = []
+        cols_by_ds: dict[str, list[str]] = {}
+        paths: dict[str, str] = {}
         for path in datasets:
             ddir = find_dataset(path)
             name = _dataset_name(ddir)
@@ -232,14 +241,14 @@ class Catalog:
     # ------------------------------------------------------------------ filtering
     def filter(
         self,
-        models=None,
-        classids=None,
-        datasets=None,
-        z_true=None,
-        surveys=None,
+        models: Iterable[str] | None = None,
+        classids: Iterable[int] | None = None,
+        datasets: Iterable[str] | None = None,
+        z_true: tuple[float, float] | None = None,
+        surveys: Iterable[str] | None = None,
         min_detections: int = 1,
         min_points: int | None = None,
-        where=None,
+        where: Callable[[pd.DataFrame], np.ndarray] | None = None,
     ) -> Catalog:
         """Keep the objects that pass every given condition.
 

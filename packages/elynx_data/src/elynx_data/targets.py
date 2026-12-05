@@ -19,7 +19,15 @@ the transforms), and returns
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from elynx_data.store import PointStore
+    from elynx_data.transforms import FlatBatch
 
 
 class Target:
@@ -36,7 +44,7 @@ class Target:
 
     name = "target"
 
-    def setup(self, store) -> None:
+    def setup(self, store: PointStore) -> None:
         """Check that the export has what the target needs; called once before the first batch.
 
         Parameters
@@ -44,7 +52,7 @@ class Target:
         store : PointStore
         """
 
-    def __call__(self, objects: np.ndarray, store) -> dict:
+    def __call__(self, objects: np.ndarray, store: PointStore) -> dict:
         """Make the target values of a batch.
 
         Parameters
@@ -56,8 +64,9 @@ class Target:
 
         Returns
         -------
-        dict of str to torch.Tensor
-            Batch keys and values; the first dimension is the batch.
+        dict of str to numpy.ndarray or torch.Tensor
+            Batch keys and values; the first dimension is the batch. The loader turns arrays into
+            tensors.
 
         Notes
         -----
@@ -77,7 +86,7 @@ class ClassTarget(Target):
 
     name = "class"
 
-    def setup(self, store):
+    def setup(self, store: PointStore) -> None:
         """Check that the export has a class target, and read the class names."""
         if "target.class" not in store.objects:
             raise ValueError(
@@ -85,9 +94,9 @@ class ClassTarget(Target):
             )
         cm = store.manifest.get("class_map") or {}
         self.names = list(cm.get("labels", []))
-        self.n_classes = len(self.names) or int(store.objects["target.class"].max()) + 1
+        self.n_classes = len(self.names) or int(np.max(store.objects["target.class"])) + 1
 
-    def __call__(self, objects, store):
+    def __call__(self, objects: np.ndarray, store: PointStore) -> dict[str, np.ndarray]:
         return {"class": store.objects["target.class"][objects].astype(np.int64)}
 
 
@@ -109,7 +118,7 @@ class RedshiftTarget(Target):
             raise ValueError("transform must be None or 'log1p'")
         self.transform = transform
 
-    def setup(self, store):
+    def setup(self, store: PointStore) -> None:
         """Check that the export has a redshift target."""
         if "target.redshift" not in store.objects:
             raise ValueError(
@@ -117,7 +126,9 @@ class RedshiftTarget(Target):
                 "'redshift']))"
             )
 
-    def __call__(self, objects, store, fb=None):
+    def __call__(
+        self, objects: np.ndarray, store: PointStore, fb: FlatBatch | None = None
+    ) -> dict[str, np.ndarray]:
         z = store.objects["target.redshift"][objects].astype(np.float32)
         if fb is not None and "redshift" in fb.extra:  # after a Redshift transform
             z = fb.extra["redshift"].cpu().numpy().astype(np.float32)
@@ -132,7 +143,7 @@ class HostTarget(Target):
 
     name = "host"
 
-    def setup(self, store):
+    def setup(self, store: PointStore) -> None:
         """Check that the export has host targets, and read their names."""
         if "target.host" not in store.objects:
             raise ValueError(
@@ -140,7 +151,7 @@ class HostTarget(Target):
             )
         self.names = list(store.manifest.get("host_targets", []))
 
-    def __call__(self, objects, store):
+    def __call__(self, objects: np.ndarray, store: PointStore) -> dict[str, np.ndarray]:
         return {
             "host": store.objects["target.host"][objects].astype(np.float32),
             "host_mask": store.objects["target.host_mask"][objects].astype(bool),
@@ -164,7 +175,7 @@ class NoiselessCurve(Target):
 
     name = "noiseless"
 
-    def setup(self, store):
+    def setup(self, store: PointStore) -> None:
         """Check that the export has the noiseless-curve target."""
         if not store.entry_columns:
             raise ValueError(
@@ -173,7 +184,9 @@ class NoiselessCurve(Target):
             )
         self.times = np.asarray(store.manifest["true_curve"]["times"], np.float32)
 
-    def __call__(self, objects, store, fb=None):
+    def __call__(
+        self, objects: np.ndarray, store: PointStore, fb: FlatBatch | None = None
+    ) -> dict[str, np.ndarray]:
         e, counts = store.gather_entries(objects, ["band", "flux", "mask"])
         n, width, nt = len(objects), int(counts.max()) if len(counts) else 0, len(self.times)
         flux = np.zeros((n, width, nt), np.float32)
@@ -200,7 +213,7 @@ BUILTIN = {
 }
 
 
-def make_targets(spec, store) -> list[Target]:
+def make_targets(spec: Iterable[str | Target] | None, store: PointStore) -> list[Target]:
     """Turn target names into Target objects.
 
     Parameters

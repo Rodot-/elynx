@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -22,10 +23,18 @@ from elynx import DATA_DIR
 from elynx.models.factory import LABEL
 from elynx.simulate import passband_rest_ok
 
+if TYPE_CHECKING:
+    from astropy.cosmology import FlatLambdaCDM
+
+    from elynx.models.factory import ModelSpec
+    from elynx.surveys.base import SurveySetup
+
 logger = logging.getLogger(__name__)
 
 
-def survey_depths(survey, quantile: float = 0.95, nrows: int = 300, seed: int = 0) -> dict:
+def survey_depths(
+    survey: SurveySetup, quantile: float = 0.95, nrows: int = 300, seed: int = 0
+) -> dict:
     """5-sigma point-source depth per filter, from the survey's noise model.
 
     Parameters
@@ -80,7 +89,7 @@ def _bright_peak_mags(spec, survey, z, cfg, cosmo, rng):
     states = spec.model.sample_parameters(given_args={LABEL: given}, num_samples=n, rng_info=rng)
     wb, wa = spec.window_rest
     t = np.linspace(wb, wa, 60) * (1 + z)
-    peaks = {f: [] for f in survey.filter_names}
+    peaks: dict[str, list] = {f: [] for f in survey.filter_names}
     for i, st in enumerate(states):
         p_i = {k: (v[i] if np.ndim(v) else v) for k, v in par.items()}
         wr = spec.wave_range(p_i)
@@ -100,7 +109,15 @@ def _bright_peak_mags(spec, survey, z, cfg, cosmo, rng):
     return {f: float(np.quantile(v, q)) for f, v in peaks.items() if len(v) >= max(5, n // 10)}
 
 
-def detectable(spec, surveys, depths, z, cfg, cosmo, rng):
+def detectable(
+    spec: ModelSpec,
+    surveys: list[SurveySetup],
+    depths: dict[str, dict[str, float]],
+    z: float,
+    cfg: dict,
+    cosmo: FlatLambdaCDM,
+    rng: np.random.Generator,
+) -> bool:
     """Say whether the bright tail of a class is detectable at redshift ``z``.
 
     Parameters
@@ -128,7 +145,14 @@ def detectable(spec, surveys, depths, z, cfg, cosmo, rng):
     return False
 
 
-def estimate_zmax(spec, surveys, cfg, cosmo, seed=0, cache_key=None) -> float:
+def estimate_zmax(
+    spec: ModelSpec,
+    surveys: list[SurveySetup],
+    cfg: dict,
+    cosmo: FlatLambdaCDM,
+    seed: int = 0,
+    cache_key: str | None = None,
+) -> float:
     """The detectability limit z_max of a class (see the module description).
 
     Parameters

@@ -16,10 +16,16 @@ from __future__ import annotations
 import fnmatch
 from importlib import resources
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pandas as pd
 import yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from elynx_data.catalog import Catalog
 
 UNLISTED = ("drop", "error", "other")
 DROPPED = -1  # label number of objects that are left out
@@ -81,7 +87,7 @@ class ClassMap:
 
     # ------------------------------------------------------------------ loading and saving
     @classmethod
-    def load(cls, spec="broad") -> ClassMap:
+    def load(cls, spec: str | Path | dict | ClassMap = "broad") -> ClassMap:
         """Get a class map.
 
         Parameters
@@ -132,7 +138,7 @@ class ClassMap:
             "labels": self.labels,
         }
 
-    def save(self, path):
+    def save(self, path: str | Path) -> None:
         """Write the map as a YAML file.
 
         Parameters
@@ -155,7 +161,7 @@ class ClassMap:
 
     def _match(self, model: str, classid) -> list[str]:
         hits = []
-        for label, pats in self.classes.items():
+        for label, pats in cast(dict, self.classes).items():
             for p in pats:
                 if isinstance(p, (int, np.integer)) and not isinstance(p, bool):
                     ok = classid is not None and not pd.isna(classid) and int(classid) == int(p)
@@ -166,7 +172,7 @@ class ClassMap:
                     break
         return hits
 
-    def model_labels(self, models_and_ids) -> dict[str, int]:
+    def model_labels(self, models_and_ids: Iterable[tuple[str, int]]) -> dict[str, int]:
         """Label number of each model.
 
         Parameters
@@ -191,8 +197,9 @@ class ClassMap:
         )
         if self.classes is None:  # one label per model, in name order; fixed from now on
             self.classes = {m: [m] for m in sorted({m for m, _ in pairs})}
-        labels = self.labels
-        out, missing = {}, []
+        labels = cast(list[str], self.labels)
+        out: dict[str, int] = {}
+        missing: list[str] = []
         for m, c in pairs:
             hits = self._match(m, c)
             if len(hits) > 1:
@@ -218,24 +225,25 @@ class ClassMap:
             )
         return out
 
-    def assign(self, catalog) -> np.ndarray:
+    def assign(self, catalog: Catalog | pd.DataFrame) -> np.ndarray:
         """Label number of every catalog object.
 
         Parameters
         ----------
-        catalog : Catalog
+        catalog : Catalog or pandas.DataFrame
+            A catalog, or a table with MODEL (and SIM_CLASSID) columns.
 
         Returns
         -------
         numpy.ndarray
             One integer per object, in catalog order; DROPPED (-1) for left-out objects.
         """
-        t = catalog.table if hasattr(catalog, "table") else catalog
+        t = catalog if isinstance(catalog, pd.DataFrame) else catalog.table
         cid = t["SIM_CLASSID"] if "SIM_CLASSID" in t else pd.Series([None] * len(t), index=t.index)
         lut = self.model_labels(zip(t["MODEL"], cid, strict=True))
         return t["MODEL"].map(lut).to_numpy(np.int64)
 
-    def report(self, catalog) -> pd.DataFrame:
+    def report(self, catalog: Catalog) -> pd.DataFrame:
         """Models, their label and object counts.
 
         Parameters
@@ -249,7 +257,8 @@ class ClassMap:
         """
         t = catalog.table
         lab = self.assign(catalog)
-        names = np.array(self.labels + ["(dropped)"])[np.where(lab >= 0, lab, len(self.labels))]
+        labels = cast(list[str], self.labels)
+        names = np.array(labels + ["(dropped)"])[np.where(lab >= 0, lab, len(labels))]
         return (
             pd.DataFrame({"label": names, "MODEL": t["MODEL"].to_numpy()})
             .groupby(["label", "MODEL"])

@@ -12,12 +12,16 @@ from __future__ import annotations
 
 import gzip
 import logging
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
 from elynx import DATA_DIR
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +85,7 @@ class HostLibrary:
         a = a[np.argsort(a[:, 0])]
         return a  # ztrue, zphot, zphoterr
 
-    def rate_weights(self, idx, weighting: str):
+    def rate_weights(self, idx: np.ndarray, weighting: str) -> np.ndarray:
         """How likely each galaxy is to host the transient.
 
         Parameters
@@ -105,7 +109,12 @@ class HostLibrary:
         return np.ones(len(idx))
 
     def draw(
-        self, z: np.ndarray, ra: np.ndarray, dec: np.ndarray, rng, weighting: str = "mass"
+        self,
+        z: np.ndarray,
+        ra: np.ndarray,
+        dec: np.ndarray,
+        rng: np.random.Generator,
+        weighting: str = "mass",
     ) -> pd.DataFrame:
         """Draw one host per object.
 
@@ -190,7 +199,7 @@ class HostLibrary:
         out["HOSTGAL_NMATCH2"] = np.where(hostless, 0, 1)
         return pd.DataFrame(out)
 
-    def photoz(self, z, rng):
+    def photoz(self, z: np.ndarray, rng: np.random.Generator) -> dict[str, np.ndarray]:
         """Host photometric redshifts.
 
         Applies the ZPHOT - ZTRUE offset and the ZPHOTERR of a G18 galaxy at the same true
@@ -235,7 +244,7 @@ class MWDust:
     def __init__(self, cfg: dict):
         self.enabled = cfg.get("enabled", True)
         self.scale = cfg.get("sfd_scale", 0.86)  # Schlafly & Finkbeiner 2011 recalibration
-        self._query = None
+        self._query: Callable | None = None
         if self.enabled:
             from dustmaps.config import config as dm_config
 
@@ -244,7 +253,7 @@ class MWDust:
 
             self._query = SFDQuery()
 
-    def ebv(self, ra, dec):
+    def ebv(self, ra: np.ndarray, dec: np.ndarray) -> np.ndarray:
         """E(B-V) at some sky positions.
 
         Parameters
@@ -262,10 +271,10 @@ class MWDust:
         from astropy.coordinates import SkyCoord
 
         c = SkyCoord(ra=np.asarray(ra) * 1.0, dec=np.asarray(dec) * 1.0, unit="deg", frame="icrs")
-        return self.scale * np.asarray(self._query(c))
+        return self.scale * np.asarray(cast("Callable", self._query)(c))
 
 
-def fetch_sfd():
+def fetch_sfd() -> None:
     """Download the SFD dust maps into data/dustmaps (one-time, ~130 MB)."""
     from dustmaps.config import config as dm_config
 

@@ -21,8 +21,12 @@ from __future__ import annotations
 
 import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
 
 CARD_FORMAT = 1
 SURVEYS = ["rubin", "ztf", "ps1", "roman", "euclid", "decam", "jwst"]
@@ -251,7 +255,7 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
     return card, curves
 
 
-def write_card(card: dict, curves: dict, out_dir) -> list[Path]:
+def write_card(card: dict, curves: dict, out_dir: str | Path) -> list[Path]:
     """Write a card as ``<SURVEY>.yaml`` and ``<SURVEY>.curves.csv``.
 
     Parameters
@@ -282,7 +286,11 @@ def write_card(card: dict, curves: dict, out_dir) -> list[Path]:
     return [y, c]
 
 
-def write_cards(names=None, out_dir=None, log=print) -> list[Path]:
+def write_cards(
+    names: Iterable[str] | None = None,
+    out_dir: str | Path | None = None,
+    log: Callable[[str], object] = print,
+) -> list[Path]:
     """Build and write the cards of some surveys (``elynx survey-cards``).
 
     Parameters

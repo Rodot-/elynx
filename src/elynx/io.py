@@ -293,7 +293,9 @@ def write_frames(
         ptr_min.append(row)
         ptr_max.append(row + n - 1)
         phot_rows.append(p)
-        sep = {c: (-777.0 if c == "MJD" else (0 if c == "PHOTFLAG" else np.nan)) for c in cols}
+        sep: dict[str, object] = {
+            c: (-777.0 if c == "MJD" else (0 if c == "PHOTFLAG" else np.nan)) for c in cols
+        }
         sep.update({"BAND": "-", "SURVEY": "-", "SNID": snid})
         phot_rows.append(pd.DataFrame([sep]))
         row += n + 1
@@ -502,10 +504,12 @@ class ModelWriter:
         )
         self.provenance, self.phot_extra = provenance, tuple(phot_extra)
         self.model_dir.mkdir(parents=True, exist_ok=True)
-        self.buffer, self.heads, self.files = [], [], []
+        self.buffer: list[dict] = []
+        self.heads: list[dict] = []
+        self.files: list[str] = []
         self.n_written = 0
 
-    def add(self, records):
+    def add(self, records: list[dict]) -> None:
         """Add simulated objects; full chunks are written right away.
 
         Parameters
@@ -525,7 +529,7 @@ class ModelWriter:
         self.heads.extend(r["head"] for r in chunk)
         self.n_written += len(chunk)
 
-    def close(self, readme: dict):
+    def close(self, readme: dict) -> None:
         """Write the last chunk and the DUMP, LIST and README files.
 
         Parameters
@@ -539,7 +543,7 @@ class ModelWriter:
         write_dump_list_readme(self.heads, self.files, self.model_dir, self.prefix, readme)
 
 
-def write_dump(hdf: pd.DataFrame, model_dir: Path, prefix: str):
+def write_dump(hdf: pd.DataFrame, model_dir: Path, prefix: str) -> None:
     """Write the SNANA-style DUMP truth table (one line per object).
 
     Parameters
@@ -562,7 +566,7 @@ def write_dump(hdf: pd.DataFrame, model_dir: Path, prefix: str):
             fh.write("SN: " + " ".join(_fmt(v) for v in row) + "\n")
 
 
-def annotate_readme(model_dir: Path, prefix: str, entry: dict, data_changed: bool = True):
+def annotate_readme(model_dir: Path, prefix: str, entry: dict, data_changed: bool = True) -> None:
     """Record an added survey in a model README (a comment line and the ``added_surveys`` list).
 
     A resumed run replaces its earlier entry (same label and run_id); the earlier git hash is
@@ -603,7 +607,9 @@ def annotate_readme(model_dir: Path, prefix: str, entry: dict, data_changed: boo
     path.write_text("\n".join(comments) + "\n" + json.dumps(readme, indent=2, default=str) + "\n")
 
 
-def write_dump_list_readme(heads, files, model_dir: Path, prefix: str, readme: dict):
+def write_dump_list_readme(
+    heads: list[dict], files: list[str], model_dir: Path, prefix: str, readme: dict
+) -> None:
     """Write a model's DUMP, LIST and README files.
 
     Parameters
@@ -637,7 +643,7 @@ def write_dump_list_readme(heads, files, model_dir: Path, prefix: str, readme: d
 
 
 def write_model_dir(
-    records, model_dir: Path, prefix: str, fmt: str, per_file: int, readme: dict
+    records: list[dict], model_dir: Path, prefix: str, fmt: str, per_file: int, readme: dict
 ) -> list[str]:
     """Write all chunks of one model plus its DUMP, LIST and README files, in one go.
 

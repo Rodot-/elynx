@@ -33,6 +33,7 @@ every rank gets its own equal share of the batches (``rank``, ``world_size``; re
 from __future__ import annotations
 
 import zlib
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import torch
@@ -41,6 +42,15 @@ from elynx_data.balance import Balance, survey_sets
 from elynx_data.store import PointStore
 from elynx_data.targets import make_targets
 from elynx_data.transforms import FlatBatch
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+    from pathlib import Path
+    from typing import Any
+
+    from elynx_data.targets import Target
+    from elynx_data.transforms import Transform
+    from elynx_data.views import View
 
 INT_COLUMNS = ("band",)
 
@@ -139,24 +149,24 @@ class LightCurveDataset(torch.utils.data.Dataset):
 
     def __init__(
         self,
-        export_dir,
+        export_dir: str | Path,
         split: str,
-        columns=None,
-        targets=None,
-        surveys=None,
-        drop_surveys=None,
-        bands=None,
-        drop_bands=None,
+        columns: Iterable[str] | None = None,
+        targets: Iterable[str | Target] | None = None,
+        surveys: Iterable[str] | None = None,
+        drop_surveys: Iterable[str] | None = None,
+        bands: Iterable[str] | None = None,
+        drop_bands: Iterable[str] | None = None,
         min_points: int = 1,
         survey_dropout: float = 0.0,
         band_dropout: float = 0.0,
-        standardize=None,
-        in_memory=False,
+        standardize: Iterable[str] | None = None,
+        in_memory: bool | str = False,
         padded: bool = True,
         seed: int = 0,
-        transforms=None,
+        transforms: Iterable[Transform] | None = None,
         allow_broken_targets: bool = False,
-        views=None,
+        views: Iterable[View] | None = None,
         keep_base: bool = True,
     ):
         self.store = PointStore(export_dir, split, in_memory=bool(in_memory))
@@ -176,7 +186,9 @@ class LightCurveDataset(torch.utils.data.Dataset):
         )
         self.targets = make_targets(targets, st)
         self.transforms = list(transforms or [])
-        self.views, self.keep_base, self._batch_info = list(views or []), bool(keep_base), None
+        self.views, self.keep_base = list(views or []), bool(keep_base)
+        self._batch_info: dict | None = None
+        self._spans: dict[int, torch.Tensor] = {}
         for v in self.views:
             if v.relative_to is not None and v.relative_to >= self.views.index(v):
                 raise ValueError("a view can only be placed relative to an earlier view")
@@ -237,7 +249,7 @@ class LightCurveDataset(torch.utils.data.Dataset):
         """The export's manifest (settings, band table, scaling numbers)."""
         return self.store.manifest
 
-    def keys(self, index) -> list[tuple[str, int]]:
+    def keys(self, index: Sequence[int] | np.ndarray | torch.Tensor) -> list[tuple[str, int]]:
         """Find which objects are in a batch.
 
         Parameters
@@ -310,7 +322,7 @@ class LightCurveDataset(torch.utils.data.Dataset):
         rng = _rng(*self._transform_rng(keys).integers(0, 2**31, 2), "view", k)
         for tf in view.transforms:
             fb = tf(fb, rng)
-        out = {}
+        out: dict = {}
         self._place_points(out, fb, self.padded)
         t = fb.points["time"]
         big = torch.full((fb.n,), float("inf"), device=fb.device)
@@ -360,7 +372,7 @@ class LightCurveDataset(torch.utils.data.Dataset):
                 )
                 rows.append({"survey": b["survey"], "band": b["band"], "pivot_A": piv})
             self._batch_info = {"bands": rows, "surveys": list(self.surveys), "cards": cards}
-        return self._batch_info
+        return cast(dict, self._batch_info)
 
     def _transform_rng(self, keys):
         """One random generator per batch, from the seed, the epoch and the batch's slots."""
@@ -412,7 +424,7 @@ class LightCurveDataset(torch.utils.data.Dataset):
 
     def _batch(self, keys, padded: bool) -> dict:
         pos = np.array([k[0] if isinstance(k, tuple) else k for k in keys], np.int64)
-        if len(pos) and (pos.min() < 0 or pos.max() >= len(self)):
+        if len(pos) and (np.min(pos) < 0 or np.max(pos) >= len(self)):
             raise IndexError(f"index out of range (dataset has {len(self)} objects)")
         objects = self.objects[pos]
         st = self.store
@@ -463,7 +475,7 @@ class LightCurveDataset(torch.utils.data.Dataset):
         views = (
             [self._view(v, k, fb, keys) for k, v in enumerate(self.views)] if self.views else None
         )
-        out = {}
+        out: dict = {}
         if not views or self.keep_base:
             self._place_points(out, fb, padded)
         if views:
@@ -522,7 +534,7 @@ def _identity(x):
     return x
 
 
-def to_device(batch, device, non_blocking: bool = True):
+def to_device(batch: Any, device: str | torch.device, non_blocking: bool = True) -> Any:
     """Move a batch to a device.
 
     Parameters
@@ -546,7 +558,7 @@ def to_device(batch, device, non_blocking: bool = True):
     return batch
 
 
-def multi_view_loader(loader: Loader, views, keep_base: bool = True) -> Loader:
+def multi_view_loader(loader: Loader, views: Iterable[View], keep_base: bool = True) -> Loader:
     """The same loader (same data, settings and order), giving several views of every object.
 
     Parameters
@@ -664,7 +676,7 @@ class BatchSampler(torch.utils.data.Sampler):
             self._groups = balance.groups(
                 dataset.store, dataset.objects, None if sm is None else _full(sm, dataset)
             )
-        self._cache = (None, None)
+        self._cache: tuple[int | None, list | None] = (None, None)
 
     def set_epoch(self, epoch: int) -> None:
         """Choose the epoch; each epoch has a different order.
@@ -684,8 +696,9 @@ class BatchSampler(torch.utils.data.Sampler):
     def _split(self, lengths) -> list[np.ndarray]:
         """Cut a run of objects with these lengths into batches; returns positions in the run."""
         order = np.arange(len(lengths))
-        if self.max_points is None:
-            return [order[i : i + self.batch_size] for i in range(0, len(order), self.batch_size)]
+        if self.max_points is None:  # then batch_size is set
+            size = cast(int, self.batch_size)
+            return [order[i : i + size] for i in range(0, len(order), size)]
         out, start, longest = [], 0, 0
         cap = self.batch_size or len(order)
         lens = np.maximum(lengths, 1)
@@ -714,7 +727,7 @@ class BatchSampler(torch.utils.data.Sampler):
         """
         epoch = self.epoch if epoch is None else epoch
         if self._cache[0] == epoch:
-            return self._cache[1]
+            return cast(list, self._cache[1])
         rng = _rng(self.seed, epoch, "order")
         order = self._order(rng)
         # place in the epoch: repeats of one object get different augmentations
@@ -780,7 +793,7 @@ class Loader:
         Passed to ``torch.utils.data.DataLoader`` (``num_workers``, ``pin_memory``, ...).
     """
 
-    def __init__(self, dataset: LightCurveDataset, sampler: BatchSampler, **dl_kwargs):
+    def __init__(self, dataset: LightCurveDataset, sampler: BatchSampler, **dl_kwargs: Any):
         self.dataset, self.sampler = dataset, sampler
         self.loader = torch.utils.data.DataLoader(
             dataset, batch_sampler=sampler, collate_fn=_identity, **dl_kwargs
@@ -844,36 +857,36 @@ class Loader:
 
 
 def make_loader(
-    export_dir,
+    export_dir: str | Path,
     split: str = "train",
     batch_size: int | None = 256,
     max_points: int | None = None,
-    targets=None,
-    columns=None,
-    balance=None,
+    targets: Iterable[str | Target] | None = None,
+    columns: Iterable[str] | None = None,
+    balance: Balance | Sequence[str] | str | None = None,
     shuffle: bool | None = None,
     bucket: bool = False,
     padded: bool = True,
     num_workers: int = 0,
     pin_memory: bool = False,
-    in_memory=False,
+    in_memory: bool | str = False,
     survey_dropout: float = 0.0,
     band_dropout: float = 0.0,
-    surveys=None,
-    drop_surveys=None,
-    bands=None,
-    drop_bands=None,
+    surveys: Iterable[str] | None = None,
+    drop_surveys: Iterable[str] | None = None,
+    bands: Iterable[str] | None = None,
+    drop_bands: Iterable[str] | None = None,
     min_points: int = 1,
-    standardize=None,
+    standardize: Iterable[str] | None = None,
     seed: int = 0,
     rank: int | None = None,
     world_size: int | None = None,
     drop_last: bool = False,
-    transforms=None,
+    transforms: Iterable[Transform] | None = None,
     allow_broken_targets: bool = False,
-    views=None,
+    views: Iterable[View] | None = None,
     keep_base: bool = True,
-    **dataloader_kwargs,
+    **dataloader_kwargs: Any,
 ) -> Loader:
     """Make a :class:`Loader` for one split of an export.
 
@@ -917,8 +930,11 @@ def make_loader(
     >>> for batch in train:
     ...     loss = model(batch["flux"], batch["mask"], batch["class"])
     """
-    if isinstance(balance, (list, tuple, str)):
-        balance = Balance(by=balance)
+    bal = (
+        Balance(by=[balance] if isinstance(balance, str) else list(balance))
+        if isinstance(balance, (list, tuple, str))
+        else cast("Balance | None", balance)
+    )
     if shuffle is None:
         shuffle = split == "train"
     if in_memory == "cuda" and num_workers:
@@ -949,7 +965,7 @@ def make_loader(
         batch_size=batch_size,
         max_points=max_points,
         shuffle=shuffle,
-        balance=balance,
+        balance=bal,
         bucket=bucket,
         drop_last=drop_last,
         seed=seed,
@@ -961,7 +977,9 @@ def make_loader(
     return Loader(ds, sampler, num_workers=num_workers, pin_memory=pin_memory, **dataloader_kwargs)
 
 
-def leave_out(export_dir, survey: str | None = None, band: str | None = None, **kwargs) -> dict:
+def leave_out(
+    export_dir: str | Path, survey: str | None = None, band: str | None = None, **kwargs: Any
+) -> dict:
     """Loaders for a "new survey" test.
 
     Train and validate without one survey (or one band, e.g. "LSST:y"), then test on the same

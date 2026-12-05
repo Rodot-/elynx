@@ -47,7 +47,7 @@ def load_yaml(path: str | Path) -> dict:
         return yaml.safe_load(fh) or {}
 
 
-def set_dotted(cfg: dict, dotted_key: str, value) -> None:
+def set_dotted(cfg: dict, dotted_key: str, value: object) -> None:
     """Set ``cfg['a']['b'] = value`` from ``'a.b'``.
 
     Parameters

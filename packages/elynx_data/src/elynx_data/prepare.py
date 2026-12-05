@@ -37,8 +37,14 @@ from __future__ import annotations
 
 import dataclasses
 import zlib
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from elynx_data.classmap import ClassMap
 
 PHOTFLAG_DETECT, PHOTFLAG_SATURATED = 4096, 1024
 MISSING_MARKERS = (-9.0, -99.0, -999.0)
@@ -204,7 +210,7 @@ class Prepare:
     true_curve_step: float = 1.0
     true_curve_span: tuple | None = None
     true_curve_bands: str = "observed"
-    classes: object = "broad"
+    classes: str | Path | dict | ClassMap | None = "broad"
     allow_truth: bool = False
     seed: int = 0
     band_features: list = dataclasses.field(default_factory=list)
@@ -274,6 +280,8 @@ class Prepare:
             Days from the anchor, every ``true_curve_step`` days across ``true_curve_span`` (or the
             window).
         """
+        if self.true_curve_span is None:
+            raise ValueError("true_curve_span is not set (the noiseless target sets it)")
         a, b = self.true_curve_span
         return (
             a
@@ -456,7 +464,7 @@ class Prepare:
         return np.asarray(v, np.float32)
 
     def _shorten(self, idx, flux, err, key) -> np.ndarray:
-        n, m = len(idx), self.max_points
+        n, m = len(idx), cast(int, self.max_points)
         if self.shorten == "first":
             return np.arange(m)
         if self.shorten == "last":

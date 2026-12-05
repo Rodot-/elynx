@@ -11,9 +11,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from lightcurvelynx.effects.extinction import ExtinctionEffect
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    from elynx.models.templates import TemplateLibrary
 
 LABEL = "src"
 
@@ -45,7 +51,7 @@ class ModelSpec:
     """
 
     name: str
-    model: object
+    model: Any  # a LightCurveLynx model
     sample: Callable  # (n, z, rng) -> dict[str, np.ndarray]
     wave_range: Callable  # (params: dict for ONE object) -> (min, max) rest-frame Angstrom
     window_rest: tuple  # (before, after) rest-frame days relative to t0
@@ -55,7 +61,14 @@ class ModelSpec:
     # set negative band fluxes to zero (run setting ``negative_flux: zero``)
     clip_negative: bool = False
 
-    def flux(self, passbands, times, filters, state, params=None):
+    def flux(
+        self,
+        passbands: Any,
+        times: np.ndarray,
+        filters: np.ndarray,
+        state: Any,
+        params: dict | None = None,
+    ) -> np.ndarray:
         """Noiseless band fluxes.
 
         For lensed classes: the sum over images of ``mu_k * F(t - dt_k)`` (images unresolved, as
@@ -91,7 +104,15 @@ class ModelSpec:
         return np.clip(flux, 0.0, None) if self.clip_negative else flux
 
 
-def asym_gauss(rng, n, peak, sigma_minus, sigma_plus, lo=-np.inf, hi=np.inf):
+def asym_gauss(
+    rng: np.random.Generator,
+    n: int,
+    peak: float,
+    sigma_minus: float,
+    sigma_plus: float,
+    lo: float = -np.inf,
+    hi: float = np.inf,
+) -> np.ndarray:
     """Draw from an asymmetric Gaussian (SNANA-style), truncated to [lo, hi].
 
     Parameters
@@ -166,11 +187,20 @@ class ClippedExtinctionEffect(ExtinctionEffect):
         Clip range [Angstrom].
     """
 
-    def __init__(self, *args, wave_min=1000.5, wave_max=33000.0, **kwargs):
+    def __init__(
+        self, *args: Any, wave_min: float = 1000.5, wave_max: float = 33000.0, **kwargs: Any
+    ):
         super().__init__(*args, **kwargs)
         self.wave_min, self.wave_max = wave_min, wave_max
 
-    def apply(self, flux_density, times=None, wavelengths=None, ebv=None, **kwargs):
+    def apply(
+        self,
+        flux_density: np.ndarray,
+        times: np.ndarray | None = None,
+        wavelengths: np.ndarray | None = None,
+        ebv: float | None = None,
+        **kwargs: Any,
+    ) -> np.ndarray:
         """Apply the extinction to a flux density.
 
         Parameters
@@ -228,7 +258,16 @@ def _add_dust_effects(model, host_dust: dict | None):
         )
 
 
-def sample_host_av(rng, n, tau=0.0, sigma=0.0, ratio=0.0, av_min=0.0, av_max=3.0, wv07=False):
+def sample_host_av(
+    rng: np.random.Generator,
+    n: int,
+    tau: float = 0.0,
+    sigma: float = 0.0,
+    ratio: float = 0.0,
+    av_min: float = 0.0,
+    av_max: float = 3.0,
+    wv07: bool = False,
+) -> np.ndarray:
     """Draw host A_V from the SNANA distribution.
 
     P(A_V) ~ exp(-A_V / tau) + ratio * exp(-A_V^2 / (2 sigma^2)).
@@ -337,7 +376,7 @@ def build_salt3(cfg: dict) -> ModelSpec:
 
 
 # --------------------------------------------------------------------------- template libraries
-def build_library(cfg: dict, lib=None) -> ModelSpec:
+def build_library(cfg: dict, lib: TemplateLibrary | None = None) -> ModelSpec:
     """SNANA SED template library (SIMSED or NON1A); one template is drawn per object.
 
     Parameters
@@ -417,7 +456,7 @@ def build_library(cfg: dict, lib=None) -> ModelSpec:
             for i, k in enumerate(idx):
                 ncfg = subtype_norm.get(params["subtype"].iloc[k], norm) if subtype_norm else norm
                 target[i] = rng.normal(ncfg["mean"], ncfg["sigma"])
-            offset = target - lib.peak_absmag_b[idx]
+            offset = target - cast(np.ndarray, lib.peak_absmag_b)[idx]
         if non1a:
             offset = offset + magoff[idx] + rng.normal(0, 1, n) * magsmear[idx]
         if smear > 0:
@@ -425,7 +464,7 @@ def build_library(cfg: dict, lib=None) -> ModelSpec:
         out = {
             "selected_template": idx,
             "mag_offset": offset,
-            "peak_absmag_B": lib.peak_absmag_b[idx] + offset,
+            "peak_absmag_B": cast(np.ndarray, lib.peak_absmag_b)[idx] + offset,
         }
         for par in num_params:  # record the template's physical parameters (SIM_<par>)
             out[par] = params[par].to_numpy(float)[idx]
@@ -437,7 +476,7 @@ def build_library(cfg: dict, lib=None) -> ModelSpec:
     num_params = [
         c
         for c in params.columns
-        if c not in ("file", "subtype") and np.issubdtype(params[c].dtype, np.number)
+        if c not in ("file", "subtype") and np.issubdtype(params[c].dtype, np.number)  # type: ignore[arg-type]  # pandas-stubs gap
     ]
 
     return ModelSpec(
@@ -631,7 +670,7 @@ def build_bayesn(cfg: dict) -> ModelSpec:
 
 
 # --------------------------------------------------------------------------- strong lensing
-def sample_lens(lcfg: dict, n: int, rng) -> dict:
+def sample_lens(lcfg: dict, n: int, rng: np.random.Generator) -> dict:
     """Unresolved strongly-lensed images: number of images, magnifications, time delays.
 
     Defaults are simple, configurable approximations to galaxy-scale lensed SNe (Oguri &

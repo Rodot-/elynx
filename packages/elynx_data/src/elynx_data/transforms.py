@@ -44,9 +44,13 @@ tensors, and ``rng`` (a numpy Generator) for random numbers.
 from __future__ import annotations
 
 import dataclasses
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
 
 
 @dataclasses.dataclass
@@ -85,7 +89,8 @@ class FlatBatch:
     flux_scale: torch.Tensor
     query: dict | None = None
     query_owner: torch.Tensor | None = None
-    time_stretch: torch.Tensor | None = None
+    # always a tensor once made: __post_init__ fills in ones when it is not given
+    time_stretch: torch.Tensor = None  # type: ignore[assignment]
     extra: dict = dataclasses.field(default_factory=dict)
     info: dict = dataclasses.field(default_factory=dict)
 
@@ -114,7 +119,7 @@ class FlatBatch:
         )
 
     @property
-    def device(self):
+    def device(self) -> torch.device:
         """The device the points are on."""
         return self.owner.device
 
@@ -149,7 +154,7 @@ class FlatBatch:
         """
         return torch.arange(len(self.owner), device=self.device) - self.starts()[self.owner]
 
-    def per_object(self, values) -> torch.Tensor:
+    def per_object(self, values: np.ndarray | Iterable[float]) -> torch.Tensor:
         """Put numpy values on the batch's device as a tensor.
 
         Parameters
@@ -260,7 +265,7 @@ class Transform:
     hides = False
     approximate = False  # True: the result is only roughly what a real observation would give
 
-    def __call__(self, fb: FlatBatch, rng) -> FlatBatch:
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         """Change a batch.
 
         Parameters
@@ -294,7 +299,7 @@ class PointDropout(Transform):
     def __init__(self, p: float, min_keep: int = 1):
         self.p, self.min_keep = float(p), int(min_keep)
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         u = fb.per_object(_uniform(rng, len(fb.owner))).float()
         return fb.keep((u >= self.p) | _protect(fb, u, self.min_keep))
 
@@ -310,7 +315,7 @@ class TimeShift(Transform):
     def __init__(self, days: float):
         self.days = float(days)
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         s = fb.per_object((rng.random(fb.n) * 2 - 1) * self.days).float()
         fb.points["time"] = fb.points["time"] + s[fb.owner]
         fb.time_shift = fb.time_shift + s
@@ -330,7 +335,7 @@ class TimeCrop(Transform):
     def __init__(self, days: float):
         self.days = float(days)
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         c = fb.counts()
         pick = fb.starts() + (fb.per_object(rng.random(fb.n)).float() * c.float()).long().clamp(
             max=(c - 1).clamp(min=0)
@@ -360,7 +365,7 @@ class AddNoise(Transform):
     def __init__(self, scale: float):
         self.scale = float(scale)
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         if "flux_err" not in fb.points:
             raise ValueError("AddNoise needs flux and flux_err columns")
         s = fb.per_object(rng.random(fb.n) * self.scale).float()[fb.owner]
@@ -388,7 +393,7 @@ class FluxScale(Transform):
     def __init__(self, mag: float):
         self.mag = float(mag)
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         f = fb.per_object(10 ** (-0.4 * (rng.random(fb.n) * 2 - 1) * self.mag)).float()
         for c in ("flux", "flux_err"):
             if c in fb.points:
@@ -427,10 +432,10 @@ class Truncate(Transform):
     min_keep : int, default 1
     """
 
-    def __init__(self, days=(0.0, 30.0), min_keep: int = 1):
+    def __init__(self, days: tuple[float, float] = (0.0, 30.0), min_keep: int = 1):
         self.days, self.min_keep = (float(days[0]), float(days[1])), int(min_keep)
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         cut = _cut_after(fb, rng, self.days, self.min_keep)
         return fb.keep(fb.points["time"] <= cut[fb.owner])
 
@@ -451,7 +456,7 @@ class Interpolate(Transform):
     def __init__(self, fraction: float = 0.2, min_context: int = 3):
         self.fraction, self.min_context = float(fraction), int(min_context)
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         u = fb.per_object(_uniform(rng, len(fb.owner))).float()
         return fb.hide((u < self.fraction) & ~_protect(fb, u, self.min_context))
 
@@ -469,10 +474,10 @@ class Forecast(Transform):
 
     hides = True
 
-    def __init__(self, days=(0.0, 30.0), min_context: int = 3):
+    def __init__(self, days: tuple[float, float] = (0.0, 30.0), min_context: int = 3):
         self.days, self.min_context = (float(days[0]), float(days[1])), int(min_context)
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         cut = _cut_after(fb, rng, self.days, self.min_context)
         return fb.hide(fb.points["time"] > cut[fb.owner])
 
@@ -520,10 +525,10 @@ class Gaps(Transform):
         (low, high) length of each gap.
     """
 
-    def __init__(self, n: int = 1, days=(5.0, 20.0)):
+    def __init__(self, n: int = 1, days: tuple[float, float] = (5.0, 20.0)):
         self.n, self.days = int(n), (float(days[0]), float(days[1]))
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         if not len(fb.owner):
             return fb
         t = fb.points["time"]
@@ -559,10 +564,12 @@ class KeepBands(Transform):
         band and, from the cards, pivot_A (the band's central wavelength in Angstrom).
     """
 
-    def __init__(self, n=None, where=None):
+    def __init__(
+        self, n: tuple[int, int] | None = None, where: Callable[[dict], bool] | None = None
+    ):
         self.n, self.where = (None if n is None else (int(n[0]), int(n[1]))), where
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         bt = fb.info["bands"]
         nb = len(bt)
         have = fb.present(fb.points["band"], nb)
@@ -592,11 +599,16 @@ class KeepSurveys(Transform):
         Keep the surveys where ``where(card)`` is True (``card`` is the survey card, or None).
     """
 
-    def __init__(self, names=None, n=None, where=None):
+    def __init__(
+        self,
+        names: Iterable[str] | None = None,
+        n: tuple[int, int] | None = None,
+        where: Callable[[object], bool] | None = None,
+    ):
         self.names = None if names is None else [x.upper() for x in names]
         self.n, self.where = (None if n is None else (int(n[0]), int(n[1]))), where
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         surveys = fb.info["surveys"]
         ns = len(surveys)
         have = fb.present(fb.points["survey"], ns)
@@ -629,10 +641,10 @@ class CropDays(Transform):
         (low, high) length of the stretch.
     """
 
-    def __init__(self, days=(10.0, 30.0)):
+    def __init__(self, days: tuple[float, float] = (10.0, 30.0)):
         self.days = (float(days[0]), float(days[1]))
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         if not len(fb.owner):
             return fb
         c = fb.counts()
@@ -656,10 +668,10 @@ class KeepPoints(Transform):
         (low, high) number of points.
     """
 
-    def __init__(self, n=(10, 50)):
+    def __init__(self, n: tuple[int, int] = (10, 50)):
         self.n = (int(n[0]), int(n[1]))
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         c = fb.counts()
         k = torch.minimum(fb.per_object(rng.integers(self.n[0], self.n[1] + 1, fb.n)).long(), c)
         first = (fb.per_object(rng.random(fb.n)).float() * (c - k + 1).float()).long()
@@ -717,7 +729,7 @@ class Redshift(Transform):
             float(om0),
         )
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         if "redshift" not in fb.extra:
             raise ValueError(
                 "Redshift needs the true redshift (export with Prepare(targets=[..., 'redshift']))"
@@ -780,11 +792,11 @@ class MaskBlocks(Transform):
         self,
         by: str = "time",
         n_blocks: int = 1,
-        days=(5.0, 20.0),
+        days: tuple[float, float] = (5.0, 20.0),
         min_context: int = 3,
         overlap: bool = False,
-        targets=None,
-        where=None,
+        targets: Iterable[str] | None = None,
+        where: Callable[[object], bool] | None = None,
     ):
         if by not in ("time", "band", "survey"):
             raise ValueError("by must be 'time', 'band' or 'survey'")
@@ -799,7 +811,7 @@ class MaskBlocks(Transform):
         )
         self.where = where
 
-    def __call__(self, fb, rng):
+    def __call__(self, fb: FlatBatch, rng: np.random.Generator) -> FlatBatch:
         npt = len(fb.owner)
         block = torch.full((npt,), -1, dtype=torch.long, device=fb.device)
         if npt == 0:
@@ -839,12 +851,12 @@ class MaskBlocks(Transform):
             n_have = have.sum(1)
             # every allowed one, but leave at least one band (survey) as context
             if chosen_by_rule:
-                k = torch.minimum(cand.sum(1), n_have - 1)
+                n_pick = torch.minimum(cand.sum(1), n_have - 1)
             else:
-                k = torch.clamp(
+                n_pick = torch.clamp(
                     torch.minimum(torch.full_like(n_have, self.n_blocks), n_have - 1), min=0
                 )
-            chosen = _top_k(cand, k, rng)
+            chosen = _top_k(cand, n_pick, rng)
             # number the chosen ones 0, 1, ... in each row
             num = torch.cumsum(chosen.long(), 1) - 1
             pick = torch.where(chosen, num, torch.full_like(num, -1))

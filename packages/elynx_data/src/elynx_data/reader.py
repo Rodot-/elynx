@@ -24,7 +24,7 @@ class ExportReader:
         Shards are loaded whole when first needed; this many are kept in memory.
     """
 
-    def __init__(self, folder, split: str, cache_shards: int = 2):
+    def __init__(self, folder: str | Path, split: str, cache_shards: int = 2):
         self.folder = Path(folder)
         self.manifest = json.loads((self.folder / "manifest.json").read_text())
         self.split = split

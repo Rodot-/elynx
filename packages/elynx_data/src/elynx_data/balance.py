@@ -24,14 +24,18 @@ natural mix unless a Balance is given for them too.
 from __future__ import annotations
 
 import dataclasses
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 
+if TYPE_CHECKING:
+    from elynx_data.store import PointStore
+
 KEYS = ("class", "model", "redshift", "length", "survey", "dataset")
 
 
-def survey_sets(store, keep_bands=None) -> np.ndarray:
+def survey_sets(store: PointStore, keep_bands: np.ndarray | None = None) -> np.ndarray:
     """Which surveys each object has points in.
 
     Parameters
@@ -116,7 +120,12 @@ class Balance:
             raise ValueError("max_repeat must be at least 1")
 
     # ------------------------------------------------------------------ groups
-    def group_keys(self, store, objects=None, survey_mask=None) -> pd.DataFrame:
+    def group_keys(
+        self,
+        store: PointStore,
+        objects: np.ndarray | None = None,
+        survey_mask: np.ndarray | None = None,
+    ) -> pd.DataFrame:
         """The balancing keys of each object, as readable values.
 
         Parameters
@@ -160,7 +169,12 @@ class Balance:
                 out[k] = _mask_names(m[idx], store.surveys)
         return pd.DataFrame(out)
 
-    def groups(self, store, objects=None, survey_mask=None) -> np.ndarray:
+    def groups(
+        self,
+        store: PointStore,
+        objects: np.ndarray | None = None,
+        survey_mask: np.ndarray | None = None,
+    ) -> np.ndarray:
         """Group number of every object; objects with the same values of all keys share one.
 
         Parameters
@@ -180,7 +194,12 @@ class Balance:
             return np.zeros(len(idx), np.int64)
         return keys.groupby(list(keys.columns), sort=True).ngroup().to_numpy()
 
-    def expected_counts(self, store, objects=None, survey_mask=None) -> np.ndarray:
+    def expected_counts(
+        self,
+        store: PointStore,
+        objects: np.ndarray | None = None,
+        survey_mask: np.ndarray | None = None,
+    ) -> np.ndarray:
         """Expected number of uses of every object in one epoch.
 
         Parameters
@@ -218,7 +237,9 @@ class Balance:
         return exp
 
     @staticmethod
-    def draw(expected: np.ndarray, rng, groups=None) -> np.ndarray:
+    def draw(
+        expected: np.ndarray, rng: np.random.Generator, groups: np.ndarray | None = None
+    ) -> np.ndarray:
         """Draw one epoch's object list.
 
         Every object is used floor or ceil of its expected count. Objects are lined up in random
@@ -250,7 +271,12 @@ class Balance:
         counts[order] = np.diff(hits).astype(np.int64)
         return rng.permutation(np.repeat(np.arange(n), counts))
 
-    def report(self, store, objects=None, survey_mask=None) -> pd.DataFrame:
+    def report(
+        self,
+        store: PointStore,
+        objects: np.ndarray | None = None,
+        survey_mask: np.ndarray | None = None,
+    ) -> pd.DataFrame:
         """Objects per group before balancing, and expected uses per epoch after.
 
         Parameters
@@ -277,7 +303,9 @@ class Balance:
         return rep.sort_values("before", ascending=False)
 
 
-def class_weights(store, power: float = 1.0, n_classes: int | None = None) -> np.ndarray:
+def class_weights(
+    store: PointStore, power: float = 1.0, n_classes: int | None = None
+) -> np.ndarray:
     """Weights for a loss function, instead of balancing.
 
     Parameters

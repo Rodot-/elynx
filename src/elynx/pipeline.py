@@ -29,6 +29,7 @@ import time
 import warnings
 import zlib
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from astropy.cosmology import FlatLambdaCDM
@@ -49,6 +50,15 @@ from elynx.simulate import SimContext, run_class
 from elynx.surveys import build_survey
 from elynx.zmax import estimate_zmax
 
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from elynx.hosts import HostLibrary, MWDust
+    from elynx.models.factory import ModelSpec
+    from elynx.rates import RedshiftSampler
+    from elynx.simulate import SimContext
+    from elynx.surveys.base import SurveySetup
+
 logger = logging.getLogger(__name__)
 
 MAX_JOBS = 16  # half of the 32 hardware threads (project resource rule)
@@ -68,7 +78,7 @@ COMPAT_KEYS = (
 )
 
 
-def negative_flux(cfg) -> str:
+def negative_flux(cfg: dict) -> str:
     """How negative model fluxes are treated in a run or dataset.
 
     Configurations and datasets without the key predate it and are ``keep``.
@@ -94,7 +104,7 @@ def negative_flux(cfg) -> str:
     return val
 
 
-def compat_value(cfg, key):
+def compat_value(cfg: dict, key: str) -> object:
     """Value of a compatibility key.
 
     Parameters
@@ -114,7 +124,7 @@ def compat_value(cfg, key):
     return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
 
 
-def training_settings(cfg) -> dict | None:
+def training_settings(cfg: dict) -> dict | None:
     """Training-data settings in use.
 
     Parameters
@@ -150,7 +160,7 @@ class DatasetExistsError(FileExistsError):
 
 
 # --------------------------------------------------------------------------------- helpers
-def resolve_classes(spec) -> list[str]:
+def resolve_classes(spec: str | Iterable[str] | None) -> list[str]:
     """Turn a class choice into a list of class names.
 
     Parameters
@@ -176,7 +186,7 @@ def resolve_classes(spec) -> list[str]:
     return list(spec)
 
 
-def dataset_dir(cfg) -> Path:
+def dataset_dir(cfg: dict) -> Path:
     """The dataset folder.
 
     Parameters
@@ -202,7 +212,7 @@ def dataset_dir(cfg) -> Path:
     return Path(out).expanduser().resolve()
 
 
-def trigger_surveys(cfg, surveys) -> list:
+def trigger_surveys(cfg: dict, surveys: list[SurveySetup]) -> list:
     """Surveys allowed to trigger (and so to set the detectability z_max).
 
     Parameters
@@ -232,7 +242,7 @@ def trigger_surveys(cfg, surveys) -> list:
     return out
 
 
-def zmax_cache_key(cfg) -> str:
+def zmax_cache_key(cfg: dict) -> str:
     """Key of the z_max cache for the settings that change z_max.
 
     Parameters
@@ -269,7 +279,7 @@ def _class_hash(ccfg) -> str:
     return hashlib.md5(json.dumps(ccfg, sort_keys=True, default=str).encode()).hexdigest()[:8]
 
 
-def build_surveys(cfg) -> list:
+def build_surveys(cfg: dict) -> list:
     """Build the run's surveys, with their overrides.
 
     Parameters
@@ -336,7 +346,7 @@ def git_commit() -> str:
         return "unknown"
 
 
-def fingerprint(cfg) -> dict:
+def fingerprint(cfg: dict) -> dict:
     """The compatibility keys of a run, saved with the dataset.
 
     Parameters
@@ -356,7 +366,14 @@ def _now() -> str:
     return datetime.datetime.now().isoformat(timespec="seconds")
 
 
-def class_zrange(cname, ccfg, spec, cfg, trig, cosmo):
+def class_zrange(
+    cname: str,
+    ccfg: dict,
+    spec: ModelSpec,
+    cfg: dict,
+    trig: list[SurveySetup],
+    cosmo: FlatLambdaCDM,
+) -> tuple[float, float]:
     """Redshift range of one class.
 
     From the run and class settings, cut at the detectability z_max (unless
@@ -397,7 +414,17 @@ def class_zrange(cname, ccfg, spec, cfg, trig, cosmo):
     return zmin, zmax
 
 
-def make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust):
+def make_context(
+    cname: str,
+    ccfg: dict,
+    spec: ModelSpec,
+    surveys: list[SurveySetup],
+    trig: list[SurveySetup],
+    cfg: dict,
+    cosmo: FlatLambdaCDM,
+    hosts: HostLibrary | None,
+    dust: MWDust,
+) -> SimContext:
     """Everything a worker needs to simulate one class.
 
     Parameters
@@ -457,7 +484,17 @@ def _pilot_key(cname, ccfg, cfg) -> str:
     return f"{cname}|{hashlib.md5(blob.encode()).hexdigest()[:12]}"
 
 
-def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=print) -> dict:
+def estimate_yields(
+    cfg: dict,
+    classes: list[str],
+    surveys: list[SurveySetup],
+    trig: list[SurveySetup],
+    cosmo: FlatLambdaCDM,
+    hosts: HostLibrary | None,
+    dust: MWDust,
+    jobs: int,
+    log: Callable[[str], object] = print,
+) -> dict:
     """Expected observed yields per class, from a pilot batch for the trigger efficiency.
 
     Pilot results are cached in ``data/derived/pilot_cache.json``.
@@ -512,8 +549,9 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
         spec = build_model(ccfg)
         spec.clip_negative = negative_flux(cfg) == "zero"
         ctx = make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust)
+        zs = cast("RedshiftSampler", ctx.zsampler)  # make_context always sets it
         # rate weights of the accepted objects: the efficiency for the *rate* redshift distribution
-        wsum = []
+        wsum: list[float] = []
         res = run_class(
             ctx,
             n_target=pilot_n,
@@ -522,14 +560,14 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
             batch_size=int(cfg.get("batch_size", 50)),
             max_factor=1.0,
             n_sim_max=pilot_n,
-            sink=lambda r, _w=wsum: _w.extend(x["head"]["SIM_RATE_WEIGHT"] for x in r),
+            sink=lambda r, _w=wsum: _w.extend(x["head"]["SIM_RATE_WEIGHT"] for x in r),  # type: ignore[misc]
         )
         eff = (
             float(np.sum(wsum))
-            if ctx.zsampler.mode in ("mixture", "rate_weighted_uniform")
+            if zs.mode in ("mixture", "rate_weighted_uniform")
             else res["n_accepted"]
         ) / max(res["n_sim"], 1)
-        nyr = ctx.zsampler.n_per_year_fullsky * gfac[cname]
+        nyr = zs.n_per_year_fullsky * gfac[cname]
         rec = {
             "n_per_yr_fullsky": nyr,
             "n_per_yr_sky": nyr * fsky,
@@ -539,7 +577,7 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
             "zmax": ctx.zrange[1],
             "group_factor": gfac[cname],
             "pilot_n": res["n_sim"],
-            "distribution": ctx.zsampler.mode,
+            "distribution": zs.mode,
         }
         out[cname] = rec
         cache[key] = rec
@@ -553,7 +591,7 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
     return out
 
 
-def class_sizes(cfg, classes, yields_fn) -> dict:
+def class_sizes(cfg: dict, classes: list[str], yields_fn: Callable[[list[str]], dict]) -> dict:
     """Number of objects per class, from the ``class_sizes`` settings (see configs/default.yaml).
 
     Parameters
@@ -616,7 +654,9 @@ def _history(ddir: Path, line: str):
         fh.write(line.rstrip() + "\n")
 
 
-def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
+def prepare_dataset(
+    cfg: dict, classes: list[str], log: Callable[[str], object] = print
+) -> tuple[Path, dict, dict]:
     """Check the run mode against the output folder, and set up the dataset records.
 
     Parameters
@@ -768,7 +808,7 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
     return ddir, meta, run
 
 
-def generate(cfg: dict, log=print) -> list[dict]:
+def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
     """Run a simulation: simulate every class and write the dataset.
 
     This is what ``elynx generate`` runs.
@@ -848,9 +888,10 @@ def generate(cfg: dict, log=print) -> list[dict]:
         spec = build_model(ccfg)
         spec.clip_negative = negative_flux(cfg) == "zero"
         ctx = make_context(cname, ccfg, spec, surveys, trig_surveys, cfg, cosmo, hosts, dust)
+        zs = cast("RedshiftSampler", ctx.zsampler)  # make_context always sets it
         zmin, zmax = ctx.zrange
         n_target = int(sizes[cname])
-        log(f"[{cname}] z range [{zmin:.3f}, {zmax:.3f}] ({ctx.zsampler.mode}), N = {n_target}")
+        log(f"[{cname}] z range [{zmin:.3f}, {zmax:.3f}] ({zs.mode}), N = {n_target}")
 
         def progress(n_acc, n_sim, _c=cname, _n=n_target):
             if n_sim % (cfg.get("batch_size", 50) * 20) == 0:
@@ -885,7 +926,7 @@ def generate(cfg: dict, log=print) -> list[dict]:
                 k: v for k, v in spec.meta.items() if k not in ("template_params", "peak_phase_b")
             },
             "redshift_range": [zmin, zmax],
-            "redshift_distribution": ctx.zsampler.mode,
+            "redshift_distribution": zs.mode,
             "expected_yield": yields.get(cname),
             "surveys": {s.name: s.meta.get("source") for s in surveys},
             "n_requested": n_target,
@@ -919,7 +960,7 @@ def generate(cfg: dict, log=print) -> list[dict]:
                 "n_req": n_target,
                 "zmin": zmin,
                 "zmax": zmax,
-                "zdist": ctx.zsampler.mode,
+                "zdist": zs.mode,
                 "seconds": time.time() - tc,
                 "run_id": run["run_id"],
                 "run_date": run["date"],

@@ -12,9 +12,14 @@ these shortcuts instead of from the light curve's shape.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from elynx_data.reader import ExportReader
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _shortcut_features(reader: ExportReader, limit: int | None, seed: int):
@@ -60,13 +65,13 @@ def _knn_score(xtr, ytr, xte, yte, k: int = 25) -> float:
         d = ((rte[a : a + 2000, None, :] - rtr[None, :, :]) ** 2).sum(-1)
         nn = np.argpartition(d, min(k, len(rtr) - 1), axis=1)[:, :k]
         pred[a : a + 2000] = [
-            np.bincount(r, weights=w[r], minlength=n_cls).argmax() for r in ytr[nn]
+            np.argmax(np.bincount(r, weights=w[r], minlength=n_cls)) for r in ytr[nn]
         ]
     recall = [np.mean(pred[yte == c] == c) for c in np.unique(yte)]
     return float(np.mean(recall))
 
 
-def shortcut_check(export_dir, limit: int = 20000, seed: int = 0) -> dict:
+def shortcut_check(export_dir: str | Path, limit: int = 20000, seed: int = 0) -> dict:
     """Scores for guessing the class from shortcuts, next to the chance level.
 
     Parameters

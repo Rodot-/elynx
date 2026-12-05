@@ -14,8 +14,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 _DTYPES = {
     "F64": np.float64,
@@ -137,7 +141,7 @@ def write_parquet(arrays: dict, path, metadata: dict) -> None:
     pq.write_table(table, str(path), compression="zstd", row_group_size=max(len(off) - 1, 1))
 
 
-def open_shard(path, names=None) -> dict[str, np.ndarray]:
+def open_shard(path: str | Path, names: Iterable[str] | None = None) -> dict[str, np.ndarray]:
     """Open a shard file of either format.
 
     Parameters
@@ -182,7 +186,7 @@ class PointStore:
         Read the points into memory instead of memory-mapping them.
     """
 
-    def __init__(self, folder, split: str, in_memory: bool = False):
+    def __init__(self, folder: str | Path, split: str, in_memory: bool = False):
         self.folder = Path(folder)
         self.manifest = json.loads((self.folder / "manifest.json").read_text())
         self.split = split
@@ -273,7 +277,9 @@ class PointStore:
             self._points = self._point_arrays(maps)
             self._entries = self._entry_arrays(maps)
 
-    def gather_entries(self, objects, columns=None):
+    def gather_entries(
+        self, objects: np.ndarray, columns: Iterable[str] | None = None
+    ) -> tuple[dict[str, np.ndarray], np.ndarray]:
         """Noiseless-curve entries of some objects, end to end.
 
         Parameters
@@ -312,7 +318,7 @@ class PointStore:
         return self.n_objects
 
     # ------------------------------------------------------------------ points
-    def column(self, name: str, objects=None) -> np.ndarray:
+    def column(self, name: str, objects: np.ndarray | None = None) -> np.ndarray:
         """One point column, end to end.
 
         Parameters
@@ -348,7 +354,13 @@ class PointStore:
             out[sel] = c[self.hi[sel]] - c[self.lo[sel]]
         return out
 
-    def gather(self, objects, columns, keep_bands=None, drop=None):
+    def gather(
+        self,
+        objects: np.ndarray,
+        columns: Iterable[str],
+        keep_bands: np.ndarray | None = None,
+        drop: np.ndarray | None = None,
+    ) -> tuple[dict[str, np.ndarray], np.ndarray]:
         """Points of some objects (in that order), end to end.
 
         Parameters

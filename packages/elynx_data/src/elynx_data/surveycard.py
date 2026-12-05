@@ -31,8 +31,14 @@ from __future__ import annotations
 import io
 from importlib import resources
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    import pandas as pd
 
 BAND_FEATURES = [
     "curve",
@@ -136,7 +142,7 @@ class SurveyCard:
 
     # ------------------------------------------------------------------ loading
     @classmethod
-    def load(cls, spec) -> SurveyCard:
+    def load(cls, spec: str | Path) -> SurveyCard:
         """Load a card.
 
         Parameters
@@ -274,7 +280,9 @@ class SurveyCard:
             "peak": float(t.max()),
         }
 
-    def curve_on_grid(self, band: str, grid=DEFAULT_GRID) -> np.ndarray:
+    def curve_on_grid(
+        self, band: str, grid: tuple[float, float, int] = DEFAULT_GRID
+    ) -> np.ndarray:
         """A band's response curve on a fixed grid.
 
         Parameters
@@ -300,9 +308,10 @@ class SurveyCard:
         out = np.bincount(k[ok], weights=tf[ok], minlength=len(g)) / np.maximum(
             np.bincount(k[ok], minlength=len(g)), 1
         )
-        return out / out.max() if out.max() > 0 else out
+        top = np.max(out)
+        return out / top if top > 0 else out
 
-    def band_value(self, band: str, field: str):
+    def band_value(self, band: str, field: str) -> float | None:
         """The median value of a band field.
 
         Parameters
@@ -319,7 +328,7 @@ class SurveyCard:
         return _median((self.info["bands"].get(band) or {}).get(field))
 
     def band_features(
-        self, band: str, features, grid=DEFAULT_GRID
+        self, band: str, features: Iterable[str], grid: tuple[float, float, int] = DEFAULT_GRID
     ) -> tuple[np.ndarray, np.ndarray, list[str]]:
         """Band features of one band.
 
@@ -391,7 +400,9 @@ class SurveyCard:
         return np.array(vals, np.float32), np.array(mask, bool), names
 
 
-def load_cards(surveys, extra=None) -> dict:
+def load_cards(
+    surveys: Iterable[str], extra: dict[str, SurveyCard | str | Path] | None = None
+) -> dict:
     """Cards for some survey labels.
 
     Parameters
@@ -406,18 +417,24 @@ def load_cards(surveys, extra=None) -> dict:
     dict of str to SurveyCard
         Surveys without a card are left out.
     """
-    out = {}
+    out: dict[str, SurveyCard] = {}
     extra = {k.upper(): v for k, v in (extra or {}).items()}
     for s in surveys:
         s = str(s).upper()
         if s in extra:
-            out[s] = extra[s] if isinstance(extra[s], SurveyCard) else SurveyCard.load(extra[s])
+            e = extra[s]
+            out[s] = e if isinstance(e, SurveyCard) else SurveyCard.load(e)
         elif s in builtin_cards():
             out[s] = SurveyCard.load(s)
     return out
 
 
-def band_feature_table(bands, features, cards: dict, grid=DEFAULT_GRID):
+def band_feature_table(
+    bands: pd.DataFrame,
+    features: Iterable[str],
+    cards: dict,
+    grid: tuple[float, float, int] = DEFAULT_GRID,
+) -> tuple[np.ndarray, np.ndarray, list[str]]:
     """Band features of every row of a band table.
 
     Parameters
@@ -465,7 +482,9 @@ def band_feature_table(bands, features, cards: dict, grid=DEFAULT_GRID):
 
 # ---------------------------------------------------------------------- per-observation unit
 # conversion
-def psf_fwhm_arcsec(psf_sig1_pix, pixel_scale_arcsec):
+def psf_fwhm_arcsec(
+    psf_sig1_pix: np.ndarray | float, pixel_scale_arcsec: np.ndarray | float
+) -> np.ndarray:
     """Convert PHOT PSF_SIG1 to the PSF's full width at half maximum.
 
     Parameters
@@ -483,7 +502,7 @@ def psf_fwhm_arcsec(psf_sig1_pix, pixel_scale_arcsec):
     return np.asarray(psf_sig1_pix, float) * GAUSS_SIGMA_TO_FWHM * pixel_scale_arcsec
 
 
-def njy_per_electron(zeropt):
+def njy_per_electron(zeropt: np.ndarray | float) -> np.ndarray:
     """Convert PHOT ZEROPT to the flux of one electron.
 
     Parameters
@@ -499,7 +518,11 @@ def njy_per_electron(zeropt):
     return 10.0 ** (-0.4 * (np.asarray(zeropt, float) - FLUXCAL_ZP))
 
 
-def sky_noise_njy(sky_sig_e, zeropt, pixel_scale_arcsec):
+def sky_noise_njy(
+    sky_sig_e: np.ndarray | float,
+    zeropt: np.ndarray | float,
+    pixel_scale_arcsec: np.ndarray | float,
+) -> np.ndarray:
     """Convert PHOT SKY_SIG to sky noise summed over 1 square arcsecond.
 
     Parameters

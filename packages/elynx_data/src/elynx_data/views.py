@@ -32,6 +32,8 @@ number). Ranks get different objects, so their views differ too.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from elynx_data.transforms import (
     CropDays,
     KeepBands,
@@ -40,6 +42,11 @@ from elynx_data.transforms import (
     PointDropout,
     TimeShift,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from elynx_data.transforms import Transform
 
 
 class View:
@@ -70,7 +77,7 @@ class View:
 
     def __init__(
         self,
-        transforms=(),
+        transforms: Iterable[Transform] = (),
         name: str | None = None,
         min_points: int = 1,
         min_detections: int = 0,
@@ -90,10 +97,10 @@ class View:
 def GlobalLocalViews(  # noqa: N802  (a public name that reads like a class)
     n_global: int = 2,
     n_local: int = 4,
-    global_days=(80.0, 130.0),
-    local_days=(5.0, 20.0),
-    local_bands=None,
-    local_surveys=None,
+    global_days: tuple[float, float] = (80.0, 130.0),
+    local_days: tuple[float, float] = (5.0, 20.0),
+    local_bands: tuple[int, int] | None = None,
+    local_surveys: tuple[int, int] | None = None,
     point_dropout: float = 0.1,
     time_shift: float = 0.0,
     overlap: str = "any",
@@ -143,9 +150,9 @@ def GlobalLocalViews(  # noqa: N802  (a public name that reads like a class)
         raise ValueError("overlap must be 'any', 'within' or 'outside'")
     if overlap != "any" and n_global < 1:
         raise ValueError("overlap 'within' or 'outside' needs a global view")
-    views = []
+    views: list[View] = []
     for k in range(n_global):
-        tf = [CropDays(global_days)]
+        tf: list[Transform] = [CropDays(global_days)]
         if point_dropout:
             tf.append(PointDropout(point_dropout, min_keep=min_points))
         if time_shift:
@@ -173,7 +180,12 @@ def GlobalLocalViews(  # noqa: N802  (a public name that reads like a class)
     return views
 
 
-def survey_split(targets=None, where=None, n_targets: int = 1, min_context: int = 3) -> MaskBlocks:
+def survey_split(
+    targets: Iterable[str] | None = None,
+    where: Callable[[object], bool] | None = None,
+    n_targets: int = 1,
+    min_context: int = 3,
+) -> MaskBlocks:
     """Hide whole surveys as targets; the rest is the context.
 
     Objects with only one survey have no targets (their ``valid`` is False).

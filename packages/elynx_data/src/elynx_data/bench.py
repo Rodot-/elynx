@@ -6,9 +6,20 @@ Use this to choose settings (workers, in_memory, batch size) on a new machine be
 from __future__ import annotations
 
 import time
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    import torch
 
 
-def loader_speed(loader, n_batches: int | None = 200, device=None, warmup: int = 5) -> dict:
+def loader_speed(
+    loader: Iterable[dict],
+    n_batches: int | None = 200,
+    device: str | torch.device | None = None,
+    warmup: int = 5,
+) -> dict:
     """Measure how fast a loader gives batches.
 
     Parameters

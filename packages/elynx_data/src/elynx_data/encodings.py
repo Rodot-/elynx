@@ -14,17 +14,31 @@ needs a new card, not new learned IDs.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 import torch
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
-def _store(x):
+    from elynx_data.store import PointStore
+    from elynx_data.torch_data import LightCurveDataset, Loader
+
+
+def _store(x) -> PointStore:
+    if hasattr(x, "manifest") and hasattr(x, "objects"):
+        return x
     while hasattr(x, "dataset") and not hasattr(x, "store"):
         x = x.dataset
     return x.store
 
 
-def band_table(x, standardize: bool = True, device=None):
+def band_table(
+    x: Loader | LightCurveDataset | PointStore,
+    standardize: bool = True,
+    device: str | torch.device | None = None,
+) -> tuple[torch.Tensor, torch.Tensor, list[str]]:
     """Facts about each band, as tensors.
 
     Parameters
@@ -50,7 +64,7 @@ def band_table(x, standardize: bool = True, device=None):
     """
     from safetensors.numpy import load_file
 
-    store = x if hasattr(x, "manifest") and hasattr(x, "objects") else _store(x)
+    store = _store(x)
     bi = store.manifest.get("band_features")
     if not bi:
         raise ValueError(
@@ -68,7 +82,7 @@ def band_table(x, standardize: bool = True, device=None):
     return torch.from_numpy(v).to(device), torch.from_numpy(m).to(device), names
 
 
-def curve_grid(x) -> np.ndarray:
+def curve_grid(x: Loader | LightCurveDataset | PointStore) -> np.ndarray:
     """Wavelengths of the curve features (``curve_0`` ...).
 
     Parameters
@@ -80,12 +94,12 @@ def curve_grid(x) -> np.ndarray:
     numpy.ndarray
         Angstrom.
     """
-    store = x if hasattr(x, "manifest") and hasattr(x, "objects") else _store(x)
+    store = _store(x)
     g = store.manifest["prepare"]["curve_grid"]
     return np.geomspace(g[0], g[1], int(g[2]))
 
 
-def curve_columns(names) -> list[int]:
+def curve_columns(names: Sequence[str]) -> list[int]:
     """Positions of the curve features in a list of band-feature names.
 
     Parameters
@@ -99,7 +113,9 @@ def curve_columns(names) -> list[int]:
     return [k for k, n in enumerate(names) if n.startswith("curve_")]
 
 
-def rest_frame_curves(curves: torch.Tensor, grid, z: torch.Tensor) -> torch.Tensor:
+def rest_frame_curves(
+    curves: torch.Tensor, grid: np.ndarray | Sequence[float], z: torch.Tensor
+) -> torch.Tensor:
     """Move filter curves to each object's rest frame.
 
     Rest-frame wavelength = observed / (1 + z), so value k becomes the observed curve at

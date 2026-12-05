@@ -21,12 +21,21 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
 from elynx.models.factory import LABEL, ModelSpec
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from typing import Any
+
+    from elynx.hosts import HostLibrary, MWDust
+    from elynx.rates import RedshiftSampler
+    from elynx.surveys.base import SurveySetup
 
 logger = logging.getLogger(__name__)
 
@@ -65,14 +74,16 @@ class SimContext:
     cfg: dict
     cosmo: FlatLambdaCDM
     zrange: tuple
-    hosts: object = None
-    dust: object = None
+    hosts: HostLibrary | None = None
+    dust: MWDust | None = None
     band_ok_cache: dict = field(default_factory=dict)
-    zsampler: object = None
+    zsampler: RedshiftSampler | None = None
 
 
 # ----------------------------------------------------------------------------- sky positions
-def sample_positions(ctx: SimContext, n: int, rng) -> tuple[np.ndarray, np.ndarray]:
+def sample_positions(
+    ctx: SimContext, n: int, rng: np.random.Generator
+) -> tuple[np.ndarray, np.ndarray]:
     """Random sky positions inside the run's sky area.
 
     Uniform on the sphere between ``sky.dec_min`` and ``sky.dec_max``, away from the Galactic
@@ -123,7 +134,7 @@ def sample_positions(ctx: SimContext, n: int, rng) -> tuple[np.ndarray, np.ndarr
 
 
 # ----------------------------------------------------------------------------- helpers
-def passband_rest_ok(pb, z: float, wave_range: tuple, min_cov: float) -> bool:
+def passband_rest_ok(pb: Any, z: float, wave_range: tuple, min_cov: float) -> bool:
     """Say whether the model covers enough of a passband at redshift ``z``.
 
     Parameters
@@ -147,7 +158,9 @@ def passband_rest_ok(pb, z: float, wave_range: tuple, min_cov: float) -> bool:
     return bool(tot > 0 and np.trapezoid(trans * inside, waves) / tot >= min_cov)
 
 
-def find_trigger(times, detected, min_det: int, min_sep: float):
+def find_trigger(
+    times: np.ndarray, detected: np.ndarray, min_det: int, min_sep: float
+) -> float | None:
     """The MJD at which the trigger condition is first met.
 
     Parameters
@@ -178,7 +191,7 @@ def find_trigger(times, detected, min_det: int, min_sep: float):
     return None
 
 
-def obs_zeropoint_mag(survey, idx):
+def obs_zeropoint_mag(survey: SurveySetup, idx: np.ndarray) -> np.ndarray:
     """AB magnitude that gives 1 electron (SNANA-like ZEROPT) for some observations.
 
     Parameters
@@ -197,7 +210,7 @@ def obs_zeropoint_mag(survey, idx):
     return 31.4 - 2.5 * np.log10(zp)
 
 
-def obs_noise_columns(s, idx) -> dict:
+def obs_noise_columns(s: SurveySetup, idx: np.ndarray) -> dict:
     """Noise columns of some observations.
 
     Used for the PHOT columns and for the survey cards (``elynx.cards``), so both use the same
@@ -236,7 +249,17 @@ def obs_noise_columns(s, idx) -> dict:
     }
 
 
-def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.DataFrame:
+def observe(
+    s: SurveySetup,
+    spec: ModelSpec,
+    state: Any,
+    params_i: dict,
+    t_common: np.ndarray,
+    t_native: np.ndarray,
+    filt: np.ndarray,
+    idx: np.ndarray,
+    rng: np.random.Generator,
+) -> pd.DataFrame:
     """Noisy photometry of one object.
 
     Parameters
@@ -320,7 +343,14 @@ def param_column(name: str, head: dict) -> str:
 
 
 def followup_observations(
-    s, spec, state, params_i, t_tr, z, valid: dict, rng
+    s: SurveySetup,
+    spec: ModelSpec,
+    state: Any,
+    params_i: dict,
+    t_tr: float | None,
+    z: float,
+    valid: dict,
+    rng: np.random.Generator,
 ) -> pd.DataFrame | None:
     """Triggered follow-up photometry (survey kind ``followup``) after the trigger.
 
@@ -367,7 +397,15 @@ def followup_observations(
     return observe(s, spec, state, params_i, tt, tt, ff, idx, rng)
 
 
-def truth_grid_rows(s, spec, state, params_i, tgrid, step: float, valid: dict) -> list[dict]:
+def truth_grid_rows(
+    s: SurveySetup,
+    spec: ModelSpec,
+    state: Any,
+    params_i: dict,
+    tgrid: np.ndarray,
+    step: float,
+    valid: dict,
+) -> list[dict]:
     """Noiseless flux on a regular time grid (the TRUEGRID rows).
 
     Parameters
@@ -507,7 +545,7 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     for i, state in enumerate(states):
         params_i = {k: (v[i] if np.ndim(v) else v) for k, v in class_par.items()}
         wr = spec.wave_range(params_i)
-        phot = []
+        parts: list[pd.DataFrame] = []
         band_valid = {
             s.name: {
                 f: passband_rest_ok(s.passbands[f], z[i], wr, min_cov) for f in s.filter_names
@@ -538,8 +576,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             idx, filt = idx[order], filt[order]
             t_native = s.times[idx]
             t_common = t_native - tshift[s.name][i]
-            phot.append(observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng))
-        phot = pd.concat(phot, ignore_index=True) if phot else pd.DataFrame()
+            parts.append(observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng))
+        phot = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
         # ---- detections and trigger
         trig_times = {}
@@ -733,7 +771,8 @@ def _set_worker_ctx(ctx):
 def _worker_batch(args):
     n, seed, id_offset = args
     t = time.time()
-    out = simulate_batch(_WORKER_CTX, n, seed, id_offset)
+    # set by the pool initializer
+    out = simulate_batch(cast(SimContext, _WORKER_CTX), n, seed, id_offset)
     out["seconds"] = time.time() - t
     return out
 
@@ -746,8 +785,8 @@ def run_class(
     batch_size: int = 200,
     max_factor: float = 500.0,
     id_start: int = 1,
-    progress=None,
-    sink=None,
+    progress: Callable[[int, int], object] | None = None,
+    sink: Callable[[list[dict]], object] | None = None,
     n_sim_max: int | None = None,
 ) -> dict:
     """Simulate objects of one class until ``n_target`` pass the trigger.
@@ -820,7 +859,7 @@ def run_class(
         with ProcessPoolExecutor(max_workers=jobs, mp_context=mpctx) as ex:
             # Batches are taken in the order they were submitted, not the order they finish, so the
             # kept objects do not depend on the number of workers or on timing.
-            pending = deque()
+            pending: deque = deque()
             n_submitted = 0
             while n_acc < n_target and n_sim < max_sim:
                 while len(pending) < jobs * 2 and n_submitted < max_sim:

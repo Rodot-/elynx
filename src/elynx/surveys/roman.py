@@ -13,6 +13,8 @@ MultiAccum read-noise law of Rose et al. 2025, eq. 9).
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 import pandas as pd
 from lightcurvelynx.astro_utils.mag_flux import mag2flux
@@ -26,6 +28,9 @@ from lightcurvelynx.obstable.roman_obstable import (
 
 from elynx import DATA_DIR
 from elynx.surveys.base import SurveySetup
+
+if TYPE_CHECKING:
+    from typing import Any
 
 DEFAULT_TIERS = {
     "wide": {
@@ -53,7 +58,7 @@ class HLTDSObsTable(RomanObsTable):
         As for LightCurveLynx's ``RomanObsTable``.
     """
 
-    def __init__(self, table: pd.DataFrame, **kwargs):
+    def __init__(self, table: pd.DataFrame, **kwargs: Any):
         char = _get_roman_char()
         zp_tab, psf_tab = char["zp_table"], char["psf_table"]
         thermal_tab, zodi_tab = char["thermal_table"], char["zodiacal_min_table"]

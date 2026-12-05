@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import gzip
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -24,6 +25,9 @@ from lightcurvelynx.astro_utils.unit_utils import flam_to_fnu
 from lightcurvelynx.models.sed_template_model import MultiSEDTemplateModel, SEDTemplate
 
 from elynx import DATA_DIR
+
+if TYPE_CHECKING:
+    from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +52,9 @@ class TemplateLibrary:
     flux_scale : float, default 1.0
     peak_absmag_b, peak_phase_b : numpy.ndarray, optional
         Filled by :meth:`compute_peak_absmag`.
+    raw_flux_scale : float, default 1.0
+        The FLUX_SCALE the files asked for. Kept for reference only: the stored fluxes are
+        already multiplied by it.
     """
 
     name: str
@@ -56,14 +63,15 @@ class TemplateLibrary:
     fluxes: list  # list of 2-D arrays (phase x wave)
     params: pd.DataFrame
     flux_scale: float = 1.0
-    peak_absmag_b: np.ndarray = field(default=None)
-    peak_phase_b: np.ndarray = field(default=None)
+    peak_absmag_b: np.ndarray | None = None
+    peak_phase_b: np.ndarray | None = None
+    raw_flux_scale: float = 1.0
 
     def __len__(self):
         return len(self.fluxes)
 
     @property
-    def wave_range(self):
+    def wave_range(self) -> tuple[float, float]:
         """(shortest, longest) wavelength [Angstrom] over all templates."""
         return float(min(w[0] for w in self.waves)), float(max(w[-1] for w in self.waves))
 
@@ -207,7 +215,7 @@ def load_library(rel_path: str, kind: str = "simsed", use_cache: bool = True) ->
                 logger.info(f"{name}: parsed {i + 1}/{len(files)} templates")
         if use_cache:
             cache.parent.mkdir(parents=True, exist_ok=True)
-            arrays = {"n": len(files)}
+            arrays: dict[str, Any] = {"n": len(files)}
             for i in range(len(files)):
                 arrays[f"p{i}"], arrays[f"w{i}"], arrays[f"f{i}"] = phases[i], waves[i], fluxes[i]
             np.savez_compressed(cache, **arrays)
@@ -234,7 +242,7 @@ class ScaledTemplateModel(MultiSEDTemplateModel):
         As for LightCurveLynx's ``MultiSEDTemplateModel``.
     """
 
-    def __init__(self, library: TemplateLibrary, **kwargs):
+    def __init__(self, library: TemplateLibrary, **kwargs: Any):
         self.library_name = library.name
         self.flux_scale = library.flux_scale
         super().__init__(library.sed_templates(), **kwargs)
@@ -242,7 +250,9 @@ class ScaledTemplateModel(MultiSEDTemplateModel):
             "mag_offset", 0.0, allow_gradient=False, description="Magnitude offset."
         )
 
-    def compute_sed(self, times, wavelengths, graph_state):
+    def compute_sed(
+        self, times: np.ndarray, wavelengths: np.ndarray, graph_state: Any
+    ) -> np.ndarray:
         """The SED at some times and wavelengths, scaled by the offset and distance.
 
         Parameters
@@ -274,7 +284,10 @@ class ScaledTemplateModel(MultiSEDTemplateModel):
 
 
 def library_from_sncosmo(
-    sources: list[str], name: str = "sncosmo", phase_range=None, wave_range=None
+    sources: list[str],
+    name: str = "sncosmo",
+    phase_range: tuple[float, float] | None = None,
+    wave_range: tuple[float, float] | None = None,
 ) -> TemplateLibrary:
     """A template library from sncosmo ``TimeSeriesSource`` models.
 

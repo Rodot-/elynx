@@ -47,6 +47,7 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pandas as pd
@@ -61,6 +62,12 @@ from elynx_data.prepare import (
     object_values,
 )
 from elynx_data.surveycard import band_feature_table, load_cards
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from elynx_data.catalog import Catalog
+    from elynx_data.splits import Split
 
 FORMAT_VERSION = 1
 SPLITS = ("train", "val", "test")
@@ -97,7 +104,7 @@ def _phot_files(dataset_path: str, dataset: str, model: str) -> list[Path]:
     return sorted((Path(dataset_path) / f"{dataset}_{model}" / "parquet").glob("*_PHOT.parquet"))
 
 
-def band_table(catalog, surveys=None) -> pd.DataFrame:
+def band_table(catalog: Catalog, surveys: Iterable[str] | None = None) -> pd.DataFrame:
     """Every (survey, band) pair in the catalog's datasets and models.
 
     Parameters
@@ -113,7 +120,8 @@ def band_table(catalog, surveys=None) -> pd.DataFrame:
         its row number here.
     """
     pairs = set()
-    for (ds, model), _ in catalog.table.groupby(["DATASET", "MODEL"]):
+    for key, _ in catalog.table.groupby(["DATASET", "MODEL"]):
+        ds, model = cast(tuple[str, str], key)
         for f in _phot_files(catalog.paths[ds], ds, model):
             t = pq.read_table(f, columns=["SURVEY", "BAND"]).to_pandas().drop_duplicates()
             pairs |= set(zip(t["SURVEY"], t["BAND"], strict=True))
@@ -144,7 +152,8 @@ class _Stats:
     """
 
     def __init__(self, seed: int, keep: int = 200_000):
-        self.n, self.s, self.ss, self.shift = 0, 0.0, 0.0, None
+        self.n, self.s, self.ss = 0, 0.0, 0.0
+        self.shift: float | None = None
         self.keep, self.rng = keep, np.random.default_rng(seed)
         self.sample = np.empty(keep, np.float64)
 
@@ -180,7 +189,7 @@ class _Stats:
         q = np.percentile(allx, [1, 5, 25, 50, 75, 95, 99])
         return {
             "count": int(self.n),
-            "mean": float(mean + self.shift),
+            "mean": float(mean + cast(float, self.shift)),
             "std": float(np.sqrt(max(self.ss / self.n - mean**2, 0.0))),
             "percentiles": dict(
                 zip(["1", "5", "25", "50", "75", "95", "99"], map(float, q), strict=True)
@@ -198,7 +207,9 @@ class _ShardWriter:
             max_points,
             file_format,
         )
-        self.objs, self.n_points, self.shards = [], 0, []
+        self.objs: list[dict] = []
+        self.shards: list[dict] = []
+        self.n_points = 0
 
     def add(self, obj: dict):
         self.objs.append(obj)
@@ -295,14 +306,14 @@ def _true_curve(rows, anchor: float, times: np.ndarray, want_bands) -> dict:
 
 
 def export(
-    catalog,
-    split,
+    catalog: Catalog,
+    split: Split,
     prepare: Prepare,
-    out_dir,
+    out_dir: str | Path,
     overwrite: bool = False,
     shard_points: int = 20_000_000,
     file_format: str = "safetensors",
-    log=print,
+    log: Callable[[str], object] = print,
 ) -> dict:
     """Write the prepared objects of a catalog to a folder, split into train, val and test.
 
@@ -411,7 +422,7 @@ def export(
         ]
         + [np.nan]
     )
-    band_info = None
+    band_info: dict | None = None
     if prepare.band_features:
         bf, bfm, bf_names = band_feature_table(
             bands, prepare.band_features, cards, prepare.curve_grid
@@ -441,7 +452,7 @@ def export(
     if missing_host:
         raise KeyError(f"host targets {missing_host} are not in the catalog")
     noiseless = "noiseless" in prepare.targets
-    true_t = prepare.true_curve_times() if noiseless else None
+    true_t = prepare.true_curve_times() if noiseless else np.empty(0)
     true_info = {"objects_without": 0, "files_missing": 0}
 
     writers = {s: _ShardWriter(tmp, s, shard_points, file_format) for s in SPLITS}
@@ -452,10 +463,11 @@ def export(
     }
     fstats = [_Stats(seed=100 + k) for k in range(len(obj_cols))]
     dropped = {"class map": 0, "no split": 0}
-    counts = {s: {} for s in SPLITS}
+    counts: dict[str, dict[int, int]] = {s: {} for s in SPLITS}
 
     t = catalog.table.assign(_label=labels, _split=split_of)
-    for (ds, model), grp in t.groupby(["DATASET", "MODEL"], sort=True):
+    for key, grp in t.groupby(["DATASET", "MODEL"], sort=True):
+        ds, model = cast(tuple[str, str], key)
         grp = grp[(grp["_label"] != DROPPED) | ("class" not in prepare.targets)]
         dropped["class map"] += int((t["DATASET"].eq(ds) & t["MODEL"].eq(model)).sum() - len(grp))
         nos = grp["_split"] == ""
@@ -479,7 +491,7 @@ def export(
                 arr["_pixel_scale"] = pix_of_band[arr["band_index"]]
                 arr["_card_exptime"] = exp_of_band[arr["band_index"]]
             grid = _read_truegrid(f, heads.index, band_index) if noiseless else {}
-            if noiseless and grid is None:
+            if grid is None:  # only when noiseless
                 true_info["files_missing"] += 1
                 grid = {}
             snids, starts = np.unique(arr["SNID"], return_index=True)
@@ -493,7 +505,8 @@ def export(
                 head = row.to_dict()
                 pts, anchor = prepare.object_points(one, head, (ds, snid))
                 if pts is None:
-                    dropped[anchor] = dropped.get(anchor, 0) + 1
+                    reason = cast(str, anchor)
+                    dropped[reason] = dropped.get(reason, 0) + 1
                     continue
                 for c in MASKED_POINT_COLUMNS:  # missing values: 0 with mask False
                     if c in pts:
@@ -532,7 +545,7 @@ def export(
                             else None
                         )
                     )
-                    entries = _true_curve(grid.get(snid), anchor, true_t, want)
+                    entries = _true_curve(grid.get(snid), cast(float, anchor), true_t, want)
                     if not len(entries["band"]):
                         true_info["objects_without"] += 1
                 s = head["_split"]
@@ -554,7 +567,7 @@ def export(
         band_info["sha256"] = _sha256(tmp / band_info["file"])
     for sh in shards:
         sh["sha256"] = _sha256(tmp / sh["file"])
-    manifest = {
+    manifest: dict = {
         "format_version": FORMAT_VERSION,
         "file_format": file_format,
         "created": datetime.datetime.now().isoformat(timespec="seconds"),

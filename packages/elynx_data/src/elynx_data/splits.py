@@ -24,11 +24,17 @@ from __future__ import annotations
 
 import zlib
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 
 from elynx_data.catalog import KEY
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from elynx_data.catalog import Catalog
 
 SPLITS = ("train", "val", "test")
 METHODS = ("template", "random", "model", "host")
@@ -113,12 +119,12 @@ class Split:
     @classmethod
     def make(
         cls,
-        catalog,
+        catalog: Catalog,
         method: str = "template",
-        fractions=(0.8, 0.1, 0.1),
+        fractions: Sequence[float] = (0.8, 0.1, 0.1),
         seed: int = 0,
         min_templates: int = 20,
-        labels=None,
+        labels: Sequence[int] | np.ndarray | None = None,
     ) -> Split:
         """Split a catalog into training, validation and test objects.
 
@@ -178,7 +184,7 @@ class Split:
             uniq, inv = np.unique(np.asarray(keys, dtype=str), return_inverse=True)
             g = _split_groups(np.bincount(inv), frac, _rng(seed, method, name))
             split[idx] = g[inv]
-            group.iloc[idx] = uniq[inv]
+            group.iloc[idx] = uniq[inv]  # type: ignore[call-overload]  # pandas-stubs gap
 
         if method == "random":
             for m, idx in t.groupby("MODEL").indices.items():
@@ -221,7 +227,7 @@ class Split:
         return cls(out, info)
 
     @classmethod
-    def from_table(cls, table: pd.DataFrame, catalog=None) -> Split:
+    def from_table(cls, table: pd.DataFrame, catalog: Catalog | None = None) -> Split:
         """Use your own split.
 
         Parameters
@@ -281,7 +287,7 @@ class Split:
         """
         return self.table.loc[self.table["split"] == name, KEY].reset_index(drop=True)
 
-    def of(self, catalog) -> np.ndarray:
+    def of(self, catalog: Catalog) -> np.ndarray:
         """Split name of each catalog object.
 
         Parameters
@@ -346,7 +352,7 @@ class Split:
         ]
         return rep
 
-    def save(self, path) -> None:
+    def save(self, path: str | Path) -> None:
         """Write the split to a file.
 
         Parameters
@@ -365,7 +371,7 @@ class Split:
         path.with_suffix(".json").write_text(json.dumps(self.info, indent=1))
 
     @classmethod
-    def load(cls, path) -> Split:
+    def load(cls, path: str | Path) -> Split:
         """Read a split written by :meth:`save`.
 
         Parameters

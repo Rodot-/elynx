@@ -17,9 +17,15 @@ No models or losses are included: those are yours.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from elynx_data.balance import Balance
 from elynx_data.transforms import Forecast, MaskBlocks
 from elynx_data.views import GlobalLocalViews, View
+
+if TYPE_CHECKING:
+    from pathlib import Path
+    from typing import Any
 
 _BATCH = {"batch_size": None, "max_points": 65536, "bucket": True}
 
@@ -40,7 +46,7 @@ def _three(export_dir, train_kw, eval_kw, kw):
     }
 
 
-def classify(export_dir, **kw) -> dict:
+def classify(export_dir: str | Path, **kw: Any) -> dict:
     """Loaders for classification.
 
     Parameters
@@ -68,7 +74,7 @@ def classify(export_dir, **kw) -> dict:
     )
 
 
-def redshift(export_dir, z_bins: int = 10, **kw) -> dict:
+def redshift(export_dir: str | Path, z_bins: int = 10, **kw: Any) -> dict:
     """Loaders for redshift estimates.
 
     Parameters
@@ -97,7 +103,12 @@ def redshift(export_dir, z_bins: int = 10, **kw) -> dict:
     )
 
 
-def forecast(export_dir, days=(0.0, 30.0), min_context: int = 3, **kw) -> dict:
+def forecast(
+    export_dir: str | Path,
+    days: tuple[float, float] = (0.0, 30.0),
+    min_context: int = 3,
+    **kw: Any,
+) -> dict:
     """Loaders for forecasting: the points after a random time are hidden (``query_*``).
 
     Parameters
@@ -122,7 +133,13 @@ def forecast(export_dir, days=(0.0, 30.0), min_context: int = 3, **kw) -> dict:
     )
 
 
-def jepa(export_dir, n_global: int = 2, n_local: int = 4, block_days=(5.0, 15.0), **kw) -> dict:
+def jepa(
+    export_dir: str | Path,
+    n_global: int = 2,
+    n_local: int = 4,
+    block_days: tuple[float, float] = (5.0, 15.0),
+    **kw: Any,
+) -> dict:
     """Loaders for self-supervised (JEPA-style) training; no labels are used.
 
     Parameters
@@ -146,7 +163,7 @@ def jepa(export_dir, n_global: int = 2, n_local: int = 4, block_days=(5.0, 15.0)
     views = GlobalLocalViews(n_global, n_local, overlap="within")
     views = [
         v
-        if v.name.startswith("global")
+        if (v.name or "").startswith("global")
         else View(
             v.transforms + [MaskBlocks("time", 1, block_days, min_context=2)],
             v.name,

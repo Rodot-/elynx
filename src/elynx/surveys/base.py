@@ -9,12 +9,18 @@ pointing pattern is re-centred on every object, as for Roman HLTDS or PS1-MDS).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 from lightcurvelynx.astro_utils.mag_flux import mag2flux
 from lightcurvelynx.consts import GAUSS_EFF_AREA2FWHM_SQ
 from lightcurvelynx.obstable.obs_table import ObsTable
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    from lightcurvelynx.astro_utils.passbands import PassbandGroup
 
 
 @dataclass
@@ -46,8 +52,8 @@ class SurveySetup:
 
     name: str
     obstable: ObsTable
-    passbands: object
-    noise_model: object
+    passbands: PassbandGroup
+    noise_model: Any  # a LightCurveLynx noise model
     location_free: bool = False
     field_weights: dict = field(default_factory=dict)
     snr_detect: float = 5.0
@@ -138,7 +144,7 @@ class SurveySetup:
 
 def svo_passbands(
     survey: str, filters: dict, delta_wave: float = 10.0, trim_quantile: float = 1e-3
-):
+) -> PassbandGroup:
     """Passbands from SVO filter curves, cached in ``data/passbands/svo`` (downloaded once).
 
     Parameters
@@ -239,7 +245,9 @@ class MaglimObsTable(ObsTable):
         self.add_column("sky_bg_e", np.clip(sky, 1e-3, None), overwrite=True)
 
 
-def fibonacci_sphere(spacing_deg: float, dec_min: float = -90.0, dec_max: float = 90.0):
+def fibonacci_sphere(
+    spacing_deg: float, dec_min: float = -90.0, dec_max: float = 90.0
+) -> pd.DataFrame:
     """Quasi-uniform field centres on the sphere with about the given spacing.
 
     Parameters
@@ -260,7 +268,7 @@ def fibonacci_sphere(spacing_deg: float, dec_min: float = -90.0, dec_max: float 
     return pd.DataFrame({"ra": ra[keep], "dec": dec[keep]})
 
 
-def sun_ra_deg(mjd):
+def sun_ra_deg(mjd: float | np.ndarray) -> np.ndarray:
     """Approximate right ascension of the Sun (low precision).
 
     Parameters
