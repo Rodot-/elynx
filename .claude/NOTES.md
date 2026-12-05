@@ -146,3 +146,12 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   output/), `elynx paths`, Catalog.open by name. On this machine ELYNX_OUTPUT_DIR is stored in ./env (conda env config
   vars): active after `conda activate ./env`. For env/bin/python without activation, pass it by hand for `pytest -m slow`.
   Old commits on GitHub still contain the paths; history is NOT rewritten (user: never rewrite unless asked).
+- elynx_data phase 3 (2026-12-05, branch elynx-data-phase3, PR): loaders, balancing, targets, leave_out, encodings.
+  GPU works after the driver update (RTX 5070 Ti, 16 GB; torch.cuda OK). Export TRAIN_03_cards (template split, band
+  features): 186 s, 1.2 GB. Loader speed (256/batch): mmap 20k obj/s, in memory 48k, GPU 250k, bucketed 54k.
+  Padded random batches are 93% padding (99.9th pct length 5,700, max 11,886 after the window) -> use max_points+bucket.
+  Workers do not help padded batches (shared-memory copies of large padded tensors).
+  Bug caught by tests: max_points batching looked up lengths by epoch position instead of object.
+  Tiny model, 6 min GPU, 1 GB: balanced acc 0.92 (chance 0.083). Probes: no flux 0.78 (errors carry flux), no flux+host
+  0.72, times+bands only 0.36, times only 0.14 -> class leaks through when/which bands (kNN shortcut check said 0.17).
+  Not explained yet; in docs/limitations.md. Leave-out: DECam unseen 0.15 (chance 0.10), ZTF unseen 0.10 (0.083).

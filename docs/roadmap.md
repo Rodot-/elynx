@@ -44,7 +44,11 @@ Its code is in `packages/elynx_data`.
 for class "shortcuts", and survey cards. Exporting all of TRAIN_03 (200,000 objects, 40 million points) takes about
 3 minutes, uses 4 GB of memory and gives 582 MB of files.
 
-**Still to do:** balancing, PyTorch DataLoaders, more targets, and parquet export.
+**Also built (phase 3):** PyTorch DataLoaders (one or several GPUs; seeded; resumable; memory-mapped, in memory or on
+the GPU), batches grouped by length, balancing, survey dropout, class and redshift targets, and leave-one-survey-out
+loaders. On this machine the loaders deliver 20,000-250,000 objects per second.
+
+**Still to do:** parquet export, multi-GPU tests, and more targets (interpolation, forecasting, noiseless curves, hosts).
 
 * **Catalog:** open one or more datasets and filter objects.
 * **Class maps:** 12 broad classes by default, all 40, or the user's own (for example thermonuclear vs. core-collapse).
@@ -65,7 +69,8 @@ retraining.
 **Built:** a card for each of the 7 surveys (`elynx survey-cards`), checks for hand-written cards, per-band features for
 a model, and conversion of PSF width and sky noise to the same units for every survey (see {doc}`surveys`).
 
-**Still to do:** tests that leave one survey out (with the loaders), and filter curves shifted to the object's rest frame.
+**Also built:** loaders that leave one survey or band out, and filter curves shifted to the object's rest frame (for
+models that may know a redshift, such as a photo-z).
 
 (views-and-augmentations)=
 ## Views and augmentations

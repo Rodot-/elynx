@@ -23,6 +23,14 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     with the package. They give per-band features for a model, and new point columns in the same units for every
     survey (`psf_fwhm`, `sky_noise`, `njy_per_e`). For datasets made before 0.3.0, `exptime` falls back to the card's
     value.
+  - Phase 3: PyTorch loaders (`make_loader`): padded or packed batches built many objects at a time from memory-mapped
+    files, in memory or on the GPU. The same seed gives the same batches with any number of workers. Several GPUs each
+    get an equal share, and training can stop and resume part way through an epoch. Also new: batches grouped by
+    length (`max_points`, `bucket`); balancing by class, model, redshift, length, survey and dataset (`Balance`,
+    `class_weights`); survey and band dropout; class and redshift targets, and your own; leave-one-survey-out loaders
+    (`leave_out`); band tables and rest-frame filter curves for models (`elynx_data.encodings`); a speed tool
+    (`elynx_data.bench`). A tiny test-only model learns through the loaders. On TRAIN_03 it also shows that times and
+    bands alone give away much of the class (see the limitations page).
 - New command `elynx survey-cards`: writes the survey cards from the surveys as simulated.
 - New setting `ELYNX_OUTPUT_DIR`: the folder where your datasets are kept (default: `output/`). `elynx_data` can open a
   dataset in it by name, and its slow tests look there. New command `elynx paths` shows the folders in use.

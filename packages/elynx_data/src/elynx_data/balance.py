@@ -1,0 +1,174 @@
+"""Balancing: choose how often each training object is used in an epoch.
+
+``Balance(by=[...])`` groups objects by any mix of these keys and gives every group the same share of the epoch:
+
+    class      the class target                  model     the simulated model
+    redshift   true-redshift bin (target.redshift; ``z_bins`` equal-width bins)
+    length     number-of-points bin (``length_bins`` bins, equal-width in log)
+    survey     which surveys the object has points in (e.g. "LSST+ZTF")
+    dataset    the dataset the object came from
+
+``power`` tempers this: 1 gives every group the same share, 0 keeps the natural mix, 0.5 is in between.
+``max_repeat`` limits how many times one object can be used in an epoch. Then small groups get less than an equal
+share, but repeating an object adds no new information anyway.
+
+``per_class=n`` instead uses exactly n objects of every class each epoch (a random subset of large classes, and
+repeats of small ones).
+
+Each epoch's object list is drawn with the expected counts rounded up or down at random, so an object with an
+expected 2.3 uses is used 2 or 3 times, never 7. Validation and test data keep their natural mix unless a Balance is
+given for them too.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+import numpy as np
+import pandas as pd
+
+KEYS = ("class", "model", "redshift", "length", "survey", "dataset")
+
+
+def survey_sets(store, keep_bands=None) -> np.ndarray:
+    """For every object, a bit mask of the surveys it has points in (bit k = store.surveys[k])."""
+    n_s = len(store.surveys)
+    out = np.zeros(len(store), np.int64)
+    for s in range(n_s):
+        kb = store.survey_of_band == s
+        if keep_bands is not None:
+            kb = kb & keep_bands
+        out |= (store.points_in_bands(kb) > 0).astype(np.int64) << s
+    return out
+
+
+def _mask_names(masks, surveys) -> list[str]:
+    return ["+".join(s for k, s in enumerate(surveys) if m >> k & 1) or "none" for m in masks]
+
+
+@dataclasses.dataclass
+class Balance:
+    by: list = dataclasses.field(default_factory=lambda: ["class"])
+    power: float = 1.0
+    max_repeat: float | None = None
+    per_class: int | None = None
+    num_samples: int | None = None
+    z_bins: int = 10
+    length_bins: int = 8
+
+    def __post_init__(self):
+        if isinstance(self.by, str):
+            self.by = [self.by]
+        bad = [k for k in self.by if k not in KEYS]
+        if bad:
+            raise ValueError(f"unknown balancing keys {bad}; choose from {KEYS}")
+        if not 0 <= self.power <= 1:
+            raise ValueError("power must be between 0 (natural mix) and 1 (equal groups)")
+        if self.max_repeat is not None and self.max_repeat < 1:
+            raise ValueError("max_repeat must be at least 1")
+
+    # ------------------------------------------------------------------ groups
+    def group_keys(self, store, objects=None, survey_mask=None) -> pd.DataFrame:
+        """One column per balancing key, one row per object (readable values)."""
+        idx = np.arange(len(store)) if objects is None else np.asarray(objects)
+        out = {}
+        for k in self.by:
+            if k == "class":
+                out[k] = _need(store, "target.class", "class")[idx]
+            elif k == "model":
+                out[k] = np.asarray(store.manifest["models"])[store.objects["meta.model"][idx]]
+            elif k == "dataset":
+                out[k] = np.asarray([d["name"] for d in store.manifest["datasets"]])[store.objects["meta.dataset"][idx]]
+            elif k == "redshift":
+                z = _need(store, "target.redshift", "redshift").astype(float)
+                edges = np.linspace(z.min(), z.max(), self.z_bins + 1)
+                b = np.clip(np.searchsorted(edges, z[idx], side="right") - 1, 0, self.z_bins - 1)
+                out[k] = [f"{edges[i]:.2f}-{edges[i + 1]:.2f}" for i in b]
+            elif k == "length":
+                ln = np.log10(np.maximum(store.lengths, 1))
+                edges = np.linspace(ln.min(), ln.max() + 1e-9, self.length_bins + 1)
+                b = np.clip(np.searchsorted(edges, ln[idx], side="right") - 1, 0, self.length_bins - 1)
+                out[k] = [f"{10 ** edges[i]:.0f}-{10 ** edges[i + 1]:.0f}" for i in b]
+            elif k == "survey":
+                m = survey_sets(store) if survey_mask is None else survey_mask
+                out[k] = _mask_names(m[idx], store.surveys)
+        return pd.DataFrame(out)
+
+    def groups(self, store, objects=None, survey_mask=None) -> np.ndarray:
+        """Group number of every object (objects with the same values of all keys share one)."""
+        idx = np.arange(len(store)) if objects is None else np.asarray(objects)
+        if self.per_class is not None:
+            return np.unique(_need(store, "target.class", "class")[idx], return_inverse=True)[1]
+        keys = self.group_keys(store, idx, survey_mask)
+        if not len(keys.columns):
+            return np.zeros(len(idx), np.int64)
+        return keys.groupby(list(keys.columns), sort=True).ngroup().to_numpy()
+
+    def expected_counts(self, store, objects=None, survey_mask=None) -> np.ndarray:
+        """Expected number of uses of every object in one epoch."""
+        idx = np.arange(len(store)) if objects is None else np.asarray(objects)
+        n = len(idx)
+        total = self.num_samples or n
+        if n == 0:
+            return np.zeros(0)
+        gid = self.groups(store, idx, survey_mask)
+        size = np.bincount(gid)[gid].astype(float)
+        if self.per_class is not None:
+            return self.per_class / size
+        w = size ** -self.power
+        exp = w / w.sum() * total
+        if self.max_repeat is not None:
+            for _ in range(100):  # cap, then share what was cut among the objects below the cap
+                over = exp > self.max_repeat
+                if not over.any():
+                    break
+                spare = (exp[over] - self.max_repeat).sum()
+                exp[over] = self.max_repeat
+                under = exp < self.max_repeat
+                if not under.any():
+                    break
+                exp[under] += spare * exp[under] / exp[under].sum()
+        return exp
+
+    @staticmethod
+    def draw(expected: np.ndarray, rng, groups=None) -> np.ndarray:
+        """One epoch's object list (positions into ``expected``), in random order.
+
+        Every object is used floor or ceil of its expected count. Objects are lined up in random order (grouped by
+        ``groups`` if given) and counted off with one random start ("systematic sampling"), so the total, and each
+        group's total, is within 1 of what is expected."""
+        n = len(expected)
+        order = rng.permutation(n) if groups is None else np.lexsort((rng.random(n), np.asarray(groups)))
+        cum = np.concatenate([[0.0], np.cumsum(expected[order])])
+        hits = np.floor(cum + rng.random())
+        counts = np.empty(n, np.int64)
+        counts[order] = np.diff(hits).astype(np.int64)
+        return rng.permutation(np.repeat(np.arange(n), counts))
+
+    def report(self, store, objects=None, survey_mask=None) -> pd.DataFrame:
+        """Objects per group before balancing, and the expected number of uses per epoch after."""
+        idx = np.arange(len(store)) if objects is None else np.asarray(objects)
+        keys = self.group_keys(store, idx, survey_mask) if self.per_class is None else \
+            pd.DataFrame({"class": _need(store, "target.class", "class")[idx]})
+        keys["before"] = 1
+        keys["after"] = self.expected_counts(store, idx, survey_mask)
+        cols = [c for c in keys.columns if c not in ("before", "after")]
+        rep = keys.groupby(cols).agg(before=("before", "sum"), after=("after", "sum"))
+        rep["after"] = rep["after"].round(1)
+        return rep.sort_values("before", ascending=False)
+
+
+def class_weights(store, power: float = 1.0, n_classes: int | None = None) -> np.ndarray:
+    """Weights for a loss function: (class size)^-power, scaled so the average weight per object is 1.
+    Classes with no objects get weight 0."""
+    lab = _need(store, "target.class", "class")
+    n_classes = n_classes or int(lab.max()) + 1
+    size = np.bincount(lab, minlength=n_classes).astype(float)
+    w = np.where(size > 0, np.maximum(size, 1) ** -power, 0.0)
+    return w * len(lab) / (w * size).sum()
+
+
+def _need(store, name, target):
+    if name not in store.objects:
+        raise ValueError(f"the export has no {target} target (export with Prepare(targets=[..., '{target}']))")
+    return np.asarray(store.objects[name])
