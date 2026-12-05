@@ -8,12 +8,13 @@ Install (into this project's environment): `pip install -e packages/elynx_data -
 Datasets can be given as folder paths, or by name if `ELYNX_OUTPUT_DIR` is set to the folder that holds them
 (`export ELYNX_OUTPUT_DIR=/path/to/datasets`). The slow tests (`pytest -m slow`) use the same setting.
 
-Status: phases 1 and 2 of `.claude/ML_API_PLAN.md` are done:
+Status: phases 1 to 3 of `.claude/ML_API_PLAN.md` are done:
 - catalog, class maps and splits
 - preparing light curves, export to safetensors, reading exports back, shortcut check
 - survey cards: facts about each survey (filter curves, depth, image sharpness, pixel size) that a model can read
+- PyTorch loaders, balancing, class and redshift targets, leave-one-survey-out tests
 
-PyTorch loaders and balancing come next (phase 3).
+Parquet export and multi-GPU tests come next (phase 4).
 
 ```python
 from elynx_data import Catalog, ClassMap, ExportReader, Prepare, Split, export, shortcut_check
@@ -33,6 +34,63 @@ train = ExportReader("output/exports/my_export", "train")
 obj = train[0]   # {"points": {...}, "features", "features_mask", "targets", "meta"}
 print(shortcut_check("output/exports/my_export"))   # can the class be guessed from length or span?
 ```
+
+## PyTorch loaders
+
+```python
+from elynx_data import Balance, make_loader
+from elynx_data.encodings import band_table
+
+train = make_loader("output/exports/my_export", "train", batch_size=None, max_points=65536, bucket=True,
+                    balance=Balance(by=["class", "redshift"], max_repeat=10), survey_dropout=0.2)
+val = make_loader("output/exports/my_export", "val", batch_size=256)
+bands, present, names = band_table(train)       # one row per band, from the survey cards
+for epoch in range(10):
+    for batch in train:                         # a dict of tensors: time, flux, band, mask, class, redshift, ...
+        x = bands[batch["band"]]                # band description of every point
+        ...                                     # your model and loss
+```
+
+- **Batches** are dicts of tensors. Padded batches are [objects, longest light curve] with a `mask`; packed batches
+  (`padded=False`) put all points end to end, with `offsets`. Batches are built many objects at a time, straight from
+  the files.
+- **Batch size:** `batch_size` objects, or as many as fit in `max_points` padded points. Use `bucket=True` to group
+  light curves of similar length. Without it, most of a padded batch can be padding: in TRAIN_03, 93% with 256
+  random objects, because a few light curves are very long.
+- **Same seed, same batches:** with any number of workers, and on any number of GPUs (`rank`, `world_size`; read from
+  `torch.distributed` when it runs). Each GPU gets an equal share.
+- **Stop and resume:** `loader.state_dict()` saves the epoch and the number of batches done;
+  `loader.load_state_dict(state)` continues from there.
+- **Where the data lives:** memory-mapped files (default; workers share them), `in_memory=True` (read into memory), or
+  `in_memory="cuda"` (batches built on the GPU; use `num_workers=0`).
+- **Balancing** (training only): `Balance(by=[...])` with any mix of `class`, `model`, `redshift`, `length`, `survey`
+  and `dataset`. `power` goes from 0 (the natural mix) to 1 (equal groups). `max_repeat` limits how often an object
+  can be used in one epoch, and `per_class=n` uses n objects of every class. `Balance(...).report(loader.dataset.store)` shows counts
+  before and after. `class_weights(loader.dataset.store)` gives loss weights instead.
+- **Targets:** `class` and `redshift` (`RedshiftTarget("log1p")` for log(1 + z)). Make your own by subclassing
+  `elynx_data.targets.Target`.
+- **Dropout:** `survey_dropout` and `band_dropout` leave out whole surveys or bands of an object at random. At least
+  one is always kept.
+- **New survey tests:** `leave_out(export, survey="DECAM")` gives loaders that train without DECam. The test is run
+  twice: on the surveys seen in training, and on DECam alone. The band table still describes DECam's bands.
+- **Rest frame:** `encodings.rest_frame_curves(curves, grid, z)` shifts the filter curves to the object's rest frame.
+  Use it only with a redshift the model is allowed to know, such as a photo-z.
+- **Speed:** `elynx_data.bench.loader_speed(loader)`.
+
+Speed on this machine (TRAIN_03 train split, 160,000 objects; batches of 256; 32-core CPU, RTX 5070 Ti):
+
+| Setting | objects/s | padding |
+|---|---|---|
+| memory-mapped, no workers | 20,000 | 93% |
+| memory-mapped, 4 workers | 17,000 | 93% |
+| read into memory, no workers | 48,000 | 93% |
+| built on the GPU | 250,000 | 93% |
+| `max_points=65536, bucket=True`, 4 workers | 54,000 | 13% |
+| packed (`padded=False`), 4 workers | 54,000 | 0% |
+| balanced + survey dropout, 4 workers | 16,000 | 94% |
+
+With padded random batches, most of the time goes into padding. Workers send whole padded batches between processes,
+so they help only when there is little padding.
 
 ## Survey cards
 
@@ -64,3 +122,26 @@ values, present, names = ExportReader("output/exports/with_cards", "train").band
 |---|---|
 | `src/elynx_data/` | the package |
 | `tests/` | tests (`pytest` in this folder; `pytest -m slow` for the real datasets) |
+
+## What the test-only model shows on TRAIN_03
+
+A tiny model (in the tests, not the package) was trained for 6 minutes on the GPU (1 GB of GPU memory) with the
+TRAIN_03 template split. It sees flux, flux error, band, time and host data. Balanced accuracy on the test split
+(chance 0.083):
+
+| What the model sees | balanced accuracy |
+|---|---|
+| everything | 0.92 |
+| no flux (errors still there) | 0.78 |
+| no flux, no host data | 0.72 |
+| only times and bands | 0.36 |
+| only times | 0.14 |
+
+- **The flux errors carry the light curve.** They grow with brightness, as in real surveys, so hiding the flux alone
+  hides little.
+- **Times and bands alone give a lot away:** 0.36, against 0.17 for the simple shortcut check. When an object is seen,
+  and in which bands, depends on its class. Some of this is physics, for example which band detects it first. The rest
+  may be how the simulation chooses windows and follow-up. Keep this in mind when reading scores.
+- **Leaving out one survey:** trained without DECam, the model scores 0.88 on the surveys it saw, but only 0.15 on DECam
+  alone (chance 0.10 there). Without ZTF: 0.91 on the seen surveys, 0.10 on ZTF alone (chance 0.08). The tiny model
+  does not carry over to a survey it has never seen; this test measures how far a real model gets.

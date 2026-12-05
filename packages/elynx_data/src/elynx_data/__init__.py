@@ -13,4 +13,18 @@ from elynx_data.prepare import Prepare  # noqa: E402
 from elynx_data.reader import ExportReader  # noqa: E402
 from elynx_data.splits import Split  # noqa: E402
 
-__all__ = ["Catalog", "ClassMap", "ExportReader", "Prepare", "Split", "export", "shortcut_check", "__version__"]
+from elynx_data.balance import Balance, class_weights  # noqa: E402
+
+_TORCH = {"make_loader", "leave_out", "LightCurveDataset", "BatchSampler", "Loader"}
+
+
+def __getattr__(name):  # PyTorch is imported only when a loader is asked for
+    if name in _TORCH:
+        from elynx_data import torch_data
+
+        return getattr(torch_data, name)
+    raise AttributeError(f"module 'elynx_data' has no attribute {name!r}")
+
+
+__all__ = ["Balance", "BatchSampler", "Catalog", "ClassMap", "ExportReader", "LightCurveDataset", "Loader", "Prepare",
+           "Split", "class_weights", "export", "leave_out", "make_loader", "shortcut_check", "__version__"]

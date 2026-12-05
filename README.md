@@ -36,7 +36,7 @@ Datasets are big (a full one is about 55 GB). To keep them on another disk, set 
 | Path | Contents |
 |---|---|
 | `src/elynx/` | package: surveys, models, simulation driver, writers, CLI |
-| `packages/elynx_data/` | separate package: training data for PyTorch from finished datasets (in progress) |
+| `packages/elynx_data/` | separate package: training data and PyTorch loaders from finished datasets |
 | `configs/` | YAML: defaults, surveys, classes, run files |
 | `scripts/` | data download / fetch scripts |
 | `data/` | downloaded inputs and caches (not in git) |

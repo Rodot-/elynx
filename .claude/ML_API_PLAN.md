@@ -1,9 +1,13 @@
 # Plan: data API for training PyTorch models
 
-Status (2026-12-04): phases 1 and 2 built in packages/elynx_data. Phase 1: Catalog, ClassMap, Split (needs pandas too).
+Status (2026-12-05): phases 1-3 built in packages/elynx_data. Phase 1: Catalog, ClassMap, Split (needs pandas too).
 Phase 2: Prepare, export, ExportReader, shortcut_check, SurveyCard + 7 cards (`elynx survey-cards`), band features,
-unit conversion (psf_fwhm, sky_noise, njy_per_e), exptime fallback from cards. Not yet: rest-frame curves (needs a
-redshift input; phase 3) and leave-one-survey-out tests (phase 3). Next: phase 3.
+unit conversion (psf_fwhm, sky_noise, njy_per_e), exptime fallback from cards.
+Phase 3 (branch elynx-data-phase3, PR for review): PointStore (memory-mapped), make_loader/LightCurveDataset/
+BatchSampler/Loader (padded or packed, __getitems__ batches, ranks, resume, in_memory cpu/cuda), Balance +
+class_weights, targets (class, redshift, custom), survey/band dropout, leave_out, encodings (band_table,
+rest_frame_curves), bench.loader_speed, tiny test-only model. Not done from 3.8: a Dataset reading a dataset directly
+(without an export); the export takes 3 min for TRAIN_03, so it was not needed. Next: phase 4.
 
 ## 1. Goal and limits
 

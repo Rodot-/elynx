@@ -29,3 +29,8 @@ Bugs are listed separately in {doc}`known_bugs`.
 * **Roman noise** follows LightCurveLynx's implementation of Rose et al. (2025).
 * **DECam** (DES-like) cadence/depths are approximate and tiers are assigned independently of sky
   position (as for Euclid).
+* **When and in which bands an object is seen gives away much of its class.** A small test model that sees only the
+  times and bands of the points (no flux, no errors, no host) gets a balanced accuracy of 0.36 on TRAIN_03's 12 broad
+  classes (chance 0.083; measured 2026-12-05 with `elynx_data`). Some of this is real (for example, which band detects
+  an object first). Some may come from how the simulation chooses time windows and follow-up. Not yet explained; see
+  the `elynx_data` README.

@@ -1,0 +1,464 @@
+"""PyTorch loading: ``make_loader(export, split, ...)`` gives batches as plain dicts of tensors.
+
+Batches are built many objects at a time (``LightCurveDataset.__getitems__``), straight from memory-mapped
+shards, so loading is fast even without worker processes.
+
+Padded batch (``padded=True``, the default)::
+
+    time, flux, ...      [B, L]   every exported point column; L = longest light curve in the batch
+    <column>_mask        [B, L]   where a column can be missing (exptime, psf_fwhm, sky_noise)
+    band                 [B, L]   int64 index into the band table (see ``elynx_data.encodings.band_table``)
+    survey               [B, L]   int64 index into ``dataset.surveys``
+    mask                 [B, L]   True for real points, False for padding
+    length               [B]      number of points
+    features, features_mask [B, F]   object columns (host magnitudes, photo-z, ...)
+    class, redshift, ... [B]      targets
+    index                [B]      object number in the split; ``dataset.keys(index)`` gives (dataset, SNID)
+
+Packed batch (``padded=False``): point columns are flat [N] (all objects end to end), with ``offsets`` [B + 1] and
+``batch`` [N] (which object each point belongs to). No memory is spent on padding.
+
+Same seed and epoch give the same batches, with any number of workers. With several GPUs, every rank gets its own
+equal share of the batches (``rank``, ``world_size``; read from ``torch.distributed`` when it is running).
+"""
+
+from __future__ import annotations
+
+import zlib
+
+import numpy as np
+import torch
+
+from elynx_data.balance import Balance, survey_sets
+from elynx_data.store import PointStore
+from elynx_data.targets import make_targets
+
+INT_COLUMNS = ("band",)
+
+
+def _rng(*parts) -> np.random.Generator:
+    return np.random.default_rng([int(p) if isinstance(p, (int, np.integer)) else zlib.crc32(str(p).encode())
+                                  for p in parts])
+
+
+def _band_mask(store, surveys=None, drop_surveys=None, bands=None, drop_bands=None) -> np.ndarray | None:
+    """Bool per band of the export's band table: which bands to keep. Bands are named "SURVEY:band"."""
+    if not any((surveys, drop_surveys, bands, drop_bands)):
+        return None
+    names = store.band_names
+    sv = [n.split(":")[0] for n in names]
+    known_s, known_b = set(sv), set(names)
+    for given, known, what in ((surveys, known_s, "survey"), (drop_surveys, known_s, "survey"),
+                               (bands, known_b, "band"), (drop_bands, known_b, "band")):
+        bad = [x for x in (given or []) if x not in known]
+        if bad:
+            raise ValueError(f"unknown {what} {bad}; the export has {sorted(known)}")
+    keep = np.ones(len(names), bool)
+    if surveys:
+        keep &= np.isin(sv, surveys)
+    if drop_surveys:
+        keep &= ~np.isin(sv, drop_surveys)
+    if bands:
+        keep &= np.isin(names, bands)
+    if drop_bands:
+        keep &= ~np.isin(names, drop_bands)
+    return keep
+
+
+class LightCurveDataset(torch.utils.data.Dataset):
+    """One split of an export, for PyTorch.
+
+    * ``columns``: point columns to load (default: all in the export).
+    * ``targets``: names ("class", "redshift") or ``Target`` objects; default: all targets in the export.
+    * ``surveys`` / ``drop_surveys`` / ``bands`` / ``drop_bands``: use only some points (bands as "LSST:g").
+      Objects left with fewer than ``min_points`` points are skipped. For leave-one-survey-out tests.
+    * ``survey_dropout`` / ``band_dropout``: chance that each survey (band) of an object is left out of a sample.
+      At least one survey (band) with points is always kept. Seeded by (seed, epoch, position in the epoch).
+    * ``standardize``: point columns to rescale with the training split's mean and spread (from the manifest).
+    * ``in_memory``: False (memory-mapped), True or "cpu" (read into memory), or "cuda" (on the GPU; then use
+      ``num_workers=0``). Batches are built on that device.
+    * ``padded``: padded [B, L] (default) or packed [N] batches.
+    """
+
+    def __init__(self, export_dir, split: str, columns=None, targets=None, surveys=None, drop_surveys=None,
+                 bands=None, drop_bands=None, min_points: int = 1, survey_dropout: float = 0.0,
+                 band_dropout: float = 0.0, standardize=None, in_memory=False, padded: bool = True,
+                 seed: int = 0):
+        self.store = PointStore(export_dir, split, in_memory=bool(in_memory))
+        st = self.store
+        self.split = split
+        self.columns = list(st.point_columns) if columns is None else list(columns)
+        if "time" not in self.columns:
+            self.columns.insert(0, "time")
+        bad = [c for c in self.columns if c not in st.point_columns]
+        if bad:
+            raise ValueError(f"columns {bad} are not in the export; it has {st.point_columns}")
+        for c in list(self.columns):  # masks travel with their column
+            if c + "_mask" in st.point_columns and c + "_mask" not in self.columns:
+                self.columns.append(c + "_mask")
+        self._read = list(self.columns) + (["band"] if "band" not in self.columns and "band" in st.point_columns else [])
+        self.targets = make_targets(targets, st)
+        self.keep_bands = _band_mask(st, surveys, drop_surveys, bands, drop_bands)
+        if (survey_dropout or band_dropout or self.keep_bands is not None) and "band" not in st.point_columns:
+            raise ValueError("band filters and dropout need the 'band' point column in the export")
+        n_kept = st.points_in_bands(self.keep_bands) if self.keep_bands is not None else st.lengths
+        self.objects = np.flatnonzero(n_kept >= min_points)  # the split's object numbers that this dataset uses
+        self.lengths = n_kept[self.objects]
+        self.survey_dropout, self.band_dropout = float(survey_dropout), float(band_dropout)
+        self.seed = int(seed)
+        self.padded = padded
+        self.device = torch.device("cuda" if in_memory == "cuda" else "cpu")
+        self.scale = {}
+        sc = st.manifest.get("scaling", {}).get("points", {})
+        for c in standardize or []:
+            if c not in sc or "std" not in sc[c]:
+                raise ValueError(f"no scaling numbers for column {c!r}")
+            self.scale[c] = (sc[c]["mean"], sc[c]["std"] or 1.0)
+        self._gpu = None
+        if in_memory == "cuda" and st._points:
+            self._gpu = {c: torch.from_numpy(np.ascontiguousarray(st._points[0][c])).to(self.device)
+                         for c in self._read}
+            # the CPU copy keeps only the band column (needed to choose points)
+            st._points[0] = {c: v for c, v in st._points[0].items() if c == "band"}
+
+    # ------------------------------------------------------------------ info
+    def __len__(self) -> int:
+        return len(self.objects)
+
+    @property
+    def surveys(self) -> list[str]:
+        return self.store.surveys
+
+    @property
+    def band_names(self) -> list[str]:
+        return self.store.band_names
+
+    @property
+    def manifest(self) -> dict:
+        return self.store.manifest
+
+    def keys(self, index) -> list[tuple[str, int]]:
+        """(dataset, SNID) of objects, by their ``index`` in a batch."""
+        o = self.store.objects
+        names = [d["name"] for d in self.manifest["datasets"]]
+        idx = self.objects[np.asarray(index, np.int64)]
+        return [(names[int(d)], int(s)) for d, s in zip(o["meta.dataset"][idx], o["meta.snid"][idx])]
+
+    def survey_sets(self) -> np.ndarray:
+        """Bit mask of the surveys each object has (kept) points in."""
+        return survey_sets(self.store, self.keep_bands)[self.objects]
+
+    # ------------------------------------------------------------------ samples
+    def __getitem__(self, key):
+        """One object, unbatched: point columns [L], object values as 0-d tensors."""
+        b = self._batch([key], padded=False)
+        n = int(b["length"][0])
+        return {k: (v if k in self._read or k == "survey" else v[0]) for k, v in b.items()
+                if k not in ("offsets", "batch") and (k not in self._read or len(v) == n)}
+
+    def __getitems__(self, keys):
+        """A whole batch at once. Keys are positions in this dataset, or (position, epoch, slot) from the sampler."""
+        return self._batch(keys, self.padded)
+
+    def _dropout(self, objects, keys) -> np.ndarray | None:
+        if not (self.survey_dropout or self.band_dropout) or not all(isinstance(k, tuple) for k in keys):
+            return None
+        st = self.store
+        n_b = len(st.band_names)
+        # bands with kept points, per object
+        bands, lengths = st.gather(objects, ["band"], keep_bands=self.keep_bands)
+        owner = np.repeat(np.arange(len(objects)), lengths)
+        has = np.zeros((len(objects), n_b), bool)
+        has[owner, bands["band"].astype(np.int64)] = True
+        drop = np.zeros_like(has)
+        sob = st.survey_of_band
+        for r, (pos, epoch, slot) in enumerate(keys):
+            rng = _rng(self.seed, epoch, slot, pos, "dropout")
+            present_b = np.flatnonzero(has[r])
+            d = np.zeros(n_b, bool)
+            if self.survey_dropout:
+                ps = np.unique(sob[present_b])
+                gone = ps[rng.random(len(ps)) < self.survey_dropout]
+                if len(gone) == len(ps):
+                    gone = np.delete(gone, rng.integers(len(gone)))
+                d |= np.isin(sob, gone)
+            if self.band_dropout:
+                left = present_b[~d[present_b]]
+                gone = left[rng.random(len(left)) < self.band_dropout]
+                if len(gone) == len(left):
+                    gone = np.delete(gone, rng.integers(len(gone)))
+                d[gone] = True
+            drop[r] = d
+        return drop
+
+    def _batch(self, keys, padded: bool) -> dict:
+        pos = np.array([k[0] if isinstance(k, tuple) else k for k in keys], np.int64)
+        if len(pos) and (pos.min() < 0 or pos.max() >= len(self)):
+            raise IndexError(f"index out of range (dataset has {len(self)} objects)")
+        objects = self.objects[pos]
+        st = self.store
+        drop = self._dropout(objects, keys)
+        if self._gpu is None:
+            cols, lengths = st.gather(objects, self._read, keep_bands=self.keep_bands, drop=drop)
+            pts = {c: torch.from_numpy(np.ascontiguousarray(v)) for c, v in cols.items()}
+        else:  # point numbers on the CPU, the values themselves on the GPU
+            lo, hi = st.lo[objects], st.hi[objects]
+            from elynx_data.store import _ranges
+
+            src = _ranges(lo, hi)
+            lengths = hi - lo
+            if self.keep_bands is not None or drop is not None:
+                band = np.asarray(st._points[0]["band"][src], np.int64)
+                keep = np.ones(len(src), bool) if self.keep_bands is None else self.keep_bands[band]
+                owner = np.repeat(np.arange(len(objects)), lengths)
+                if drop is not None:
+                    keep &= ~drop[owner, band]
+                src = src[keep]
+                lengths = np.bincount(owner[keep], minlength=len(objects)).astype(np.int64)
+            idx = torch.from_numpy(src).to(self.device)
+            pts = {c: self._gpu[c][idx] for c in self._read}
+        for c in INT_COLUMNS:
+            if c in pts:
+                pts[c] = pts[c].long()
+        if "band" in pts:
+            pts["survey"] = torch.from_numpy(st.survey_of_band).to(pts["band"].device)[pts["band"]]
+        for c, (m, s) in self.scale.items():
+            pts[c] = (pts[c] - m) / s
+        out = {}
+        lengths_t = torch.from_numpy(lengths)
+        if padded:
+            n_obj, width = len(objects), int(lengths.max()) if len(lengths) else 0
+            row = torch.repeat_interleave(torch.arange(n_obj), lengths_t)
+            start = torch.cumsum(lengths_t, 0) - lengths_t
+            col = torch.arange(int(lengths.sum())) - torch.repeat_interleave(start, lengths_t)
+            dev = next(iter(pts.values())).device if pts else torch.device("cpu")
+            row, col = row.to(dev), col.to(dev)
+            for c, v in pts.items():
+                p = torch.zeros((n_obj, width), dtype=v.dtype, device=dev)
+                p[row, col] = v
+                out[c] = p
+            mask = torch.zeros((n_obj, width), dtype=torch.bool, device=dev)
+            mask[row, col] = True
+            out["mask"] = mask
+        else:
+            out.update(pts)
+            out["offsets"] = torch.cat([torch.zeros(1, dtype=torch.int64), torch.cumsum(lengths_t, 0)])
+            out["batch"] = torch.repeat_interleave(torch.arange(len(objects)), lengths_t)
+        out["length"] = lengths_t
+        o = st.objects
+        if "object.features" in o:
+            out["features"] = torch.from_numpy(np.ascontiguousarray(o["object.features"][objects]))
+            out["features_mask"] = torch.from_numpy(np.ascontiguousarray(o["object.features_mask"][objects]))
+        for t in self.targets:
+            for name, v in t(objects, st).items():
+                out[name] = torch.from_numpy(np.ascontiguousarray(v))
+        out["index"] = torch.from_numpy(pos)
+        if self.device.type == "cuda":
+            out = {k: v.to(self.device, non_blocking=True) for k, v in out.items()}
+        return out
+
+
+def _identity(x):
+    return x
+
+
+class BatchSampler(torch.utils.data.Sampler):
+    """Batches of (position, epoch, slot) keys for a ``LightCurveDataset``.
+
+    * order: ``balance`` (a ``Balance``: objects drawn with balanced counts), else shuffled (``shuffle``), else in order.
+    * size: ``batch_size`` objects, or as many as fit in ``max_points`` padded points (batch size x longest light
+      curve); both may be given. ``bucket=True`` puts objects of similar length together (less padding): objects are
+      sorted by length within chunks of ``bucket_chunk`` batches, and the batches are then shuffled.
+    * several GPUs: rank r takes batches r, r + world_size, ...; every rank gets the same number of batches
+      (the last ones are repeated from the start, or dropped with ``drop_last``).
+    * ``set_epoch(e)`` changes the order; the same (seed, epoch) always gives the same batches.
+    * ``state_dict()`` / ``load_state_dict()``: resume part way through an epoch (``skip`` batches).
+    """
+
+    def __init__(self, dataset: LightCurveDataset, batch_size: int | None = 256, max_points: int | None = None,
+                 shuffle: bool = True, balance: Balance | None = None, bucket: bool = False, bucket_chunk: int = 64,
+                 drop_last: bool = False, seed: int = 0, rank: int | None = None, world_size: int | None = None):
+        if batch_size is None and max_points is None:
+            raise ValueError("give batch_size, max_points or both")
+        if rank is None or world_size is None:
+            dist = torch.distributed
+            on = dist.is_available() and dist.is_initialized()
+            rank = (dist.get_rank() if on else 0) if rank is None else rank
+            world_size = (dist.get_world_size() if on else 1) if world_size is None else world_size
+        if not 0 <= rank < world_size:
+            raise ValueError("rank must be between 0 and world_size - 1")
+        self.lengths = dataset.lengths
+        self.batch_size, self.max_points = batch_size, max_points
+        self.shuffle, self.balance, self.bucket, self.bucket_chunk = shuffle, balance, bucket, bucket_chunk
+        self.drop_last, self.seed, self.rank, self.world_size = drop_last, int(seed), rank, world_size
+        self.epoch, self.skip = 0, 0
+        self._expected = None
+        self._groups = None
+        if balance is not None:
+            sm = dataset.survey_sets() if "survey" in balance.by else None
+            self._expected = balance.expected_counts(dataset.store, dataset.objects, None if sm is None else
+                                                     _full(sm, dataset))
+            self._groups = balance.groups(dataset.store, dataset.objects, None if sm is None else _full(sm, dataset))
+        self._cache = (None, None)
+
+    def set_epoch(self, epoch: int) -> None:
+        self.epoch = int(epoch)
+
+    def _order(self, rng) -> np.ndarray:
+        n = len(self.lengths)
+        if self._expected is not None:
+            return Balance.draw(self._expected, rng, self._groups)
+        return rng.permutation(n) if self.shuffle else np.arange(n)
+
+    def _split(self, lengths) -> list[np.ndarray]:
+        """Cut a run of objects with these lengths into batches; returns positions in the run."""
+        order = np.arange(len(lengths))
+        if self.max_points is None:
+            return [order[i:i + self.batch_size] for i in range(0, len(order), self.batch_size)]
+        out, start, longest = [], 0, 0
+        cap = self.batch_size or len(order)
+        lens = np.maximum(lengths, 1)
+        for i, n in enumerate(lens):
+            longest_new = max(longest, n)
+            if i > start and (longest_new * (i - start + 1) > self.max_points or i - start >= cap):
+                out.append(order[start:i])
+                start, longest_new = i, n
+            longest = longest_new
+        if start < len(order):
+            out.append(order[start:])
+        return out
+
+    def batches(self, epoch: int | None = None) -> list[list[tuple]]:
+        """This rank's batches for an epoch, as lists of (position, epoch, slot) keys."""
+        epoch = self.epoch if epoch is None else epoch
+        if self._cache[0] == epoch:
+            return self._cache[1]
+        rng = _rng(self.seed, epoch, "order")
+        order = self._order(rng)
+        slot_of = np.arange(len(order))  # place in the epoch: repeats of one object get different augmentations
+        if self.bucket:
+            step = self.bucket_chunk * (self.batch_size or 64)
+            parts = []
+            for a in range(0, len(order), step):
+                ch = slice(a, a + step)
+                srt = np.argsort(self.lengths[order[ch]], kind="stable")
+                parts.append(np.arange(a, min(a + step, len(order)))[srt])
+            perm = np.concatenate(parts) if parts else np.zeros(0, np.int64)
+            order, slot_of = order[perm], slot_of[perm]
+        cuts = self._split(self.lengths[order])
+        if self.bucket or self.max_points is not None:
+            cuts = [cuts[i] for i in rng.permutation(len(cuts))]  # mix short and long batches
+        if self.drop_last and self.batch_size and self.max_points is None and cuts and len(cuts[-1]) < self.batch_size:
+            cuts = cuts[:-1]
+        w = self.world_size
+        if w > 1 and cuts:
+            if self.drop_last:
+                cuts = cuts[: len(cuts) // w * w]
+            else:
+                cuts = cuts + cuts[: (-len(cuts)) % w]
+        mine = cuts[self.rank::w]
+        out = [[(int(order[i]), epoch, int(slot_of[i])) for i in c] for c in mine]
+        self._cache = (epoch, out)
+        return out
+
+    def __iter__(self):
+        b = self.batches()
+        skip, self.skip = self.skip, 0
+        yield from b[skip:]
+
+    def __len__(self) -> int:
+        return len(self.batches()) - self.skip
+
+
+def _full(sm, dataset):
+    """Survey masks indexed by the store's object number (as Balance expects)."""
+    full = np.zeros(len(dataset.store), np.int64)
+    full[dataset.objects] = sm
+    return full
+
+
+class Loader:
+    """A DataLoader that knows its epoch and position, so training can stop and resume.
+
+    Iterating runs one epoch; the next iteration runs the next epoch (or call ``set_epoch``).
+    ``state_dict()`` saves (epoch, batches done); ``load_state_dict()`` resumes there."""
+
+    def __init__(self, dataset: LightCurveDataset, sampler: BatchSampler, **dl_kwargs):
+        self.dataset, self.sampler = dataset, sampler
+        self.loader = torch.utils.data.DataLoader(dataset, batch_sampler=sampler, collate_fn=_identity, **dl_kwargs)
+        self._done = 0
+
+    def set_epoch(self, epoch: int) -> None:
+        self.sampler.set_epoch(epoch)
+        self._done = 0
+
+    @property
+    def epoch(self) -> int:
+        return self.sampler.epoch
+
+    def __len__(self) -> int:
+        return len(self.sampler.batches())
+
+    def __iter__(self):
+        self._done = self.sampler.skip
+        for b in self.loader:
+            self._done += 1
+            yield b
+        self.sampler.set_epoch(self.sampler.epoch + 1)
+        self._done = 0
+
+    def state_dict(self) -> dict:
+        return {"epoch": self.sampler.epoch, "batches_done": self._done, "seed": self.sampler.seed}
+
+    def load_state_dict(self, state: dict) -> None:
+        if state.get("seed", self.sampler.seed) != self.sampler.seed:
+            raise ValueError("this state was saved with a different seed")
+        self.sampler.set_epoch(state["epoch"])
+        self.sampler.skip = int(state["batches_done"])
+        self._done = self.sampler.skip
+
+
+def make_loader(export_dir, split: str = "train", batch_size: int | None = 256, max_points: int | None = None,
+                targets=None, columns=None, balance=None, shuffle: bool | None = None, bucket: bool = False,
+                padded: bool = True, num_workers: int = 0, pin_memory: bool = False, in_memory=False,
+                survey_dropout: float = 0.0, band_dropout: float = 0.0, surveys=None, drop_surveys=None, bands=None,
+                drop_bands=None, min_points: int = 1, standardize=None, seed: int = 0, rank: int | None = None,
+                world_size: int | None = None, drop_last: bool = False, **dataloader_kwargs) -> Loader:
+    """A ``Loader`` for one split of an export. See ``LightCurveDataset`` and ``BatchSampler`` for the settings.
+
+    ``balance``: a ``Balance``, or a list of keys (``["class", "redshift"]``) for ``Balance(by=keys)``.
+    ``shuffle`` defaults to True for "train" and False otherwise. Dropout is for training only."""
+    if isinstance(balance, (list, tuple, str)):
+        balance = Balance(by=balance)
+    if shuffle is None:
+        shuffle = split == "train"
+    if in_memory == "cuda" and num_workers:
+        raise ValueError("in_memory='cuda' builds batches on the GPU: use num_workers=0")
+    ds = LightCurveDataset(export_dir, split, columns=columns, targets=targets, surveys=surveys,
+                           drop_surveys=drop_surveys, bands=bands, drop_bands=drop_bands, min_points=min_points,
+                           survey_dropout=survey_dropout, band_dropout=band_dropout, standardize=standardize,
+                           in_memory=in_memory, padded=padded, seed=seed)
+    sampler = BatchSampler(ds, batch_size=batch_size, max_points=max_points, shuffle=shuffle, balance=balance,
+                           bucket=bucket, drop_last=drop_last, seed=seed, rank=rank, world_size=world_size)
+    if num_workers:
+        dataloader_kwargs.setdefault("persistent_workers", False)
+    return Loader(ds, sampler, num_workers=num_workers, pin_memory=pin_memory, **dataloader_kwargs)
+
+
+def leave_out(export_dir, survey: str | None = None, band: str | None = None, **kwargs) -> dict:
+    """Loaders for a "new survey" test: train and validate without one survey (or one band, "LSST:y"), then test
+    on the same test objects twice: ``test_seen`` (only the surveys used in training) and ``test_unseen``
+    (only the left-out survey or band). Objects with no points left in a loader are skipped.
+
+    The band table still describes the left-out bands, so a model that reads band descriptions can be run on them.
+    ``kwargs`` go to ``make_loader`` for every loader."""
+    if (survey is None) == (band is None):
+        raise ValueError("give either survey or band")
+    out_kw = {"drop_surveys": [survey]} if survey else {"drop_bands": [band]}
+    in_kw = {"surveys": [survey]} if survey else {"bands": [band]}
+    train_kw = {k: v for k, v in kwargs.items()}
+    eval_kw = {k: v for k, v in kwargs.items() if k not in ("balance", "survey_dropout", "band_dropout")}
+    return {"train": make_loader(export_dir, "train", **out_kw, **train_kw),
+            "val": make_loader(export_dir, "val", **out_kw, **eval_kw),
+            "test_seen": make_loader(export_dir, "test", **out_kw, **eval_kw),
+            "test_unseen": make_loader(export_dir, "test", **in_kw, **eval_kw)}

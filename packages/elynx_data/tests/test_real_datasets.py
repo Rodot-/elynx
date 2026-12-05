@@ -45,3 +45,31 @@ def test_export_two_models(tmp_path):
     r = ExportReader(tmp_path / "ex", "train")
     o = r[0]
     assert o["points"]["time"].min() >= -30 and o["points"]["time"].max() <= 100
+
+
+def test_loaders_on_real_export(tmp_path):
+    """Loaders on a real export with band features: batches match the files; leave-one-survey-out works."""
+    import numpy as np
+
+    from elynx_data import Balance, ExportReader, Prepare, export, leave_out, make_loader
+    from elynx_data.encodings import band_table
+
+    if not (ROOT / "ELYNX_TRAIN_03").is_dir():
+        pytest.skip("TRAIN_03 not found: set ELYNX_OUTPUT_DIR to the folder that holds it")
+    c = Catalog.open([ROOT / "ELYNX_TRAIN_03"], models=["TDE", "SNIa-91bg", "SNIax"])
+    prep = Prepare(points=["flux", "flux_err", "band", "psf_fwhm"], targets=["class", "redshift"],
+                   band_features=["curve_summary", "depth"])
+    export(c, Split.make(c, seed=0), prep, tmp_path / "ex", log=lambda *a: None)
+    r = ExportReader(tmp_path / "ex", "train")
+    loader = make_loader(tmp_path / "ex", "train", batch_size=None, max_points=50_000, bucket=True,
+                         balance=Balance(by=["class"], max_repeat=5), num_workers=2)
+    for b in loader:
+        for row in range(0, len(b["index"]), 17):
+            o = r[int(loader.dataset.objects[int(b["index"][row])])]
+            n = int(b["length"][row])
+            assert np.array_equal(b["flux"][row, :n].numpy(), o["points"]["flux"])
+    vals, present, names = band_table(loader)
+    assert present.all() and vals.shape[0] == len(r.manifest["bands"])
+    lo = leave_out(tmp_path / "ex", survey="ZTF", batch_size=128)
+    ztf = [k for k, n in enumerate(loader.dataset.band_names) if n.startswith("ZTF:")]
+    assert all(not np.isin(b["band"][b["mask"]].numpy(), ztf).any() for b in lo["train"])
