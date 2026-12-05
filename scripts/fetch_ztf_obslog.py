@@ -34,10 +34,14 @@ FILTER_MAP = {1: "g", 2: "r", 3: "i"}
 
 
 def fetch_chunk(jd0, jd1, retries=4):
-    data = urllib.parse.urlencode({"QUERY": QUERY.format(jd0=jd0, jd1=jd1), "FORMAT": "csv"}).encode()
+    data = urllib.parse.urlencode(
+        {"QUERY": QUERY.format(jd0=jd0, jd1=jd1), "FORMAT": "csv"}
+    ).encode()
     for attempt in range(retries):
         try:
-            req = urllib.request.Request(TAP_URL, data=data, headers={"User-Agent": "elynx-research-sim"})
+            req = urllib.request.Request(
+                TAP_URL, data=data, headers={"User-Agent": "elynx-research-sim"}
+            )
             with urllib.request.urlopen(req, timeout=900) as resp:
                 return pd.read_csv(io.BytesIO(resp.read()))
         except Exception as err:  # noqa: BLE001
@@ -48,12 +52,16 @@ def fetch_chunk(jd0, jd1, retries=4):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--start", default="2019-01-01")
     parser.add_argument("--end", default="2022-01-01")
     parser.add_argument("--chunk-days", type=float, default=7.0)
     parser.add_argument("--pause", type=float, default=10.0, help="seconds between requests")
-    parser.add_argument("--outdir", default=str(Path(__file__).resolve().parents[1] / "data" / "ztf"))
+    parser.add_argument(
+        "--outdir", default=str(Path(__file__).resolve().parents[1] / "data" / "ztf")
+    )
     args = parser.parse_args()
 
     outdir = Path(args.outdir)
@@ -69,7 +77,10 @@ def main():
             t = time.time()
             df = fetch_chunk(jd, jd1)
             df.to_csv(fname, index=False)
-            print(f"{Time(jd, format='jd').iso[:10]}: {len(df)} exposures ({time.time() - t:.0f}s)", flush=True)
+            print(
+                f"{Time(jd, format='jd').iso[:10]}: {len(df)} exposures ({time.time() - t:.0f}s)",
+                flush=True,
+            )
             time.sleep(args.pause)
         jd = jd1
 

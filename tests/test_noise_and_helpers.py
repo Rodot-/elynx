@@ -16,7 +16,8 @@ def test_maglim_table_reproduces_5sigma(toy_obs_table):
 
 def test_find_trigger():
     t = np.array([1.0, 1.01, 3.0, 5.0])
-    assert find_trigger(t, np.array([True, True, False, False]), 2, 0.02) is None  # too close in time
+    # too close in time
+    assert find_trigger(t, np.array([True, True, False, False]), 2, 0.02) is None
     assert find_trigger(t, np.array([True, True, True, False]), 2, 0.02) == 3.0
     assert find_trigger(t, np.array([False, True, False, False]), 1, 0.02) == 1.01
     assert find_trigger(t, np.zeros(4, bool), 1, 0.0) is None
@@ -28,7 +29,9 @@ def test_asym_gauss_bounds(rng):
     assert np.mean(x < 0) > 0.8  # wide low side
 
 
-@pytest.mark.parametrize("kw", [{"tau": 0.4}, {"wv07": True}, {"tau": 1.7, "sigma": 0.6, "ratio": 4.0}])
+@pytest.mark.parametrize(
+    "kw", [{"tau": 0.4}, {"wv07": True}, {"tau": 1.7, "sigma": 0.6, "ratio": 4.0}]
+)
 def test_host_av_distribution(rng, kw):
     av = sample_host_av(rng, 5000, av_max=3.0, **kw)
     assert av.min() >= 0 and av.max() <= 3.0

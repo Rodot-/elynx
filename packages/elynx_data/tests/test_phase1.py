@@ -13,7 +13,10 @@ from elynx_data.splits import SPLITS
 
 
 def test_import_does_not_load_elynx():
-    code = "import sys, elynx_data; assert 'elynx' not in sys.modules and 'lightcurvelynx' not in sys.modules"
+    code = (
+        "import sys, elynx_data; assert 'elynx' not in sys.modules and 'lightcurvelynx' not "
+        "in sys.modules"
+    )
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
@@ -36,7 +39,13 @@ def test_catalog_columns_and_models(datasets):
 
 def test_catalog_filter(datasets):
     cat = Catalog.open(datasets)
-    f = cat.filter(classids=[2224], z_true=(0.2, 0.5), surveys=["LSST", "ZTF"], min_detections=2, min_points=50)
+    f = cat.filter(
+        classids=[2224],
+        z_true=(0.2, 0.5),
+        surveys=["LSST", "ZTF"],
+        min_detections=2,
+        min_points=50,
+    )
     t = f.table
     assert len(f) > 0 and (t["SIM_CLASSID"] == 2224).all()
     assert t["SIM_REDSHIFT_CMB"].between(0.2, 0.5).all()
@@ -82,7 +91,9 @@ def test_model_map_is_fixed_after_first_use(datasets):
 
 def test_custom_map_rules(datasets, tmp_path):
     cat = Catalog.open(datasets)
-    cm = ClassMap.load({"name": "x", "unlisted": "other", "classes": {"Ia": ["SNIa-*"], "II": [2224]}})
+    cm = ClassMap.load(
+        {"name": "x", "unlisted": "other", "classes": {"Ia": ["SNIa-*"], "II": [2224]}}
+    )
     assert cm.labels == ["Ia", "II", "other"]
     lab = cm.assign(cat)
     assert (lab[cat.table["MODEL"] == "TDE"] == 2).all()
@@ -116,7 +127,8 @@ def test_template_split(datasets):
     s = Split.make(cat, "template", fractions=(0.8, 0.1, 0.1), seed=1, min_templates=20)
     t = s.table
     fb = s.info["random_fallback"]
-    # SALT3 has no templates; SNIIP-Nugent 1, SNIb-Templates 7: random. The others are split by template.
+    # SALT3 has no templates; SNIIP-Nugent 1, SNIb-Templates 7: random. The others are split by
+    # template.
     assert set(fb) == {"SNIa-SALT3", "SNIIP-Nugent", "SNIb-Templates"}
     assert fb["SNIIP-Nugent"] == 1
     # the same template in both datasets is in one split (old and new template columns agree)
@@ -124,7 +136,8 @@ def test_template_split(datasets):
     assert v19.groupby("group")["split"].nunique().max() == 1
     assert set(v19["DATASET"]) == {"OLD_DS", "NEW_DS"}
     assert v19["group"].nunique() == 24
-    assert set(t.loc[t["MODEL"] == "SNII-NMF", "group"]) <= {f"SNII-NMF:{k}" for k in range(147)}  # no "7.0"
+    # no "7.0"
+    assert set(t.loc[t["MODEL"] == "SNII-NMF", "group"]) <= {f"SNII-NMF:{k}" for k in range(147)}
     # sizes close to the fractions, for each model
     for m in ("SNII+HostXT_V19", "SNII-NMF", "SNIa-SALT3"):
         share = t[t["MODEL"] == m]["split"].value_counts(normalize=True)
@@ -175,7 +188,8 @@ def test_bad_fractions(datasets):
 
 
 def test_open_by_name(datasets, monkeypatch):
-    """A dataset can be given by name when ELYNX_OUTPUT_DIR holds it; otherwise the error says how to fix it."""
+    """A dataset can be given by name when ELYNX_OUTPUT_DIR holds it; otherwise the error says how
+    to fix it."""
     old, new = datasets
     monkeypatch.setenv("ELYNX_OUTPUT_DIR", str(new.parent))
     monkeypatch.chdir(new.parent.parent)

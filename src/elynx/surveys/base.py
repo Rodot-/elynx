@@ -9,12 +9,18 @@ pointing pattern is re-centred on every object, as for Roman HLTDS or PS1-MDS).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 from lightcurvelynx.astro_utils.mag_flux import mag2flux
 from lightcurvelynx.consts import GAUSS_EFF_AREA2FWHM_SQ
 from lightcurvelynx.obstable.obs_table import ObsTable
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    from lightcurvelynx.astro_utils.passbands import PassbandGroup
 
 
 @dataclass
@@ -46,38 +52,54 @@ class SurveySetup:
 
     name: str
     obstable: ObsTable
-    passbands: object
-    noise_model: object
+    passbands: PassbandGroup
+    noise_model: Any  # a LightCurveLynx noise model
     location_free: bool = False
     field_weights: dict = field(default_factory=dict)
     snr_detect: float = 5.0
     min_visits: int = 1
     meta: dict = field(default_factory=dict)
-    kind: str = "survey"  # survey | followup (observed after a trigger) | truth (noiseless TRUEGRID bands only)
+    # survey | followup (observed after a trigger) | truth (noiseless TRUEGRID bands only)
+    kind: str = "survey"
 
     # ------------------------------------------------------------------ helpers
     @property
     def times(self) -> np.ndarray:
+        """Native survey MJD of every observation."""
         if "_times" not in self.meta:
             self.meta["_times"] = self.obstable["time"].to_numpy(dtype=float)
         return self.meta["_times"]
 
     @property
     def filters(self) -> np.ndarray:
+        """Filter name of every observation."""
         if "_filters" not in self.meta:
             self.meta["_filters"] = self.obstable["filter"].to_numpy(dtype=str)
         return self.meta["_filters"]
 
     @property
     def time_range(self) -> tuple[float, float]:
+        """(first, last) observation MJD."""
         return float(self.times.min()), float(self.times.max())
 
     @property
     def filter_names(self) -> list[str]:
+        """The survey's filter names, as in its passbands."""
         return list(self.passbands.filters)
 
     def depth_per_filter(self, quantile: float = 0.95) -> dict:
-        """Single-epoch 5-sigma depth per filter (the given quantile, i.e. deep end)."""
+        """Single-epoch 5-sigma depth per filter.
+
+        Parameters
+        ----------
+        quantile : float, default 0.95
+            Quantile of the single-observation depths (0.95: the deep end).
+
+        Returns
+        -------
+        dict of str to float
+            {filter: AB mag}.
+        """
         if "maglim" in self.obstable:
             maglim = self.obstable["maglim"].to_numpy(dtype=float)
         else:
@@ -91,10 +113,21 @@ class SurveySetup:
         return out
 
     def field_groups(self) -> np.ndarray:
+        """The ``field_group`` of every observation (location-free surveys)."""
         return self.obstable["field_group"].to_numpy(dtype=str)
 
     def coverage_counts(self, ra: np.ndarray, dec: np.ndarray) -> np.ndarray:
-        """Number of pointings (whole survey) whose field of view covers each position."""
+        """Number of pointings (whole survey) whose field of view covers each position.
+
+        Parameters
+        ----------
+        ra, dec : numpy.ndarray
+            Degrees.
+
+        Returns
+        -------
+        numpy.ndarray
+        """
         if self.location_free:
             return np.full(len(ra), len(self.obstable))
         from lightcurvelynx.astro_utils.coordinate_utils import ra_dec_to_cartesian
@@ -103,14 +136,31 @@ class SurveySetup:
         radius = self.obstable.radius
         adjusted = 2.0 * np.sin(0.5 * np.radians(radius))
         return np.asarray(
-            self.obstable._spatial_data.query_ball_point(np.array([x, y, z]).T, adjusted, return_length=True)
+            self.obstable._spatial_data.query_ball_point(
+                np.array([x, y, z]).T, adjusted, return_length=True
+            )
         )
 
 
-def svo_passbands(survey: str, filters: dict, delta_wave: float = 10.0, trim_quantile: float = 1e-3):
-    """PassbandGroup from SVO filter curves cached in ``data/passbands/svo`` (downloaded once).
+def svo_passbands(
+    survey: str, filters: dict, delta_wave: float = 10.0, trim_quantile: float = 1e-3
+) -> PassbandGroup:
+    """Passbands from SVO filter curves, cached in ``data/passbands/svo`` (downloaded once).
 
-    ``filters`` maps the elynx band name to the SVO id, e.g. ``{"VIS": "Euclid/VIS.vis"}``.
+    Parameters
+    ----------
+    survey : str
+        Survey label.
+    filters : dict of str to str
+        elynx band name -> SVO filter ID, e.g. ``{"VIS": "Euclid/VIS.vis"}``.
+    delta_wave : float, default 10.0
+        Wavelength step [Angstrom].
+    trim_quantile : float, default 0.001
+        Trim this share of the transmission from each end of a curve.
+
+    Returns
+    -------
+    PassbandGroup
     """
     from astropy.table import Table
     from lightcurvelynx.astro_utils.passbands import Passband, PassbandGroup
@@ -127,14 +177,23 @@ def svo_passbands(survey: str, filters: dict, delta_wave: float = 10.0, trim_qua
             d = SvoFps.get_transmission_data(svo_id)
             w = d["Wavelength"]
             w = (w.to(u.AA) if w.unit is not None else w * u.AA).value
-            t = Table({"wavelength_AA": np.asarray(w, float), "transmission": np.asarray(d["Transmission"], float)})
+            t = Table(
+                {
+                    "wavelength_AA": np.asarray(w, float),
+                    "transmission": np.asarray(d["Transmission"], float),
+                }
+            )
             t.meta.update({"svo_name": svo_id, "source": "SVO Filter Profile Service"})
             path.parent.mkdir(parents=True, exist_ok=True)
             t.write(path, overwrite=True)
         t = Table.read(path)
         tab = np.column_stack([t["wavelength_AA"], t["transmission"]])
         tab = tab[np.isfinite(tab).all(axis=1)]
-        out.append(Passband(tab, survey, band, delta_wave=delta_wave, trim_quantile=trim_quantile, units="A"))
+        out.append(
+            Passband(
+                tab, survey, band, delta_wave=delta_wave, trim_quantile=trim_quantile, units="A"
+            )
+        )
     return PassbandGroup(given_passbands=out)
 
 
@@ -166,12 +225,17 @@ class MaglimObsTable(ObsTable):
         filters = self._table["filter"].astype(str).to_numpy()
         exptime = np.broadcast_to(np.asarray(self["exptime"], dtype=float), (len(self._table),))
         zp_per_sec = self.survey_values["zp_per_sec"]
-        zp_mag_e = np.array([zp_per_sec[f] for f in filters], dtype=float) + 2.5 * np.log10(exptime)
+        zp_mag_e = np.array([zp_per_sec[f] for f in filters], dtype=float) + 2.5 * np.log10(
+            exptime
+        )
         zp_njy_per_e = mag2flux(zp_mag_e)
         self.add_column("zp_mag_e", zp_mag_e, overwrite=True)
         self.add_column("zp", zp_njy_per_e, overwrite=True)
 
-        n_eff = GAUSS_EFF_AREA2FWHM_SQ * (self._table["seeing"].to_numpy(float) / self.survey_values["pixel_scale"]) ** 2
+        n_eff = (
+            GAUSS_EFF_AREA2FWHM_SQ
+            * (self._table["seeing"].to_numpy(float) / self.survey_values["pixel_scale"]) ** 2
+        )
         self.add_column("psf_footprint", n_eff, overwrite=True)
 
         f5 = 10.0 ** (-0.4 * (self._table["maglim"].to_numpy(float) - zp_mag_e))  # electrons
@@ -181,8 +245,21 @@ class MaglimObsTable(ObsTable):
         self.add_column("sky_bg_e", np.clip(sky, 1e-3, None), overwrite=True)
 
 
-def fibonacci_sphere(spacing_deg: float, dec_min: float = -90.0, dec_max: float = 90.0):
-    """Quasi-uniform field centres on the sphere with approximately the given spacing."""
+def fibonacci_sphere(
+    spacing_deg: float, dec_min: float = -90.0, dec_max: float = 90.0
+) -> pd.DataFrame:
+    """Quasi-uniform field centres on the sphere with about the given spacing.
+
+    Parameters
+    ----------
+    spacing_deg : float
+    dec_min, dec_max : float, default -90.0, 90.0
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns ra and dec [deg].
+    """
     n = int(round(41253.0 / spacing_deg**2))
     i = np.arange(n) + 0.5
     dec = np.degrees(np.arcsin(1 - 2 * i / n))
@@ -191,10 +268,20 @@ def fibonacci_sphere(spacing_deg: float, dec_min: float = -90.0, dec_max: float 
     return pd.DataFrame({"ra": ra[keep], "dec": dec[keep]})
 
 
-def sun_ra_deg(mjd):
-    """Approximate right ascension of the Sun (deg) at the given MJD (low-precision)."""
+def sun_ra_deg(mjd: float | np.ndarray) -> np.ndarray:
+    """Approximate right ascension of the Sun (low precision).
+
+    Parameters
+    ----------
+    mjd : float or array-like
+
+    Returns
+    -------
+    numpy.ndarray
+        Degrees.
+    """
     n = np.asarray(mjd) - 51544.5
-    L = np.radians((280.460 + 0.9856474 * n) % 360)
+    L = np.radians((280.460 + 0.9856474 * n) % 360)  # noqa: N806  (mean longitude)
     g = np.radians((357.528 + 0.9856003 * n) % 360)
     lam = L + np.radians(1.915) * np.sin(g) + np.radians(0.020) * np.sin(2 * g)
     eps = np.radians(23.439)

@@ -1,17 +1,18 @@
-"""Survey cards: what each simulated survey *is*, written as plain files that a training package can read.
+"""Survey cards: what each simulated survey *is*, as plain files a training package can read.
 
-A card holds only facts that any survey would publish: filter response curves, depth, PSF width, pixel scale,
-exposure times, telescope size, and so on. A model that reads these facts (instead of a learned survey ID) can be
-tried on a survey it has never seen.
+A card holds only facts that any survey would publish: filter response curves, depth, PSF width,
+pixel scale, exposure times, telescope size, and so on. A model that reads these facts (instead of
+a learned survey ID) can be tried on a survey it has never seen.
 
 Each card is two files, named by the survey label used in the datasets (``LSST``, ``ZTF``, ...):
 
-* ``<LABEL>.yaml``: survey and per-band facts, with units, how each value was found, and the elynx version.
+* ``<LABEL>.yaml``: survey and per-band facts, with units, how each value was found, and the elynx
+  version.
 * ``<LABEL>.curves.csv``: the response curves (columns ``band, wavelength_A, throughput``).
 
-Values are measured from the survey exactly as elynx simulates it (``build_survey``), using the same formulas as the
-PHOT columns (:func:`elynx.simulate.obs_noise_columns`). Hand-entered facts (telescope size, ground or space) are in
-``SURVEY_FACTS`` with their sources.
+Values are measured from the survey exactly as elynx simulates it (``build_survey``), using the
+same formulas as the PHOT columns (:func:`elynx.simulate.obs_noise_columns`). Hand-entered facts
+(telescope size, ground or space) are in ``SURVEY_FACTS`` with their sources.
 
 Command line: ``elynx survey-cards [--survey rubin ztf ...] [--out DIR]``.
 """
@@ -20,37 +21,73 @@ from __future__ import annotations
 
 import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
 
 CARD_FORMAT = 1
 SURVEYS = ["rubin", "ztf", "ps1", "roman", "euclid", "decam", "jwst"]
 FLUXCAL_ZP = 31.4  # flux [nJy] = 10 ** (-0.4 * (AB mag - 31.4))
 GAUSS_SIGMA_TO_FWHM = 2.0 * np.sqrt(2.0 * np.log(2.0))
 
-# Facts that the simulation does not need, so they are not in the survey configs. Effective aperture = diameter of a
+# Facts that the simulation does not need, so they are not in the survey configs. Effective
+# aperture = diameter of a
 # circle with the light-collecting area.
 SURVEY_FACTS = {
-    "LSST": {"telescope": "Simonyi Survey Telescope (Rubin Observatory)", "site": "ground", "aperture_m": 6.42,
-             "source": "Ivezic et al. 2019 (ApJ 873, 111): 6.42 m effective aperture"},
-    "ZTF": {"telescope": "Samuel Oschin 48-inch Schmidt (Palomar)", "site": "ground", "aperture_m": 1.22,
-            "source": "Bellm et al. 2019 (PASP 131, 018002)"},
-    "PS1": {"telescope": "Pan-STARRS1 (Haleakala)", "site": "ground", "aperture_m": 1.8,
-            "source": "Chambers et al. 2016 (arXiv:1612.05560)"},
-    "ROMAN": {"telescope": "Nancy Grace Roman Space Telescope, Wide Field Instrument", "site": "space", "aperture_m": 2.36,
-              "source": "Spergel et al. 2015 (arXiv:1503.03757)"},
-    "EUCLID": {"telescope": "Euclid (VIS and NISP)", "site": "space", "aperture_m": 1.2,
-               "source": "Euclid Collaboration: Mellier et al. 2024 (arXiv:2405.13491)"},
-    "DECAM": {"telescope": "Victor M. Blanco 4-m (CTIO), Dark Energy Camera", "site": "ground", "aperture_m": 4.0,
-              "source": "Flaugher et al. 2015 (AJ 150, 150)"},
-    "JWST": {"telescope": "James Webb Space Telescope, NIRCam", "site": "space", "aperture_m": 6.5,
-             "source": "Gardner et al. 2023 (PASP 135, 068001)"},
+    "LSST": {
+        "telescope": "Simonyi Survey Telescope (Rubin Observatory)",
+        "site": "ground",
+        "aperture_m": 6.42,
+        "source": "Ivezic et al. 2019 (ApJ 873, 111): 6.42 m effective aperture",
+    },
+    "ZTF": {
+        "telescope": "Samuel Oschin 48-inch Schmidt (Palomar)",
+        "site": "ground",
+        "aperture_m": 1.22,
+        "source": "Bellm et al. 2019 (PASP 131, 018002)",
+    },
+    "PS1": {
+        "telescope": "Pan-STARRS1 (Haleakala)",
+        "site": "ground",
+        "aperture_m": 1.8,
+        "source": "Chambers et al. 2016 (arXiv:1612.05560)",
+    },
+    "ROMAN": {
+        "telescope": "Nancy Grace Roman Space Telescope, Wide Field Instrument",
+        "site": "space",
+        "aperture_m": 2.36,
+        "source": "Spergel et al. 2015 (arXiv:1503.03757)",
+    },
+    "EUCLID": {
+        "telescope": "Euclid (VIS and NISP)",
+        "site": "space",
+        "aperture_m": 1.2,
+        "source": "Euclid Collaboration: Mellier et al. 2024 (arXiv:2405.13491)",
+    },
+    "DECAM": {
+        "telescope": "Victor M. Blanco 4-m (CTIO), Dark Energy Camera",
+        "site": "ground",
+        "aperture_m": 4.0,
+        "source": "Flaugher et al. 2015 (AJ 150, 150)",
+    },
+    "JWST": {
+        "telescope": "James Webb Space Telescope, NIRCam",
+        "site": "space",
+        "aperture_m": 6.5,
+        "source": "Gardner et al. 2023 (PASP 135, 068001)",
+    },
 }
 
 
 # Curves stored as something other than a 0-1 throughput: (divide by, note for the card).
 CURVE_SCALE = {
-    "ROMAN": (np.pi * (2.36 / 2) ** 2, "file gives effective area [m^2]; divided by the full 2.36 m mirror area (4.37 m^2)"),
+    "ROMAN": (
+        np.pi * (2.36 / 2) ** 2,
+        "file gives effective area [m^2]; divided by the full 2.36 m mirror area (4.37 m^2)",
+    ),
 }
 
 
@@ -65,7 +102,10 @@ def _pixel_scales(s) -> dict:
 
 
 def _depth_5sigma(s, idx) -> np.ndarray:
-    """Flux [nJy] with S/N = 5 for each observation, from the survey's own noise model (no random numbers)."""
+    """Flux [nJy] with S/N = 5 for each observation, from the survey's own noise model.
+
+    No random numbers are used.
+    """
     rng = np.random.default_rng(0)
     f = np.full(len(idx), 1.0)
     for _ in range(60):  # f = 5 * err(f) converges because err grows more slowly than f
@@ -96,7 +136,23 @@ def _curve(pb) -> np.ndarray:
 
 
 def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, dict]:
-    """(card, curves) for one survey config name; curves maps band -> array [n, 2] (Angstrom, throughput)."""
+    """Build the survey card of one survey.
+
+    Parameters
+    ----------
+    name : str
+        Survey configuration name.
+    n_sample : int, default 20000
+        Observations sampled for the per-band medians and percentiles.
+    seed : int, default 0
+
+    Returns
+    -------
+    card : dict
+        The card, as written to YAML.
+    curves : dict of str to numpy.ndarray
+        Band -> [n, 2] array: wavelength [Angstrom] and throughput.
+    """
     import elynx
     from elynx.simulate import obs_noise_columns
     from elynx.surveys import build_survey
@@ -107,7 +163,8 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
     fu = s.meta.get("followup") if s.kind == "followup" else None
     bands = [b for b in s.passbands.filters if np.any(filt == b)]
     if fu:
-        bands = [b for b in bands if b in fu["filters"]]  # observed bands only (the others are TRUEGRID-only)
+        # observed bands only (the others are TRUEGRID-only)
+        bands = [b for b in bands if b in fu["filters"]]
     pix = _pixel_scales(s)
     sat = getattr(s.obstable, "_saturation_njy", {}) or {}
     rng = np.random.default_rng(seed)
@@ -124,7 +181,11 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
         curves[b] = _curve(s.passbands[b])
         if label in CURVE_SCALE:
             curves[b][:, 1] /= CURVE_SCALE[label][0]
-        sat_mag = FLUXCAL_ZP - 2.5 * np.log10(sat[b]) if b in sat and np.isfinite(sat[b]) and sat[b] > 0 else None
+        sat_mag = (
+            FLUXCAL_ZP - 2.5 * np.log10(sat[b])
+            if b in sat and np.isfinite(sat[b]) and sat[b] > 0
+            else None
+        )
         band_cards[b] = {
             "depth_5sigma_mag": _q(FLUXCAL_ZP - 2.5 * np.log10(f5)),
             "psf_fwhm_arcsec": _q(fwhm),
@@ -145,25 +206,48 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
         "config": name,
         **SURVEY_FACTS.get(label, {}),
         "kind": s.kind,
-        "detector": {k: (float(s.obstable.survey_values[k]) if k in s.obstable.survey_values else None)
-                     for k in ("read_noise", "dark_current", "gain")},
-        "cadence": ({"followup_of": fu["trigger_survey"], "days_after_trigger": fu["delays_days"],
-                     "jitter_days": fu["jitter_days"], "fraction_followed": fu["fraction"]} if fu else
-                    {"time_span_days": round(float(t.max() - t.min()), 1), "n_visits": int(len(t)),
-                     "location_free": bool(s.location_free)}),
-        "footprint": {"dec_min": None if dec is None else round(float(np.nanmin(dec)), 2),
-                      "dec_max": None if dec is None else round(float(np.nanmax(dec)), 2)},
-        "curves": {"file": f"{label}.curves.csv", "kind": "photon-counting system throughput, as used by the simulator",
-                   "units": "wavelength_A: Angstrom; throughput: 0-1",
-                   **({"conversion": CURVE_SCALE[label][1]} if label in CURVE_SCALE else {})},
+        "detector": {
+            k: (float(s.obstable.survey_values[k]) if k in s.obstable.survey_values else None)
+            for k in ("read_noise", "dark_current", "gain")
+        },
+        "cadence": (
+            {
+                "followup_of": fu["trigger_survey"],
+                "days_after_trigger": fu["delays_days"],
+                "jitter_days": fu["jitter_days"],
+                "fraction_followed": fu["fraction"],
+            }
+            if fu
+            else {
+                "time_span_days": round(float(t.max() - t.min()), 1),
+                "n_visits": int(len(t)),
+                "location_free": bool(s.location_free),
+            }
+        ),
+        "footprint": {
+            "dec_min": None if dec is None else round(float(np.nanmin(dec)), 2),
+            "dec_max": None if dec is None else round(float(np.nanmax(dec)), 2),
+        },
+        "curves": {
+            "file": f"{label}.curves.csv",
+            "kind": "photon-counting system throughput, as used by the simulator",
+            "units": "wavelength_A: Angstrom; throughput: 0-1",
+            **({"conversion": CURVE_SCALE[label][1]} if label in CURVE_SCALE else {}),
+        },
         "units": {
-            "depth_5sigma_mag": "AB mag of a point source with S/N = 5 in one visit (simulator noise model)",
-            "psf_fwhm_arcsec": "PSF full width at half maximum [arcsec] (Gaussian with the same effective area)",
+            "depth_5sigma_mag": (
+                "AB mag of a point source with S/N = 5 in one visit (simulator noise model)"
+            ),
+            "psf_fwhm_arcsec": (
+                "PSF full width at half maximum [arcsec] (Gaussian with the same effective area)"
+            ),
             "sky_noise_njy_per_arcsec": "sky noise [nJy] summed over 1 square arcsecond",
             "zeropoint_mag_per_electron": "AB mag giving 1 electron in the exposure",
             "exposure_s": "exposure time [s]",
             "saturation_mag": "AB mag above which a point source saturates (null: not simulated)",
-            "pixel_scale_arcsec": "pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in",
+            "pixel_scale_arcsec": (
+                "pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in"
+            ),
             "percentiles": "p10, p50, p90 over the survey's visits in that band",
         },
         "bands": band_cards,
@@ -171,7 +255,21 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
     return card, curves
 
 
-def write_card(card: dict, curves: dict, out_dir) -> list[Path]:
+def write_card(card: dict, curves: dict, out_dir: str | Path) -> list[Path]:
+    """Write a card as ``<SURVEY>.yaml`` and ``<SURVEY>.curves.csv``.
+
+    Parameters
+    ----------
+    card : dict
+    curves : dict of str to numpy.ndarray
+    out_dir : str or Path
+        Made if needed.
+
+    Returns
+    -------
+    list of Path
+        The two files.
+    """
     import yaml
 
     out_dir = Path(out_dir)
@@ -188,11 +286,33 @@ def write_card(card: dict, curves: dict, out_dir) -> list[Path]:
     return [y, c]
 
 
-def write_cards(names=None, out_dir=None, log=print) -> list[Path]:
-    """Build and write the cards of ``names`` (default: every survey) to ``out_dir`` (default: elynx_data's cards)."""
+def write_cards(
+    names: Iterable[str] | None = None,
+    out_dir: str | Path | None = None,
+    log: Callable[[str], object] = print,
+) -> list[Path]:
+    """Build and write the cards of some surveys (``elynx survey-cards``).
+
+    Parameters
+    ----------
+    names : list of str, optional
+        Survey configuration names (default: every survey).
+    out_dir : str or Path, optional
+        Default: elynx_data's ``cards`` folder.
+    log : callable, default print
+
+    Returns
+    -------
+    list of Path
+        The files written.
+    """
     from elynx import PROJECT_ROOT
 
-    out_dir = Path(out_dir) if out_dir else PROJECT_ROOT / "packages" / "elynx_data" / "src" / "elynx_data" / "cards"
+    out_dir = (
+        Path(out_dir)
+        if out_dir
+        else PROJECT_ROOT / "packages" / "elynx_data" / "src" / "elynx_data" / "cards"
+    )
     files = []
     for n in names or SURVEYS:
         card, curves = build_card(n)

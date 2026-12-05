@@ -26,3 +26,29 @@ where = ["src"]
 testpaths = ["tests"]
 markers = ["slow: needs the real datasets in $ELYNX_OUTPUT_DIR (deselect with -m 'not slow')"]
 addopts = "-m 'not slow'"
+
+# Code style (see .claude/FUTURE_FEATURES.md section H): `ruff format` and `ruff check`; type checks with `mypy`.
+[tool.ruff]
+line-length = 99
+target-version = "py311"
+extend-exclude = ["env", "output", "data", "docs/_build", "*.md"]  # docs examples keep their hand layout
+
+[tool.ruff.lint]
+# PEP 8 (E, W), unused or undefined names (F), import order (I), naming (N), modern syntax (UP), likely bugs (B)
+select = ["E", "W", "F", "I", "N", "UP", "B", "D"]
+# D401: first lines may describe ("Number of objects in each group.") instead of starting with a verb.
+# D105: special methods (__len__, __call__, ...) need no docstring of their own.
+ignore = ["D401", "D105"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Option", "typer.Argument"]  # typer's way of declaring options
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["F811", "D"]  # fixtures are imported, then named as test arguments; no D rules
+"scripts/**" = ["D"]  # one-off scripts: their module docstring says what they do
+# each transform's and target's __call__ is described once, on the base class
+"**/elynx_data/transforms.py" = ["D102"]
+"**/elynx_data/targets.py" = ["D102"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"

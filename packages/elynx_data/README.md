@@ -180,6 +180,12 @@ loaders = recipes.jepa("output/exports/my_export")   # or recipes.classify / red
   | 8 views, on the GPU | 13,400 |
   | `recipes.jepa` (on the GPU) | 11,800 |
 
+## Code style
+
+Same rules as the simulator: `ruff format .` and `ruff check .` (settings in this package's
+`pyproject.toml`), and `mypy` from the top folder. Every public function, class and method has a
+numpy-style docstring and type hints; `tests/test_code_style.py` in the top folder checks this.
+
 ## Survey cards
 
 A survey card lists facts that any survey publishes: filter response curves, depth, PSF width, pixel size, exposure

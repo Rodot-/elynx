@@ -1,23 +1,40 @@
 """PointStore: fast, batched access to one split of an export (numpy; no PyTorch needed).
 
-Safetensors shards are opened as memory maps: nothing is read until it is used, and worker processes share the same
-pages. Parquet shards are read into memory when opened.
-With ``in_memory=True`` every point column is read into memory once (and the shards are joined into one).
+Safetensors shards are opened as memory maps: nothing is read until it is used, and worker
+processes share the same pages. Parquet shards are read into memory when opened. With
+``in_memory=True`` every point column is read into memory once (and the shards are joined into
+one).
 
-``gather(objects)`` returns the points of many objects at once, end to end, with their lengths. Points can be
-filtered by band (``keep_bands``) for leave-one-survey-out tests, and per object (``drop``) for survey dropout.
+``gather(objects)`` returns the points of many objects at once, end to end, with their lengths.
+Points can be filtered by band (``keep_bands``) for leave-one-survey-out tests, and per object
+(``drop``) for survey dropout.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-_DTYPES = {"F64": np.float64, "F32": np.float32, "F16": np.float16, "I64": np.int64, "I32": np.int32,
-           "I16": np.int16, "I8": np.int8, "U8": np.uint8, "U16": np.uint16, "U32": np.uint32, "U64": np.uint64,
-           "BOOL": np.bool_}
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+_DTYPES = {
+    "F64": np.float64,
+    "F32": np.float32,
+    "F16": np.float16,
+    "I64": np.int64,
+    "I32": np.int32,
+    "I16": np.int16,
+    "I8": np.int8,
+    "U8": np.uint8,
+    "U16": np.uint16,
+    "U32": np.uint32,
+    "U64": np.uint64,
+    "BOOL": np.bool_,
+}
 
 
 def open_safetensors(path) -> dict[str, np.ndarray]:
@@ -43,8 +60,9 @@ def open_safetensors(path) -> dict[str, np.ndarray]:
 def open_parquet(path, names=None) -> dict[str, np.ndarray]:
     """A Parquet shard (one row per object) as the same arrays a safetensors shard holds.
 
-    List columns (the points) become flat arrays plus ``offsets``; fixed-size lists become 2-D arrays.
-    ``names``: read only these arrays (``offsets`` comes from the first point column read)."""
+    List columns (the points) become flat arrays plus ``offsets``; fixed-size lists become 2-D
+    arrays. ``names``: read only these arrays (``offsets`` comes from the first point column read).
+    """
     import pyarrow as pa
     import pyarrow.parquet as pq
 
@@ -61,8 +79,11 @@ def open_parquet(path, names=None) -> dict[str, np.ndarray]:
     out = {}
     for name in cols:
         a = t.column(name).combine_chunks()
-        if (pa.types.is_large_list(a.type) or pa.types.is_list(a.type)) and not name.startswith(("points.", "entries.")):
-            out[name] = np.zeros((len(a), 0), a.type.value_type.to_pandas_dtype())  # an object array with no columns
+        if (pa.types.is_large_list(a.type) or pa.types.is_list(a.type)) and not name.startswith(
+            ("points.", "entries.")
+        ):
+            # an object array with no columns
+            out[name] = np.zeros((len(a), 0), a.type.value_type.to_pandas_dtype())
         elif pa.types.is_large_list(a.type) or pa.types.is_list(a.type):
             off = a.offsets.to_numpy().astype(np.int64)
             key = "entry_offsets" if name.startswith("entries.") else "offsets"
@@ -85,8 +106,10 @@ def open_parquet(path, names=None) -> dict[str, np.ndarray]:
 
 
 def write_parquet(arrays: dict, path, metadata: dict) -> None:
-    """Write shard arrays (as for safetensors: ``offsets``, ``points.*`` and per-object arrays) as Parquet,
-    one row per object."""
+    """Write shard arrays as Parquet, one row per object.
+
+    The arrays are as for safetensors: ``offsets``, ``points.*`` and per-object arrays.
+    """
     import pyarrow as pa
     import pyarrow.parquet as pq
 
@@ -99,10 +122,17 @@ def write_parquet(arrays: dict, path, metadata: dict) -> None:
         if name.startswith("points."):
             cols[name] = pa.LargeListArray.from_arrays(off, pa.array(v))
         elif name.startswith("entries."):
-            inner = pa.FixedSizeListArray.from_arrays(pa.array(v.reshape(-1)), v.shape[1]) if v.ndim == 2 else pa.array(v)
+            inner = (
+                pa.FixedSizeListArray.from_arrays(pa.array(v.reshape(-1)), v.shape[1])
+                if v.ndim == 2
+                else pa.array(v)
+            )
             cols[name] = pa.LargeListArray.from_arrays(eoff, inner)
-        elif v.ndim == 2 and v.shape[1] == 0:  # Parquet has no fixed-size list of size 0: empty lists
-            cols[name] = pa.LargeListArray.from_arrays(pa.array(np.zeros(len(v) + 1, np.int64)), pa.array(v.reshape(-1)))
+        # Parquet has no fixed-size list of size 0: empty lists
+        elif v.ndim == 2 and v.shape[1] == 0:
+            cols[name] = pa.LargeListArray.from_arrays(
+                pa.array(np.zeros(len(v) + 1, np.int64)), pa.array(v.reshape(-1))
+            )
         elif v.ndim == 2:
             cols[name] = pa.FixedSizeListArray.from_arrays(pa.array(v.reshape(-1)), v.shape[1])
         else:
@@ -111,8 +141,21 @@ def write_parquet(arrays: dict, path, metadata: dict) -> None:
     pq.write_table(table, str(path), compression="zstd", row_group_size=max(len(off) - 1, 1))
 
 
-def open_shard(path, names=None) -> dict[str, np.ndarray]:
-    """A shard of either format: memory maps for safetensors, arrays read into memory for Parquet."""
+def open_shard(path: str | Path, names: Iterable[str] | None = None) -> dict[str, np.ndarray]:
+    """Open a shard file of either format.
+
+    Parameters
+    ----------
+    path : str or Path
+        A ``.safetensors`` or ``.parquet`` shard.
+    names : list of str, optional
+        Arrays to read (default: all).
+
+    Returns
+    -------
+    dict of str to numpy.ndarray
+        Memory maps for safetensors; arrays read into memory for Parquet.
+    """
     if str(path).endswith(".parquet"):
         return open_parquet(path, names)
     m = open_safetensors(path)
@@ -130,18 +173,33 @@ def _ranges(lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
 
 
 class PointStore:
-    """One split of an export. Object arrays (features, targets, meta) are always held in memory."""
+    """One split of an export, for fast batch building.
 
-    def __init__(self, folder, split: str, in_memory: bool = False):
+    Object arrays (features, targets, meta) are always held in memory.
+
+    Parameters
+    ----------
+    folder : str or Path
+        The export folder.
+    split : {"train", "val", "test"}
+    in_memory : bool, default False
+        Read the points into memory instead of memory-mapping them.
+    """
+
+    def __init__(self, folder: str | Path, split: str, in_memory: bool = False):
         self.folder = Path(folder)
         self.manifest = json.loads((self.folder / "manifest.json").read_text())
         self.split = split
         self.in_memory = bool(in_memory)
         maps = self._maps()
         self.point_columns = sorted({k[7:] for m in maps for k in m if k.startswith("points.")})
-        object_names = sorted({k for m in maps for k in m if k.split(".")[0] in ("object", "target", "meta")})
-        self.objects = {k: np.concatenate([np.asarray(m[k]) for m in maps]) if maps else np.zeros(0)
-                        for k in object_names}
+        object_names = sorted(
+            {k for m in maps for k in m if k.split(".")[0] in ("object", "target", "meta")}
+        )
+        self.objects = {
+            k: np.concatenate([np.asarray(m[k]) for m in maps]) if maps else np.zeros(0)
+            for k in object_names
+        }
         offsets = [np.asarray(m["offsets"], np.int64) for m in maps]
         self.n_objects = sum(len(o) - 1 for o in offsets)
         sizes = [len(o) - 1 for o in offsets]
@@ -151,18 +209,29 @@ class PointStore:
         self.hi = np.concatenate([o[1:] for o in offsets]) if offsets else np.zeros(0, np.int64)
         self.lengths = (self.hi - self.lo).astype(np.int64)
         self._points = self._point_arrays(maps)
-        # entries (one per band of the noiseless-curve target), stored like the points with their own offsets
+        # entries (one per band of the noiseless-curve target), stored like the points with their
+        # own offsets
         self.entry_columns = sorted({k[8:] for m in maps for k in m if k.startswith("entries.")})
-        eoff = [np.asarray(m["entry_offsets"], np.int64) for m in maps] if self.entry_columns else []
-        self.elo = np.concatenate([o[:-1] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
-        self.ehi = np.concatenate([o[1:] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
+        eoff = (
+            [np.asarray(m["entry_offsets"], np.int64) for m in maps] if self.entry_columns else []
+        )
+        self.elo = (
+            np.concatenate([o[:-1] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
+        )
+        self.ehi = (
+            np.concatenate([o[1:] for o in eoff]) if eoff else np.zeros(len(self.lo), np.int64)
+        )
         self._entries = self._entry_arrays(maps)
-        if self.in_memory and len(maps) > 1:  # one joined shard: shift the point rows of later shards
+        # one joined shard: shift the point rows of later shards
+        if self.in_memory and len(maps) > 1:
             base = np.concatenate([[0], np.cumsum([o[-1] for o in offsets])[:-1]])
             self.lo, self.hi = self.lo + base[self.shard_of], self.hi + base[self.shard_of]
             if eoff:
                 ebase = np.concatenate([[0], np.cumsum([o[-1] for o in eoff])[:-1]])
-                self.elo, self.ehi = self.elo + ebase[self.shard_of], self.ehi + ebase[self.shard_of]
+                self.elo, self.ehi = (
+                    self.elo + ebase[self.shard_of],
+                    self.ehi + ebase[self.shard_of],
+                )
             self.shard_of = np.zeros(len(self.lo), np.int64)
 
         bands = self.manifest["bands"]
@@ -177,7 +246,11 @@ class PointStore:
     def _point_arrays(self, maps):
         cols = self.point_columns
         if self.in_memory:
-            return [{c: np.concatenate([np.asarray(m[f"points.{c}"]) for m in maps]) for c in cols}] if maps else []
+            return (
+                [{c: np.concatenate([np.asarray(m[f"points.{c}"]) for m in maps]) for c in cols}]
+                if maps
+                else []
+            )
         return [{c: m[f"points.{c}"] for c in cols} for m in maps]
 
     def _entry_arrays(self, maps):
@@ -185,7 +258,9 @@ class PointStore:
         if not cols:
             return []
         if self.in_memory:
-            return [{c: np.concatenate([np.asarray(m[f"entries.{c}"]) for m in maps]) for c in cols}]
+            return [
+                {c: np.concatenate([np.asarray(m[f"entries.{c}"]) for m in maps]) for c in cols}
+            ]
         return [{c: m[f"entries.{c}"] for c in cols} for m in maps]
 
     def __getstate__(self):
@@ -202,8 +277,24 @@ class PointStore:
             self._points = self._point_arrays(maps)
             self._entries = self._entry_arrays(maps)
 
-    def gather_entries(self, objects, columns=None):
-        """Entries of ``objects`` end to end: ({column: array}, number of entries per object)."""
+    def gather_entries(
+        self, objects: np.ndarray, columns: Iterable[str] | None = None
+    ) -> tuple[dict[str, np.ndarray], np.ndarray]:
+        """Noiseless-curve entries of some objects, end to end.
+
+        Parameters
+        ----------
+        objects : array of int
+            Object numbers.
+        columns : list of str, optional
+            Entry columns (default: all).
+
+        Returns
+        -------
+        values : dict of str to numpy.ndarray
+        counts : numpy.ndarray
+            Number of entries per object.
+        """
         objects = np.asarray(objects, np.int64)
         lo, hi = self.elo[objects], self.ehi[objects]
         counts = hi - lo
@@ -223,17 +314,38 @@ class PointStore:
                 out[c] = v
         return out, counts
 
-
     def __len__(self) -> int:
         return self.n_objects
 
     # ------------------------------------------------------------------ points
-    def column(self, name: str, objects=None) -> np.ndarray:
-        """One point column for all objects (or the given ones), end to end."""
+    def column(self, name: str, objects: np.ndarray | None = None) -> np.ndarray:
+        """One point column, end to end.
+
+        Parameters
+        ----------
+        name : str
+            Point column.
+        objects : array of int, optional
+            Object numbers (default: all objects).
+
+        Returns
+        -------
+        numpy.ndarray
+        """
         return self.gather(np.arange(len(self)) if objects is None else objects, [name])[0][name]
 
     def points_in_bands(self, keep_bands: np.ndarray) -> np.ndarray:
-        """Number of points of every object that are in the bands where ``keep_bands`` (bool per band) is True."""
+        """Number of points of every object in the chosen bands.
+
+        Parameters
+        ----------
+        keep_bands : numpy.ndarray
+            bool per band.
+
+        Returns
+        -------
+        numpy.ndarray
+        """
         out = np.zeros(len(self), np.int64)
         for k, pts in enumerate(self._points):
             ok = keep_bands[np.asarray(pts["band"], np.int64)].astype(np.int64)
@@ -242,11 +354,32 @@ class PointStore:
             out[sel] = c[self.hi[sel]] - c[self.lo[sel]]
         return out
 
-    def gather(self, objects, columns, keep_bands=None, drop=None):
-        """Points of ``objects`` (in that order), end to end, as ({column: array}, lengths).
+    def gather(
+        self,
+        objects: np.ndarray,
+        columns: Iterable[str],
+        keep_bands: np.ndarray | None = None,
+        drop: np.ndarray | None = None,
+    ) -> tuple[dict[str, np.ndarray], np.ndarray]:
+        """Points of some objects (in that order), end to end.
 
-        ``keep_bands``: bool per band; points in other bands are left out.
-        ``drop``: bool [len(objects), n_bands]; True leaves out that band for that object (dropout)."""
+        Parameters
+        ----------
+        objects : array of int
+            Object numbers.
+        columns : list of str
+            Point columns.
+        keep_bands : numpy.ndarray, optional
+            bool per band; points in other bands are left out.
+        drop : numpy.ndarray, optional
+            bool [len(objects), n_bands]; True leaves out that band for that object (dropout).
+
+        Returns
+        -------
+        values : dict of str to numpy.ndarray
+        lengths : numpy.ndarray
+            Points per object.
+        """
         objects = np.asarray(objects, np.int64)
         lo, hi = self.lo[objects], self.hi[objects]
         lengths = hi - lo

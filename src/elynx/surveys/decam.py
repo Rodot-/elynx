@@ -27,25 +27,50 @@ from lightcurvelynx.noise_models.base_noise_models import PoissonFluxNoiseModel
 from elynx.surveys.base import MaglimObsTable, SurveySetup, svo_passbands
 
 DECAM_SVO = {b: f"CTIO/DECam.{b}" for b in ("u", "g", "r", "i", "z", "Y")}
-SN_FIELDS = {"C1": "shallow", "C2": "shallow", "C3": "deep", "E1": "shallow", "E2": "shallow",
-             "S1": "shallow", "S2": "shallow", "X1": "shallow", "X2": "shallow", "X3": "deep"}
+SN_FIELDS = {
+    "C1": "shallow",
+    "C2": "shallow",
+    "C3": "deep",
+    "E1": "shallow",
+    "E2": "shallow",
+    "S1": "shallow",
+    "S2": "shallow",
+    "X1": "shallow",
+    "X2": "shallow",
+    "X3": "deep",
+}
 DEFAULTS = {
-    "zp_per_sec": {"u": 24.6, "g": 26.4, "r": 26.6, "i": 26.4, "z": 26.0, "Y": 25.0},  # AB mag giving 1 e-/s
+    "zp_per_sec": {
+        "u": 24.6,
+        "g": 26.4,
+        "r": 26.6,
+        "i": 26.4,
+        "z": 26.0,
+        "Y": 25.0,
+    },  # AB mag giving 1 e-/s
     "seeing": {"u": 1.3, "g": 1.2, "r": 1.05, "i": 0.95, "z": 0.9, "Y": 0.95},  # PSF FWHM [arcsec]
     "saturation": {"u": 14.0, "g": 15.5, "r": 15.5, "i": 15.5, "z": 15.0, "Y": 14.0},
-    "sn_shallow": {"filters": ["g", "r", "i", "z"],
-                   "depth": {"g": 23.7, "r": 23.6, "i": 23.5, "z": 23.3},
-                   "exptime": {"g": 175.0, "r": 150.0, "i": 200.0, "z": 400.0}},
-    "sn_deep": {"filters": ["g", "r", "i", "z"],
-                "depth": {"g": 24.6, "r": 24.6, "i": 24.5, "z": 24.3},
-                "exptime": {"g": 600.0, "r": 1200.0, "i": 1800.0, "z": 3630.0}},
-    "wide": {"filters": ["g", "r", "i", "z", "Y"],
-             "depth": {"g": 24.3, "r": 24.1, "i": 23.5, "z": 22.9, "Y": 21.4},
-             "exptime": {"g": 90.0, "r": 90.0, "i": 90.0, "z": 90.0, "Y": 45.0}},
+    "sn_shallow": {
+        "filters": ["g", "r", "i", "z"],
+        "depth": {"g": 23.7, "r": 23.6, "i": 23.5, "z": 23.3},
+        "exptime": {"g": 175.0, "r": 150.0, "i": 200.0, "z": 400.0},
+    },
+    "sn_deep": {
+        "filters": ["g", "r", "i", "z"],
+        "depth": {"g": 24.6, "r": 24.6, "i": 24.5, "z": 24.3},
+        "exptime": {"g": 600.0, "r": 1200.0, "i": 1800.0, "z": 3630.0},
+    },
+    "wide": {
+        "filters": ["g", "r", "i", "z", "Y"],
+        "depth": {"g": 24.3, "r": 24.1, "i": 23.5, "z": 22.9, "Y": 21.4},
+        "exptime": {"g": 90.0, "r": 90.0, "i": 90.0, "z": 90.0, "Y": 45.0},
+    },
 }
 
 
 class DECamObsTable(MaglimObsTable):
+    """Maglim ObsTable with the DECam camera values (pixel scale, read noise, zero points)."""
+
     _default_survey_values = {
         **MaglimObsTable._default_survey_values,
         "pixel_scale": 0.263,
@@ -60,8 +85,11 @@ class DECamObsTable(MaglimObsTable):
 def _tier(cfg: dict, name: str) -> dict:
     d = DEFAULTS[name]
     c = cfg.get(name) or {}
-    return {"filters": list(c.get("filters", d["filters"])), "depth": {**d["depth"], **(c.get("depth") or {})},
-            "exptime": {**d["exptime"], **(c.get("exptime") or {})}}
+    return {
+        "filters": list(c.get("filters", d["filters"])),
+        "depth": {**d["depth"], **(c.get("depth") or {})},
+        "exptime": {**d["exptime"], **(c.get("exptime") or {})},
+    }
 
 
 def _season_times(rng, start, n_seasons, season_days, n):
@@ -71,6 +99,19 @@ def _season_times(rng, start, n_seasons, season_days, n):
 
 
 def make_decam_table(cfg: dict, rng) -> pd.DataFrame:
+    """Synthetic DECam cadence (see the module description).
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per exposure: time, ra, dec, filter, maglim, seeing, exptime.
+    """
     seeing = {**DEFAULTS["seeing"], **(cfg.get("seeing") or {})}
     start = float(cfg.get("start_mjd", 56535.0))
     season_days = float(cfg.get("season_days", 165.0))
@@ -79,7 +120,18 @@ def make_decam_table(cfg: dict, rng) -> pd.DataFrame:
 
     def add(t, band, tier, group):
         s = seeing[band] * np.exp(rng.normal(0, sscat))
-        rows.append((t, 0.0, 0.0, band, tier["depth"][band] + rng.normal(0, dscat), s, tier["exptime"][band], group))
+        rows.append(
+            (
+                t,
+                0.0,
+                0.0,
+                band,
+                tier["depth"][band] + rng.normal(0, dscat),
+                s,
+                tier["exptime"][band],
+                group,
+            )
+        )
 
     # supernova fields: visit every ~cadence days, griz within ~0.1 d
     fields = cfg.get("sn_fields", SN_FIELDS)
@@ -101,7 +153,9 @@ def make_decam_table(cfg: dict, rng) -> pd.DataFrame:
         for b in wide["filters"]:
             for t in _season_times(rng, start, n_seasons_w, season_days, n_ep):
                 add(t, b, wide, f"wide_{j:05d}")
-    return pd.DataFrame(rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"])
+    return pd.DataFrame(
+        rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"]
+    )
 
 
 def field_weights(cfg: dict, groups) -> dict:
@@ -110,27 +164,48 @@ def field_weights(cfg: dict, groups) -> dict:
     fields = cfg.get("sn_fields", SN_FIELDS)
     tw = cfg.get("tier_weights") or {}
     field_area = float(cfg.get("sn_field_area_deg2", 2.7))
-    w_shallow = tw.get("sn_shallow", field_area * sum(v == "shallow" for v in fields.values()) / sky_area)
+    w_shallow = tw.get(
+        "sn_shallow", field_area * sum(v == "shallow" for v in fields.values()) / sky_area
+    )
     w_deep = tw.get("sn_deep", field_area * sum(v == "deep" for v in fields.values()) / sky_area)
     w_wide = tw.get("wide", float(cfg.get("wide_coverage_fraction", 0.12)))
     n_sh = max(sum(v == "shallow" for v in fields.values()), 1)
     n_dp = max(sum(v == "deep" for v in fields.values()), 1)
     wide_groups = [g for g in groups if g.startswith("wide_")]
-    weights = {f"sn_{f}": (w_shallow / n_sh if k == "shallow" else w_deep / n_dp) for f, k in fields.items()}
+    weights = {
+        f"sn_{f}": (w_shallow / n_sh if k == "shallow" else w_deep / n_dp)
+        for f, k in fields.items()
+    }
     weights.update({g: w_wide / max(len(wide_groups), 1) for g in wide_groups})
     weights["none"] = max(1.0 - sum(weights.values()), 0.0)
     return weights
 
 
 def build_decam(cfg: dict) -> SurveySetup:
+    """Build the DECam (DES-like wide and deep fields) survey.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     rng = np.random.default_rng(cfg.get("cadence_seed", 2013))
     table = make_decam_table(cfg, rng).sort_values("time").reset_index(drop=True)
     bands = sorted(set(table["filter"]), key="ugrizY".index)
     zp = {**DEFAULTS["zp_per_sec"], **(cfg.get("zp_per_sec") or {})}
     sat = {**DEFAULTS["saturation"], **(cfg.get("saturation") or {})}
-    obstable = DECamObsTable(table, zp_per_sec={b: zp[b] for b in bands}, saturation_mags={b: sat[b] for b in bands})
-    passbands = svo_passbands(cfg.get("label", "DECAM"), {b: DECAM_SVO[b] for b in bands},
-                              delta_wave=cfg.get("delta_wave", 10.0))
+    obstable = DECamObsTable(
+        table, zp_per_sec={b: zp[b] for b in bands}, saturation_mags={b: sat[b] for b in bands}
+    )
+    passbands = svo_passbands(
+        cfg.get("label", "DECAM"),
+        {b: DECAM_SVO[b] for b in bands},
+        delta_wave=cfg.get("delta_wave", 10.0),
+    )
     return SurveySetup(
         name=cfg.get("label", "DECAM"),
         obstable=obstable,

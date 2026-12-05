@@ -16,7 +16,12 @@ def surveys():
 def test_survey_depths_reasonable(surveys):
     from elynx.zmax import survey_depths
 
-    expected = {"LSST": ("r", 23.8, 25.3), "ZTF": ("r", 20.0, 21.5), "PS1": ("r", 21.3, 22.6), "ROMAN": ("F129", 25.5, 27.5)}
+    expected = {
+        "LSST": ("r", 23.8, 25.3),
+        "ZTF": ("r", 20.0, 21.5),
+        "PS1": ("r", 21.3, 22.6),
+        "ROMAN": ("F129", 25.5, 27.5),
+    }
     for s in surveys.values():
         band, lo, hi = expected[s.name]
         d = survey_depths(s, quantile=0.5)[band]

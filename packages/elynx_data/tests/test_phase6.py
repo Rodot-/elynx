@@ -3,21 +3,31 @@
 import numpy as np
 import pytest
 import torch
+from test_phase5 import made  # noqa: F401  (export with the noiseless target)
 
 from elynx_data import make_loader, multi_view_loader, recipes, to_device
-from elynx_data.transforms import CropDays, Gaps, KeepBands, KeepPoints, KeepSurveys, MaskBlocks, Redshift
+from elynx_data.transforms import (
+    CropDays,
+    Gaps,
+    KeepBands,
+    KeepPoints,
+    KeepSurveys,
+    MaskBlocks,
+    Redshift,
+)
 from elynx_data.views import GlobalLocalViews, View, survey_split
-from test_phase5 import made  # noqa: F401  (export with the noiseless target)
 
 
 def _pts(b, r, prefix="", cols=("time", "flux")):
     m = b[prefix + "mask"][r]
-    return sorted(zip(*[b[prefix + c][r][m].tolist() for c in cols]))
+    return sorted(zip(*[b[prefix + c][r][m].tolist() for c in cols], strict=True))
 
 
 def _pairs(loader, transforms, seed=3, **kw):
     raw = next(iter(make_loader(loader, "train", batch_size=64, seed=seed, **kw)))
-    new = next(iter(make_loader(loader, "train", batch_size=64, seed=seed, transforms=transforms, **kw)))
+    new = next(
+        iter(make_loader(loader, "train", batch_size=64, seed=seed, transforms=transforms, **kw))
+    )
     return raw, new
 
 
@@ -36,7 +46,7 @@ def test_gaps_crops_and_runs(ex):
         full, kept = _pts(raw, r), _pts(b, r)
         assert min(4, len(full)) <= len(kept) <= 9
         i = full.index(kept[0])
-        assert full[i:i + len(kept)] == kept  # a run of consecutive points
+        assert full[i : i + len(kept)] == kept  # a run of consecutive points
 
 
 def test_keep_bands_and_surveys(ex):
@@ -44,7 +54,9 @@ def test_keep_bands_and_surveys(ex):
     raw, b = _pairs(ex, [KeepBands(n=(1, 1))])
     for r in range(64):
         assert len(set(b["band"][r][b["mask"][r]].tolist())) == 1
-    raw, b = _pairs(ex, [KeepBands(where=lambda row: row["pivot_A"] is not None and row["pivot_A"] > 5500)])
+    raw, b = _pairs(
+        ex, [KeepBands(where=lambda row: row["pivot_A"] is not None and row["pivot_A"] > 5500)]
+    )
     red = {k for k, n in enumerate(names) if n.endswith(":r")}
     assert set(b["band"][b["mask"]].tolist()) <= red
     raw, b = _pairs(ex, [KeepSurveys(names=["ZTF"])])
@@ -66,7 +78,9 @@ def test_redshift_augmentation(made):  # noqa: F811
     stretch = (1 + z2) / (1 + z)
     m = raw["mask"]
     assert torch.allclose(b["time"][m], (raw["time"] * stretch[:, None])[m], rtol=1e-5, atol=1e-4)
-    assert torch.allclose(b["true_time"], raw["true_time"] * stretch[:, None], rtol=1e-5, atol=1e-4)
+    assert torch.allclose(
+        b["true_time"], raw["true_time"] * stretch[:, None], rtol=1e-5, atol=1e-4
+    )
     # fainter where moved further away: noiseless curve scaled, errors unchanged
     has = raw["true_flux"].sum((1, 2)) > 0  # objects with a noiseless curve
     ratio = b["true_flux"].sum((1, 2))[has] / raw["true_flux"].sum((1, 2))[has]
@@ -74,15 +88,17 @@ def test_redshift_augmentation(made):  # noqa: F811
     assert (ratio[further[has]] < 1).all() and (ratio[(z2 < z)[has]] > 1).all()
     fainter = further[:, None].expand_as(m) & m
     assert torch.equal(b["flux_err"][fainter], raw["flux_err"][fainter])
-    from elynx_data.transforms import Redshift as R
-
-    assert R.approximate
+    assert Redshift.approximate
 
 
 def test_mask_blocks_hide_without_leaking(ex):
     raw = next(iter(make_loader(ex, "train", batch_size=64, seed=2)))
-    for tf in (MaskBlocks("time", 2, (5, 15), min_context=3), MaskBlocks("band", 1), MaskBlocks("survey", 1),
-               survey_split(["ZTF"])):
+    for tf in (
+        MaskBlocks("time", 2, (5, 15), min_context=3),
+        MaskBlocks("band", 1),
+        MaskBlocks("survey", 1),
+        survey_split(["ZTF"]),
+    ):
         b = next(iter(make_loader(ex, "train", batch_size=64, seed=2, transforms=[tf])))
         hidden_any = 0
         for r in range(64):
@@ -92,23 +108,39 @@ def test_mask_blocks_hide_without_leaking(ex):
             hidden_any += len(q)
             qb = b["query_block"][r][b["query_mask"][r]]
             assert ((qb >= 0) & (qb < tf.n_blocks)).all()
-            if tf.by in ("band", "survey"):  # whole bands / surveys: context and targets share none
+            # whole bands / surveys: context and targets share none
+            if tf.by in (
+                "band",
+                "survey",
+            ):
                 col = "band" if tf.by == "band" else "survey"
                 cset = set(b[col][r][b["mask"][r]].tolist())
                 qset = set(b["query_" + col][r][b["query_mask"][r]].tolist())
                 assert not cset & qset
         assert hidden_any > 0
-    b = next(iter(make_loader(ex, "train", batch_size=64, seed=2, transforms=[survey_split(["ZTF"])])))
+    b = next(
+        iter(make_loader(ex, "train", batch_size=64, seed=2, transforms=[survey_split(["ZTF"])]))
+    )
     ztf = make_loader(ex, "train").dataset.surveys.index("ZTF")
-    assert (b["query_survey"][b["query_mask"]] == ztf).all() and not (b["survey"][b["mask"]] == ztf).any()
-    b = next(iter(make_loader(ex, "train", batch_size=64, seed=2, transforms=[MaskBlocks("time", overlap=True)])))
+    assert (b["query_survey"][b["query_mask"]] == ztf).all() and not (
+        b["survey"][b["mask"]] == ztf
+    ).any()
+    b = next(
+        iter(
+            make_loader(
+                ex, "train", batch_size=64, seed=2, transforms=[MaskBlocks("time", overlap=True)]
+            )
+        )
+    )
     assert all(_pts(b, r) == _pts(raw, r) for r in range(64)) and b["query_mask"].any()
     with pytest.raises(ValueError, match="by='band'"):
         MaskBlocks("time", targets=["ZTF"])
 
 
 def test_global_local_views(ex):
-    views = GlobalLocalViews(2, 3, global_days=(60, 100), local_days=(5, 15), local_bands=(1, 1), overlap="within")
+    views = GlobalLocalViews(
+        2, 3, global_days=(60, 100), local_days=(5, 15), local_bands=(1, 1), overlap="within"
+    )
     b = next(iter(make_loader(ex, "train", batch_size=64, seed=1, views=views)))
     assert len(b["views"]) == 5 and "flux" in b  # base points kept by default
     g0 = b["views"][0]
@@ -121,17 +153,34 @@ def test_global_local_views(ex):
                 assert v["span"][r, 1] - v["span"][r, 0] <= 15 + 1e-3
     for r in range(64):
         assert set(_pts(g0, r)) <= set(_pts(b, r))
-    assert not torch.equal(b["views"][0]["length"], b["views"][1]["length"]) or \
-        not torch.equal(b["views"][0]["time"], b["views"][1]["time"])  # two views differ
-    out = next(iter(make_loader(ex, "train", batch_size=64, seed=1,
-                                views=GlobalLocalViews(1, 2, overlap="outside", local_days=(3, 8)))))
+    # two views differ
+    assert not torch.equal(b["views"][0]["length"], b["views"][1]["length"]) or not torch.equal(
+        b["views"][0]["time"], b["views"][1]["time"]
+    )
+    out = next(
+        iter(
+            make_loader(
+                ex,
+                "train",
+                batch_size=64,
+                seed=1,
+                views=GlobalLocalViews(1, 2, overlap="outside", local_days=(3, 8)),
+            )
+        )
+    )
     g0 = out["views"][0]
     for v in out["views"][1:]:
         for r in range(64):
             t = v["time"][r][v["mask"][r]]
             assert ((t < g0["span"][r, 0]) | (t > g0["span"][r, 1])).all()
     # objects without enough data are flagged, not dropped
-    v = next(iter(make_loader(ex, "train", batch_size=64, views=[View([KeepPoints((2, 2))], min_points=3)])))
+    v = next(
+        iter(
+            make_loader(
+                ex, "train", batch_size=64, views=[View([KeepPoints((2, 2))], min_points=3)]
+            )
+        )
+    )
     assert not v["views"][0]["valid"].any()
     lean = next(iter(make_loader(ex, "train", batch_size=8, views=views, keep_base=False)))
     assert "flux" not in lean and len(lean["views"]) == 5
@@ -144,19 +193,29 @@ def test_views_are_repeatable_and_seeded(ex):
     for x, y in zip(a, w, strict=True):
         for vx, vy in zip(x["views"], y["views"], strict=True):
             assert all(torch.equal(vx[k], vy[k]) for k in vx)
-    # the same object at two places in an epoch (as on two ranks, or repeated by balancing) gets different views
+    # the same object at two places in an epoch (as on two ranks, or repeated by balancing) gets
+    # different views
     ds = a.dataset
     one, two = ds.__getitems__([(0, 0, 5)]), ds.__getitems__([(0, 0, 6)])
-    assert any(not torch.equal(p["time"], q["time"]) for p, q in zip(one["views"], two["views"]))
+    assert any(
+        not torch.equal(p["time"], q["time"])
+        for p, q in zip(one["views"], two["views"], strict=True)
+    )
     # ranks see different objects, hence different views
-    r0 = next(iter(make_loader(ex, "train", batch_size=40, seed=4, views=views, rank=0, world_size=2)))
-    r1 = next(iter(make_loader(ex, "train", batch_size=40, seed=4, views=views, rank=1, world_size=2)))
+    r0 = next(
+        iter(make_loader(ex, "train", batch_size=40, seed=4, views=views, rank=0, world_size=2))
+    )
+    r1 = next(
+        iter(make_loader(ex, "train", batch_size=40, seed=4, views=views, rank=1, world_size=2))
+    )
     assert not set(r0["index"].tolist()) & set(r1["index"].tolist())
 
 
 def test_very_short_light_curves(ex):
     views = GlobalLocalViews(1, 2, min_points=1) + [View([MaskBlocks("time", 1, min_context=1)])]
-    b = next(iter(make_loader(ex, "train", batch_size=64, transforms=[KeepPoints((1, 2))], views=views)))
+    b = next(
+        iter(make_loader(ex, "train", batch_size=64, transforms=[KeepPoints((1, 2))], views=views))
+    )
     assert (b["length"] >= 1).all() and b["length"].min() <= 2
     jv = b["views"][-1]
     assert not jv["valid"][b["length"] == 1].any()  # one point: nothing to hide it from
@@ -194,14 +253,18 @@ def test_to_device_nested(ex):
 def test_views_on_the_gpu(ex):
     views = GlobalLocalViews(1, 2, local_bands=(1, 2)) + [View([MaskBlocks("band", 1)])]
     kw = {"batch_size": 32, "seed": 6, "views": views}
-    for x, y in zip(make_loader(ex, "train", **kw), make_loader(ex, "train", in_memory="cuda", **kw), strict=True):
+    for x, y in zip(
+        make_loader(ex, "train", **kw),
+        make_loader(ex, "train", in_memory="cuda", **kw),
+        strict=True,
+    ):
         for vx, vy in zip(x["views"], y["views"], strict=True):
             for k in vx:
                 assert torch.allclose(vx[k].float(), vy[k].cpu().float(), atol=1e-4), k
 
 
 def test_speed_with_many_views(ex):
-    """Eight views per object stay usable: a batch takes well under a second on this small export."""
+    """Eight views per object stay usable: well under a second per batch on a small export."""
     import time
 
     views = GlobalLocalViews(2, 6, local_bands=(1, 2)) + [View([MaskBlocks("time", 2)])]

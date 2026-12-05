@@ -1,15 +1,24 @@
-"""Phase 5: noiseless-curve and host targets, interpolation and forecasting, early-time cuts, augmentations."""
+"""Phase 5: noiseless-curve and host targets, interpolation and forecasting, early-time cuts,
+augmentations."""
 
 import json
 
 import numpy as np
 import pytest
 import torch
-
 from conftest import MODELS, T0, model_flux, write_dataset
+
 from elynx_data import Catalog, ExportReader, Prepare, Split, export, leave_out, make_loader
-from elynx_data.transforms import (AddNoise, FluxScale, Forecast, Interpolate, PointDropout, TimeCrop, TimeShift,
-                                   Truncate)
+from elynx_data.transforms import (
+    AddNoise,
+    FluxScale,
+    Forecast,
+    Interpolate,
+    PointDropout,
+    TimeCrop,
+    TimeShift,
+    Truncate,
+)
 
 QUIET = {"log": lambda *a: None}
 POINTS = ["flux", "flux_err", "band"]
@@ -23,10 +32,18 @@ def made(tmp_path_factory):
     cat = Catalog.open([old, new])
     split = Split.make(cat, "host", seed=0)
     out = {}
-    for name, fmt, bands in (("ex", "safetensors", "observed"), ("pq", "parquet", "observed"),
-                             ("all", "safetensors", "all")):
-        prep = Prepare(points=POINTS, objects=["photoz"], targets=["class", "redshift", "noiseless", "host"],
-                       true_curve_step=2.0, true_curve_bands=bands)
+    for name, fmt, bands in (
+        ("ex", "safetensors", "observed"),
+        ("pq", "parquet", "observed"),
+        ("all", "safetensors", "all"),
+    ):
+        prep = Prepare(
+            points=POINTS,
+            objects=["photoz"],
+            targets=["class", "redshift", "noiseless", "host"],
+            true_curve_step=2.0,
+            true_curve_bands=bands,
+        )
         export(cat, split, prep, root / name, file_format=fmt, shard_points=60_000, **QUIET)
         out[name] = root / name
     out["cat"] = cat
@@ -37,7 +54,8 @@ def test_noiseless_curve_matches_the_model(made):
     man = json.loads((made["ex"] / "manifest.json").read_text())
     times = np.array(man["true_curve"]["times"])
     assert times[0] == -30 and times[-1] == 100 and np.allclose(np.diff(times), 2.0)
-    assert man["true_curve"]["files_missing"] == len(MODELS)  # NEW_DS chunk 0002 has no TRUEGRID file
+    # NEW_DS chunk 0002 has no TRUEGRID file
+    assert man["true_curve"]["files_missing"] == len(MODELS)
     names = [f"{b['survey']}:{b['band']}" for b in man["bands"]]
     r = ExportReader(made["ex"], "train")
     without = checked = 0
@@ -74,7 +92,9 @@ def test_parquet_entries_match(made):
 
 def test_host_target(made):
     cat = made["cat"].table.set_index(["DATASET", "SNID"])
-    b = next(iter(make_loader(made["ex"], "train", batch_size=200, targets=["host"], shuffle=False)))
+    b = next(
+        iter(make_loader(made["ex"], "train", batch_size=200, targets=["host"], shuffle=False))
+    )
     keys = make_loader(made["ex"], "train").dataset.keys(b["index"])
     mass = np.array([cat.loc[(d, str(s)), "HOSTGAL_LOGMASS"] for d, s in keys])
     ok = mass > 0
@@ -87,7 +107,10 @@ def test_host_target(made):
 def test_noiseless_target_in_batches(made):
     b = next(iter(make_loader(made["ex"], "train", batch_size=64, targets=["noiseless"])))
     n_b = (b["true_band"] >= 0).sum(1)
-    assert b["true_flux"].shape[:2] == b["true_band"].shape and b["true_time"].shape[1] == b["true_flux"].shape[2]
+    assert (
+        b["true_flux"].shape[:2] == b["true_band"].shape
+        and b["true_time"].shape[1] == b["true_flux"].shape[2]
+    )
     assert not b["true_flux_mask"][b["true_band"] < 0].any()
     assert (n_b > 0).any()
 
@@ -97,20 +120,40 @@ def _objects(b, prefix=""):
     out = []
     for r in range(len(b["index"])):
         m = b[prefix + "mask"][r]
-        out.append(sorted(zip(b[prefix + "time"][r][m].tolist(), b[prefix + "flux"][r][m].tolist())))
+        out.append(
+            sorted(
+                zip(
+                    b[prefix + "time"][r][m].tolist(),
+                    b[prefix + "flux"][r][m].tolist(),
+                    strict=True,
+                )
+            )
+        )
     return out
 
 
 def test_interpolate_and_forecast(made):
     raw = next(iter(make_loader(made["ex"], "train", batch_size=64, seed=4)))
     full = _objects(raw)
-    b = next(iter(make_loader(made["ex"], "train", batch_size=64, seed=4, transforms=[Interpolate(0.3, 3)])))
+    b = next(
+        iter(
+            make_loader(
+                made["ex"], "train", batch_size=64, seed=4, transforms=[Interpolate(0.3, 3)]
+            )
+        )
+    )
     ctx, qry = _objects(b), _objects(b, "query_")
     assert sum(len(q) for q in qry) > 0.2 * sum(len(f) for f in full)
-    for f, c, q in zip(full, ctx, qry):
+    for f, c, q in zip(full, ctx, qry, strict=True):
         assert sorted(c + q) == f and len(c) >= min(3, len(f))
-    b = next(iter(make_loader(made["ex"], "train", batch_size=64, seed=4, transforms=[Forecast((0, 20), 3)])))
-    for f, c, q in zip(full, _objects(b), _objects(b, "query_")):
+    b = next(
+        iter(
+            make_loader(
+                made["ex"], "train", batch_size=64, seed=4, transforms=[Forecast((0, 20), 3)]
+            )
+        )
+    )
+    for f, c, q in zip(full, _objects(b), _objects(b, "query_"), strict=True):
         assert sorted(c + q) == f and len(c) >= min(3, len(f))
         if c and q:
             assert max(t for t, _ in c) < min(t for t, _ in q)
@@ -123,12 +166,19 @@ def test_early_time_and_augmentations(made):
     kw = {"batch_size": 64, "seed": 2, "targets": ["class", "noiseless"]}
     raw = next(iter(make_loader(made["ex"], "train", **kw)))
     full = _objects(raw)
-    b = next(iter(make_loader(made["ex"], "train", transforms=[Truncate((0, 10), min_keep=2)], **kw)))
-    for f, c in zip(full, _objects(b)):
+    b = next(
+        iter(make_loader(made["ex"], "train", transforms=[Truncate((0, 10), min_keep=2)], **kw))
+    )
+    for f, c in zip(full, _objects(b), strict=True):
         assert set(c) <= set(f) and len(c) >= min(2, len(f))
         assert all(t <= 10 for t, _ in c) or len(c) == 2
-    b = next(iter(make_loader(made["ex"], "train", transforms=[PointDropout(0.5, min_keep=4)], **kw)))
-    assert all(set(c) <= set(f) and len(c) >= min(4, len(f)) for f, c in zip(full, _objects(b)))
+    b = next(
+        iter(make_loader(made["ex"], "train", transforms=[PointDropout(0.5, min_keep=4)], **kw))
+    )
+    assert all(
+        set(c) <= set(f) and len(c) >= min(4, len(f))
+        for f, c in zip(full, _objects(b), strict=True)
+    )
     assert sum(map(len, _objects(b))) < 0.7 * sum(map(len, full))
     b = next(iter(make_loader(made["ex"], "train", transforms=[TimeCrop(15)], **kw)))
     assert all(len(c) >= 1 and c[-1][0] - c[0][0] <= 15 + 1e-3 for c in _objects(b))
@@ -138,16 +188,21 @@ def test_early_time_and_augmentations(made):
     assert shift.abs().max() <= 10 and shift.std() > 1
     m = raw["mask"]
     assert torch.allclose((b["time"] - raw["time"])[m], shift[:, None].expand_as(m)[m], atol=1e-4)
-    # brightness: flux, errors and the noiseless curve scale together; the redshift target is refused
+    # brightness: flux, errors and the noiseless curve scale together; the redshift target is
+    # refused
     b = next(iter(make_loader(made["ex"], "train", transforms=[FluxScale(1.0)], **kw)))
     ratio = b["flux_err"][:, 0] / raw["flux_err"][:, 0]
-    assert torch.allclose(b["true_flux"], raw["true_flux"] * ratio[:, None, None], rtol=1e-4, atol=1e-3)
-    assert ratio.min() >= 10 ** -0.4 - 1e-6 and ratio.max() <= 10**0.4 + 1e-6
+    assert torch.allclose(
+        b["true_flux"], raw["true_flux"] * ratio[:, None, None], rtol=1e-4, atol=1e-3
+    )
+    assert ratio.min() >= 10**-0.4 - 1e-6 and ratio.max() <= 10**0.4 + 1e-6
     with pytest.raises(ValueError, match="redshift"):
         make_loader(made["ex"], "train", transforms=[FluxScale(1.0)])
     make_loader(made["ex"], "train", transforms=[FluxScale(1.0)], allow_broken_targets=True)
     b = next(iter(make_loader(made["ex"], "train", transforms=[AddNoise(2.0)], **kw)))
-    assert (b["flux_err"][m] >= raw["flux_err"][m] - 1e-4).all() and not torch.equal(b["flux"], raw["flux"])
+    assert (b["flux_err"][m] >= raw["flux_err"][m] - 1e-4).all() and not torch.equal(
+        b["flux"], raw["flux"]
+    )
 
 
 def test_transforms_are_repeatable(made):
@@ -167,7 +222,13 @@ def test_transforms_are_repeatable(made):
 
 
 def test_packed_query(made):
-    b = next(iter(make_loader(made["ex"], "train", batch_size=16, padded=False, transforms=[Interpolate(0.3)])))
+    b = next(
+        iter(
+            make_loader(
+                made["ex"], "train", batch_size=16, padded=False, transforms=[Interpolate(0.3)]
+            )
+        )
+    )
     assert b["query_offsets"][-1] == len(b["query_flux"]) == int(b["query_length"].sum())
     assert (torch.bincount(b["query_batch"], minlength=16) == b["query_length"]).all()
 
@@ -176,23 +237,33 @@ def test_packed_query(made):
 def test_transforms_on_the_gpu(made):
     tf = [TimeShift(5), PointDropout(0.3), FluxScale(0.5), Interpolate(0.3)]
     kw = {"batch_size": 64, "seed": 3, "transforms": tf, "targets": ["noiseless", "host"]}
-    for x, y in zip(make_loader(made["ex"], "train", **kw), make_loader(made["ex"], "train", in_memory="cuda", **kw),
-                    strict=True):
+    for x, y in zip(
+        make_loader(made["ex"], "train", **kw),
+        make_loader(made["ex"], "train", in_memory="cuda", **kw),
+        strict=True,
+    ):
         for k in x:
             assert torch.allclose(x[k].float(), y[k].cpu().float(), atol=1e-4), k
 
 
 class TinyInterpolator(torch.nn.Module):
-    """For tests only: pools the visible points, then predicts each hidden point's flux from its time and band."""
+    """For tests only: pools the visible points, then predicts each hidden point's flux from its
+    time and band."""
 
     def __init__(self, n_bands, width=64):
         super().__init__()
         self.band = torch.nn.Embedding(n_bands, 8)
-        self.enc = torch.nn.Sequential(torch.nn.Linear(10, width), torch.nn.GELU(), torch.nn.Linear(width, width))
-        self.dec = torch.nn.Sequential(torch.nn.Linear(width + 9, width), torch.nn.GELU(), torch.nn.Linear(width, 1))
+        self.enc = torch.nn.Sequential(
+            torch.nn.Linear(10, width), torch.nn.GELU(), torch.nn.Linear(width, width)
+        )
+        self.dec = torch.nn.Sequential(
+            torch.nn.Linear(width + 9, width), torch.nn.GELU(), torch.nn.Linear(width, 1)
+        )
 
     def forward(self, b):
-        x = torch.cat([b["time"][..., None] / 100, b["flux"][..., None] / 500, self.band(b["band"])], -1)
+        x = torch.cat(
+            [b["time"][..., None] / 100, b["flux"][..., None] / 500, self.band(b["band"])], -1
+        )
         h = self.enc(x) * b["mask"][..., None]
         ctx = h.sum(1) / b["mask"].sum(1, keepdim=True).clamp(min=1)
         q = torch.cat([b["query_time"][..., None] / 100, self.band(b["query_band"])], -1)
@@ -233,4 +304,6 @@ def test_standardize_with_hidden_points(made):
     sc = ExportReader(made["ex"], "train").manifest["scaling"]["points"]["flux"]
     for p in ("", "query_"):
         m = raw[p + "mask"]
-        assert torch.allclose(b[p + "flux"][m], (raw[p + "flux"][m] - sc["mean"]) / sc["std"], atol=1e-5)
+        assert torch.allclose(
+            b[p + "flux"][m], (raw[p + "flux"][m] - sc["mean"]) / sc["std"], atol=1e-5
+        )

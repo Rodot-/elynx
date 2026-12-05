@@ -19,8 +19,10 @@ import pandas as pd
 
 TAP_URL = "https://irsa.ipac.caltech.edu/TAP/sync"
 COLS = (
-    "id, ra, dec, flux_radius, lp_zpdf, lp_zpdf_l68, lp_zpdf_u68, lp_mass_med, lp_sfr_med, lp_type, "
-    "cfht_u_mag_auto, hsc_g_mag_auto, hsc_r_mag_auto, hsc_i_mag_auto, hsc_z_mag_auto, hsc_y_mag_auto, "
+    "id, ra, dec, flux_radius, lp_zpdf, lp_zpdf_l68, lp_zpdf_u68, lp_mass_med, "
+    "lp_sfr_med, lp_type, "
+    "cfht_u_mag_auto, hsc_g_mag_auto, hsc_r_mag_auto, hsc_i_mag_auto, hsc_z_mag_auto, "
+    "hsc_y_mag_auto, "
     "uvista_y_mag_auto, uvista_j_mag_auto, uvista_h_mag_auto, uvista_ks_mag_auto"
 )
 WHERE = (
@@ -34,7 +36,9 @@ def fetch(ra0, ra1, imax, retries=4):
     data = urllib.parse.urlencode({"QUERY": q, "FORMAT": "csv"}).encode()
     for attempt in range(retries):
         try:
-            req = urllib.request.Request(TAP_URL, data=data, headers={"User-Agent": "elynx-research-sim"})
+            req = urllib.request.Request(
+                TAP_URL, data=data, headers={"User-Agent": "elynx-research-sim"}
+            )
             with urllib.request.urlopen(req, timeout=1200) as resp:
                 return pd.read_csv(io.BytesIO(resp.read()))
         except Exception as err:  # noqa: BLE001

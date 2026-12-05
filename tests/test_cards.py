@@ -1,4 +1,5 @@
-"""Survey cards (elynx.cards): measured the same way as the PHOT columns, and the shipped cards are up to date."""
+"""Survey cards (elynx.cards): measured the same way as the PHOT columns, and the shipped cards are
+up to date."""
 
 import numpy as np
 import pytest
@@ -16,7 +17,8 @@ def ztf():
 
 
 def test_depth_matches_the_schedule():
-    """ZTF's schedule lists each visit's 5-sigma depth; the noise model must give S/N = 5 at that magnitude."""
+    """ZTF's schedule lists each visit's 5-sigma depth; the noise model must give S/N = 5 at that
+    magnitude."""
     from elynx.surveys import build_survey
 
     s = build_survey("ztf")
@@ -44,4 +46,6 @@ def test_card_files(ztf, tmp_path):
     assert g["pixel_scale_arcsec"] == 1.01 and g["exposure_s"]["p50"] == 30.0
     assert 19.5 < g["depth_5sigma_mag"]["p50"] < 21.5 and 1.5 < g["psf_fwhm_arcsec"]["p50"] < 3.0
     lines = files[1].read_text().splitlines()
-    assert lines[0] == "band,wavelength_A,throughput" and len(lines) == 1 + sum(len(c) for c in curves.values())
+    assert lines[0] == "band,wavelength_A,throughput" and len(lines) == 1 + sum(
+        len(c) for c in curves.values()
+    )

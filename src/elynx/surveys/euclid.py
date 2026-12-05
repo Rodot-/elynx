@@ -24,7 +24,12 @@ from lightcurvelynx.noise_models.base_noise_models import PoissonFluxNoiseModel
 
 from elynx.surveys.base import MaglimObsTable, SurveySetup, svo_passbands
 
-EUCLID_SVO = {"VIS": "Euclid/VIS.vis", "Y": "Euclid/NISP.Y", "J": "Euclid/NISP.J", "H": "Euclid/NISP.H"}
+EUCLID_SVO = {
+    "VIS": "Euclid/VIS.vis",
+    "Y": "Euclid/NISP.Y",
+    "J": "Euclid/NISP.J",
+    "H": "Euclid/NISP.H",
+}
 DEFAULTS = {
     "depth": {"VIS": 25.9, "Y": 24.3, "J": 24.5, "H": 24.4},  # 5 sigma point source, one visit
     "exptime": {"VIS": 2264.0, "Y": 349.0, "J": 349.0, "H": 349.0},  # 4 dithers
@@ -36,6 +41,8 @@ DEFAULTS = {
 
 
 class EuclidObsTable(MaglimObsTable):
+    """Maglim ObsTable with the Euclid camera values (pixel scale, read noise, zero points)."""
+
     _default_survey_values = {
         **MaglimObsTable._default_survey_values,
         "pixel_scale": 0.1,  # overwritten per row through the seeing column (see build_euclid)
@@ -48,6 +55,19 @@ class EuclidObsTable(MaglimObsTable):
 
 
 def make_euclid_table(cfg: dict, rng) -> pd.DataFrame:
+    """Synthetic Euclid cadence (see the module description).
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per exposure: time, ra, dec, filter, maglim, seeing, exptime.
+    """
     p = {k: {**DEFAULTS[k], **(cfg.get(k) or {})} for k in DEFAULTS}
     start, dur = cfg.get("start_mjd", 60354.0), cfg.get("duration_days", 2190.0)
     bands = list(cfg.get("filters", list(EUCLID_SVO)))
@@ -58,28 +78,61 @@ def make_euclid_table(cfg: dict, rng) -> pd.DataFrame:
         for k, b in enumerate(bands):
             # PSF FWHM scaled to a common 0.1"/pix grid so one pixel_scale serves all bands
             seeing = p["seeing"][b] * 0.1 / p["pixel_scale"][b]
-            rows.append((t + 0.02 * k, 0.0, 0.0, b, p["depth"][b] + rng.normal(0, scat), seeing, p["exptime"][b], group))
+            rows.append(
+                (
+                    t + 0.02 * k,
+                    0.0,
+                    0.0,
+                    b,
+                    p["depth"][b] + rng.normal(0, scat),
+                    seeing,
+                    p["exptime"][b],
+                    group,
+                )
+            )
 
     for j in range(int(cfg.get("n_wide_epochs", 2000))):
         visit(start + rng.uniform(0, dur), f"wide_{j:05d}")
     for t in np.arange(start, start + dur, cfg.get("deep_cadence_days", 55.0)):
         visit(t + rng.uniform(0, 5), "deep")
-    return pd.DataFrame(rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"])
+    return pd.DataFrame(
+        rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"]
+    )
 
 
 def build_euclid(cfg: dict) -> SurveySetup:
+    """Build the Euclid survey.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     rng = np.random.default_rng(cfg.get("cadence_seed", 2024))
     table = make_euclid_table(cfg, rng).sort_values("time").reset_index(drop=True)
     p = {k: {**DEFAULTS[k], **(cfg.get(k) or {})} for k in DEFAULTS}
     bands = list(cfg.get("filters", list(EUCLID_SVO)))
     zp = {b: p["zp_per_sec"][b] for b in bands}
-    obstable = EuclidObsTable(table, zp_per_sec=zp, saturation_mags={b: p["saturation"][b] for b in bands})
-    passbands = svo_passbands(cfg.get("label", "EUCLID"), {b: EUCLID_SVO[b] for b in bands},
-                              delta_wave=cfg.get("delta_wave", 20.0))
+    obstable = EuclidObsTable(
+        table, zp_per_sec=zp, saturation_mags={b: p["saturation"][b] for b in bands}
+    )
+    passbands = svo_passbands(
+        cfg.get("label", "EUCLID"),
+        {b: EUCLID_SVO[b] for b in bands},
+        delta_wave=cfg.get("delta_wave", 20.0),
+    )
     wide_groups = sorted(g for g in table["field_group"].unique() if g.startswith("wide_"))
     cov = float(cfg.get("wide_coverage_fraction", 0.45))
-    w_wide, w_deep = cfg.get("tier_weights", {}).get("wide"), cfg.get("tier_weights", {}).get("deep")
-    sky_area = float(cfg.get("sim_sky_area_deg2", 16270.0))  # area of the default dec band (-32, 15)
+    w_wide, w_deep = (
+        cfg.get("tier_weights", {}).get("wide"),
+        cfg.get("tier_weights", {}).get("deep"),
+    )
+    # area of the default dec band (-32, 15)
+    sky_area = float(cfg.get("sim_sky_area_deg2", 16270.0))
     w_deep = float(w_deep) if w_deep is not None else cfg.get("deep_area_deg2", 53.0) / sky_area
     w_wide = float(w_wide) if w_wide is not None else max(cov - w_deep, 0.0)
     weights = {g: w_wide / len(wide_groups) for g in wide_groups}

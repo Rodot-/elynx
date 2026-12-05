@@ -1,5 +1,6 @@
 #!/usr/bin/env python
-"""Convert POSSIS kilonova model files (Bulla 2019 / Dhawan et al. 2019 grid) to an SNANA SIMSED library.
+"""Convert POSSIS kilonova model files (Bulla 2019 / Dhawan et al. 2019 grid) to an SNANA SIMSED
+library.
 
 Input files ``nph<X>_mej<Y>_phi<Z>_T<W>.txt`` contain, for each of Nobs viewing angles
 (equally spaced in cos(theta), edge-on to face-on), Nwave wavelengths and Ntime time bins,
@@ -7,7 +8,8 @@ the flux F_lambda at 10 pc [erg/s/cm^2/A].  Each (file, viewing angle) becomes o
 template (phase, wavelength, flux) with parameters MEJ, PHI, T0, COSTHETA.
 
 Usage:
-    python scripts/convert_possis.py data/sed_models/possis/2019_bulla data/sed_models/possis/SIMSED.KN-B19-POSSIS
+    python scripts/convert_possis.py data/sed_models/possis/2019_bulla
+    data/sed_models/possis/SIMSED.KN-B19-POSSIS
 """
 
 import gzip
@@ -54,7 +56,8 @@ def main(src, dst):
                         out.write(f"{ph:.4f} {w:.2f} {flux[iw, it]:.5e}\n")
             lines.append(f"SED: {name}  {idx:5d}  {mej:.3f}  {phi:.1f}  {t0:.1f}  {cos[k]:.3f}")
     header = [
-        "# POSSIS kilonova models (Bulla 2019, MNRAS 489, 5037; Dhawan et al. 2019) converted by elynx",
+        "# POSSIS kilonova models (Bulla 2019, MNRAS 489, 5037; Dhawan et al. 2019) "
+        "converted by elynx",
         "# Flux is F_lambda at 10 pc [erg/s/cm^2/A]; viewing angles equally spaced in cos(theta).",
         "MODEL: KN-B19-POSSIS",
         "FLUX_SCALE: 1.0",

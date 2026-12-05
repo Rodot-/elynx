@@ -1,18 +1,20 @@
 """Train / validation / test splits.
 
-A split is a table with one row per object: DATASET, SNID, split ("train", "val" or "test") and group.
-Objects in the same group always land in the same split. The same catalog, method, fractions and seed
-always give the same split, whatever order the objects were read in.
+A split is a table with one row per object: DATASET, SNID, split ("train", "val" or "test") and
+group. Objects in the same group always land in the same split. The same catalog, method, fractions
+and seed always give the same split, whatever order the objects were read in.
 
-Methods:
+How objects are grouped:
 
-* ``template`` (default): group = (model, template). A template used for training is never used for testing.
-  Models with fewer than ``min_templates`` templates (or no template column) fall back to ``random``;
-  the report lists them.
+* ``template`` (default): group = (model, template). A template used for training is never used for
+  testing. Models with fewer than ``min_templates`` templates (or no template column) fall back to
+  ``random``; the report lists them.
 * ``random``: every object on its own, split separately for each model.
-* ``model``: whole models are held out. Models are split separately for each label (``labels``, default: class ID),
-  so every class keeps some models for training. A class with one model goes entirely to training.
-* ``host``: group = host galaxy (SIM_HOST_OBJID, or HOSTGAL_OBJID in older datasets). Use for host-property targets.
+* ``model``: whole models are held out. Models are split separately for each label (``labels``,
+  default: class ID), so every class keeps some models for training. A class with one model goes
+  entirely to training.
+* ``host``: group = host galaxy (SIM_HOST_OBJID, or HOSTGAL_OBJID in older datasets). Use for
+  host-property targets.
 * A table: ``Split.from_table(df, catalog)``, with the columns DATASET, SNID, split.
 
 Groups ignore the dataset, so the same template in two datasets is in one split.
@@ -22,11 +24,17 @@ from __future__ import annotations
 
 import zlib
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 
 from elynx_data.catalog import KEY
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from elynx_data.catalog import Catalog
 
 SPLITS = ("train", "val", "test")
 METHODS = ("template", "random", "model", "host")
@@ -39,21 +47,29 @@ def _rng(seed: int, *labels) -> np.random.Generator:
 def _fractions(fractions) -> np.ndarray:
     f = np.asarray(fractions, float)
     if f.shape != (3,) or (f < 0).any() or not np.isclose(f.sum(), 1.0):
-        raise ValueError(f"fractions must be 3 numbers >= 0 that add up to 1 (train, val, test), not {fractions}")
+        raise ValueError(
+            f"fractions must be 3 numbers >= 0 that add up to 1 (train, val, test), not "
+            f"{fractions}"
+        )
     return f
 
 
 def _split_objects(n: int, frac: np.ndarray, rng) -> np.ndarray:
     """Split n objects at random: exact counts (rounded), returned as split numbers 0/1/2."""
     counts = np.floor(frac * n).astype(int)
-    for k in np.argsort(-(frac * n - counts))[: n - counts.sum()]:  # hand out what rounding left over
+    # hand out what rounding left over
+    for k in np.argsort(-(frac * n - counts))[: n - counts.sum()]:
         counts[k] += 1
     out = np.repeat(np.arange(3), counts)
     return out[rng.permutation(n)]
 
 
 def _split_groups(sizes: np.ndarray, frac: np.ndarray, rng) -> np.ndarray:
-    """Split whole groups: largest first (random order among equals), each to the split furthest below its target."""
+    """Split whole groups between train, val and test.
+
+    Largest groups first (random order among equals); each goes to the split furthest below its
+    target.
+    """
     order = np.lexsort((rng.permutation(len(sizes)), -sizes))
     target = frac * sizes.sum()
     have = np.zeros(3)
@@ -75,21 +91,74 @@ def _template_group(t: pd.DataFrame) -> pd.Series:
         tmpl = t["SIM_selected_template"]
         num = pd.to_numeric(tmpl, errors="coerce")
         if num.notna().sum() == tmpl.notna().sum() and (num.dropna() % 1 == 0).all():
-            tmpl = num.astype("Int64")  # 7 and 7.0 (a column with gaps after joining datasets) are the same template
+            # 7 and 7.0 (a column with gaps after joining datasets) are the same template
+            tmpl = num.astype("Int64")
         old = t["MODEL"].astype(str) + ":" + tmpl.astype("string")
         key = key.fillna(old.where(tmpl.notna()))
     return key
 
 
 class Split:
+    """Which objects are for training, validation and testing.
+
+    Make one with :meth:`Split.make`, :meth:`Split.from_table` or :meth:`Split.load`.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        One row per object: DATASET, SNID, split ("train", "val" or "test") and group.
+    info : dict
+        The settings that made the split (method, fractions, seed, ...).
+    """
+
     def __init__(self, table: pd.DataFrame, info: dict):
         self.table = table.reset_index(drop=True)
         self.info = info
 
     # ------------------------------------------------------------------ making
     @classmethod
-    def make(cls, catalog, method: str = "template", fractions=(0.8, 0.1, 0.1), seed: int = 0,
-             min_templates: int = 20, labels=None) -> Split:
+    def make(
+        cls,
+        catalog: Catalog,
+        method: str = "template",
+        fractions: Sequence[float] = (0.8, 0.1, 0.1),
+        seed: int = 0,
+        min_templates: int = 20,
+        labels: Sequence[int] | np.ndarray | None = None,
+    ) -> Split:
+        """Split a catalog into training, validation and test objects.
+
+        The same catalog, method, fractions and seed always give the same split, whatever order the
+        objects were read in.
+
+        Parameters
+        ----------
+        catalog : Catalog
+            The objects to split.
+        method : {"template", "random", "model", "host"}, default "template"
+            How objects are grouped; a group always lands in one split. See the module description.
+        fractions : tuple of float, default (0.8, 0.1, 0.1)
+            Shares for train, val and test.
+        seed : int, default 0
+            Random seed.
+        min_templates : int, default 20
+            With ``method="template"``, models with fewer templates than this are split object by
+            object instead (listed in :meth:`report`).
+        labels : array-like, optional
+            With ``method="model"``: the label of each catalog object. Models are split separately
+            for each label. Default: the class ID.
+
+        Returns
+        -------
+        Split
+
+        Raises
+        ------
+        ValueError
+            For an unknown method or bad fractions.
+        KeyError
+            For ``method="host"`` without a host ID column.
+        """
         frac = _fractions(fractions)
         if method not in METHODS:
             raise ValueError(f"method must be one of {METHODS}, or use Split.from_table")
@@ -99,8 +168,13 @@ class Split:
         t = t.iloc[order].reset_index(drop=True)
         split = np.full(len(t), -1)
         group = pd.Series("", index=t.index, dtype=object)
-        info = {"method": method, "fractions": frac.tolist(), "seed": int(seed), "min_templates": int(min_templates),
-                "random_fallback": {}}
+        info = {
+            "method": method,
+            "fractions": frac.tolist(),
+            "seed": int(seed),
+            "min_templates": int(min_templates),
+            "random_fallback": {},
+        }
 
         def by_object(idx, name):
             split[idx] = _split_objects(len(idx), frac, _rng(seed, "random", name))
@@ -110,7 +184,7 @@ class Split:
             uniq, inv = np.unique(np.asarray(keys, dtype=str), return_inverse=True)
             g = _split_groups(np.bincount(inv), frac, _rng(seed, method, name))
             split[idx] = g[inv]
-            group.iloc[idx] = uniq[inv]
+            group.iloc[idx] = uniq[inv]  # type: ignore[call-overload]  # pandas-stubs gap
 
         if method == "random":
             for m, idx in t.groupby("MODEL").indices.items():
@@ -141,13 +215,40 @@ class Split:
                 by_object(np.flatnonzero(~has), "no-host")
             idx = np.flatnonzero(has)
             by_group(idx, "host:" + h.iloc[idx].astype("int64").astype(str).to_numpy(), "all")
-        out = pd.DataFrame({"DATASET": t["DATASET"], "SNID": t["SNID"], "split": np.array(SPLITS)[split],
-                            "group": group.astype(str).to_numpy(), "MODEL": t["MODEL"]})
+        out = pd.DataFrame(
+            {
+                "DATASET": t["DATASET"],
+                "SNID": t["SNID"],
+                "split": np.array(SPLITS)[split],
+                "group": group.astype(str).to_numpy(),
+                "MODEL": t["MODEL"],
+            }
+        )
         return cls(out, info)
 
     @classmethod
-    def from_table(cls, table: pd.DataFrame, catalog=None) -> Split:
-        """A user's own split. With a catalog, every catalog object must appear exactly once."""
+    def from_table(cls, table: pd.DataFrame, catalog: Catalog | None = None) -> Split:
+        """Use your own split.
+
+        Parameters
+        ----------
+        table : pandas.DataFrame
+            Columns DATASET, SNID and split ("train", "val" or "test"); optional column group.
+        catalog : Catalog, optional
+            If given, every catalog object must appear exactly once.
+
+        Returns
+        -------
+        Split
+
+        Raises
+        ------
+        KeyError
+            If DATASET, SNID or split is missing.
+        ValueError
+            If a split name is unknown, an object appears twice, or the table does not match the
+            catalog.
+        """
         t = table.copy()
         missing = [c for c in KEY + ["split"] if c not in t]
         if missing:
@@ -161,45 +262,105 @@ class Split:
         if "group" not in t:
             t["group"] = t["DATASET"] + "/" + t["SNID"]
         if catalog is not None:
-            m = catalog.table[KEY + ["MODEL"]].merge(t.drop(columns=["MODEL"], errors="ignore"), on=KEY, how="left")
+            m = catalog.table[KEY + ["MODEL"]].merge(
+                t.drop(columns=["MODEL"], errors="ignore"), on=KEY, how="left"
+            )
             if m["split"].isna().any():
                 raise ValueError(f"{int(m['split'].isna().sum())} catalog objects have no split")
             t = m
-        return cls(t[KEY + ["split", "group"] + (["MODEL"] if "MODEL" in t else [])], {"method": "table"})
+        return cls(
+            t[KEY + ["split", "group"] + (["MODEL"] if "MODEL" in t else [])], {"method": "table"}
+        )
 
     # ------------------------------------------------------------------ use
     def keys(self, name: str) -> pd.DataFrame:
-        """(DATASET, SNID) of the objects in one split."""
+        """The objects in one split.
+
+        Parameters
+        ----------
+        name : {"train", "val", "test"}
+
+        Returns
+        -------
+        pandas.DataFrame
+            Columns DATASET and SNID.
+        """
         return self.table.loc[self.table["split"] == name, KEY].reset_index(drop=True)
 
-    def of(self, catalog) -> np.ndarray:
-        """Split name of each catalog object (in catalog order); "" for objects not in the split."""
+    def of(self, catalog: Catalog) -> np.ndarray:
+        """Split name of each catalog object.
+
+        Parameters
+        ----------
+        catalog : Catalog
+
+        Returns
+        -------
+        numpy.ndarray
+            "train", "val", "test", or "" for objects not in the split; in catalog order.
+        """
         m = catalog.table[KEY].merge(self.table[KEY + ["split"]], on=KEY, how="left")
         return m["split"].fillna("").to_numpy()
 
     def check(self) -> None:
-        """Raise if an object or a group is in more than one split."""
+        """Make sure no object and no group is in more than one split.
+
+        Raises
+        ------
+        AssertionError
+            If one is.
+        """
         if self.table.duplicated(KEY).any():
             raise AssertionError("an object is in more than one split")
         per_group = self.table.groupby("group")["split"].nunique()
         if (per_group > 1).any():
-            raise AssertionError(f"groups in more than one split: {per_group[per_group > 1].index[:5].tolist()}")
+            raise AssertionError(
+                f"groups in more than one split: {per_group[per_group > 1].index[:5].tolist()}"
+            )
 
     def report(self, min_objects: int = 10) -> pd.DataFrame:
-        """Objects and groups per model and split, the method used, and a warning where a split is small."""
+        """Objects and groups per model and split.
+
+        Parameters
+        ----------
+        min_objects : int, default 10
+            Warn where a split of a model has fewer objects than this.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per model, with counts per split, the method used and a warning column.
+        """
         t = self.table
-        n = t.groupby(["MODEL", "split"]).size().unstack(fill_value=0).reindex(columns=list(SPLITS), fill_value=0)
+        n = (
+            t.groupby(["MODEL", "split"])
+            .size()
+            .unstack(fill_value=0)
+            .reindex(columns=list(SPLITS), fill_value=0)
+        )
         g = t.groupby("MODEL")["group"].nunique().rename("groups")
         rep = n.join(g)
         fb = self.info.get("random_fallback", {})
-        rep["method"] = [("random (" + str(fb[m]) + " templates)") if m in fb else self.info["method"] for m in rep.index]
+        rep["method"] = [
+            ("random (" + str(fb[m]) + " templates)") if m in fb else self.info["method"]
+            for m in rep.index
+        ]
         want = np.asarray(self.info.get("fractions", [1, 1, 1])) > 0
         small = (rep[list(SPLITS)].to_numpy() < min_objects) & want
-        rep["warning"] = ["few in " + ",".join(np.array(SPLITS)[row]) if row.any() else "" for row in small]
+        rep["warning"] = [
+            "few in " + ",".join(np.array(SPLITS)[row]) if row.any() else "" for row in small
+        ]
         return rep
 
-    def save(self, path) -> None:
-        """Parquet (``.parquet``) or CSV (anything else); the settings go in a ``.json`` file next to it."""
+    def save(self, path: str | Path) -> None:
+        """Write the split to a file.
+
+        Parameters
+        ----------
+        path : str or Path
+            Parquet (``.parquet``) or CSV (anything else). The settings go in a ``.json`` file next
+            to it.
+        """
         import json
 
         path = Path(path)
@@ -210,11 +371,25 @@ class Split:
         path.with_suffix(".json").write_text(json.dumps(self.info, indent=1))
 
     @classmethod
-    def load(cls, path) -> Split:
+    def load(cls, path: str | Path) -> Split:
+        """Read a split written by :meth:`save`.
+
+        Parameters
+        ----------
+        path : str or Path
+
+        Returns
+        -------
+        Split
+        """
         import json
 
         path = Path(path)
-        t = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, dtype={"SNID": str})
+        t = (
+            pd.read_parquet(path)
+            if path.suffix == ".parquet"
+            else pd.read_csv(path, dtype={"SNID": str})
+        )
         meta = path.with_suffix(".json")
         info = json.loads(meta.read_text()) if meta.exists() else {"method": "table"}
         return cls(t, info)

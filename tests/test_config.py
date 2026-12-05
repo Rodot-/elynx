@@ -1,4 +1,10 @@
-from elynx.config import available_classes, available_surveys, deep_merge, load_class_config, load_config
+from elynx.config import (
+    available_classes,
+    available_surveys,
+    deep_merge,
+    load_class_config,
+    load_config,
+)
 
 
 def test_defaults_load():
@@ -9,7 +15,9 @@ def test_defaults_load():
 
 
 def test_dotted_overrides():
-    cfg = load_config(overrides={"redshift.max": 0.5, "n_per_class": 7, "window.pre_detection_days": 30})
+    cfg = load_config(
+        overrides={"redshift.max": 0.5, "n_per_class": 7, "window.pre_detection_days": 30}
+    )
     assert cfg["redshift"]["max"] == 0.5
     assert cfg["redshift"]["min"] == 0.0  # untouched sibling
     assert cfg["n_per_class"] == 7
@@ -17,7 +25,9 @@ def test_dotted_overrides():
 
 
 def test_none_override_ignored():
-    assert load_config(overrides={"n_per_class": None})["n_per_class"] == load_config()["n_per_class"]
+    assert (
+        load_config(overrides={"n_per_class": None})["n_per_class"] == load_config()["n_per_class"]
+    )
 
 
 def test_deep_merge_does_not_mutate():

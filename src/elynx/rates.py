@@ -106,7 +106,8 @@ class RedshiftSampler:
     * ``uniform``: flat in [zmin, zmax].
     * ``rate``: proportional to R(z)/(1+z) dV/dz (the intrinsic, volumetric distribution;
       the trigger turns it into the observed distribution).
-    * ``mixture``: a fraction ``uniform_fraction`` flat in z, the rest from ``rate``; weighted the same way.
+    * ``mixture``: a fraction ``uniform_fraction`` flat in z, the rest from ``rate``; weighted the
+      same way.
     * ``rate_weighted_uniform``: flat in z, and ``weight(z) = p_rate(z) / p_uniform(z)``
       is stored per object as ``SIM_RATE_WEIGHT`` (weights average to 1).
 
@@ -125,21 +126,49 @@ class RedshiftSampler:
             self.n_per_year_fullsky = float(np.trapezoid(pdf, self.zgrid))
             norm = self.n_per_year_fullsky if self.n_per_year_fullsky > 0 else 1.0
             self.pdf = pdf / norm
-            cdf = np.concatenate([[0.0], np.cumsum(0.5 * (self.pdf[1:] + self.pdf[:-1]) * np.diff(self.zgrid))])
+            cdf = np.concatenate(
+                [[0.0], np.cumsum(0.5 * (self.pdf[1:] + self.pdf[:-1]) * np.diff(self.zgrid))]
+            )
             self.cdf = cdf / cdf[-1]
         else:
             self.n_per_year_fullsky = float("nan")
             self.pdf = None
 
     def sample(self, n, rng):
+        """Draw redshifts.
+
+        Parameters
+        ----------
+        n : int
+        rng : numpy.random.Generator
+
+        Returns
+        -------
+        numpy.ndarray
+        """
         if self.mode == "rate":
             return np.interp(rng.uniform(size=n), self.cdf, self.zgrid)
         if self.mode == "mixture":
             zr = np.interp(rng.uniform(size=n), self.cdf, self.zgrid)
-            return np.where(rng.uniform(size=n) < self.uniform_fraction, rng.uniform(self.zmin, self.zmax, n), zr)
+            return np.where(
+                rng.uniform(size=n) < self.uniform_fraction,
+                rng.uniform(self.zmin, self.zmax, n),
+                zr,
+            )
         return rng.uniform(self.zmin, self.zmax, n)
 
     def weight(self, z):
+        """Weight that turns this sampler's redshift mix back into the rate-based mix.
+
+        Parameters
+        ----------
+        z : float or array-like
+
+        Returns
+        -------
+        numpy.ndarray
+            1 for the ``rate`` mode (and when there is no rate).
+        """
         if self.pdf is None:
             return np.ones(len(np.atleast_1d(z)))
         p_rate = np.interp(z, self.zgrid, self.pdf)
@@ -170,7 +199,9 @@ def effective_rates(class_cfgs: dict) -> dict:
             groups.setdefault(g, []).append(name)
     out = {name: 1.0 for name in class_cfgs}
     for members in groups.values():
-        w = np.array([float((class_cfgs[m].get("rate") or {}).get("group_weight", 1.0)) for m in members])
+        w = np.array(
+            [float((class_cfgs[m].get("rate") or {}).get("group_weight", 1.0)) for m in members]
+        )
         for m, wi in zip(members, w / w.sum(), strict=True):
             out[m] = float(wi)
     return out
@@ -188,11 +219,19 @@ def tempered_yields(expected: dict, power: float = 0.5, groups: dict | None = No
     for k, v in y.items():
         tot[groups[k]] = tot.get(groups[k], 0.0) + v
         inner[groups[k]] = inner.get(groups[k], 0.0) + (v**power if v > 0 else 0.0)
-    return {k: (tot[groups[k]] ** power * v**power / inner[groups[k]] if v > 0 else 0.0) for k, v in y.items()}
+    return {
+        k: (tot[groups[k]] ** power * v**power / inner[groups[k]] if v > 0 else 0.0)
+        for k, v in y.items()
+    }
 
 
-def allocate_class_sizes(expected: dict, n_total: int, min_per_class: int = 100, max_per_class: int | None = None,
-                         fixed: dict | None = None) -> dict:
+def allocate_class_sizes(
+    expected: dict,
+    n_total: int,
+    min_per_class: int = 100,
+    max_per_class: int | None = None,
+    fixed: dict | None = None,
+) -> dict:
     """Split ``n_total`` objects over classes in proportion to ``expected`` observed yields.
 
     ``fixed`` classes keep their given size (and are not counted in the proportional split).
@@ -210,7 +249,9 @@ def allocate_class_sizes(expected: dict, n_total: int, min_per_class: int = 100,
         rest = {k: v for k, v in free.items() if k not in pinned}
         tot = sum(rest.values())
         left = budget - sum(pinned.values())
-        alloc = {k: (left * v / tot if tot > 0 else left / max(len(rest), 1)) for k, v in rest.items()}
+        alloc = {
+            k: (left * v / tot if tot > 0 else left / max(len(rest), 1)) for k, v in rest.items()
+        }
         low = {k for k, a in alloc.items() if a < min_per_class}
         if not low:
             break

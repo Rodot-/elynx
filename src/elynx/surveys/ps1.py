@@ -42,6 +42,8 @@ MJD_END = 56747.0  # 2014-03-31
 
 
 class PS1MaglimObsTable(MaglimObsTable):
+    """Maglim ObsTable with the PS1 camera values (pixel scale, read noise, zero points)."""
+
     _default_survey_values = {
         **MaglimObsTable._default_survey_values,
         "pixel_scale": 0.258,
@@ -55,6 +57,19 @@ class PS1MaglimObsTable(MaglimObsTable):
 
 
 def make_ps1_3pi_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
+    """Synthetic 3pi Steradian Survey cadence (see the module description).
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per exposure: time, ra, dec, filter, maglim, seeing, exptime.
+    """
     fields = fibonacci_sphere(cfg.get("field_spacing_deg", 2.65), dec_min=-31.0)
     halfwidth = cfg.get("season_halfwidth", 75.0)
     pairs_per_year = cfg.get("pairs_per_year", 1.7)
@@ -82,12 +97,28 @@ def make_ps1_3pi_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
                     depth = PS1_3PI_DEPTH[f] + rng.normal(0, depth_scatter)
                     seeing = PS1_SEEING[f] * np.exp(rng.normal(0, 0.15))
                     for t in (t1, t1 + 15.0 / 1440.0):
-                        rows.append((t, fld.ra, fld.dec, f, depth, seeing, PS1_3PI_EXPTIME[f], "3pi"))
-    return pd.DataFrame(rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"])
+                        rows.append(
+                            (t, fld.ra, fld.dec, f, depth, seeing, PS1_3PI_EXPTIME[f], "3pi")
+                        )
+    return pd.DataFrame(
+        rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"]
+    )
 
 
 def make_ps1_mds_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
-    """Location-free MDS cadence (one generic field; seasons of ~180 days per year)."""
+    """Location-free Medium Deep Survey cadence: one generic field, seasons of ~180 days per year.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+    rng : numpy.random.Generator
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per nightly stack.
+    """
     season = cfg.get("mds_season_days", 180.0)
     depth_scatter = cfg.get("depth_scatter", 0.25)
     weather_loss = cfg.get("weather_loss", 0.3)
@@ -116,10 +147,25 @@ def make_ps1_mds_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
                         "mds",
                     )
                 )
-    return pd.DataFrame(rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"])
+    return pd.DataFrame(
+        rows, columns=["time", "ra", "dec", "filter", "maglim", "seeing", "exptime", "field_group"]
+    )
 
 
 def build_ps1(cfg: dict) -> SurveySetup:
+    """Build the PS1 survey (``mode: 3pi`` or ``mds``).
+
+    The cadence is cached in ``data/ps1`` per mode and seed.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     mode = cfg.get("mode", "3pi")
     seed = cfg.get("cadence_seed", 2010)
     cache = DATA_DIR / "ps1" / f"ps1_synthetic_{mode}_seed{seed}.parquet"
@@ -134,7 +180,8 @@ def build_ps1(cfg: dict) -> SurveySetup:
     obstable = PS1MaglimObsTable(table, saturation_mags={f: 13.5 for f in PS1_FILTERS})
     passbands = PassbandGroup(
         given_passbands=[
-            Passband.from_sncosmo("PS1", f, f"ps1::{f}", delta_wave=cfg.get("delta_wave", 10.0)) for f in PS1_FILTERS
+            Passband.from_sncosmo("PS1", f, f"ps1::{f}", delta_wave=cfg.get("delta_wave", 10.0))
+            for f in PS1_FILTERS
         ]
     )
     return SurveySetup(

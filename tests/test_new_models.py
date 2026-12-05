@@ -1,12 +1,12 @@
 """Lensing wrapper, JWST follow-up and truth-only bands on the toy survey."""
 
 import numpy as np
-import pytest
 import pandas as pd
+import pytest
+from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 from elynx.models.factory import sample_lens
 from elynx.simulate import SimContext, simulate_batch
-from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 
 def test_sample_lens(rng):
@@ -21,8 +21,16 @@ def test_sample_lens(rng):
 def test_lensed_flux_is_sum_of_images(ctx, rng):
     spec = ctx.spec
     spec.lens = {"enabled": True}
-    state = spec.model.sample_parameters(given_args={"src": {"redshift": np.array([0.05]), "t0": np.array([0.0]),
-                                                             "distance": np.array([2.2e8])}}, num_samples=1)
+    state = spec.model.sample_parameters(
+        given_args={
+            "src": {
+                "redshift": np.array([0.05]),
+                "t0": np.array([0.0]),
+                "distance": np.array([2.2e8]),
+            }
+        },
+        num_samples=1,
+    )
     p = {"lens_nimg": 2, "lens_mu1": 3.0, "lens_mu2": 1.0, "lens_dt1": 0.0, "lens_dt2": 10.0}
     t = np.array([0.0, 10.0, 20.0])
     f = np.array(["g"] * 3)
@@ -37,10 +45,20 @@ def test_lensed_flux_is_sum_of_images(ctx, rng):
 def test_jwst_followup_and_truth_bands(ctx):
     from elynx.surveys.jwst import build_jwst, build_truth_bands
 
-    jw = build_jwst({"label": "JWST", "trigger_survey": "TOY", "delays_days": [5, 20], "jitter_days": 0.0,
-                     "filters": ["F070W", "F090W"], "bands": ["F070W", "F090W", "F115W"]})
+    jw = build_jwst(
+        {
+            "label": "JWST",
+            "trigger_survey": "TOY",
+            "delays_days": [5, 20],
+            "jitter_days": 0.0,
+            "filters": ["F070W", "F090W"],
+            "bands": ["F070W", "F090W", "F115W"],
+        }
+    )
     euc = build_truth_bands({"label": "EUCLID", "svo": {"VIS": "Euclid/VIS.vis"}})
-    ctx2 = SimContext(ctx.class_cfg, ctx.spec, ctx.surveys + [jw, euc], ctx.cfg, ctx.cosmo, ctx.zrange)
+    ctx2 = SimContext(
+        ctx.class_cfg, ctx.spec, ctx.surveys + [jw, euc], ctx.cfg, ctx.cosmo, ctx.zrange
+    )
     out = simulate_batch(ctx2, 20, seed=3, id_offset=1)
     assert out["records"]
     for r in out["records"]:
@@ -67,8 +85,12 @@ def test_bayesn_phase_range_no_divergence():
     spec = build_model(load_class_config("SNIa-BayeSN"))
     m = spec.model
     assert (m.minphase(), m.maxphase()) == (-10.0, 40.0)
-    st = m.sample_parameters(given_args={"src": {"redshift": 1.1, "t0": 0.0, "Amplitude": 1e-9, "theta": 0.0, "Av": 0.0}},
-                             num_samples=1)
+    st = m.sample_parameters(
+        given_args={
+            "src": {"redshift": 1.1, "t0": 0.0, "Amplitude": 1e-9, "theta": 0.0, "Av": 0.0}
+        },
+        num_samples=1,
+    )
     w = np.array([3000.0, 3600.0, 5000.0])
     f = m.compute_sed_with_extrapolation(np.array([0.0, 40.0, 60.0, 85.0, 200.0]), w, st)
     assert np.all(np.isfinite(f)) and np.all(f >= 0)

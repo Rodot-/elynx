@@ -28,14 +28,21 @@ def test_truth_columns_are_refused():
         p.object_columns(specz_ok=True)
     with pytest.raises(ValueError, match="spec-z"):
         Prepare(objects=["specz"]).object_columns(specz_ok=False)
-    assert Prepare(objects=["specz"]).object_columns(specz_ok=True) == ["HOSTGAL_SPECZ", "HOSTGAL_SPECZ_ERR"]
+    assert Prepare(objects=["specz"]).object_columns(specz_ok=True) == [
+        "HOSTGAL_SPECZ",
+        "HOSTGAL_SPECZ_ERR",
+    ]
     assert Prepare(objects=["specz"], allow_truth=True).object_columns(specz_ok=False)
 
 
 def test_export_round_trip(small, tmp_path):
     split = Split.make(small, "random", seed=0)
-    prep = Prepare(points=["flux", "flux_err", "band", "detected", "exptime"], objects=["photoz", "HOSTGAL_MAG_r"],
-                   targets=["class", "redshift"], window=(-30, 100))
+    prep = Prepare(
+        points=["flux", "flux_err", "band", "detected", "exptime"],
+        objects=["photoz", "HOSTGAL_MAG_r"],
+        targets=["class", "redshift"],
+        window=(-30, 100),
+    )
     man = export(small, split, prep, tmp_path / "ex", **QUIET)
     assert not (tmp_path / "ex.tmp").exists()
     total = sum(man["counts"][s]["objects"] for s in ("train", "val", "test"))
@@ -47,7 +54,15 @@ def test_export_round_trip(small, tmp_path):
     o = r[0]
     t = o["points"]["time"]
     assert t.dtype == np.float32 and t.min() >= -30 and t.max() <= 100 and np.all(np.diff(t) >= 0)
-    assert set(o["points"]) == {"time", "flux", "flux_err", "band", "detected", "exptime", "exptime_mask"}
+    assert set(o["points"]) == {
+        "time",
+        "flux",
+        "flux_err",
+        "band",
+        "detected",
+        "exptime",
+        "exptime_mask",
+    }
     assert o["features"].shape == (3,) and o["features_mask"].dtype == bool
     assert set(o["targets"]) == {"class", "redshift"}
 
@@ -62,7 +77,9 @@ def test_export_round_trip(small, tmp_path):
     for i in range(len(r)):
         o = r[i]
         has = o["meta"]["dataset"] == "NEW_DS"
-        assert o["points"]["exptime_mask"].all() == has and (not has or (o["points"]["exptime"] == 30).all())
+        assert o["points"]["exptime_mask"].all() == has and (
+            not has or (o["points"]["exptime"] == 30).all()
+        )
     # missing host magnitudes (-999) are masked
     masks = np.stack([r[i]["features_mask"] for i in range(len(r))])
     assert masks[:, 0].all() and 0 < (~masks[:, 2]).sum() < len(r)
@@ -87,15 +104,22 @@ def test_no_overwrite_and_shards(small, tmp_path):
     keys = [(r[i]["meta"]["dataset"], r[i]["meta"]["snid"]) for i in range(len(r))]
     assert len(set(keys)) == len(keys)
     assert (r.column("target.class") >= 0).all()
-    export(small, split, Prepare(window=None, max_points=20), tmp_path / "ex", overwrite=True, **QUIET)
+    export(
+        small, split, Prepare(window=None, max_points=20), tmp_path / "ex", overwrite=True, **QUIET
+    )
     assert ExportReader(tmp_path / "ex", "train").lengths().max() == 20
 
 
 @pytest.mark.parametrize("shorten", ["even", "first", "last", "random", "brightest"])
 def test_shorten(small, tmp_path, shorten):
     split = Split.make(small, "random", seed=0)
-    export(small, split, Prepare(window=None, max_points=15, shorten=shorten, points=["flux", "flux_err"]),
-           tmp_path / "ex", **QUIET)
+    export(
+        small,
+        split,
+        Prepare(window=None, max_points=15, shorten=shorten, points=["flux", "flux_err"]),
+        tmp_path / "ex",
+        **QUIET,
+    )
     r = ExportReader(tmp_path / "ex", "train")
     for i in range(5):
         t = r[i]["points"]["time"]
@@ -104,7 +128,9 @@ def test_shorten(small, tmp_path, shorten):
 
 def test_anchor_choices_and_dropping(small, tmp_path):
     split = Split.make(small, "random", seed=0)
-    man = export(small, split, Prepare(anchor="trigger", surveys=["LSST"]), tmp_path / "a", **QUIET)
+    man = export(
+        small, split, Prepare(anchor="trigger", surveys=["LSST"]), tmp_path / "a", **QUIET
+    )
     assert [b["survey"] for b in man["bands"]] == ["LSST", "LSST"]
     man = export(small, split, Prepare(min_snr=1e6), tmp_path / "b", **QUIET)
     assert man["dropped"]["no points"] == len(small)
@@ -113,18 +139,32 @@ def test_anchor_choices_and_dropping(small, tmp_path):
 def test_shortcut_check_finds_a_length_shortcut(cat, tmp_path):
     split = Split.make(cat, "random", seed=0)
     # all made-up light curves have the same cadence and span: no shortcut in the whole light curve
-    export(cat, split, Prepare(window=None, points=["flux", "band"], classes="model"), tmp_path / "whole", **QUIET)
+    export(
+        cat,
+        split,
+        Prepare(window=None, points=["flux", "band"], classes="model"),
+        tmp_path / "whole",
+        **QUIET,
+    )
     whole = shortcut_check(tmp_path / "whole", limit=1500)
-    # keeping only detections makes length follow the light-curve width, which differs by model: a shortcut
-    export(cat, split, Prepare(window=None, min_snr=5, points=["flux", "band"], classes="model"), tmp_path / "det", **QUIET)
+    # keeping only detections makes length follow the light-curve width, which differs by model: a
+    # shortcut
+    export(
+        cat,
+        split,
+        Prepare(window=None, min_snr=5, points=["flux", "band"], classes="model"),
+        tmp_path / "det",
+        **QUIET,
+    )
     det = shortcut_check(tmp_path / "det", limit=1500)
     assert whole["length+span"] < whole["chance"] + 0.15
     assert det["length+span"] > det["chance"] + 0.2
 
 
 def test_scaling_stats_stay_fast():
-    """The running statistics once re-counted their whole sample on every call (hours on TRAIN_03), and their
-    percentiles leaned towards the last values added. Values arrive in increasing order here, so a lean shows."""
+    """The running statistics once re-counted their whole sample on every call (hours on TRAIN_03),
+    and their percentiles leaned towards the last values added. Values arrive in increasing order
+    here, so a lean shows."""
     import time
 
     from elynx_data.export import _Stats

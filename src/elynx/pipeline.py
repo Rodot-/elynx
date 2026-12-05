@@ -29,6 +29,7 @@ import time
 import warnings
 import zlib
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from astropy.cosmology import FlatLambdaCDM
@@ -38,24 +39,64 @@ from elynx.config import available_classes, load_class_config
 from elynx.hosts import HostLibrary, MWDust
 from elynx.io import OPTIONAL_PHOT_COLS, ModelWriter, write_top_level
 from elynx.models.factory import build_model
-from elynx.rates import RedshiftSampler, allocate_class_sizes, effective_rates, sky_fraction, tempered_yields
+from elynx.rates import (
+    RedshiftSampler,
+    allocate_class_sizes,
+    effective_rates,
+    sky_fraction,
+    tempered_yields,
+)
 from elynx.simulate import SimContext, run_class
 from elynx.surveys import build_survey
 from elynx.zmax import estimate_zmax
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from elynx.hosts import HostLibrary, MWDust
+    from elynx.models.factory import ModelSpec
+    from elynx.rates import RedshiftSampler
+    from elynx.simulate import SimContext
+    from elynx.surveys.base import SurveySetup
 
 logger = logging.getLogger(__name__)
 
 MAX_JOBS = 16  # half of the 32 hardware threads (project resource rule)
 SNID_BLOCK = 10_000_000  # disjoint SNID range per class
 # configuration keys that must agree between a dataset and runs appended to it
-COMPAT_KEYS = ("surveys", "survey_overrides", "trigger", "cosmology", "sky", "time_shift", "truth", "mw_dust",
-               "negative_flux", "training")
+COMPAT_KEYS = (
+    "surveys",
+    "survey_overrides",
+    "trigger",
+    "cosmology",
+    "sky",
+    "time_shift",
+    "truth",
+    "mw_dust",
+    "negative_flux",
+    "training",
+)
 
 
-def negative_flux(cfg) -> str:
-    """``zero`` (negative model fluxes set to 0) or ``keep`` (as the model gives them).
+def negative_flux(cfg: dict) -> str:
+    """How negative model fluxes are treated in a run or dataset.
 
     Configurations and datasets without the key predate it and are ``keep``.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    str
+        ``zero`` (negative model fluxes set to 0) or ``keep`` (as the model gives them).
+
+    Raises
+    ------
+    ValueError
+        For another value.
     """
     val = cfg.get("negative_flux") or "keep"
     if val not in ("zero", "keep"):
@@ -63,34 +104,81 @@ def negative_flux(cfg) -> str:
     return val
 
 
-def compat_value(cfg, key):
-    """Value of a compatibility key (with the default of datasets that predate the key)."""
+def compat_value(cfg: dict, key: str) -> object:
+    """Value of a compatibility key.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    key : str
+        One of the keys that must match when classes are appended to a dataset.
+
+    Returns
+    -------
+    object
+        The value, or the default of datasets that predate the key.
+    """
     if key == "training":
         return training_settings(cfg)
     return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
 
 
-def training_settings(cfg) -> dict | None:
-    """Training-data settings in use (None if none is; also for datasets that predate them)."""
+def training_settings(cfg: dict) -> dict | None:
+    """Training-data settings in use.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    dict or None
+        None if none is in use, also for datasets that predate them.
+    """
     if isinstance(cfg.get("training"), dict):  # a stored fingerprint
         return cfg["training"]
     win, hosts = cfg.get("window") or {}, cfg.get("hosts") or {}
     specz = hosts.get("specz") or {}
-    out = {"baseline_days": win.get("baseline_days"), "random_offset_days": win.get("random_offset_days"),
-           "specz_scatter": specz.get("scatter"), "specz_outlier_fraction": specz.get("outlier_fraction"),
-           "safe_columns": hosts.get("safe_columns"), "template_key": (cfg.get("truth") or {}).get("template_key")}
+    out = {
+        "baseline_days": win.get("baseline_days"),
+        "random_offset_days": win.get("random_offset_days"),
+        "specz_scatter": specz.get("scatter"),
+        "specz_outlier_fraction": specz.get("outlier_fraction"),
+        "safe_columns": hosts.get("safe_columns"),
+        "template_key": (cfg.get("truth") or {}).get("template_key"),
+    }
     out = {k: v for k, v in out.items() if v}
     return out or None
 
 
 class DatasetExistsError(FileExistsError):
+    """The output folder exists and the run mode does not allow writing into it."""
+
     pass
 
 
 # --------------------------------------------------------------------------------- helpers
-def resolve_classes(spec) -> list[str]:
+def resolve_classes(spec: str | Iterable[str] | None) -> list[str]:
+    """Turn a class choice into a list of class names.
+
+    Parameters
+    ----------
+    spec : str, list of str or None
+        None, "transients" or "transient" (every transient class), "all", a comma list, or a
+        list of names.
+
+    Returns
+    -------
+    list of str
+    """
     if spec in (None, "transients", "transient"):
-        return [c for c in available_classes() if load_class_config(c).get("category", "transient") == "transient"]
+        return [
+            c
+            for c in available_classes()
+            if load_class_config(c).get("category", "transient") == "transient"
+        ]
     if spec == "all":
         return available_classes()
     if isinstance(spec, str):
@@ -98,16 +186,51 @@ def resolve_classes(spec) -> list[str]:
     return list(spec)
 
 
-def dataset_dir(cfg) -> Path:
-    """The dataset directory (``output_dir``; must be given explicitly)."""
+def dataset_dir(cfg: dict) -> Path:
+    """The dataset folder.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    Path
+        ``output_dir``, which must be given explicitly.
+
+    Raises
+    ------
+    ValueError
+        If ``output_dir`` is not set.
+    """
     out = cfg.get("output_dir")
     if not out:
-        raise ValueError("No output directory given: pass --output-dir PATH (the dataset directory).")
+        raise ValueError(
+            "No output directory given: pass --output-dir PATH (the dataset directory)."
+        )
     return Path(out).expanduser().resolve()
 
 
-def trigger_surveys(cfg, surveys) -> list:
-    """Surveys allowed to trigger (and therefore to set the detectability z_max)."""
+def trigger_surveys(cfg: dict, surveys: list[SurveySetup]) -> list:
+    """Surveys allowed to trigger (and so to set the detectability z_max).
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    surveys : list of Survey
+        The surveys of the run.
+
+    Returns
+    -------
+    list of Survey
+
+    Raises
+    ------
+    ValueError
+        If ``trigger.surveys`` matches none of them.
+    """
     sel = cfg.get("trigger", {}).get("surveys", "any")
     pool = [s for s in surveys if s.kind == "survey"]
     if sel in (None, "any"):
@@ -119,12 +242,35 @@ def trigger_surveys(cfg, surveys) -> list:
     return out
 
 
-def zmax_cache_key(cfg) -> str:
+def zmax_cache_key(cfg: dict) -> str:
+    """Key of the z_max cache for the settings that change z_max.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    str
+        10 hexadecimal characters.
+    """
     return hashlib.md5(
-        json.dumps([cfg["surveys"], cfg.get("survey_overrides"), cfg["redshift"].get("min"), cfg["redshift"].get("max"),
-                    cfg["redshift"].get("zmax_margin_mag"), cfg["redshift"].get("zmax_bright_quantile"),
-                    cfg["redshift"].get("zmax_samples"), cfg.get("min_band_coverage"),
-                    cfg.get("trigger", {}).get("surveys", "any")], sort_keys=True, default=str).encode()
+        json.dumps(
+            [
+                cfg["surveys"],
+                cfg.get("survey_overrides"),
+                cfg["redshift"].get("min"),
+                cfg["redshift"].get("max"),
+                cfg["redshift"].get("zmax_margin_mag"),
+                cfg["redshift"].get("zmax_bright_quantile"),
+                cfg["redshift"].get("zmax_samples"),
+                cfg.get("min_band_coverage"),
+                cfg.get("trigger", {}).get("surveys", "any"),
+            ],
+            sort_keys=True,
+            default=str,
+        ).encode()
     ).hexdigest()[:10]
 
 
@@ -133,29 +279,86 @@ def _class_hash(ccfg) -> str:
     return hashlib.md5(json.dumps(ccfg, sort_keys=True, default=str).encode()).hexdigest()[:8]
 
 
-def build_surveys(cfg) -> list:
+def build_surveys(cfg: dict) -> list:
+    """Build the run's surveys, with their overrides.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    list of Survey
+        In the order of ``cfg["surveys"]``; the first sets the reference time axis.
+    """
     overrides = cfg.get("survey_overrides", {}) or {}
     return [build_survey(name, overrides.get(name)) for name in cfg["surveys"]]
 
 
 def class_seed(seed: int, cname: str, purpose: str = "sim") -> int:
-    """Independent, reproducible seed per (run seed, class, purpose)."""
-    ss = np.random.SeedSequence([int(seed), zlib.crc32(cname.encode()), zlib.crc32(purpose.encode())])
+    """An independent, reproducible seed per (run seed, class, purpose).
+
+    Parameters
+    ----------
+    seed : int
+        The run seed.
+    cname : str
+        Class name.
+    purpose : str, default "sim"
+        What the seed is for (e.g. "sim", "zmax", "pilot").
+
+    Returns
+    -------
+    int
+    """
+    ss = np.random.SeedSequence(
+        [int(seed), zlib.crc32(cname.encode()), zlib.crc32(purpose.encode())]
+    )
     return int(ss.generate_state(1, dtype=np.uint64)[0] >> 2)
 
 
 def git_commit() -> str:
+    """The code version, for the dataset's records.
+
+    Returns
+    -------
+    str
+        Short git commit, with "-dirty" if files have uncommitted changes; "unknown" outside git.
+    """
     try:
-        c = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=PROJECT_ROOT, capture_output=True, text=True,
-                           timeout=10).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=PROJECT_ROOT,
-                               capture_output=True, text=True, timeout=10).stdout.strip()
+        c = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        ).stdout.strip()
         return (c or "unknown") + ("-dirty" if dirty else "")
     except Exception:  # noqa: BLE001
         return "unknown"
 
 
-def fingerprint(cfg) -> dict:
+def fingerprint(cfg: dict) -> dict:
+    """The compatibility keys of a run, saved with the dataset.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+
+    Returns
+    -------
+    dict
+        {key: value} for every compatibility key.
+    """
     return {k: compat_value(cfg, k) for k in COMPAT_KEYS}
 
 
@@ -163,22 +366,99 @@ def _now() -> str:
     return datetime.datetime.now().isoformat(timespec="seconds")
 
 
-def class_zrange(cname, ccfg, spec, cfg, trig, cosmo):
+def class_zrange(
+    cname: str,
+    ccfg: dict,
+    spec: ModelSpec,
+    cfg: dict,
+    trig: list[SurveySetup],
+    cosmo: FlatLambdaCDM,
+) -> tuple[float, float]:
+    """Redshift range of one class.
+
+    From the run and class settings, cut at the detectability z_max (unless
+    ``redshift.zmax_cut`` is False).
+
+    Parameters
+    ----------
+    cname : str
+        Class name.
+    ccfg : dict
+        Class configuration.
+    spec : ModelSpec
+        The built model.
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    trig : list of Survey
+        Trigger surveys.
+    cosmo : astropy.cosmology.FLRW
+
+    Returns
+    -------
+    tuple of float
+        (z_min, z_max).
+    """
     zmin = max(ccfg.get("redshift", {}).get("min", cfg["redshift"]["min"]), 0.0)
     zmax = min(ccfg.get("redshift", {}).get("max", cfg["redshift"]["max"]), cfg["redshift"]["max"])
     if cfg["redshift"].get("zmax_cut", True):
-        zdet = estimate_zmax(spec, trig, cfg, cosmo, seed=class_seed(cfg.get("seed", 0), cname, "zmax"),
-                             cache_key=f"{cname}|{zmax_cache_key(cfg)}|{_class_hash(ccfg)}")
+        zdet = estimate_zmax(
+            spec,
+            trig,
+            cfg,
+            cosmo,
+            seed=class_seed(cfg.get("seed", 0), cname, "zmax"),
+            cache_key=f"{cname}|{zmax_cache_key(cfg)}|{_class_hash(ccfg)}",
+        )
         zmax = min(zmax, zdet)
     zmin = min(zmin, zmax * 0.5)
     return zmin, zmax
 
 
-def make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust):
+def make_context(
+    cname: str,
+    ccfg: dict,
+    spec: ModelSpec,
+    surveys: list[SurveySetup],
+    trig: list[SurveySetup],
+    cfg: dict,
+    cosmo: FlatLambdaCDM,
+    hosts: HostLibrary | None,
+    dust: MWDust,
+) -> SimContext:
+    """Everything a worker needs to simulate one class.
+
+    Parameters
+    ----------
+    cname : str
+        Class name.
+    ccfg : dict
+        Class configuration.
+    spec : ModelSpec
+        The built model.
+    surveys : list of Survey
+    trig : list of Survey
+        Trigger surveys.
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    cosmo : astropy.cosmology.FLRW
+    hosts : HostLibrary or None
+    dust : MWDust
+
+    Returns
+    -------
+    SimContext
+    """
     zmin, zmax = class_zrange(cname, ccfg, spec, cfg, trig, cosmo)
-    mode = ccfg.get("redshift", {}).get("distribution", cfg["redshift"].get("distribution", "uniform"))
-    sampler = RedshiftSampler((zmin, zmax), ccfg.get("rate"), cosmo, mode=mode,
-                              uniform_fraction=cfg["redshift"].get("uniform_fraction", 0.5))
+    mode = ccfg.get("redshift", {}).get(
+        "distribution", cfg["redshift"].get("distribution", "uniform")
+    )
+    sampler = RedshiftSampler(
+        (zmin, zmax),
+        ccfg.get("rate"),
+        cosmo,
+        mode=mode,
+        uniform_fraction=cfg["redshift"].get("uniform_fraction", 0.5),
+    )
     return SimContext(ccfg, spec, surveys, cfg, cosmo, (zmin, zmax), hosts, dust, zsampler=sampler)
 
 
@@ -189,17 +469,56 @@ def _pilot_key(cname, ccfg, cfg) -> str:
         fp.pop("negative_flux")
     if fp["training"] is None:
         fp.pop("training")
-    blob = json.dumps([ccfg, fp, cfg["redshift"], cfg.get("min_band_coverage"), cfg.get("seed"),
-                       cfg.get("class_sizes", {}).get("pilot_n")], sort_keys=True, default=str)
+    blob = json.dumps(
+        [
+            ccfg,
+            fp,
+            cfg["redshift"],
+            cfg.get("min_band_coverage"),
+            cfg.get("seed"),
+            cfg.get("class_sizes", {}).get("pilot_n"),
+        ],
+        sort_keys=True,
+        default=str,
+    )
     return f"{cname}|{hashlib.md5(blob.encode()).hexdigest()[:12]}"
 
 
-def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=print) -> dict:
-    """Expected observed yields per class (pilot batch for the trigger efficiency).
+def estimate_yields(
+    cfg: dict,
+    classes: list[str],
+    surveys: list[SurveySetup],
+    trig: list[SurveySetup],
+    cosmo: FlatLambdaCDM,
+    hosts: HostLibrary | None,
+    dust: MWDust,
+    jobs: int,
+    log: Callable[[str], object] = print,
+) -> dict:
+    """Expected observed yields per class, from a pilot batch for the trigger efficiency.
 
-    Returns {class: {...}} with the intrinsic full-sky rate N/yr, the number per year in the
-    simulated sky band, the measured efficiency and the expected observed number per year.
     Pilot results are cached in ``data/derived/pilot_cache.json``.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    classes : list of str
+    surveys : list of Survey
+    trig : list of Survey
+        Trigger surveys.
+    cosmo : astropy.cosmology.FLRW
+    hosts : HostLibrary or None
+    dust : MWDust
+    jobs : int
+        Worker processes.
+    log : callable, default print
+
+    Returns
+    -------
+    dict
+        {class: {...}} with the intrinsic full-sky rate per year, the number per year in the
+        simulated sky band, the measured efficiency and the expected observed number per year.
     """
     cs = cfg.get("class_sizes", {})
     pilot_n = int(cs.get("pilot_n", 3000))
@@ -219,33 +538,80 @@ def estimate_yields(cfg, classes, surveys, trig, cosmo, hosts, dust, jobs, log=p
             continue
         if not ccfg.get("rate"):
             log(f"  [{cname}] no rate block -> expected yield unknown (gets min_per_class)")
-            out[cname] = {"n_per_yr_fullsky": 0.0, "eff": float("nan"), "n_obs_per_yr": 0.0, "zmax": float("nan")}
+            out[cname] = {
+                "n_per_yr_fullsky": 0.0,
+                "eff": float("nan"),
+                "n_obs_per_yr": 0.0,
+                "zmax": float("nan"),
+            }
             continue
         t = time.time()
         spec = build_model(ccfg)
         spec.clip_negative = negative_flux(cfg) == "zero"
         ctx = make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust)
-        wsum = []  # rate weights of the accepted objects: the efficiency for the *rate* redshift distribution
-        res = run_class(ctx, n_target=pilot_n, seed=class_seed(cfg.get("seed", 0), cname, "pilot"), jobs=jobs,
-                        batch_size=int(cfg.get("batch_size", 50)), max_factor=1.0, n_sim_max=pilot_n,
-                        sink=lambda r, _w=wsum: _w.extend(x["head"]["SIM_RATE_WEIGHT"] for x in r))
-        eff = (float(np.sum(wsum)) if ctx.zsampler.mode in ("mixture", "rate_weighted_uniform")
-               else res["n_accepted"]) / max(res["n_sim"], 1)
-        nyr = ctx.zsampler.n_per_year_fullsky * gfac[cname]
-        rec = {"n_per_yr_fullsky": nyr, "n_per_yr_sky": nyr * fsky, "eff": eff, "n_obs_per_yr": nyr * fsky * eff,
-               "zmin": ctx.zrange[0], "zmax": ctx.zrange[1], "group_factor": gfac[cname], "pilot_n": res["n_sim"],
-               "distribution": ctx.zsampler.mode}
+        zs = cast("RedshiftSampler", ctx.zsampler)  # make_context always sets it
+        # rate weights of the accepted objects: the efficiency for the *rate* redshift distribution
+        wsum: list[float] = []
+        res = run_class(
+            ctx,
+            n_target=pilot_n,
+            seed=class_seed(cfg.get("seed", 0), cname, "pilot"),
+            jobs=jobs,
+            batch_size=int(cfg.get("batch_size", 50)),
+            max_factor=1.0,
+            n_sim_max=pilot_n,
+            sink=lambda r, _w=wsum: _w.extend(x["head"]["SIM_RATE_WEIGHT"] for x in r),  # type: ignore[misc]
+        )
+        eff = (
+            float(np.sum(wsum))
+            if zs.mode in ("mixture", "rate_weighted_uniform")
+            else res["n_accepted"]
+        ) / max(res["n_sim"], 1)
+        nyr = zs.n_per_year_fullsky * gfac[cname]
+        rec = {
+            "n_per_yr_fullsky": nyr,
+            "n_per_yr_sky": nyr * fsky,
+            "eff": eff,
+            "n_obs_per_yr": nyr * fsky * eff,
+            "zmin": ctx.zrange[0],
+            "zmax": ctx.zrange[1],
+            "group_factor": gfac[cname],
+            "pilot_n": res["n_sim"],
+            "distribution": zs.mode,
+        }
         out[cname] = rec
         cache[key] = rec
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(json.dumps(cache, indent=1, sort_keys=True))
-        log(f"  [{cname}] pilot: eff {eff:.3f} ({res['n_sim']} simulated), expected {rec['n_obs_per_yr']:.3g} obs/yr "
-            f"in {time.time() - t:.0f}s")
+        log(
+            f"  [{cname}] pilot: eff {eff:.3f} ({res['n_sim']} simulated), expected "
+            f"{rec['n_obs_per_yr']:.3g} obs/yr "
+            f"in {time.time() - t:.0f}s"
+        )
     return out
 
 
-def class_sizes(cfg, classes, yields_fn) -> dict:
-    """Number of objects per class according to ``class_sizes`` (see configs/default.yaml)."""
+def class_sizes(cfg: dict, classes: list[str], yields_fn: Callable[[list[str]], dict]) -> dict:
+    """Number of objects per class, from the ``class_sizes`` settings (see configs/default.yaml).
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    classes : list of str
+    yields_fn : callable
+        Called with a list of classes when expected yields are needed; returns
+        :func:`estimate_yields` results.
+
+    Returns
+    -------
+    dict of str to int
+
+    Raises
+    ------
+    ValueError
+        For an unknown ``class_sizes.mode``.
+    """
     cs = cfg.get("class_sizes", {}) or {}
     mode = cs.get("mode", "fixed")
     per = {k: int(v) for k, v in (cs.get("per_class") or {}).items() if k in classes}
@@ -255,17 +621,25 @@ def class_sizes(cfg, classes, yields_fn) -> dict:
         raise ValueError(f"class_sizes.mode must be 'rate', 'tempered' or 'fixed', not {mode!r}")
     need = [c for c in classes if c not in per]
     ylds = yields_fn(need) if need else {}
-    expected = {c: ylds[c]["n_obs_per_yr"] if np.isfinite(ylds[c]["n_obs_per_yr"]) else 0.0 for c in need}
+    expected = {
+        c: ylds[c]["n_obs_per_yr"] if np.isfinite(ylds[c]["n_obs_per_yr"]) else 0.0 for c in need
+    }
     if mode == "tempered":
         by = cs.get("group_by")
         groups = {c: load_class_config(c).get(by) for c in need} if by else None
         expected = tempered_yields(expected, float(cs.get("power", 0.5)), groups)
-    sizes = allocate_class_sizes(expected, int(cs.get("n_total", 200000)), int(cs.get("min_per_class", 100)),
-                                 cs.get("max_per_class"), fixed=per)
+    sizes = allocate_class_sizes(
+        expected,
+        int(cs.get("n_total", 200000)),
+        int(cs.get("min_per_class", 100)),
+        cs.get("max_per_class"),
+        fixed=per,
+    )
     return {c: sizes[c] for c in classes}
 
 
-# --------------------------------------------------------------------------------- dataset bookkeeping
+# --------------------------------------------------------------------------------- dataset
+# bookkeeping
 def _load_meta(ddir: Path) -> dict | None:
     f = ddir / "A_DATASET.json"
     return json.loads(f.read_text()) if f.exists() else None
@@ -280,8 +654,32 @@ def _history(ddir: Path, line: str):
         fh.write(line.rstrip() + "\n")
 
 
-def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
-    """Check the run mode against the output directory; return (dir, dataset meta, run info)."""
+def prepare_dataset(
+    cfg: dict, classes: list[str], log: Callable[[str], object] = print
+) -> tuple[Path, dict, dict]:
+    """Check the run mode against the output folder, and set up the dataset records.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    classes : list of str
+    log : callable, default print
+
+    Returns
+    -------
+    tuple
+        (dataset folder, dataset meta, run info).
+
+    Raises
+    ------
+    DatasetExistsError
+        If the folder exists and the mode does not allow writing into it.
+    FileNotFoundError
+        For ``--append`` or ``--resume`` without an existing dataset.
+    ValueError
+        If the settings differ from the dataset's where they must match.
+    """
     ddir = dataset_dir(cfg)
     mode = cfg.get("run_mode", "create")
     overwrite = bool(cfg.get("overwrite", False)) or mode == "overwrite"
@@ -293,66 +691,141 @@ def prepare_dataset(cfg, classes, log=print) -> tuple[Path, dict, dict]:
         if overwrite:
             mode = "overwrite"
         else:
-            raise DatasetExistsError(f"Output directory {ddir} already exists. Use --overwrite to regenerate it, "
-                                     "--append to add classes, or --resume to continue an interrupted run.")
+            raise DatasetExistsError(
+                f"Output directory {ddir} already exists. Use --overwrite to regenerate it, "
+                "--append to add classes, or --resume to continue an interrupted run."
+            )
     if mode == "overwrite" and ddir.exists():
-        msg = f"WARNING: output directory {ddir} exists; --overwrite given, regenerated model folders will be replaced."
+        msg = (
+            f"WARNING: output directory {ddir} exists; --overwrite given, regenerated model "
+            f"folders will be replaced."
+        )
         warnings.warn(msg, stacklevel=2)
         log(msg)
     if mode in ("append", "resume"):
         if not ddir.exists():
-            raise FileNotFoundError(f"--{mode} needs an existing dataset directory; {ddir} does not exist.")
+            raise FileNotFoundError(
+                f"--{mode} needs an existing dataset directory; {ddir} does not exist."
+            )
         if meta is None:
-            log(f"  note: {ddir} has no A_DATASET.json (dataset made by an older elynx); creating it now.")
-    if mode == "resume" and meta is not None and negative_flux(meta["fingerprint"]) != negative_flux(cfg):
-        raise ValueError(f"--resume: the dataset was made with negative_flux: {negative_flux(meta['fingerprint'])}; "
-                         "set the same value in the run configuration.")
+            log(
+                f"  note: {ddir} has no A_DATASET.json (dataset made by an older elynx); "
+                f"creating it now."
+            )
+    if (
+        mode == "resume"
+        and meta is not None
+        and negative_flux(meta["fingerprint"]) != negative_flux(cfg)
+    ):
+        raise ValueError(
+            f"--resume: the dataset was made with negative_flux: "
+            f"{negative_flux(meta['fingerprint'])}; "
+            "set the same value in the run configuration."
+        )
     if mode == "append":
         existing = [c for c in classes if (ddir / prefixes[c]).exists()]
         if existing and not overwrite:
-            raise DatasetExistsError(f"--append refuses to modify existing model folders {existing}; "
-                                     "add --overwrite to regenerate them.")
+            raise DatasetExistsError(
+                f"--append refuses to modify existing model folders {existing}; "
+                "add --overwrite to regenerate them."
+            )
         if meta is not None:
-            diff = [k for k in COMPAT_KEYS if json.dumps(compat_value(meta["fingerprint"], k), sort_keys=True, default=str)
-                    != json.dumps(compat_value(cfg, k), sort_keys=True, default=str)]
+            diff = [
+                k
+                for k in COMPAT_KEYS
+                if json.dumps(compat_value(meta["fingerprint"], k), sort_keys=True, default=str)
+                != json.dumps(compat_value(cfg, k), sort_keys=True, default=str)
+            ]
             if diff and not cfg.get("force_append", False):
-                raise ValueError(f"--append: run configuration differs from the dataset in {diff}; "
-                                 "use --force-append to append anyway (recorded in A_HISTORY.TXT).")
+                raise ValueError(
+                    f"--append: run configuration differs from the dataset in {diff}; "
+                    "use --force-append to append anyway (recorded in A_HISTORY.TXT)."
+                )
             cfg["_append_incompatible"] = diff
 
     ddir.mkdir(parents=True, exist_ok=True)
     if meta is None:
-        old = json.loads((ddir / "A_MODEL_SUMMARY.json").read_text()) if (ddir / "A_MODEL_SUMMARY.json").exists() else []
-        meta = {"genversion": genversion, "created": _now(), "created_git": git_commit(), "elynx_version": __version__,
-                "fingerprint": fingerprint(cfg), "snid_blocks": {}, "runs": [],
-                "phot_columns": [] if old else list(OPTIONAL_PHOT_COLS)}
+        old = (
+            json.loads((ddir / "A_MODEL_SUMMARY.json").read_text())
+            if (ddir / "A_MODEL_SUMMARY.json").exists()
+            else []
+        )
+        meta = {
+            "genversion": genversion,
+            "created": _now(),
+            "created_git": git_commit(),
+            "elynx_version": __version__,
+            "fingerprint": fingerprint(cfg),
+            "snid_blocks": {},
+            "runs": [],
+            "phot_columns": [] if old else list(OPTIONAL_PHOT_COLS),
+        }
         # datasets written by older versions: reconstruct SNID blocks from the model order
         for k, s in enumerate(sorted(old, key=lambda s: s["model"])):
             meta["snid_blocks"][s["model"]] = 1 + k * SNID_BLOCK
     run_id = len(meta["runs"]) + 1
-    run = {"run_id": run_id, "date": _now(), "mode": mode, "git": git_commit(), "elynx_version": __version__,
-           "command": " ".join(sys.argv), "classes": classes, "appended": mode == "append",
-           "force_append": bool(cfg.get("_append_incompatible")), "incompatible_keys": cfg.get("_append_incompatible", [])}
+    run = {
+        "run_id": run_id,
+        "date": _now(),
+        "mode": mode,
+        "git": git_commit(),
+        "elynx_version": __version__,
+        "command": " ".join(sys.argv),
+        "classes": classes,
+        "appended": mode == "append",
+        "force_append": bool(cfg.get("_append_incompatible")),
+        "incompatible_keys": cfg.get("_append_incompatible", []),
+    }
     for c in classes:  # assign SNID blocks for new classes
         if c not in meta["snid_blocks"]:
             used = list(meta["snid_blocks"].values())
-            meta["snid_blocks"][c] = (max(used) + SNID_BLOCK) if used else int(cfg.get("snid_start", 1))
+            meta["snid_blocks"][c] = (
+                (max(used) + SNID_BLOCK) if used else int(cfg.get("snid_start", 1))
+            )
         # class-config hash: `elynx add-survey` refuses to rebuild objects from a changed model
         meta.setdefault("class_hashes", {})[c] = _class_hash(load_class_config(c))
-    meta.setdefault("config", json.loads(json.dumps(cfg, default=str)))  # resolved config of the first run
+    # resolved config of the first run
+    meta.setdefault("config", json.loads(json.dumps(cfg, default=str)))
     meta["runs"].append(run)
     _save_meta(ddir, meta)
     if not (ddir / "A_HISTORY.TXT").exists():
-        _history(ddir, f"# A_HISTORY.TXT  dataset {genversion}  created {meta['created']}  (elynx run log)")
-    _history(ddir, f"RUN {run_id:03d} START {run['date']} mode={mode} git={run['git']} elynx={__version__} "
-                   f"classes={','.join(classes)}")
+        _history(
+            ddir,
+            f"# A_HISTORY.TXT  dataset {genversion}  created {meta['created']}  (elynx run log)",
+        )
+    _history(
+        ddir,
+        f"RUN {run_id:03d} START {run['date']} mode={mode} git={run['git']} elynx={__version__} "
+        f"classes={','.join(classes)}",
+    )
     _history(ddir, f"RUN {run_id:03d} CMD   {run['command']}")
     if run["force_append"]:
-        _history(ddir, f"RUN {run_id:03d} NOTE  --force-append: differs from dataset in {run['incompatible_keys']}")
+        _history(
+            ddir,
+            f"RUN {run_id:03d} NOTE  --force-append: differs from dataset in "
+            f"{run['incompatible_keys']}",
+        )
     return ddir, meta, run
 
 
-def generate(cfg: dict, log=print) -> list[dict]:
+def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
+    """Run a simulation: simulate every class and write the dataset.
+
+    This is what ``elynx generate`` runs.
+
+    Parameters
+    ----------
+    cfg : dict
+        The full run configuration (see :func:`elynx.config.load_config`).
+    log : callable, default print
+        Where progress messages go.
+
+    Returns
+    -------
+    list of dict
+        One summary per class written: model, gentype, classid, objects simulated (n_gen) and
+        written (n_write), redshift range, minutes, run ID and date.
+    """
     jobs = min(int(cfg.get("jobs", 1)), MAX_JOBS)
     cosmo = FlatLambdaCDM(H0=cfg["cosmology"]["H0"], Om0=cfg["cosmology"]["Om0"])
     classes = resolve_classes(cfg.get("classes"))
@@ -383,7 +856,9 @@ def generate(cfg: dict, log=print) -> list[dict]:
 
     def yields_fn(cl):
         log(f"  estimating expected yields (pilot runs) for {len(cl)} classes ...")
-        yields.update(estimate_yields(cfg, cl, surveys, trig_surveys, cosmo, hosts, dust, jobs, log))
+        yields.update(
+            estimate_yields(cfg, cl, surveys, trig_surveys, cosmo, hosts, dust, jobs, log)
+        )
         return yields
 
     sizes = class_sizes(cfg, classes, yields_fn)
@@ -391,8 +866,13 @@ def generate(cfg: dict, log=print) -> list[dict]:
     meta["runs"][-1]["class_sizes"] = sizes
     _save_meta(ddir, meta)
 
-    prov = {"RUN_ID": run["run_id"], "RUN_DATE": run["date"], "APPENDED": run["appended"], "ELYNXGIT": run["git"],
-            "DATASET_CREATED": meta["created"]}
+    prov = {
+        "RUN_ID": run["run_id"],
+        "RUN_DATE": run["date"],
+        "APPENDED": run["appended"],
+        "ELYNXGIT": run["git"],
+        "DATASET_CREATED": meta["created"],
+    }
     if run["appended"]:
         prov["APPEND_DATE"] = run["date"]
 
@@ -408,16 +888,23 @@ def generate(cfg: dict, log=print) -> list[dict]:
         spec = build_model(ccfg)
         spec.clip_negative = negative_flux(cfg) == "zero"
         ctx = make_context(cname, ccfg, spec, surveys, trig_surveys, cfg, cosmo, hosts, dust)
+        zs = cast("RedshiftSampler", ctx.zsampler)  # make_context always sets it
         zmin, zmax = ctx.zrange
         n_target = int(sizes[cname])
-        log(f"[{cname}] z range [{zmin:.3f}, {zmax:.3f}] ({ctx.zsampler.mode}), N = {n_target}")
+        log(f"[{cname}] z range [{zmin:.3f}, {zmax:.3f}] ({zs.mode}), N = {n_target}")
 
         def progress(n_acc, n_sim, _c=cname, _n=n_target):
             if n_sim % (cfg.get("batch_size", 50) * 20) == 0:
                 log(f"  [{_c}] accepted {n_acc}/{_n} after {n_sim} simulated")
 
-        writer = ModelWriter(mdir, prefix, cfg.get("format", "both"), int(cfg.get("objects_per_file", 1000)),
-                             provenance=prov, phot_extra=meta.get("phot_columns", []))
+        writer = ModelWriter(
+            mdir,
+            prefix,
+            cfg.get("format", "both"),
+            int(cfg.get("objects_per_file", 1000)),
+            provenance=prov,
+            phot_extra=meta.get("phot_columns", []),
+        )
         res = run_class(
             ctx,
             n_target=n_target,
@@ -435,9 +922,11 @@ def generate(cfg: dict, log=print) -> list[dict]:
             "gentype": ccfg.get("gentype"),
             "classid": ccfg.get("classid"),
             "class_config": ccfg,
-            "model_meta": {k: v for k, v in spec.meta.items() if k not in ("template_params", "peak_phase_b")},
+            "model_meta": {
+                k: v for k, v in spec.meta.items() if k not in ("template_params", "peak_phase_b")
+            },
             "redshift_range": [zmin, zmax],
-            "redshift_distribution": ctx.zsampler.mode,
+            "redshift_distribution": zs.mode,
             "expected_yield": yields.get(cname),
             "surveys": {s.name: s.meta.get("source") for s in surveys},
             "n_requested": n_target,
@@ -447,20 +936,51 @@ def generate(cfg: dict, log=print) -> list[dict]:
             "run_config": {k: v for k, v in cfg.items() if not k.startswith("_")},
         }
         if run["appended"]:
-            readme = {"APPEND": {"appended": True, "append_date": run["date"], "git": run["git"],
-                                 "elynx_version": __version__, "dataset_created": meta["created"],
-                                 "run_id": run["run_id"], "command": run["command"],
-                                 "incompatible_keys_forced": run["incompatible_keys"]}, **readme}
+            readme = {
+                "APPEND": {
+                    "appended": True,
+                    "append_date": run["date"],
+                    "git": run["git"],
+                    "elynx_version": __version__,
+                    "dataset_created": meta["created"],
+                    "run_id": run["run_id"],
+                    "command": run["command"],
+                    "incompatible_keys_forced": run["incompatible_keys"],
+                },
+                **readme,
+            }
         writer.close(readme)
-        summary.append({"model": cname, "gentype": ccfg.get("gentype", -9), "classid": ccfg.get("classid", -9),
-                        "n_gen": res["n_sim"], "n_write": n_written, "n_req": n_target, "zmin": zmin, "zmax": zmax,
-                        "zdist": ctx.zsampler.mode, "seconds": time.time() - tc, "run_id": run["run_id"],
-                        "run_date": run["date"], "appended": run["appended"]})
-        log(f"[{cname}] wrote {n_written} objects (simulated {res['n_sim']}, eff {n_written / max(res['n_sim'], 1):.3f}) "
-            f"in {(time.time() - tc) / 60:.1f} min")
+        summary.append(
+            {
+                "model": cname,
+                "gentype": ccfg.get("gentype", -9),
+                "classid": ccfg.get("classid", -9),
+                "n_gen": res["n_sim"],
+                "n_write": n_written,
+                "n_req": n_target,
+                "zmin": zmin,
+                "zmax": zmax,
+                "zdist": zs.mode,
+                "seconds": time.time() - tc,
+                "run_id": run["run_id"],
+                "run_date": run["date"],
+                "appended": run["appended"],
+            }
+        )
+        log(
+            f"[{cname}] wrote {n_written} objects (simulated {res['n_sim']}, eff "
+            f"{n_written / max(res['n_sim'], 1):.3f}) "
+            f"in {(time.time() - tc) / 60:.1f} min"
+        )
         if n_written < n_target:
-            log(f"  WARNING: only {n_written} of {n_target} objects passed the trigger before the attempt cap")
-        _history(ddir, f"RUN {run['run_id']:03d} MODEL {_now()} {prefix} n={n_written} gen={res['n_sim']}")
+            log(
+                f"  WARNING: only {n_written} of {n_target} objects passed the trigger "
+                f"before the attempt cap"
+            )
+        _history(
+            ddir,
+            f"RUN {run['run_id']:03d} MODEL {_now()} {prefix} n={n_written} gen={res['n_sim']}",
+        )
         write_top_level(ddir, genversion, summary, cfg)
     _history(ddir, f"RUN {run['run_id']:03d} END   {_now()} models={len(summary)}")
     write_top_level(ddir, genversion, summary, cfg)

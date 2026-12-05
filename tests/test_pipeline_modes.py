@@ -17,21 +17,43 @@ class _Sampler:
 
 
 def _patch(monkeypatch, calls):
-    monkeypatch.setattr(pl, "build_surveys", lambda cfg: [SimpleNamespace(name="LSST", meta={}, kind="survey")])
+    monkeypatch.setattr(
+        pl, "build_surveys", lambda cfg: [SimpleNamespace(name="LSST", meta={}, kind="survey")]
+    )
     monkeypatch.setattr(pl, "MWDust", lambda cfg: None)
     monkeypatch.setattr(pl, "build_model", lambda ccfg: SimpleNamespace(meta={}))
-    monkeypatch.setattr(pl, "make_context",
-                        lambda *a, **k: SimpleNamespace(zrange=(0.0, 1.0), zsampler=_Sampler()))
+    monkeypatch.setattr(
+        pl, "make_context", lambda *a, **k: SimpleNamespace(zrange=(0.0, 1.0), zsampler=_Sampler())
+    )
 
     def fake_run_class(ctx, n_target, seed, id_start, sink=None, **kw):
         calls.append((seed, id_start))
         recs = []
         for i in range(n_target):
-            phot = pd.DataFrame({"MJD": [1.0], "BAND": ["g"], "SURVEY": ["LSST"], "PHOTFLAG": [4096], "FLUXCAL": [1.0],
-                                 "FLUXCALERR": [0.1], "SIM_FLUXCAL_TRUE": [1.0], "SIM_MAGOBS": [27.5], "PSF_SIG1": [1.0],
-                                 "SKY_SIG": [1.0], "ZEROPT": [30.0], "MJD_NATIVE": [1.0],
-                                 "EXPTIME": [30.0]})
-            recs.append({"head": {"SNID": id_start + i, "SIM_REDSHIFT_CMB": 0.1}, "phot": phot, "grid": None})
+            phot = pd.DataFrame(
+                {
+                    "MJD": [1.0],
+                    "BAND": ["g"],
+                    "SURVEY": ["LSST"],
+                    "PHOTFLAG": [4096],
+                    "FLUXCAL": [1.0],
+                    "FLUXCALERR": [0.1],
+                    "SIM_FLUXCAL_TRUE": [1.0],
+                    "SIM_MAGOBS": [27.5],
+                    "PSF_SIG1": [1.0],
+                    "SKY_SIG": [1.0],
+                    "ZEROPT": [30.0],
+                    "MJD_NATIVE": [1.0],
+                    "EXPTIME": [30.0],
+                }
+            )
+            recs.append(
+                {
+                    "head": {"SNID": id_start + i, "SIM_REDSHIFT_CMB": 0.1},
+                    "phot": phot,
+                    "grid": None,
+                }
+            )
         sink(recs)
         return {"n_sim": n_target, "n_accepted": n_target}
 
@@ -39,8 +61,16 @@ def _patch(monkeypatch, calls):
 
 
 def _cfg(out, classes, mode="create", **kw):
-    ov = {"classes": classes, "output_dir": str(out), "run_mode": mode, "class_sizes.mode": "fixed",
-          "n_per_class": 3, "format": "both", "hosts.enabled": False, "trigger.surveys": "any"}
+    ov = {
+        "classes": classes,
+        "output_dir": str(out),
+        "run_mode": mode,
+        "class_sizes.mode": "fixed",
+        "n_per_class": 3,
+        "format": "both",
+        "hosts.enabled": False,
+        "trigger.surveys": "any",
+    }
     ov.update(kw)
     return load_config(None, ov)
 
@@ -70,7 +100,9 @@ def test_create_overwrite_append_resume(monkeypatch, tmp_path):
     with pytest.raises(pl.DatasetExistsError):
         pl.generate(_cfg(out, ["ILOT"], mode="append"), log=lambda *a: None)
     with pytest.raises(ValueError):
-        pl.generate(_cfg(out, ["PISN"], mode="append", **{"cosmology.H0": 67.0}), log=lambda *a: None)
+        pl.generate(
+            _cfg(out, ["PISN"], mode="append", **{"cosmology.H0": 67.0}), log=lambda *a: None
+        )
     pl.generate(_cfg(out, ["PISN"], mode="append"), log=lambda *a: None)
     readme = (out / "DS_PISN" / "DS_PISN.README").read_text()
     assert "# APPENDED" in readme and '"APPEND"' in readme
@@ -79,7 +111,8 @@ def test_create_overwrite_append_resume(monkeypatch, tmp_path):
     pq = read_provenance(next((out / "DS_PISN" / "parquet").glob("*HEAD.parquet")))
     assert pq["APPENDED"] == "True" and "APPEND_DATE" in pq
     head = pd.read_parquet(next((out / "DS_PISN" / "parquet").glob("*HEAD.parquet")))
-    assert set(head["SIM_RUN_ID"]) == {3}  # runs: create, overwrite, append (refused runs are not counted)
+    # runs: create, overwrite, append (refused runs are not counted)
+    assert set(head["SIM_RUN_ID"]) == {3}
     summ = {s["model"]: s for s in json.loads((out / "A_MODEL_SUMMARY.json").read_text())}
     assert summ["PISN"]["appended"] and not summ["ILOT"]["appended"]
     hist = (out / "A_HISTORY.TXT").read_text()
@@ -89,7 +122,10 @@ def test_create_overwrite_append_resume(monkeypatch, tmp_path):
     assert len(set(blocks.values())) == 3  # disjoint SNID ranges, stable across runs
 
     # forced append of an incompatible run is recorded
-    pl.generate(_cfg(out, ["TDE"], mode="append", force_append=True, **{"cosmology.H0": 67.0}), log=lambda *a: None)
+    pl.generate(
+        _cfg(out, ["TDE"], mode="append", force_append=True, **{"cosmology.H0": 67.0}),
+        log=lambda *a: None,
+    )
     assert "--force-append" in (out / "A_HISTORY.TXT").read_text()
 
     # --resume skips complete classes and regenerates partial folders, with the same seeds
@@ -119,7 +155,8 @@ def test_negative_flux_must_match_dataset(monkeypatch, tmp_path):
 
 
 def test_exptime_only_in_new_datasets(monkeypatch, tmp_path):
-    """New datasets store EXPTIME; datasets made before it never get it, also not with --append or --resume."""
+    """New datasets store EXPTIME; datasets made before it never get it, also not with --append or
+    --resume."""
     from astropy.table import Table
 
     _patch(monkeypatch, [])

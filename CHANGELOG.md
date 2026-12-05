@@ -28,6 +28,17 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   - More augmentations: `Gaps`, `CropDays`, `KeepPoints`, `KeepBands`, `KeepSurveys`, and `Redshift` (approximate).
   - Ready-made loaders by use case (`elynx_data.recipes`), and `to_device` for batches with views.
 
+- Code style (no simulated values change; a seeded run gives the same values in every table):
+  - All code is formatted to PEP 8 with `ruff format`, lines up to 99 characters, and passes `ruff check`.
+  - Every function, class and method on the API page has a numpy-style docstring (Parameters, Returns, Raises) and
+    type hints, checked with `mypy`. The API page shows the new sections.
+  - Two command help lines were shortened (`add-survey`, `survey-cards`); the other help text is unchanged.
+  - Corrected: `elynx_data` targets return NumPy arrays (the loader turns them into tensors), not tensors as the
+    docs said.
+  - `TemplateLibrary.raw_flux_scale` is now a declared field. `Prepare.true_curve_times` raises `ValueError`
+    instead of `TypeError` when no span is set.
+  - New `tests/test_code_style.py`; new "Code style" section in the installation page.
+
 ## 0.4.0 (2026-12-05)
 
 - New separate package `elynx_data` (`packages/elynx_data`, version 0.1.0). It turns finished datasets into training

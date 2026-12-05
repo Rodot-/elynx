@@ -46,6 +46,17 @@ def load_opsim_table(db_path: Path, sql_where: str | None = None) -> pd.DataFram
 
 
 def build_rubin(cfg: dict) -> SurveySetup:
+    """Build the Rubin LSST (from an OpSim database) survey.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+    """
     db_path = DATA_DIR / cfg["opsim_db"]
     df = load_opsim_table(db_path, cfg.get("sql_where"))
     obstable = OpSim(df, detector_footprint=cfg.get("detector_footprint"))

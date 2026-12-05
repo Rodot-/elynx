@@ -5,6 +5,9 @@ import dataclasses
 import numpy as np
 import pandas as pd
 import pytest
+from test_add_survey import PROV, _aug_ctx
+from test_rates import COSMO, IA
+from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 from elynx.augment import augment_chunk
 from elynx.config import load_config
@@ -12,9 +15,6 @@ from elynx.io import read_chunk, write_chunk
 from elynx.pipeline import class_sizes, compat_value, fingerprint, training_settings
 from elynx.rates import RedshiftSampler, tempered_yields
 from elynx.simulate import simulate_batch
-from test_add_survey import PROV, _aug_ctx
-from test_rates import COSMO, IA
-from test_simulation_e2e import ctx, toy_library, toy_survey  # noqa: F401  (shared fixtures)
 
 
 def test_tempered_yields():
@@ -27,11 +27,27 @@ def test_tempered_yields():
 
 
 def test_tempered_class_sizes():
-    cfg = {"class_sizes": {"mode": "tempered", "power": 0.5, "group_by": "classid", "n_total": 10000,
-                           "min_per_class": 100, "max_per_class": 8000}}
+    cfg = {
+        "class_sizes": {
+            "mode": "tempered",
+            "power": 0.5,
+            "group_by": "classid",
+            "n_total": 10000,
+            "min_per_class": 100,
+            "max_per_class": 8000,
+        }
+    }
     cl = ["SNIa-SALT3", "SNIa-SALT2", "TDE"]
-    s = class_sizes(cfg, cl, lambda need: {c: {"n_obs_per_yr": v} for c, v in zip(cl, (5000.0, 5000.0, 100.0), strict=True)})
-    assert abs(sum(s.values()) - 10000) <= 2 and np.isclose((s[cl[0]] + s[cl[1]]) / s["TDE"], 10, rtol=0.01)
+    s = class_sizes(
+        cfg,
+        cl,
+        lambda need: {
+            c: {"n_obs_per_yr": v} for c, v in zip(cl, (5000.0, 5000.0, 100.0), strict=True)
+        },
+    )
+    assert abs(sum(s.values()) - 10000) <= 2 and np.isclose(
+        (s[cl[0]] + s[cl[1]]) / s["TDE"], 10, rtol=0.01
+    )
 
 
 def test_mixture_sampler(rng):
@@ -83,22 +99,34 @@ def test_add_survey_keeps_baseline(base_ctx, tmp_path):
     ch = read_chunk(tmp_path / "V", "V-0001")
     h = ch["head"].set_index("SNID")
     p = ch["phot"][ch["phot"]["SURVEY"] == "TOY2"]
-    assert len(p) and (p["MJD"].to_numpy() >= h["SIM_WINDOW_LO"].reindex(p["SNID"]).to_numpy() - 1e-6).all()
+    assert (
+        len(p)
+        and (p["MJD"].to_numpy() >= h["SIM_WINDOW_LO"].reindex(p["SNID"]).to_numpy() - 1e-6).all()
+    )
     assert (p["MJD"].to_numpy() <= h["SIM_WINDOW_HI"].reindex(p["SNID"]).to_numpy() + 1e-6).all()
 
 
 class _Hosts:
     def draw(self, z, ra, dec, rng, weighting):
         n = len(z)
-        return pd.DataFrame({"HOSTGAL_MAG_r": np.full(n, 20.0), "HOSTGAL_PHOTOZ": z + 0.02, "HOSTGAL_PHOTOZ_ERR": np.full(n, 0.02),
-                             "HOSTGAL_OBJID": np.arange(n), "HOSTGAL_ZTRUE_LIB": z})
+        return pd.DataFrame(
+            {
+                "HOSTGAL_MAG_r": np.full(n, 20.0),
+                "HOSTGAL_PHOTOZ": z + 0.02,
+                "HOSTGAL_PHOTOZ_ERR": np.full(n, 0.02),
+                "HOSTGAL_OBJID": np.arange(n),
+                "HOSTGAL_ZTRUE_LIB": z,
+            }
+        )
 
 
 @pytest.mark.parametrize("safe", [False, True])
 def test_specz_errors_and_safe_columns(ctx, safe):
     ctx.hosts = _Hosts()
-    ctx.cfg["hosts"] = {"specz": {"mag_limit": 22.5, "efficiency": 0.5, **({"scatter": 1e-3} if safe else {})},
-                        "safe_columns": safe}
+    ctx.cfg["hosts"] = {
+        "specz": {"mag_limit": 22.5, "efficiency": 0.5, **({"scatter": 1e-3} if safe else {})},
+        "safe_columns": safe,
+    }
     h = pd.DataFrame([r["head"] for r in simulate_batch(ctx, 60, seed=4, id_offset=1)["records"]])
     sp = h[h["HOSTGAL_SPECZ"] > 0]
     d = sp["HOSTGAL_SPECZ"] - sp["SIM_REDSHIFT_CMB"]
@@ -106,7 +134,14 @@ def test_specz_errors_and_safe_columns(ctx, safe):
         assert (d == 0).all() and "HOSTGAL_OBJID" in h and "REDSHIFT_FINAL_SOURCE" not in h
         return
     assert (d != 0).all() and 3e-4 < d.std() < 3e-3
-    assert (sp["REDSHIFT_FINAL"] == sp["HOSTGAL_SPECZ"]).all() and (sp["REDSHIFT_FINAL_SOURCE"] == "specz").all()
+    assert (sp["REDSHIFT_FINAL"] == sp["HOSTGAL_SPECZ"]).all() and (
+        sp["REDSHIFT_FINAL_SOURCE"] == "specz"
+    ).all()
     rest = h[h["HOSTGAL_SPECZ"] < 0]
-    assert (rest["REDSHIFT_FINAL_SOURCE"] == "photoz").all() and np.allclose(rest["REDSHIFT_FINAL"], rest["HOSTGAL_PHOTOZ"])
-    assert {"SIM_HOST_ZLIB", "SIM_HOST_OBJID"} <= set(h) and not {"HOSTGAL_OBJID", "HOSTGAL_ZTRUE_LIB"} & set(h)
+    assert (rest["REDSHIFT_FINAL_SOURCE"] == "photoz").all() and np.allclose(
+        rest["REDSHIFT_FINAL"], rest["HOSTGAL_PHOTOZ"]
+    )
+    assert {"SIM_HOST_ZLIB", "SIM_HOST_OBJID"} <= set(h) and not {
+        "HOSTGAL_OBJID",
+        "HOSTGAL_ZTRUE_LIB",
+    } & set(h)

@@ -25,3 +25,54 @@ elynx = ["output_format.txt"]
 testpaths = ["tests"]
 markers = ["slow: needs downloaded survey/model data (deselect with -m 'not slow')"]
 addopts = "-m 'not slow'"
+
+# Code style (see .claude/FUTURE_FEATURES.md section H): `ruff format` and `ruff check`; type checks with `mypy`.
+[tool.ruff]
+line-length = 99
+target-version = "py311"
+extend-exclude = ["env", "output", "data", "docs/_build", "*.md"]  # docs examples keep their hand layout
+
+[tool.ruff.lint]
+# PEP 8 (E, W), unused or undefined names (F), import order (I), naming (N), modern syntax (UP), likely bugs (B)
+select = ["E", "W", "F", "I", "N", "UP", "B", "D"]
+# D401: first lines may describe ("Number of objects in each group.") instead of starting with a verb.
+# D105: special methods (__len__, __call__, ...) need no docstring of their own.
+ignore = ["D401", "D105"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Option", "typer.Argument"]  # typer's way of declaring options
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["F811", "D"]  # fixtures are imported, then named as test arguments; no D rules
+"scripts/**" = ["D"]  # one-off scripts: their module docstring says what they do
+# each transform's and target's __call__ is described once, on the base class
+"**/elynx_data/transforms.py" = ["D102"]
+"**/elynx_data/targets.py" = ["D102"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/elynx", "packages/elynx_data/src/elynx_data"]
+mypy_path = ["src", "packages/elynx_data/src"]
+explicit_package_bases = true
+# check the bodies of functions without hints too, but do not require hints everywhere
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+# libraries that ship without type information: treated as untyped
+[[tool.mypy.overrides]]
+module = ["lightcurvelynx.*", "sncosmo.*", "redback.*", "afterglowpy.*", "dustmaps.*",
+          "safetensors.*", "pyarrow.*", "astropy.*", "scipy.*", "matplotlib.*", "healpy.*",
+          "typer.*", "yaml", "astroquery.*"]
+ignore_missing_imports = true
+
+# Plan H checks the user-facing modules (elynx_data, and the elynx modules in docs/api.rst).
+# The CLI, add-survey, plotting and the individual survey builders are not checked yet.
+[[tool.mypy.overrides]]
+module = ["elynx.cli", "elynx.augment", "elynx.plotting", "elynx.rates", "elynx.surveys",
+          "elynx.surveys.decam", "elynx.surveys.euclid", "elynx.surveys.jwst",
+          "elynx.surveys.rubin", "elynx.surveys.ztf", "elynx.models.redback_lib"]
+ignore_errors = true
