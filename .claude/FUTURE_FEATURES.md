@@ -294,9 +294,8 @@ PEP 8, checked by tools so it stays that way.
    - Settings in `pyproject.toml` (and the same in `packages/elynx_data/pyproject.toml`).
    - Covers `src/elynx`, `packages/elynx_data`, `tests` and `scripts`. Leaves out `env/`, `output/`, `data/` and
      `docs/_build/`.
-2. Line length: PEP 8 asks for 79, or up to 99 if a team agrees. The code now uses up to 120.
-   **Ask the user:** 99 (suggested), 79, or keep 120. Shorter lines rewrap many lines, which makes the change larger
-   but has no effect on how the code runs.
+2. Line length: 99 (decided by the user, 2026-12-05). The code now uses up to 120, so many lines get rewrapped;
+   this has no effect on how the code runs. Docstrings and comments wrap at 99 as well.
 3. Docstrings in numpy style (Parameters, Returns, Raises, and Examples where short) for:
    - everything in `elynx_data.__all__`, its public modules and their public methods;
    - the elynx functions behind CLI commands, and the public API listed in `docs/api.rst`.
