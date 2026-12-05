@@ -95,3 +95,11 @@ existing one with `elynx add-survey`. They give many more surveys for testing mo
 
 * Non-transient classes (variable stars and similar).
 * A full balanced dataset (TRAIN_04), if the trial looks good.
+
+## Docstrings, type hints and code style
+
+Planned after the data module's last phase:
+- numpy-style docstrings for every user-facing function, class and method;
+- type hints on the same functions and methods, checked with `mypy`;
+- the whole codebase formatted to PEP 8 with `ruff`, with a check that keeps it so;
+- the same results before and after, checked with the tests and a seeded run.
