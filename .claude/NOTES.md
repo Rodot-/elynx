@@ -45,7 +45,7 @@ See PLAN.md for the approved plan.  This file records decisions, substitutions a
 - Est. final run time ~4-6 h.
 
 ## 2026-12-01 Final run PAUSED (user request)
-- Run started at commit in /media/rodot/NVMe/SimulatedLightCurves/ELYNX_GIT_COMMIT.txt; stopped after SNII-NMF.
+- Run started at commit in $ELYNX_OUTPUT_DIR/ELYNX_GIT_COMMIT.txt; stopped after SNII-NMF.
 - Complete (8/21): CART, ILOT, KN_B19, KN_K17, PISN, SLSN-I, SNII+HostXT_V19, SNII-NMF (17 GB). Empty SNII-Templates folder removed.
 - Added `--resume` (skips classes whose README exists, consumes identical seed draws / SNID ranges, deletes partial class folders).
 - Resume command:
@@ -142,3 +142,7 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   0.85-0.98 (likely filter only); LSST/Roman are full system: compare curve shapes, not heights.
   JWST uses 0.031"/pix for every band in the simulation (real LW: 0.063"). Euclid PSF_SIG1 is in native pixels (0.1/0.3").
   simulate.obs_noise_columns: moved code only; seeded run (training.yaml, 2 classes, n=30) 6/6 files identical.
+- 2026-12-04 (user request): machine-specific paths removed from all tracked files. New ELYNX_OUTPUT_DIR (default
+  output/), `elynx paths`, Catalog.open by name. On this machine ELYNX_OUTPUT_DIR is stored in ./env (conda env config
+  vars): active after `conda activate ./env`. For env/bin/python without activation, pass it by hand for `pytest -m slow`.
+  Old commits on GitHub still contain the paths; history is NOT rewritten (user: never rewrite unless asked).

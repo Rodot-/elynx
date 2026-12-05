@@ -28,6 +28,9 @@ elynx inspect output/ELYNX_TEST_100
 
 Input data must be downloaded first (see `data/README.md` and `docs/data.md`).
 
+Datasets are big (a full one is about 55 GB). To keep them on another disk, set `ELYNX_OUTPUT_DIR`:
+`export ELYNX_OUTPUT_DIR=/path/to/big/disk`. `elynx paths` shows the folders in use (see `docs/installation.md`).
+
 ## Layout
 
 | Path | Contents |

@@ -29,7 +29,7 @@ A few rows had NaN `FLUXCAL` and `FLUXCALERR`. They can break model training.
   SNIc+HostXT_V19 5.
 * **TRAIN_03:** 270 Roman rows, removed on 2026-12-03 (list: `output/train_03_removed_nan_rows.csv`).
 * **Status:** removed from all three datasets. The original files are in
-  `/media/rodot/NVMe/SimulatedLightCurves/BACKUP_NAN_FIX` (TRAIN_01 and TRAIN_02), and the removed rows are listed in
+  `$ELYNX_OUTPUT_DIR/BACKUP_NAN_FIX` (TRAIN_01 and TRAIN_02), and the removed rows are listed in
   `output/train_0N_removed_nan_rows.csv`.
   In the FITS files, the `MJD = -777` separator rows also have NaN fluxes; that is intended.
 

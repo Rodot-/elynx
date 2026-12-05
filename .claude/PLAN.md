@@ -12,7 +12,7 @@ Status: **DRAFT v2, awaiting user approval** (written 2026-12-01; v2 adds answer
 | Output format | **Both** SNANA-style FITS (HEAD/PHOT + DUMP/README/LIST) **and** Parquet. |
 | Survey programs | Rubin: recent OpSim baseline; ZTF: public observation logs; PanSTARRS: PS1 3π + Medium Deep; Roman: simulated HLTDS. |
 | Hosts / dust | Include host galaxies and Milky Way dust (plus host dust where the ELAsTiCC model used it). |
-| Dataset size | Configurable. **Test: 100 per class**, written in-project. **Final: 10,000 per class**, written to `/media/rodot/NVMe/SimulatedLightCurves` (approved exception to the in-folder rule, for final data products only). |
+| Dataset size | Configurable. **Test: 100 per class**, written in-project. **Final: 10,000 per class**, written to `$ELYNX_OUTPUT_DIR` (approved exception to the in-folder rule, for final data products only). |
 | Redshift | Uniform in z ∈ [0.0, 4.0] for extragalactic classes by default (configurable), **truncated per class at an a-priori detectability limit z_max** (Section 7). |
 | Data sources | **Only publicly accessible resources** (no NERSC for now). Missing ELAsTiCC inputs are replaced by the closest public/LightCurveLynx-supported alternative and documented. The design should let NERSC inputs be swapped in later through config. |
 | PanSTARRS | Use public exposure records if available; otherwise build a **synthetic PS1 cadence** from published 3π/MDS survey statistics, or drop PS1 (it's an optional survey in config). |
@@ -185,7 +185,7 @@ A CLI (`elynx`, built with typer/click), with every option also settable in YAML
 elynx download --what opsim ztf ps1 roman sed dustmaps hosts   # polite, resumable
 elynx generate --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5
 elynx generate --config configs/runs/test_100.yaml               # all transient classes, 100 each
-elynx generate --config configs/runs/final_10k.yaml --output /media/rodot/NVMe/SimulatedLightCurves
+elynx generate --config configs/runs/final_10k.yaml --output $ELYNX_OUTPUT_DIR
 elynx generate --class KN_B19 --n 100 --pre-detection-days 30 --post-detection-days 60 --no-truegrid
 elynx list-classes | elynx list-surveys
 elynx inspect <output_dir> [--plot SNID]                         # summary stats + LC plot (with true flux and grid)
@@ -242,7 +242,7 @@ It is built locally to `docs/_build/html`. A `.readthedocs.yaml` is included so 
 5. **Pipeline:** detection/trigger, windowing, truth products, writers (FITS + Parquet).
 6. **CLI, tests, docs.**
 7. **Test run:** 100 per class to `output/`. ★ I report detection efficiencies, runtime, disk-per-object extrapolation, and example plots, then wait for your OK.
-8. **Final run:** 10k per class to `/media/rodot/NVMe/SimulatedLightCurves` within the resource caps. Then a summary, final README/docs update, and commit.
+8. **Final run:** 10k per class to `$ELYNX_OUTPUT_DIR` within the resource caps. Then a summary, final README/docs update, and commit.
 
 ## 14. Resolved items (2026-12-01)
 

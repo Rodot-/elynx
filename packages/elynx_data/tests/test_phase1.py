@@ -172,3 +172,16 @@ def test_bad_fractions(datasets):
         Split.make(cat, fractions=(0.8, 0.3, 0.1))
     s = Split.make(cat, "random", fractions=(0.9, 0.1, 0.0))
     assert "test" not in set(s.table["split"])
+
+
+def test_open_by_name(datasets, monkeypatch):
+    """A dataset can be given by name when ELYNX_OUTPUT_DIR holds it; otherwise the error says how to fix it."""
+    old, new = datasets
+    monkeypatch.setenv("ELYNX_OUTPUT_DIR", str(new.parent))
+    monkeypatch.chdir(new.parent.parent)
+    assert Catalog.open(["NEW_DS"]).paths["NEW_DS"] == str(new)
+    with pytest.raises(FileNotFoundError, match="also not in ELYNX_OUTPUT_DIR"):
+        Catalog.open(["NO_SUCH_DS"])
+    monkeypatch.delenv("ELYNX_OUTPUT_DIR")
+    with pytest.raises(FileNotFoundError, match="set ELYNX_OUTPUT_DIR"):
+        Catalog.open(["NEW_DS"])

@@ -46,6 +46,20 @@ def _read_heads(folder: Path, columns: list[str] | None) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
+def find_dataset(path) -> Path:
+    """A dataset folder: ``path`` itself if it is a folder, else ``path`` inside $ELYNX_OUTPUT_DIR."""
+    import os
+
+    ddir = Path(path)
+    if ddir.is_dir():
+        return ddir
+    root = os.environ.get("ELYNX_OUTPUT_DIR")
+    if root and not ddir.is_absolute() and (Path(root) / ddir).is_dir():
+        return Path(root) / ddir
+    where = f"; also not in ELYNX_OUTPUT_DIR ({root})" if root else "; set ELYNX_OUTPUT_DIR to find datasets by name"
+    raise FileNotFoundError(f"{path} is not a folder{where}")
+
+
 class Catalog:
     """Objects of one or more datasets, one row each.
 
@@ -63,6 +77,7 @@ class Catalog:
     def open(cls, datasets, columns: list[str] | None = None, models: list[str] | None = None) -> Catalog:
         """Read the HEAD tables of one or more dataset folders.
 
+        ``datasets``: folder paths, or names of folders inside $ELYNX_OUTPUT_DIR (e.g. ``"ELYNX_TRAIN_03"``).
         ``columns``: HEAD columns to read (default: all). SNID, SIM_CLASSID and template columns are always read.
         ``models``: read only these models (default: all).
         """
@@ -72,9 +87,7 @@ class Catalog:
             columns = list(dict.fromkeys(["SNID", "SIM_CLASSID", "SIM_TEMPLATE_KEY", "SIM_selected_template"] + list(columns)))
         frames, cols_by_ds, paths = [], {}, {}
         for path in datasets:
-            ddir = Path(path)
-            if not ddir.is_dir():
-                raise FileNotFoundError(f"{ddir} is not a folder")
+            ddir = find_dataset(path)
             name = _dataset_name(ddir)
             if name in paths:
                 raise ValueError(f"two datasets are called {name!r}: {paths[name]} and {ddir}")

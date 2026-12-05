@@ -13,7 +13,8 @@
 | Run file | `final_10k.yaml` | `train_02.yaml` | `train_03.yaml` |
 | Status | frozen, 489 NaN rows removed | finished, 300 NaN rows removed | finished, 270 NaN rows removed |
 
-All are in `/media/rodot/NVMe/SimulatedLightCurves`.  See {doc}`known_bugs` before using them.
+The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
+(see {doc}`installation`). See {doc}`known_bugs` before using them.
 
 `scripts/drop_nan_rows.py DATASET REMOVED.csv [--apply BACKUP_DIR]` removes rows with NaN flux from a dataset made
 before the fix: it checks the new files before swapping them in, updates `NOBS`, `PTROBS_*` and DUMP, and

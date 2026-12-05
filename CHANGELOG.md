@@ -24,6 +24,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     survey (`psf_fwhm`, `sky_noise`, `njy_per_e`). For datasets made before 0.3.0, `exptime` falls back to the card's
     value.
 - New command `elynx survey-cards`: writes the survey cards from the surveys as simulated.
+- New setting `ELYNX_OUTPUT_DIR`: the folder where your datasets are kept (default: `output/`). `elynx_data` can open a
+  dataset in it by name, and its slow tests look there. New command `elynx paths` shows the folders in use.
+- Docs and run files no longer contain paths from the author's computer.
 - Internal: the code for the PHOT columns `PSF_SIG1`, `SKY_SIG`, `ZEROPT` and `EXPTIME` moved into one function
   (`simulate.obs_noise_columns`), so the cards use the same formulas. A seeded run gives identical files before and after.
 

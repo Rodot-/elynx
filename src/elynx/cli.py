@@ -5,8 +5,9 @@ Examples
     elynx generate --output-dir output/MY_SNIA --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5
     elynx generate -c configs/runs/test_100.yaml --output-dir output/ELYNX_TEST_100 --overwrite
     elynx generate --output-dir output/KN --class KN_K17 --n 100 --pre-detection-days 30 --post-detection-days 60
-    elynx generate -c configs/runs/train_02.yaml --output-dir /data/ELYNX_TRAIN_02          # rate-based sizes
-    elynx generate --output-dir /data/ELYNX_TRAIN_02 --append --class SNIa-Lensed --n 500  # add a class later
+    elynx generate -c configs/runs/train_02.yaml --output-dir $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_02   # rate-based sizes
+    elynx generate --output-dir $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_02 --append --class SNIa-Lensed --n 500  # add a class
+    elynx paths                             # the folders in use, and how to change them
     elynx yields -c configs/runs/train_02.yaml
     elynx list-classes
     elynx survey-cards                      # survey facts for elynx_data (filter curves, depth, PSF, ...)
@@ -283,6 +284,19 @@ def add_survey(
     tot = sum(c["n_obs"] for c in out["classes"].values())
     nobj = sum(c["objects_with_obs"] for c in out["classes"].values())
     typer.echo(f"added {','.join(out['labels'])} (run {out['run_id']}): {nobj} objects with data, {tot} observations")
+
+
+@app.command()
+def paths():
+    """Show the folders elynx uses, and the environment variable that changes each one."""
+    import os
+
+    from elynx import PATH_SETTINGS
+
+    for var, folder in PATH_SETTINGS.items():
+        how = "set" if var in os.environ else "default"
+        typer.echo(f"{var:<17} {folder}  ({how}{', missing' if not Path(folder).exists() else ''})")
+    typer.echo("Change one with, for example:  export ELYNX_OUTPUT_DIR=/path/to/big/disk")
 
 
 @app.command("survey-cards")

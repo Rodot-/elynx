@@ -1,6 +1,6 @@
 # ELYNX_TRAIN_03: new objects (different seed) with the TRAIN_02 settings, DECam included from the start,
 # and the redback classes (SNIbn/Icn, FBOT/LFBOT, magnetar SLSN, shock cooling, CSM shock, GRB afterglow).
-# Run:  elynx generate -c configs/runs/train_03.yaml --output-dir /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_03
+# Run:  elynx generate -c configs/runs/train_03.yaml --output-dir $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03
 seed: 20261203
 classes: transients
 # rate_factors: the two SLSN-I models share one population rate

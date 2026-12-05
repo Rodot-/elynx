@@ -3,7 +3,7 @@
 ## Rules:
     * You may not create and edit files outside of this folder (unless configuring the python environment, see below).
     * You can use the command `neofetch` to output system information.  Use this to contrain system utilization to avoid using more than half of the system RAM, half of the CPU Cores, half of GPU VRAM, and less than 50 GB of storage space.
-    * You may edit, create, and run files/folders/scripts in the main project directory: /home/rodot/Documents/Research/Simulations/LightCurves
+    * You may edit, create, and run files/folders/scripts in the main project directory (the folder that holds this repository)
     * Place all downloaded data files in a subdirectory of the main project folders called `data`.  The organization of this folder is up to you, but it should be easily parsable by a human.
     * All created subdirectories require a README.md file that must be kep up to date with changes to the folder.
     * You may use this subdirectory: .claude, to place notes and context on project progress for yourself.

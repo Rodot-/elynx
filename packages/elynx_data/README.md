@@ -5,6 +5,9 @@ It does not import `elynx`, so it can be installed on a training machine without
 
 Install (into this project's environment): `pip install -e packages/elynx_data --no-deps`
 
+Datasets can be given as folder paths, or by name if `ELYNX_OUTPUT_DIR` is set to the folder that holds them
+(`export ELYNX_OUTPUT_DIR=/path/to/datasets`). The slow tests (`pytest -m slow`) use the same setting.
+
 Status: phases 1 and 2 of `.claude/ML_API_PLAN.md` are done:
 - catalog, class maps and splits
 - preparing light curves, export to safetensors, reading exports back, shortcut check
@@ -15,7 +18,7 @@ PyTorch loaders and balancing come next (phase 3).
 ```python
 from elynx_data import Catalog, ClassMap, ExportReader, Prepare, Split, export, shortcut_check
 
-cat = Catalog.open(["/media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_03"])   # HEAD tables only
+cat = Catalog.open(["ELYNX_TRAIN_03"])   # HEAD tables only; a folder path, or a name inside $ELYNX_OUTPUT_DIR
 cat = cat.filter(surveys=["LSST"], min_detections=2, z_true=(0, 1))
 labels = ClassMap.load("broad").assign(cat)          # 12 classes; -1 = left out
 split = Split.make(cat, "template", fractions=(0.8, 0.1, 0.1), seed=0)

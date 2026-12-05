@@ -10,9 +10,15 @@ from pathlib import Path
 
 __version__ = "0.3.0"  # the only place the version is set; see CHANGELOG.md
 
+# Folders. Each can be changed with an environment variable (`elynx paths` shows the ones in use):
+#   ELYNX_DATA_DIR    downloaded input data and caches      (default: <project>/data)
+#   ELYNX_CONFIG_DIR  settings files                        (default: <project>/configs)
+#   ELYNX_OUTPUT_DIR  where your datasets are kept          (default: <project>/output)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.environ.get("ELYNX_DATA_DIR", PROJECT_ROOT / "data"))
 CONFIG_DIR = Path(os.environ.get("ELYNX_CONFIG_DIR", PROJECT_ROOT / "configs"))
+OUTPUT_DIR = Path(os.environ.get("ELYNX_OUTPUT_DIR", PROJECT_ROOT / "output"))
+PATH_SETTINGS = {"ELYNX_DATA_DIR": DATA_DIR, "ELYNX_CONFIG_DIR": CONFIG_DIR, "ELYNX_OUTPUT_DIR": OUTPUT_DIR}
 CACHE_DIR = DATA_DIR / "cache"
 
 _ENV_DEFAULTS = {

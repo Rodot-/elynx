@@ -22,11 +22,12 @@ elynx generate -o output/MIX --resume --class SNIa-SALT3 --class KN_B19 --n-clas
 # expected yields and rate-based class sizes for a run file
 elynx yields -c configs/runs/train_02.yaml
 
-# predefined datasets
+# predefined datasets; the big ones go in the folder named by ELYNX_OUTPUT_DIR (see Installation)
+export ELYNX_OUTPUT_DIR=/path/to/big/disk
 elynx generate -c configs/runs/test_100.yaml  -o output/ELYNX_TEST_100 --overwrite
-elynx generate -c configs/runs/final_10k.yaml -o /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_01
-elynx generate -c configs/runs/train_02.yaml  -o /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_02
-elynx generate -c configs/runs/train_03.yaml  -o /media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_03
+elynx generate -c configs/runs/final_10k.yaml -o $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_01
+elynx generate -c configs/runs/train_02.yaml  -o $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_02
+elynx generate -c configs/runs/train_03.yaml  -o $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03
 
 # summarise and plot
 elynx inspect output/ELYNX_TEST_100

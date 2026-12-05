@@ -12,6 +12,7 @@
    elynx plot MODEL_DIR  Plot one object (data, true flux, half-day grid)
    elynx zmax            Compute/cache detectability limits
    elynx survey-cards    Write survey cards (facts about each survey) for elynx_data
+   elynx paths           Show the folders in use and the variables that change them
    elynx --version       Print the version
 ```
 
