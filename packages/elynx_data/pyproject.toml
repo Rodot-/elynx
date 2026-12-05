@@ -20,6 +20,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "elynx_data.maps" = ["*.yaml"]
+"elynx_data.cards" = ["*.yaml", "*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

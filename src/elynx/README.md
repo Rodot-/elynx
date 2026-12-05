@@ -14,4 +14,5 @@
 | `io.py` | SNANA FITS / Parquet / DUMP / README writers with provenance metadata; `output_format.txt` column reference |
 | `pipeline.py` | config -> surveys -> class sizes -> classes -> files; run modes (create/overwrite/append/resume), A_DATASET.json, A_HISTORY.TXT |
 | `cli.py` | `elynx` command-line interface |
+| `cards.py` | `elynx survey-cards`: write survey cards (filter curves, depth, PSF width, pixel size) for `elynx_data` |
 | `plotting.py` | quick-look light-curve plots |

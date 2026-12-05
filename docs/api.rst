@@ -33,3 +33,6 @@ API reference
 
 .. automodule:: elynx.config
    :members:
+
+.. automodule:: elynx.cards
+   :members:

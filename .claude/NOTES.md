@@ -131,3 +131,14 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   Check: seeded 3-class run identical before/after (9 files exact); TRAIN_02/03 rebuild check unchanged; all tests pass.
   conda.anaconda.org timed out on 3 big files (cublas, cusolver, magma): fetched one at a time with curl into the mamba pkgs cache.
   GPU not usable until reboot (NVIDIA kernel module 580.178 vs library 580.196). RTX 50-series card (device 2c05).
+- elynx_data phase 2 (2026-12-04): Prepare/export/reader/shortcut_check + survey cards.
+  Export was hours on TRAIN_03: _Stats re-summed its sample lengths on every add (quadratic). Its percentiles also leaned
+  to the last values added (old samples thinned again and again). Now reservoir sampling with a running count; test added.
+  TRAIN_03 export (template split, flux/err/band/detected, photoz + host mags): 200,002 objects, 39.6M points, 162 s,
+  3.9 GB peak, 582 MB. Shortcut balanced accuracy (chance 0.091): length 0.04, span 0.07, length+span 0.15,
+  bands+surveys 0.15, all 0.17. DEV_TRAINING trial: 0.10-0.13 vs chance 0.083.
+  Cards: `elynx survey-cards` (5 s, all 7). Depth from the noise model (f = 5 err(f)) matches the schedule's maglim to
+  <0.001 mag (ZTF, DECam). Roman curve file is effective area [m^2] -> divided by 4.37 m^2. ZTF/DECam curves peak
+  0.85-0.98 (likely filter only); LSST/Roman are full system: compare curve shapes, not heights.
+  JWST uses 0.031"/pix for every band in the simulation (real LW: 0.063"). Euclid PSF_SIG1 is in native pixels (0.1/0.3").
+  simulate.obs_noise_columns: moved code only; seeded run (training.yaml, 2 classes, n=30) 6/6 files identical.

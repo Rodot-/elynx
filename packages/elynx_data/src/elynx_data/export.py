@@ -14,6 +14,9 @@ rows offsets[i]:offsets[i+1]. Arrays (names in the file):
     offsets                    int64, n_objects + 1
     object.features            float32 [n_objects, n_features]; object.features_mask (bool, True = present)
     target.class, target.redshift
+
+``bands.safetensors`` (only with band features): ``band_features`` [n_bands, n_features] and ``band_features_mask``.
+Row k describes band k of the manifest's band table (``points.band`` holds k). Feature names are in the manifest.
     meta.dataset, meta.snid, meta.model, meta.anchor_mjd, meta.rate_weight
                                bookkeeping, never model inputs (meta.rate_weight: SIM_RATE_WEIGHT, 1 if absent)
 
@@ -35,7 +38,8 @@ import pyarrow.parquet as pq
 
 from elynx_data import __version__
 from elynx_data.classmap import DROPPED, ClassMap
-from elynx_data.prepare import SPECZ_COLUMNS, Prepare, object_values
+from elynx_data.prepare import CONVERTED, MASKED_POINT_COLUMNS, SPECZ_COLUMNS, Prepare, object_values
+from elynx_data.surveycard import band_feature_table, load_cards
 
 FORMAT_VERSION = 1
 SPLITS = ("train", "val", "test")
@@ -81,34 +85,56 @@ def band_table(catalog, surveys=None) -> pd.DataFrame:
     return bt.reset_index(drop=True)
 
 
+def _band_indices(survey, band, band_index: dict) -> np.ndarray:
+    """Band-table index of every row (-1 if the pair is not in the table); looks up each distinct pair once."""
+    pair = pd.MultiIndex.from_arrays([survey.astype(str), band.astype(str)])
+    codes, uniq = pair.factorize()
+    lut = np.array([band_index.get(u, -1) for u in uniq], np.int16)
+    return lut[codes]
+
+
 class _Stats:
-    """Count, mean, std and percentiles of a stream of numbers (percentiles from a seeded sample)."""
+    """Count, mean, std and percentiles of a stream of numbers.
+
+    Percentiles come from a seeded sample of ``keep`` values. Every value seen has the same chance of being in the
+    sample ("reservoir sampling"), whatever order the values arrive in. The work per call is proportional to the
+    number of new values, so the total time grows only in step with the data.
+    """
 
     def __init__(self, seed: int, keep: int = 200_000):
-        self.n, self.s, self.ss = 0, 0.0, 0.0
-        self.sample, self.keep, self.rng = [], keep, np.random.default_rng(seed)
+        self.n, self.s, self.ss, self.shift = 0, 0.0, 0.0, None
+        self.keep, self.rng = keep, np.random.default_rng(seed)
+        self.sample = np.empty(keep, np.float64)
 
     def add(self, x):
-        x = np.asarray(x, np.float64)
+        x = np.asarray(x, np.float64).ravel()
         x = x[np.isfinite(x)]
         if not len(x):
             return
-        self.n += len(x)
-        self.s += x.sum()
-        self.ss += (x * x).sum()
-        take = x if len(x) <= 1000 else self.rng.choice(x, 1000, replace=False)
-        self.sample.append(take)
-        if sum(len(a) for a in self.sample) > 4 * self.keep:
-            allx = np.concatenate(self.sample)
-            self.sample = [self.rng.choice(allx, self.keep, replace=False)]
+        if self.shift is None:
+            self.shift = float(x[0])  # sums of (x - shift) keep the std accurate for large values such as MJDs
+        d = x - self.shift
+        self.s += d.sum()
+        self.ss += (d * d).sum()
+        n0, m = self.n, len(x)
+        self.n += m
+        fill = max(0, min(self.keep - n0, m))  # the sample is not full yet: keep these values
+        self.sample[n0:n0 + fill] = x[:fill]
+        if fill < m:
+            # value number i (counting from 0) replaces a random slot with probability keep / (i + 1)
+            pos = np.arange(n0 + fill, n0 + m)
+            slot = self.rng.integers(0, pos + 1)
+            hit = slot < self.keep
+            self.sample[slot[hit]] = x[fill:][hit]  # with repeated slots the later value wins, as one at a time
 
     def result(self) -> dict:
         if not self.n:
             return {"count": 0}
         mean = self.s / self.n
-        allx = np.concatenate(self.sample)
+        allx = self.sample[:min(self.n, self.keep)]
         q = np.percentile(allx, [1, 5, 25, 50, 75, 95, 99])
-        return {"count": int(self.n), "mean": float(mean), "std": float(np.sqrt(max(self.ss / self.n - mean**2, 0.0))),
+        return {"count": int(self.n), "mean": float(mean + self.shift),
+                "std": float(np.sqrt(max(self.ss / self.n - mean**2, 0.0))),
                 "percentiles": dict(zip(["1", "5", "25", "50", "75", "95", "99"], map(float, q), strict=True))}
 
 
@@ -169,7 +195,29 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
     datasets = list(catalog.paths)
     models = catalog.models
     need_true = prepare.drop_negative_true_flux or "true_flux" in prepare.points
-    need_extra = {"psf_sig": "PSF_SIG1", "sky_sig": "SKY_SIG", "zeropt": "ZEROPT", "exptime": "EXPTIME"}
+    need_extra = {"psf_sig": ["PSF_SIG1"], "sky_sig": ["SKY_SIG"], "zeropt": ["ZEROPT"], "exptime": ["EXPTIME"], **CONVERTED}
+    need_phot = sorted({src for p, srcs in need_extra.items() if p in prepare.points for src in srcs})
+
+    # ---- survey cards: per-band pixel scale and typical exposure time, and the band features
+    cards = load_cards(bands["survey"].unique(), prepare.cards) if prepare.needs_cards() else {}
+
+    def _card_value(survey, band, field):
+        c = cards.get(str(survey).upper())
+        v = c.band_value(band, field) if c is not None and band in c.info["bands"] else None
+        return np.nan if v is None else v
+
+    pix_of_band = np.array([_card_value(s, b, "pixel_scale_arcsec") for s, b in zip(bands["survey"], bands["band"])] + [np.nan])
+    exp_of_band = np.array([_card_value(s, b, "exposure_s") for s, b in zip(bands["survey"], bands["band"])] + [np.nan])
+    band_info = None
+    if prepare.band_features:
+        bf, bfm, bf_names = band_feature_table(bands, prepare.band_features, cards, prepare.curve_grid)
+        from safetensors.numpy import save_file
+
+        save_file({"band_features": bf, "band_features_mask": bfm}, str(tmp / "bands.safetensors"),
+                  metadata={"format_version": str(FORMAT_VERSION)})
+        band_info = {"file": "bands.safetensors", "names": bf_names, "features": prepare.band_features,
+                     "bands_without_card": [f"{s}:{b}" for (s, b), m in zip(zip(bands["survey"], bands["band"]), bfm)
+                                            if not m.any()]}
 
     writers = {s: _ShardWriter(tmp, s, shard_points) for s in SPLITS}
     stats = {c: _Stats(seed=k) for k, c in enumerate(prepare.points) if c not in ("band", "detected", "saturated")}
@@ -190,15 +238,17 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
         for f in _phot_files(catalog.paths[ds], ds, model):
             have = set(pq.read_schema(f).names)
             cols = _PHOT_READ + [c for c in ["SIM_FLUXCAL_TRUE"] if need_true and c in have]
-            cols += [src for p, src in need_extra.items() if p in prepare.points and src in have]
+            cols += [c for c in need_phot if c in have]
             ph = pq.read_table(f, columns=cols).to_pandas()
             ph = ph[ph["SNID"].isin(heads.index)]
             if ph.empty:
                 continue
             ph = ph.sort_values(["SNID", "MJD"], kind="stable")
-            bi = pd.Series(list(zip(ph["SURVEY"], ph["BAND"], strict=True))).map(band_index)
-            ph["band_index"] = bi.fillna(-1).astype(np.int16).to_numpy()
+            ph["band_index"] = _band_indices(ph["SURVEY"], ph["BAND"], band_index)
             arr = {c: ph[c].to_numpy() for c in ph.columns}
+            if cards:  # index -1 (band not in the table) picks the NaN at the end
+                arr["_pixel_scale"] = pix_of_band[arr["band_index"]]
+                arr["_card_exptime"] = exp_of_band[arr["band_index"]]
             snids, starts = np.unique(arr["SNID"], return_index=True)
             ends = np.append(starts[1:], len(ph))
             for snid, a, b in zip(snids, starts, ends, strict=True):
@@ -212,9 +262,10 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
                 if pts is None:
                     dropped[anchor] = dropped.get(anchor, 0) + 1
                     continue
-                for c in ("exptime",):
+                for c in MASKED_POINT_COLUMNS:  # missing values: 0 with mask False
                     if c in pts:
-                        pts[c + "_mask"] = np.isfinite(pts[c])
+                        ok = np.isfinite(pts[c])
+                        pts[c + "_mask"] = ok & pts[c + "_mask"] if c + "_mask" in pts else ok
                         pts[c] = np.nan_to_num(pts[c], nan=0.0)
                 fv, fm = object_values(head, obj_cols)
                 arrays = {"object.features": fv, "object.features_mask": fm,
@@ -241,6 +292,8 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
         w.flush()
 
     shards = [sh for s in SPLITS for sh in writers[s].shards]
+    if band_info:
+        band_info["sha256"] = _sha256(tmp / band_info["file"])
     for sh in shards:
         sh["sha256"] = _sha256(tmp / sh["file"])
     manifest = {
@@ -254,6 +307,10 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
         "class_map": cmap.to_dict() if cmap is not None else None,
         "bands": bands.to_dict(orient="records"),
         "point_columns": prepare.points,
+        "band_features": band_info,
+        "cards": {k: {"made_by": c.info.get("made_by"), "card_format": c.info.get("card_format"),
+                      "source": (prepare.cards or {}).get(k, "built-in"), "approximate_curves": sorted(c.approximate)}
+                  for k, c in cards.items()},
         "object_columns": obj_cols,
         "specz_realistic": specz_ok,
         "targets": prepare.targets,
@@ -277,6 +334,14 @@ def export(catalog, split, prepare: Prepare, out_dir, overwrite: bool = False, s
 def _verify(folder: Path, manifest: dict):
     """Re-open every shard: checksums, object counts and offsets must agree with the manifest."""
     from safetensors import safe_open
+
+    bi = manifest.get("band_features")
+    if bi:
+        if _sha256(folder / bi["file"]) != bi["sha256"]:
+            raise OSError(f"checksum differs for {folder / bi['file']}")
+        with safe_open(str(folder / bi["file"]), framework="np") as f:
+            if f.get_slice("band_features").get_shape() != [len(manifest["bands"]), len(bi["names"])]:
+                raise OSError("band features do not match the band table")
 
     for sh in manifest["shards"]:
         path = folder / sh["file"]

@@ -11,6 +11,7 @@
    elynx inspect DIR     Summarise a generated dataset
    elynx plot MODEL_DIR  Plot one object (data, true flux, half-day grid)
    elynx zmax            Compute/cache detectability limits
+   elynx survey-cards    Write survey cards (facts about each survey) for elynx_data
    elynx --version       Print the version
 ```
 
@@ -52,3 +53,6 @@ Other commands:
   fraction triggered by each survey, followed by `A_MODEL_SUMMARY.TXT`.
 * `elynx plot MODEL_DIR [--snid ID] [--out FILE]` writes a PNG with one panel per survey.
 * `elynx zmax [--class NAME] [--config FILE]` computes and caches the detectability limits.
+* `elynx survey-cards [-s SURVEY ...] [-o DIR]` writes one card per survey: two files with the filter curves, depth,
+  PSF width, pixel size, exposure times and telescope size (see {doc}`surveys`). By default it writes all 7 surveys
+  into the `elynx_data` package (`packages/elynx_data/src/elynx_data/cards/`). Run it after changing a survey.

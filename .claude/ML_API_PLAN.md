@@ -1,6 +1,9 @@
 # Plan: data API for training PyTorch models
 
-Status: phase 1 built (2026-12-04): packages/elynx_data with Catalog, ClassMap, Split. Needs pandas too (not only numpy/pyarrow).
+Status (2026-12-04): phases 1 and 2 built in packages/elynx_data. Phase 1: Catalog, ClassMap, Split (needs pandas too).
+Phase 2: Prepare, export, ExportReader, shortcut_check, SurveyCard + 7 cards (`elynx survey-cards`), band features,
+unit conversion (psf_fwhm, sky_noise, njy_per_e), exptime fallback from cards. Not yet: rest-frame curves (needs a
+redshift input; phase 3) and leave-one-survey-out tests (phase 3). Next: phase 3.
 
 ## 1. Goal and limits
 

@@ -105,6 +105,27 @@ estimated from published survey statistics (Chambers et al. 2016):
   10 ks) scaled to 1 ks: 27.5-28.5 mag.  All eight wide filters (F070W-F444W) are on the TRUEGRID.
 * Follow-up observations never affect the trigger; they count for `MJD_DETECT_LAST`.
 
+## Survey cards
+
+`elynx survey-cards` writes a *survey card* for each survey: facts that any real survey publishes, so a model can read
+what a survey *is* instead of learning a survey ID. The cards are measured from the surveys exactly as they are
+simulated, with the same formulas as the PHOT columns. They are stored in the `elynx_data` package
+(`packages/elynx_data/src/elynx_data/cards/`). The README there explains each value.
+
+| Survey | Bands | Typical depth (5σ, AB) | Typical PSF FWHM | Pixel |
+|---|---|---|---|---|
+| LSST | ugrizy | 22.2-24.7 | 1.0-1.2" | 0.2" |
+| ZTF | gri | 20.1-20.4 | 1.8-2.2" | 1.01" |
+| PS1 | grizy | 19.7-22.0 | 1.0-1.3" | 0.258" |
+| DECam | grizY | 21.4-24.3 | 0.9-1.2" | 0.263" |
+| Roman | F062-F184 | 26.3-27.1 | 0.14-0.29" | 0.11" |
+| Euclid | VIS, Y, J, H | 24.3-25.9 | 0.17-0.49" | 0.1" / 0.3" |
+| JWST | F115W-F444W | 27.5-28.5 | 0.05-0.14" | 0.031" |
+
+The PHOT columns `PSF_SIG1` and `SKY_SIG` are per pixel, and pixel sizes differ between surveys. The cards give each
+band's pixel size, so `elynx_data` can convert them to the same units for every survey: PSF width in arcseconds, and
+sky noise in nJy in 1 square arcsecond.
+
 ## Truth-only bands
 
 `euclid_truth`, `jwst_truth` and `miri_truth` add noiseless TRUEGRID fluxes in those filters

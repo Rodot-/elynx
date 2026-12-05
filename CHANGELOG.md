@@ -11,9 +11,21 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
-- New separate package `elynx_data` (`packages/elynx_data`, version 0.1.0), phase 1: `Catalog` (objects of one or more
-  datasets, keyed by dataset and SNID), `ClassMap` (broad, per-model, thermonuclear vs. core-collapse, or your own),
-  `Split` (by template, object, model or host galaxy; same seed gives the same split). It does not import `elynx`.
+- New separate package `elynx_data` (`packages/elynx_data`, version 0.1.0). It turns finished datasets into training
+  data, and it does not import `elynx`.
+  - Phase 1: `Catalog` (objects of one or more datasets, keyed by dataset and SNID); `ClassMap` (broad, per-model,
+    thermonuclear vs. core-collapse, or your own); `Split` (by template, object, model or host galaxy; the same seed
+    gives the same split).
+  - Phase 2: `Prepare` (which inputs the model sees, time window, anchor, shortening, cleaning, targets; columns that
+    give away the answer are refused); `export` (safetensors files plus a manifest); `ExportReader`; `shortcut_check`
+    (can the class be guessed from length or time span?).
+  - Survey cards: facts about each of the 7 surveys (filter curves, depth, PSF width, pixel size, telescope size), shipped
+    with the package. They give per-band features for a model, and new point columns in the same units for every
+    survey (`psf_fwhm`, `sky_noise`, `njy_per_e`). For datasets made before 0.3.0, `exptime` falls back to the card's
+    value.
+- New command `elynx survey-cards`: writes the survey cards from the surveys as simulated.
+- Internal: the code for the PHOT columns `PSF_SIG1`, `SKY_SIG`, `ZEROPT` and `EXPTIME` moved into one function
+  (`simulate.obs_noise_columns`), so the cards use the same formulas. A seeded run gives identical files before and after.
 
 ## 0.3.0 (2026-12-04)
 

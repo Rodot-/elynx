@@ -1,0 +1,155 @@
+card_format: 1
+survey: DECAM
+made_by: elynx 0.3.0 (elynx survey-cards)
+made: '2026-12-04'
+config: decam
+telescope: Victor M. Blanco 4-m (CTIO), Dark Energy Camera
+site: ground
+aperture_m: 4.0
+source: Flaugher et al. 2015 (AJ 150, 150)
+kind: survey
+detector:
+  read_noise: 7.0
+  dark_current: 0.0
+  gain: null
+cadence:
+  time_span_days: 1991.2
+  n_visits: 54108
+  location_free: true
+footprint:
+  dec_min: null
+  dec_max: null
+curves:
+  file: DECAM.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  g:
+    depth_5sigma_mag:
+      p10: 23.8784
+      p50: 24.2792
+      p90: 24.6163
+    psf_fwhm_arcsec:
+      p10: 0.9902
+      p50: 1.2043
+      p90: 1.4571
+    sky_noise_njy_per_arcsec:
+      p10: 43.9092
+      p50: 70.8566
+      p90: 113.8309
+    zeropoint_mag_per_electron:
+      p10: 31.2856
+      p50: 31.2856
+      p90: 31.2856
+    exposure_s:
+      p10: 90.0
+      p50: 90.0
+      p90: 90.0
+    saturation_mag: 15.5
+    pixel_scale_arcsec: 0.263
+    n_visits: 11027
+  r:
+    depth_5sigma_mag:
+      p10: 23.7052
+      p50: 24.0862
+      p90: 24.4349
+    psf_fwhm_arcsec:
+      p10: 0.8683
+      p50: 1.0492
+      p90: 1.2759
+    sky_noise_njy_per_arcsec:
+      p10: 67.6291
+      p50: 102.2046
+      p90: 155.7277
+    zeropoint_mag_per_electron:
+      p10: 31.4856
+      p50: 31.4856
+      p90: 31.4856
+    exposure_s:
+      p10: 90.0
+      p50: 90.0
+      p90: 90.0
+    saturation_mag: 15.5
+    pixel_scale_arcsec: 0.263
+    n_visits: 11027
+  i:
+    depth_5sigma_mag:
+      p10: 23.1801
+      p50: 23.5053
+      p90: 23.8462
+    psf_fwhm_arcsec:
+      p10: 0.783
+      p50: 0.9523
+      p90: 1.1518
+    sky_noise_njy_per_arcsec:
+      p10: 133.7975
+      p50: 197.1081
+      p90: 283.6714
+    zeropoint_mag_per_electron:
+      p10: 31.2856
+      p50: 31.2856
+      p90: 31.2856
+    exposure_s:
+      p10: 90.0
+      p50: 90.0
+      p90: 90.0
+    saturation_mag: 15.5
+    pixel_scale_arcsec: 0.263
+    n_visits: 11027
+  z:
+    depth_5sigma_mag:
+      p10: 22.5881
+      p50: 22.9272
+      p90: 23.3133
+    psf_fwhm_arcsec:
+      p10: 0.7412
+      p50: 0.8979
+      p90: 1.087
+    sky_noise_njy_per_arcsec:
+      p10: 235.2812
+      p50: 356.4094
+      p90: 515.9129
+    zeropoint_mag_per_electron:
+      p10: 30.8856
+      p50: 30.8856
+      p90: 30.8856
+    exposure_s:
+      p10: 90.0
+      p50: 90.0
+      p90: 90.0
+    saturation_mag: 15.0
+    pixel_scale_arcsec: 0.263
+    n_visits: 11027
+  Y:
+    depth_5sigma_mag:
+      p10: 21.0757
+      p50: 21.4013
+      p90: 21.7226
+    psf_fwhm_arcsec:
+      p10: 0.7811
+      p50: 0.9526
+      p90: 1.1515
+    sky_noise_njy_per_arcsec:
+      p10: 947.3584
+      p50: 1362.206
+      p90: 1963.3509
+    zeropoint_mag_per_electron:
+      p10: 29.133
+      p50: 29.133
+      p90: 29.133
+    exposure_s:
+      p10: 45.0
+      p50: 45.0
+      p90: 45.0
+    saturation_mag: 14.0
+    pixel_scale_arcsec: 0.263
+    n_visits: 10000

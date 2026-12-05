@@ -57,6 +57,17 @@ class ExportReader:
                      "rate_weight": float(a["meta.rate_weight"][j])},
         }
 
+    def band_features(self) -> tuple[np.ndarray, np.ndarray, list[str]] | None:
+        """(values [n_bands, n_features], present, names) from the survey cards; None if the export has none.
+        Use ``values[points["band"]]`` to get the features of every point."""
+        bi = self.manifest.get("band_features")
+        if not bi:
+            return None
+        from safetensors.numpy import load_file
+
+        a = load_file(str(self.folder / bi["file"]))
+        return a["band_features"], a["band_features_mask"], list(bi["names"])
+
     def column(self, name: str) -> np.ndarray:
         """One per-object array (e.g. ``target.class``, ``meta.model``) for the whole split, without the points."""
         from safetensors import safe_open

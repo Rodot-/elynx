@@ -9,8 +9,16 @@ Point columns (one value per observation; names on the left):
     band       index into the export's band table (survey + filter)
     detected   S/N >= 5 (PHOTFLAG bit 4096)       saturated  PHOTFLAG bit 1024
     psf_sig    PSF_SIG1           sky_sig    SKY_SIG        zeropt   ZEROPT
-    exptime    EXPTIME (datasets made with elynx >= 0.3.0; missing elsewhere, with a mask)
+    exptime    EXPTIME [s]. Datasets made before elynx 0.3.0 have none: the survey card's typical value for the band
+               is used instead, and exptime_mask is False for those points.
+    psf_fwhm   PSF full width at half maximum [arcsec]     (from PSF_SIG1 and the card's pixel scale)
+    sky_noise  sky noise [nJy in 1 square arcsec]          (from SKY_SIG, ZEROPT and the card's pixel scale)
+    njy_per_e  flux [nJy] of one electron                  (from ZEROPT)
+               These three are in the same units for every survey; psf_sig, sky_sig and zeropt are not.
     true_flux  SIM_FLUXCAL_TRUE   (truth: needs allow_truth)
+
+Band features (``band_features``): facts about each band from the survey cards (see ``elynx_data.surveycard``),
+stored once per band, not per point. Set ``cards`` to add or replace cards ({survey label: YAML path}).
 
 Object column groups (or single HEAD column names):
     host_mags, host_mag_errs, host_properties, host_position, position, mwebv, photoz, specz
@@ -30,7 +38,9 @@ MISSING_MARKERS = (-9.0, -99.0, -999.0)
 POINT_SOURCES = {"flux": "FLUXCAL", "flux_err": "FLUXCALERR", "psf_sig": "PSF_SIG1", "sky_sig": "SKY_SIG",
                  "zeropt": "ZEROPT", "exptime": "EXPTIME", "true_flux": "SIM_FLUXCAL_TRUE"}
 POINT_COLUMNS = ["time", "flux", "flux_err", "band", "detected", "saturated", "psf_sig", "sky_sig", "zeropt",
-                 "exptime", "true_flux"]
+                 "exptime", "psf_fwhm", "sky_noise", "njy_per_e", "true_flux"]
+CONVERTED = {"psf_fwhm": ["PSF_SIG1"], "sky_noise": ["SKY_SIG", "ZEROPT"], "njy_per_e": ["ZEROPT"]}
+MASKED_POINT_COLUMNS = ("exptime", "psf_fwhm", "sky_noise")  # can be missing: stored with <name>_mask
 TRUTH_POINT_COLUMNS = {"true_flux"}
 
 OBJECT_GROUPS = {
@@ -94,6 +104,9 @@ class Prepare:
     classes: object = "broad"
     allow_truth: bool = False
     seed: int = 0
+    band_features: list = dataclasses.field(default_factory=list)
+    curve_grid: tuple = (1000.0, 300000.0, 128)
+    cards: dict | None = None
 
     def __post_init__(self):
         self.points = ["time"] + [p for p in self.points if p != "time"]
@@ -117,6 +130,17 @@ class Prepare:
             raise ValueError(f"unknown targets {bad}; available: class, redshift")
         if self.surveys is not None:
             self.surveys = [s.upper() for s in self.surveys]
+        from elynx_data.surveycard import BAND_FEATURES
+
+        bad = [f for f in self.band_features if f not in BAND_FEATURES]
+        if bad:
+            raise ValueError(f"unknown band features {bad}; choose from {BAND_FEATURES}")
+        self.curve_grid = (float(self.curve_grid[0]), float(self.curve_grid[1]), int(self.curve_grid[2]))
+        if self.cards is not None:
+            self.cards = {str(k).upper(): str(v) for k, v in self.cards.items()}
+
+    def needs_cards(self) -> bool:
+        return bool(self.band_features) or bool({"exptime", "psf_fwhm", "sky_noise"} & set(self.points))
 
     # ------------------------------------------------------------------ object columns
     def object_columns(self, specz_ok: bool) -> list[str]:
@@ -198,11 +222,31 @@ class Prepare:
                 out[p] = (flag[idx] & PHOTFLAG_DETECT) != 0
             elif p == "saturated":
                 out[p] = (flag[idx] & PHOTFLAG_SATURATED) != 0
+            elif p in CONVERTED:
+                out[p] = self._converted(p, ph, idx)
+            elif p == "exptime" and "EXPTIME" not in ph:
+                out[p] = ph["_card_exptime"][idx].astype(np.float32) if "_card_exptime" in ph else np.full(len(idx), np.nan, np.float32)
+                out["exptime_mask"] = np.zeros(len(idx), bool)  # typical value from the card, not this observation's
             else:
                 src = POINT_SOURCES[p]
                 v = ph[src][idx].astype(np.float32) if src in ph else np.full(len(idx), np.nan, np.float32)
                 out[p] = v
         return out, float(anchor)
+
+    @staticmethod
+    def _converted(p, ph, idx) -> np.ndarray:
+        from elynx_data import surveycard as sc
+
+        if any(c not in ph for c in CONVERTED[p]):
+            return np.full(len(idx), np.nan, np.float32)
+        pix = ph["_pixel_scale"][idx] if "_pixel_scale" in ph else np.full(len(idx), np.nan)
+        if p == "psf_fwhm":
+            v = sc.psf_fwhm_arcsec(ph["PSF_SIG1"][idx], pix)
+        elif p == "sky_noise":
+            v = sc.sky_noise_njy(ph["SKY_SIG"][idx], ph["ZEROPT"][idx], pix)
+        else:
+            v = sc.njy_per_electron(ph["ZEROPT"][idx])
+        return np.asarray(v, np.float32)
 
     def _shorten(self, idx, flux, err, key) -> np.ndarray:
         n, m = len(idx), self.max_points

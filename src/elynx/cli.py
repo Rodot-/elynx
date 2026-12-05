@@ -9,6 +9,7 @@ Examples
     elynx generate --output-dir /data/ELYNX_TRAIN_02 --append --class SNIa-Lensed --n 500  # add a class later
     elynx yields -c configs/runs/train_02.yaml
     elynx list-classes
+    elynx survey-cards                      # survey facts for elynx_data (filter curves, depth, PSF, ...)
     elynx inspect output/ELYNX_TEST
     elynx plot output/ELYNX_TEST/ELYNX_TEST_SNIa-SALT3 --snid 1
 """
@@ -282,6 +283,20 @@ def add_survey(
     tot = sum(c["n_obs"] for c in out["classes"].values())
     nobj = sum(c["objects_with_obs"] for c in out["classes"].values())
     typer.echo(f"added {','.join(out['labels'])} (run {out['run_id']}): {nobj} objects with data, {tot} observations")
+
+
+@app.command("survey-cards")
+def survey_cards(
+    surveys: Optional[List[str]] = typer.Option(None, "--survey", "-s", help="Survey config names (default: all 7)."),
+    out: Optional[Path] = typer.Option(None, "--out", "-o",
+                                       help="Folder for the cards (default: the elynx_data package's cards folder)."),
+):
+    """Write survey cards: filter curves, depth, PSF width, pixel scale and other facts any survey would publish."""
+    from elynx.cards import write_cards
+
+    warnings.filterwarnings("ignore")
+    files = write_cards(list(surveys) if surveys else None, out, log=typer.echo)
+    typer.echo(f"wrote {len(files)} files")
 
 
 if __name__ == "__main__":

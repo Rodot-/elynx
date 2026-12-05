@@ -7,8 +7,8 @@ open bugs are in {doc}`known_bugs`.
 |---|---|
 | [Training-data settings](#training-data-settings) | built, trial done |
 | [Generator fixes](#generator-fixes) | done (0.2.1, 0.3.0) |
-| [Data module for PyTorch](#data-module) | phase 1 done (catalog, class maps, splits) |
-| [Survey cards](#survey-cards) | planned, part of the data module |
+| [Data module for PyTorch](#data-module) | phases 1-2 done: catalog, class maps, splits, export, survey cards. Next: PyTorch loaders |
+| [Survey cards](#survey-cards) | built (cards, band features, unit conversion). Leave-one-survey-out tests come with the loaders |
 | [Views and augmentations (JEPA)](#views-and-augmentations) | planned, after the basic data module |
 | [Made-up surveys](#made-up-surveys) | planned, after the data module |
 | [Other ideas](#other-ideas) | not scheduled |
@@ -38,6 +38,13 @@ A full TRAIN_04 is up to the user.
 ## Data module for PyTorch (`elynx_data`)
 
 A separate package that turns finished datasets into training data. It only reads datasets, and includes no training loop or models.
+Its code is in `packages/elynx_data`.
+
+**Built:** catalog, class maps, splits, chosen inputs, time windows, export to safetensors, reading exports back, a check
+for class "shortcuts", and survey cards. Exporting all of TRAIN_03 (200,000 objects, 40 million points) takes about
+3 minutes, uses 4 GB of memory and gives 582 MB of files.
+
+**Still to do:** balancing, PyTorch DataLoaders, more targets, and parquet export.
 
 * **Catalog:** open one or more datasets and filter objects.
 * **Class maps:** 12 broad classes by default, all 40, or the user's own (for example thermonuclear vs. core-collapse).
@@ -53,7 +60,12 @@ A separate package that turns finished datasets into training data. It only read
 ## Survey cards
 
 Facts that any survey would publish, such as filter response curves, depth, pixel size and noise, so a model can be used on a new survey without
-retraining. Includes unit conversion and tests that leave one survey out.
+retraining.
+
+**Built:** a card for each of the 7 surveys (`elynx survey-cards`), checks for hand-written cards, per-band features for
+a model, and conversion of PSF width and sky noise to the same units for every survey (see {doc}`surveys`).
+
+**Still to do:** tests that leave one survey out (with the loaders), and filter curves shifted to the object's rest frame.
 
 (views-and-augmentations)=
 ## Views and augmentations

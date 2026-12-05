@@ -9,4 +9,6 @@
 | `export.py` | `export`: write prepared objects to safetensors shards with a `manifest.json` |
 | `reader.py` | `ExportReader`: read an export back, one object at a time |
 | `checks.py` | `shortcut_check`: can the class be guessed from length, span or survey coverage? |
+| `surveycard.py` | `SurveyCard`: read and check survey cards; band features; unit conversion for PSF, sky and zero point |
 | `maps/` | built-in class maps (YAML) |
+| `cards/` | built-in survey cards for the 7 simulated surveys (YAML + filter curves), made by `elynx survey-cards` |

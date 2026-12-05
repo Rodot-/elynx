@@ -118,18 +118,10 @@ def obs_zeropoint_mag(survey, idx):
     return 31.4 - 2.5 * np.log10(zp)
 
 
-def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.DataFrame:
-    """Noisy photometry of one object for observations ``idx`` of survey ``s``."""
-    flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
-    # Some templates go negative in the UV: negative counts would give a negative Poisson variance (NaN).
-    # The noise is drawn for max(flux, 0) and the negative part is added back afterwards.
-    flux_pos = np.clip(flux_true, 0.0, None)
-    flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
-    flux = flux + (flux_true - flux_pos)
-    flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
-    sat = np.asarray(sat, bool)
-    snr = flux / np.where(err > 0, err, np.inf)
-    det = snr >= s.snr_detect
+def obs_noise_columns(s, idx) -> dict:
+    """PSF_SIG1 [pix], SKY_SIG [e-/pix], ZEROPT [AB mag for 1 e-] and EXPTIME [s] of observations ``idx`` of survey ``s``.
+
+    Used for the PHOT columns and for the survey cards (``elynx.cards``), so both use the same formulas."""
     psf = s.obstable.get_value_per_row("psf_footprint", indices=idx, default=np.nan)
     if s.name.upper().startswith("ROMAN"):
         psf = s.obstable.get_value_per_row("N_Eff_Pix", indices=idx)
@@ -143,6 +135,27 @@ def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.
         )
     else:
         sky = np.sqrt(s.obstable.get_value_per_row("sky_bg_e", indices=idx, default=np.nan))
+    return {
+        "PSF_SIG1": np.sqrt(np.asarray(psf, float) / (4 * np.pi)),
+        "SKY_SIG": np.asarray(sky, float),
+        "ZEROPT": obs_zeropoint_mag(s, idx),
+        "EXPTIME": np.asarray(s.obstable.get_value_per_row("exptime", indices=idx), np.float32),
+    }
+
+
+def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.DataFrame:
+    """Noisy photometry of one object for observations ``idx`` of survey ``s``."""
+    flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
+    # Some templates go negative in the UV: negative counts would give a negative Poisson variance (NaN).
+    # The noise is drawn for max(flux, 0) and the negative part is added back afterwards.
+    flux_pos = np.clip(flux_true, 0.0, None)
+    flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
+    flux = flux + (flux_true - flux_pos)
+    flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
+    sat = np.asarray(sat, bool)
+    snr = flux / np.where(err > 0, err, np.inf)
+    det = snr >= s.snr_detect
+    noise = obs_noise_columns(s, idx)
     with np.errstate(divide="ignore", invalid="ignore"):
         magobs = np.where(flux_true > 0, 31.4 - 2.5 * np.log10(flux_true), 99.0)
     return pd.DataFrame(
@@ -157,10 +170,7 @@ def observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng) -> pd.
             "SIM_MAGOBS": magobs,
             "DETECT": det,
             "SATURATED": sat,
-            "PSF_SIG1": np.sqrt(np.asarray(psf, float) / (4 * np.pi)),
-            "SKY_SIG": np.asarray(sky, float),
-            "ZEROPT": obs_zeropoint_mag(s, idx),
-            "EXPTIME": np.asarray(s.obstable.get_value_per_row("exptime", indices=idx), np.float32),
+            **noise,
             "OBS_INDEX": idx,
         }
     )

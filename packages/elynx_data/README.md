@@ -5,11 +5,15 @@ It does not import `elynx`, so it can be installed on a training machine without
 
 Install (into this project's environment): `pip install -e packages/elynx_data --no-deps`
 
-Status: phases 1 and 2 of `.claude/ML_API_PLAN.md`: catalog, class maps, splits, preparing light curves, export to
-safetensors, reading exports back, shortcut check. PyTorch loaders and balancing come next (phase 3).
+Status: phases 1 and 2 of `.claude/ML_API_PLAN.md` are done:
+- catalog, class maps and splits
+- preparing light curves, export to safetensors, reading exports back, shortcut check
+- survey cards: facts about each survey (filter curves, depth, image sharpness, pixel size) that a model can read
+
+PyTorch loaders and balancing come next (phase 3).
 
 ```python
-from elynx_data import Catalog, ClassMap, Split
+from elynx_data import Catalog, ClassMap, ExportReader, Prepare, Split, export, shortcut_check
 
 cat = Catalog.open(["/media/rodot/NVMe/SimulatedLightCurves/ELYNX_TRAIN_03"])   # HEAD tables only
 cat = cat.filter(surveys=["LSST"], min_detections=2, z_true=(0, 1))
@@ -26,6 +30,32 @@ train = ExportReader("output/exports/my_export", "train")
 obj = train[0]   # {"points": {...}, "features", "features_mask", "targets", "meta"}
 print(shortcut_check("output/exports/my_export"))   # can the class be guessed from length or span?
 ```
+
+## Survey cards
+
+A survey card lists facts that any survey publishes: filter response curves, depth, PSF width, pixel size, exposure
+times, telescope size. The 7 simulated surveys come with cards (`src/elynx_data/cards/`). A model that reads these
+facts, instead of a learned survey ID, can be tried on a survey it has never seen.
+
+```python
+from elynx_data.surveycard import SurveyCard
+
+card = SurveyCard.load("LSST")
+card.curve_summary("r")              # pivot wavelength, width, skewness, peak throughput
+
+prep = Prepare(points=["flux", "flux_err", "band", "psf_fwhm", "sky_noise", "exptime"],
+               band_features=["curve", "curve_summary", "depth", "space"])
+export(cat, split, prep, "output/exports/with_cards")
+values, present, names = ExportReader("output/exports/with_cards", "train").band_features()
+# values[k] describes band k; points["band"] holds k for every point
+```
+
+- **Band features** are stored once per band, not per point.
+- **New point columns** are in the same units for every survey: `psf_fwhm` (arcsec), `sky_noise` (nJy in 1 square
+  arcsec) and `njy_per_e` (nJy per electron).
+- **Exposure times:** datasets made before elynx 0.3.0 have no `EXPTIME`. For them, `exptime` takes the card's typical
+  value for the band, and `exptime_mask` is False to show it was not measured.
+- **New surveys:** to add one, or replace a built-in card, see `src/elynx_data/cards/README.md`.
 
 | Folder | Contents |
 |---|---|

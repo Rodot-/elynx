@@ -120,3 +120,24 @@ def test_shortcut_check_finds_a_length_shortcut(cat, tmp_path):
     det = shortcut_check(tmp_path / "det", limit=1500)
     assert whole["length+span"] < whole["chance"] + 0.15
     assert det["length+span"] > det["chance"] + 0.2
+
+
+def test_scaling_stats_stay_fast():
+    """The running statistics once re-counted their whole sample on every call (hours on TRAIN_03), and their
+    percentiles leaned towards the last values added. Values arrive in increasing order here, so a lean shows."""
+    import time
+
+    from elynx_data.export import _Stats
+
+    st, t = _Stats(seed=0, keep=2000), time.time()
+    for k in range(50_000):
+        st.add([float(k)])
+    assert time.time() - t < 10
+    r = st.result()
+    assert r["count"] == 50_000 and abs(r["mean"] - 24_999.5) < 1e-6
+    assert 23_000 < r["percentiles"]["50"] < 27_000
+    assert r["percentiles"]["1"] < 1_500 and r["percentiles"]["99"] > 48_500
+    assert abs(r["std"] - np.std(np.arange(50_000))) < 1e-3
+    big = _Stats(seed=1)  # MJD-sized values: the std must not be lost to rounding
+    big.add(60_000.0 + np.arange(10) * 0.1)
+    assert abs(big.result()["std"] - np.std(np.arange(10) * 0.1)) < 1e-9
