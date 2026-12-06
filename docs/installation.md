@@ -33,6 +33,24 @@ conda env config vars set -p ./env ELYNX_OUTPUT_DIR=/path/to/big/disk   # or kee
 `-o $ELYNX_OUTPUT_DIR/NAME` to write into that folder. `elynx_data` can open datasets in that folder by name
 (`Catalog.open(["ELYNX_TRAIN_03"])`), and its slow tests look for TRAIN_01-03 there.
 
+## Moving to another machine
+
+Only the code is in git. To work on a second machine:
+
+1. Clone the repository and build the environment with the **same package versions**: export them on the first machine
+   (`conda env export -p ./env > lock.yml`), remove the `pip:`, `variables:` and `prefix:` parts, then run
+   `CONDA_OVERRIDE_CUDA=13.0 mamba env create -p ./env -f lock.yml`. Add the pip-only packages with
+   `pip install --no-deps redback==1.21.0 afterglowpy==0.8.1`, then `pip install --no-deps -e . -e packages/elynx_data`.
+2. Copy `data/` (about 13 GB; copying is faster than downloading again). Then fix the one file that stores a full path,
+   `data/cache/dustmaps/dustmapsrc`, and delete `data/cache/matplotlib/fontlist-*.json` (it is rebuilt).
+3. Set the folder variables in the environment (`conda env config vars set -p ./env ...`), as in
+   [Your folders](#your-folders), plus `DUSTMAPS_CONFIG_FNAME`, `SNCOSMO_DATA_DIR`, `LIGHTCURVELYNX_DATA_DIR`,
+   `XDG_CACHE_HOME` and `XDG_CONFIG_HOME` pointing into the new `data/cache`.
+4. Check: run the tests, and repeat a seeded run made on the first machine; every table value should be the same
+   (the same seed gives the same objects with any `--jobs`).
+
+Datasets are not needed to develop; copy one only if you need it.
+
 ## Tests and docs
 
 Run the tests with `pytest` (fast, no downloads) or `pytest -m slow` (uses the real data).
