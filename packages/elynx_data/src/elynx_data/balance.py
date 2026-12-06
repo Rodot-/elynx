@@ -6,8 +6,7 @@ of the epoch:
     class      the class target                  model     the simulated model
     redshift   true-redshift bin (target.redshift; ``z_bins`` equal-width bins)
     length     number-of-points bin (``length_bins`` bins, equal-width in log)
-    survey     which surveys the object has points in (e.g. "LSST+ZTF"), or which survey
-               groups (``survey_groups``, e.g. "real+made_up")
+    survey     surveys (or ``survey_groups``) the object has points in, e.g. "LSST+ZTF"
     dataset    the dataset the object came from
 
 ``power`` tempers this: 1 gives every group the same share, 0 keeps the natural mix, 0.5 is in

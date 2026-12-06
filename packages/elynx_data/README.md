@@ -79,6 +79,7 @@ for epoch in range(10):
   one is always kept.
 - **New survey tests:** `leave_out(export, survey="DECAM")` gives loaders that train without DECam. The test is run
   twice: on the surveys seen in training, and on DECam alone. The band table still describes DECam's bands.
+  For many surveys at once (e.g. made-up ones): `split_surveys` and `cross_survey`.
 - **Rest frame:** `encodings.rest_frame_curves(curves, grid, z)` shifts the filter curves to the object's rest frame.
   Use it only with a redshift the model is allowed to know, such as a photo-z.
 - **Speed:** `elynx_data.bench.loader_speed(loader)`.
@@ -211,6 +212,9 @@ values, present, names = ExportReader("output/exports/with_cards", "train").band
 - **Exposure times:** datasets made before elynx 0.3.0 have no `EXPTIME`. For them, `exptime` takes the card's typical
   value for the band, and `exptime_mask` is False to show it was not measured.
 - **New surveys:** to add one, or replace a built-in card, see `src/elynx_data/cards/README.md`.
+- **Made-up surveys:** their cards come with the dataset (`A_CARDS/`) and are found, copied into the export and used
+  without any setting. For many surveys: `Balance(survey_groups="made_up")`, `split_surveys` and `cross_survey`
+  (or `recipes.cross_survey`). See the docs page "Training data for PyTorch".
 
 | Folder | Contents |
 |---|---|
