@@ -179,3 +179,16 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   seeded run instead (SNIa-SALT3 + TDE, n 30, seed 7): same after each step. CLI help unchanged except 2 lines.
   mypy found a wrong docstring (targets return NumPy arrays, not tensors) and an undeclared attribute
   (TemplateLibrary.raw_flux_scale, set but never read). `tests/test_code_style.py` keeps it all in place.
+- Plan G, made-up surveys, part A (2026-12-06, branch madeup-surveys): plan in .claude/MADEUP_SURVEYS_PLAN.md.
+  User decisions: dataset (TRAIN_03 vs new TRAIN_04) after a 2-class pilot; TRUEGRID off for made-up bands; keep docs
+  current with every change. Built: surveys/custom.py (builder custom, CustomObsTable: rows with maglim -> sky from it,
+  rows with an explicit sky_mag -> depth from it), madeup.py (make-surveys, check_survey, expected_rows), cards for
+  made-up surveys (made_up_info), A_SURVEYS/ + A_CARDS/ in datasets, made-up surveys excluded from trigger "any".
+  Checks: LSST values -> published depths within 0.07 mag (zp/s 26.4-28.5 as LSST); DECam copy (SVO curves + visit
+  table) and ZTF copy (obs log, spatial) give identical noise columns, flux errors, passbands and coverage.
+  ZTF quirk: Passband.from_sncosmo ignores delta_wave (always 5 A, no trim): known_bugs, not changed.
+  add-survey of 2 drawn surveys on a 80-object test set: 344 old columns identical (FITS + Parquet).
+  Size: 111 bytes per PHOT row (FITS+Parquet, TRAIN_03; TRUEGRID is 42 of its 55 GB). 12 drawn surveys (seed 1)
+  ~470 rows/object -> ~10 GB per 200k objects; estimate (600-day window) is rough, pilot measures it.
+  Seeing was first drawn per band (PSF jumping 2.4"/1.2" within a survey): now one draw per survey.
+

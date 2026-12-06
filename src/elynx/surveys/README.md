@@ -4,3 +4,5 @@
 - `euclid.py`: synthetic Euclid Wide (single visit) + Deep Fields, location free.
 - `decam.py`: synthetic DES-like DECam cadence (10 SN fields shallow/deep + DES Wide), location free.
 - `jwst.py`: JWST NIRCam follow-up after a survey trigger; `build_truth_bands` for noiseless-only band sets.
+- `custom.py`: made-up surveys (`builder: custom`): filter shapes, schedule tiers or a visit table, depth given or
+  worked out from the telescope (`CustomObsTable`). See docs/madeup_surveys.md.

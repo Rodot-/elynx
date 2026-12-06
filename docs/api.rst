@@ -22,6 +22,12 @@ API reference
 .. automodule:: elynx.surveys.ps1
    :members:
 
+.. automodule:: elynx.surveys.custom
+   :members:
+
+.. automodule:: elynx.madeup
+   :members:
+
 .. automodule:: elynx.surveys.roman
    :members:
 

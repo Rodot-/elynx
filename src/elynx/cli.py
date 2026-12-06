@@ -473,5 +473,54 @@ def survey_cards(
     typer.echo(f"wrote {len(files)} files")
 
 
+@app.command("make-surveys")
+def make_surveys_cmd(
+    recipe: str = typer.Option(
+        "default", "--recipe", "-r", help="Recipe name in configs/madeup, or a YAML path."
+    ),
+    n: int = typer.Option(..., "--n", help="Number of made-up surveys."),
+    seed: int = typer.Option(..., "--seed", help="Seed of the set (same seed, same surveys)."),
+    out: Path | None = typer.Option(
+        None, "--out", "-o", help="Folder (default: configs/surveys/madeup/<set>)."
+    ),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace existing survey files."),
+    cards: bool = typer.Option(True, "--cards/--no-cards", help="Also write their survey cards."),
+    n_objects: int = typer.Option(
+        200000, "--n-objects", help="Objects in the dataset, for the size estimate."
+    ),
+    window_days: float = typer.Option(
+        600.0, "--window-days", help="Observation window [days], for the size estimate."
+    ),
+):
+    """Draw random made-up surveys from a recipe and write one YAML file per survey.
+
+    Also writes their survey cards and prints the expected size they add to a dataset.
+    """
+    from elynx import CONFIG_DIR
+    from elynx.cards import build_card, write_card
+    from elynx.madeup import BYTES_PER_ROW, expected_rows, make_surveys
+    from elynx.surveys import build_survey
+
+    warnings.filterwarnings("ignore")
+    files = make_surveys(recipe, n, seed, out, overwrite=overwrite, log=typer.echo)
+    root = (CONFIG_DIR / "surveys").resolve()
+    rows = 0.0
+    for f in files:
+        f = f.resolve()
+        # a name in configs/surveys (e.g. madeup/A/MUA001), or the file's path
+        name = str(f.relative_to(root).with_suffix("")) if f.is_relative_to(root) else str(f)
+        rows += expected_rows(build_survey(name), window_days)
+        if cards:
+            card, curves = build_card(name)
+            write_card(card, curves, f.parent / "cards")
+    if cards:
+        typer.echo(f"  cards in {files[0].parent / 'cards'}")
+    gb = rows * n_objects * BYTES_PER_ROW / 1e9
+    typer.echo(
+        f"  size: about {rows:.0f} rows per object from these surveys; {gb:.1f} GB for "
+        f"{n_objects} objects (FITS + Parquet, no TRUEGRID; rough: a pilot run measures it)"
+    )
+
+
 if __name__ == "__main__":
     app()

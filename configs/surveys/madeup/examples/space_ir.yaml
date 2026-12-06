@@ -1,0 +1,22 @@
+# Example made-up survey: a 1.5-m space telescope in the near infrared, with given depths.
+builder: custom
+label: MUSPACE
+made_up: true
+site: space
+aperture_m: 1.5
+pixel_scale: 0.3
+read_noise: 15.0
+dark_current: 0.01
+coverage: 0.1
+cadence_seed: 12
+start_mjd: 60500.0
+duration_days: 1095.0
+season_days: null
+seeing_scatter: 0.05
+depth_scatter: 0.1        # scatter of the given depths [mag]
+bands:
+  Y: {shape: tophat, center: 10200, width: 2000, peak: 0.6, seeing: 0.35, exptime: 300, depth: 24.0}
+  J: {shape: tophat, center: 12500, width: 2500, peak: 0.6, seeing: 0.38, exptime: 300, depth: 24.0}
+  H: {shape: tophat, center: 16000, width: 3200, peak: 0.6, seeing: 0.42, exptime: 300, depth: 23.8}
+tiers:
+  main: {n_groups: 100, cadence_days: 10.0, cadence_scatter: 0.1, bands_per_visit: all}

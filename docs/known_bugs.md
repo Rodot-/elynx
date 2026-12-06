@@ -17,6 +17,7 @@ fixes are in the {doc}`changelog`. Counts were measured on 2026-12-03.
 | [SNIIb counted twice](#sniib-counted-twice) | - | - | possible | **open** |
 | [Parallel runs not repeatable](#parallel-runs) | affected | affected | affected | fixed from 0.2.1 on |
 | [Same version number for different code](#same-version-number) | - | affected | affected | fixed from 0.1.0 on |
+| [ZTF `delta_wave` has no effect](#ztf-delta-wave) | yes | yes | yes | documented; not changed |
 
 The NaN rows were removed from all three datasets on 2026-12-03 (this is the only change to TRAIN_01, which is otherwise frozen).
 
@@ -104,3 +105,14 @@ TRAIN_02 and TRAIN_03 both say `ELYNXVER = 0.1.0` but come from different commit
 
 Add a section here with: what is wrong, which datasets, what to do, and status. When fixing one, also add
 a line to `CHANGELOG.md`.
+
+(ztf-delta-wave)=
+
+## ZTF `delta_wave` has no effect
+
+* **What:** `configs/surveys/ztf.yaml` sets `delta_wave: 10.0`, but LightCurveLynx's `Passband.from_sncosmo` doesn't
+  pass it on, so the ZTF curves are always sampled every 5 Angstrom and not trimmed.
+* **Effect:** none on the data's correctness: 5 Angstrom is finer than asked. The setting is just misleading.
+* **Found:** 2026-12-06, while checking that a made-up copy of ZTF matches the built-in one.
+* **Status:** not changed, because changing it would change ZTF fluxes slightly in new datasets. A made-up copy of ZTF
+  must set `delta_wave: 5` and `trim_quantile: null` to match it exactly.

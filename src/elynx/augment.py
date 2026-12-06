@@ -63,6 +63,7 @@ from elynx.pipeline import (
     compat_value,
     git_commit,
     negative_flux,
+    write_madeup_files,
 )
 from elynx.simulate import (
     PHOTFLAG_DETECT,
@@ -460,6 +461,7 @@ def add_surveys(
             )
     old_surveys = [s for s in old_surveys if s.name not in labels]
     ref = old_surveys[0]
+    write_madeup_files(ddir, new_surveys, log)
 
     # ---- run record (an unfinished add-survey run of the same labels is continued)
     runs = meta.setdefault("runs", [])

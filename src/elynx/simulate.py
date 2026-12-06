@@ -408,6 +408,8 @@ def truth_grid_rows(
 ) -> list[dict]:
     """Noiseless flux on a regular time grid (the TRUEGRID rows).
 
+    Surveys with ``truegrid`` off (made-up surveys by default) give no rows.
+
     Parameters
     ----------
     s : Survey
@@ -430,6 +432,8 @@ def truth_grid_rows(
     list of dict
         One row per valid band of the survey.
     """
+    if not s.truegrid:
+        return []
     fl = [f for f in s.filter_names if valid.get(f)]
     if not fl or len(tgrid) == 0:
         return []

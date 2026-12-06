@@ -33,6 +33,7 @@ data
 configuration
 cli
 datasets
+madeup_surveys
 training_data
 ```
 

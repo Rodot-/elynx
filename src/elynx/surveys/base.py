@@ -48,6 +48,14 @@ class SurveySetup:
     min_visits : int
         Minimum number of pointings (over the full survey) covering a position for it to
         be considered inside the footprint (spatial surveys only).
+    meta : dict
+        Extra information (source, and for made-up surveys ``made_up`` and per-band
+        ``pixel_scale``).
+    kind : str
+        ``survey``, ``followup`` (observed after a trigger) or ``truth`` (TRUEGRID bands only).
+    truegrid : bool
+        Write daily noiseless fluxes (TRUEGRID) in this survey's bands. Off for made-up surveys
+        by default.
     """
 
     name: str
@@ -61,6 +69,7 @@ class SurveySetup:
     meta: dict = field(default_factory=dict)
     # survey | followup (observed after a trigger) | truth (noiseless TRUEGRID bands only)
     kind: str = "survey"
+    truegrid: bool = True
 
     # ------------------------------------------------------------------ helpers
     @property
@@ -143,7 +152,10 @@ class SurveySetup:
 
 
 def svo_passbands(
-    survey: str, filters: dict, delta_wave: float = 10.0, trim_quantile: float = 1e-3
+    survey: str,
+    filters: dict,
+    delta_wave: float | None = 10.0,
+    trim_quantile: float | None = 1e-3,
 ) -> PassbandGroup:
     """Passbands from SVO filter curves, cached in ``data/passbands/svo`` (downloaded once).
 
@@ -153,10 +165,10 @@ def svo_passbands(
         Survey label.
     filters : dict of str to str
         elynx band name -> SVO filter ID, e.g. ``{"VIS": "Euclid/VIS.vis"}``.
-    delta_wave : float, default 10.0
-        Wavelength step [Angstrom].
-    trim_quantile : float, default 0.001
-        Trim this share of the transmission from each end of a curve.
+    delta_wave : float or None, default 10.0
+        Wavelength step [Angstrom]; None keeps the file's wavelengths.
+    trim_quantile : float or None, default 0.001
+        Trim this share of the transmission from each end of a curve; None: no trimming.
 
     Returns
     -------

@@ -7,10 +7,11 @@ open bugs are in {doc}`known_bugs`.
 |---|---|
 | [Training-data settings](#training-data-settings) | built, trial done |
 | [Generator fixes](#generator-fixes) | done (0.2.1, 0.3.0) |
-| [Data module for PyTorch](#data-module) | phases 1-2 done: catalog, class maps, splits, export, survey cards. Next: PyTorch loaders |
-| [Survey cards](#survey-cards) | built (cards, band features, unit conversion). Leave-one-survey-out tests come with the loaders |
-| [Views and augmentations (JEPA)](#views-and-augmentations) | planned, after the basic data module |
-| [Made-up surveys](#made-up-surveys) | planned, after the data module |
+| [Data module for PyTorch](#data-module) | all 6 phases built (phases 1-4 released in 0.4.0) |
+| [Survey cards](#survey-cards) | built, with leave-one-survey-out loaders |
+| [Views and augmentations (JEPA)](#views-and-augmentations) | built (phase 6, not yet released) |
+| [Made-up surveys](#made-up-surveys) | in progress: simulator part built; `elynx_data` part and the data run next |
+| [Docstrings, type hints and code style](#code-style) | done (not yet released) |
 | [Other ideas](#other-ideas) | not scheduled |
 
 (training-data-settings)=
@@ -82,8 +83,8 @@ models that may know a redshift, such as a photo-z).
 (views-and-augmentations)=
 ## Views and augmentations
 
-For JEPA-style training: a library of augmentations, a chosen number of global and local views (by time, filter or survey), and hidden targets. It
-will be a wrapper around the normal loaders, plus ready-made loaders for common uses.
+For JEPA-style training: a library of augmentations, a chosen number of global and local views (by time, filter or survey), and hidden targets.
+**Built (phase 6):** a wrapper around the normal loaders, plus ready-made loaders for common uses (see {doc}`training_data`).
 
 (made-up-surveys)=
 ## Made-up surveys
@@ -91,12 +92,22 @@ will be a wrapper around the normal loaders, plus ready-made loaders for common 
 Surveys with invented filters, schedules and properties, written by hand or drawn at random. They can be used in a new dataset or added to an
 existing one with `elynx add-survey`. They give many more surveys for testing models on ones they have not seen.
 
+**Built (not yet released):** the `custom` survey builder, `elynx make-surveys`, impossibility checks, size estimates,
+and cards for made-up surveys stored in each dataset (see {doc}`madeup_surveys`).
+
+**Next:**
+- `elynx_data` support: read the dataset's cards, split surveys into training and test sets, and balance with many
+  surveys.
+- A pilot run on 2 classes, then a choice between adding the surveys to TRAIN_03 or making a new TRAIN_04.
+- A first test of whether a model trained on made-up surveys works on unseen ones.
+
 (other-ideas)=
 ## Other ideas
 
 * Non-transient classes (variable stars and similar).
 * A full balanced dataset (TRAIN_04), if the trial looks good.
 
+(code-style)=
 ## Docstrings, type hints and code style
 
 Done (not yet released):
