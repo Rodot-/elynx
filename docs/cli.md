@@ -12,6 +12,7 @@
    elynx plot MODEL_DIR  Plot one object (data, true flux, half-day grid)
    elynx zmax            Compute/cache detectability limits
    elynx survey-cards    Write survey cards (facts about each survey) for elynx_data
+   elynx make-surveys    Draw random made-up surveys from a recipe (one YAML file each)
    elynx paths           Show the folders in use and the variables that change them
    elynx --version       Print the version
 ```
@@ -28,7 +29,7 @@
 | `--n-class NAME=N` | size of one class (repeatable) |
 | `--n-total N` | total for rate-based class sizes (`class_sizes.mode = rate`) |
 | `--zdist rate/uniform/rate_weighted_uniform` | redshift distribution (see {doc}`rates`) |
-| `--surveys rubin,ztf,ps1,roman,euclid,decam,jwst` | surveys; first = reference time axis (`euclid_truth`, `jwst_truth`, `miri_truth`: noiseless bands only) |
+| `--surveys rubin,ztf,ps1,roman,euclid,decam,jwst` | surveys; first = reference time axis (`euclid_truth`, `jwst_truth`, `miri_truth`: noiseless bands only; made-up surveys by name, e.g. `madeup/A/MUA001`, or by file path) |
 | `--zmin`, `--zmax` | redshift range (before the detectability cut) |
 | `--no-zmax-cut` | disable the a-priori detectability cut |
 | `--pre-detection-days`, `--post-detection-days` | observation window around detections |
@@ -57,3 +58,8 @@ Other commands:
 * `elynx survey-cards [-s SURVEY ...] [-o DIR]` writes one card per survey: two files with the filter curves, depth,
   PSF width, pixel size, exposure times and telescope size (see {doc}`surveys`). By default it writes all 7 surveys
   into the `elynx_data` package (`packages/elynx_data/src/elynx_data/cards/`). Run it after changing a survey.
+  Made-up surveys work too (`-s madeup/A/MUA001`).
+* `elynx make-surveys [--recipe NAME] --n N --seed S [-o DIR] [--overwrite] [--no-cards] [--n-objects N]
+  [--window-days D]` draws `N` made-up surveys from a recipe in `configs/madeup` (default:
+  `configs/surveys/madeup/<set>/`), checks that each is possible, writes their cards and prints a rough size estimate
+  (see {doc}`madeup_surveys`).

@@ -1,0 +1,40 @@
+# Example made-up survey: a 4-m ground telescope with four made-up bands (see docs/madeup_surveys.md).
+# Depth is computed from the telescope (aperture, filter curves, sky, PSF, read noise).
+builder: custom
+label: MUGROUND
+made_up: true
+site: ground
+aperture_m: 4.0
+obstruction: 0.1          # share of the mirror blocked
+pixel_scale: 0.26         # arcsec
+read_noise: 7.0           # electrons per pixel
+dark_current: 0.0         # electrons per pixel per second
+saturation: 15.5          # AB mag (one value for all bands, or one per band)
+coverage: 0.3             # share of objects this survey observes
+cadence_seed: 11
+start_mjd: 60000.0
+duration_days: 1460.0
+season_days: 210.0        # observing season each year (null: all year)
+seeing_scatter: 0.15      # log-normal scatter of the PSF width
+sky_scatter: 0.3          # scatter of the sky brightness [mag] (moon, airmass)
+band_gap_minutes: 10.0
+bands:
+  b1: {shape: tophat, center: 4300, width: 1100, peak: 0.45, seeing: 1.2, exptime: 60}
+  b2: {shape: tophat, center: 5600, width: 1300, peak: 0.55, seeing: 1.1, exptime: 60}
+  b3: {shape: gaussian, center: 7200, width: 1500, peak: 0.5, seeing: 1.0, exptime: 60}
+  b4: {shape: real, svo: CTIO/DECam.z, peak: 0.6, shift: 150, seeing: 1.0, exptime: 90}
+tiers:
+  wide:
+    share: 0.9
+    n_groups: 200
+    cadence_days: 4.0
+    cadence_scatter: 0.3
+    weather_loss: 0.25
+    bands_per_visit: 2      # two bands per visit, taken in turn
+  deep:
+    share: 0.1
+    n_groups: 20
+    cadence_days: 2.0
+    weather_loss: 0.25
+    bands_per_visit: all
+    exptime_scale: 4.0      # longer exposures: computed depth is about 0.75 mag deeper

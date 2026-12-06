@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
+import yaml
 from astropy.cosmology import FlatLambdaCDM
 
 from elynx import DATA_DIR, PROJECT_ROOT, __version__
@@ -215,6 +216,9 @@ def dataset_dir(cfg: dict) -> Path:
 def trigger_surveys(cfg: dict, surveys: list[SurveySetup]) -> list:
     """Surveys allowed to trigger (and so to set the detectability z_max).
 
+    With ``trigger.surveys: any``, made-up surveys are left out unless their file sets
+    ``trigger: true``; naming one in ``trigger.surveys`` always allows it.
+
     Parameters
     ----------
     cfg : dict
@@ -234,7 +238,13 @@ def trigger_surveys(cfg: dict, surveys: list[SurveySetup]) -> list:
     sel = cfg.get("trigger", {}).get("surveys", "any")
     pool = [s for s in surveys if s.kind == "survey"]
     if sel in (None, "any"):
-        return pool
+        # made-up surveys trigger only when named, or when their file sets ``trigger: true``
+        made_up = [getattr(s, "meta", {}) for s in pool]
+        return [
+            s
+            for s, m in zip(pool, made_up, strict=True)
+            if not m.get("made_up") or m.get("config", {}).get("trigger", False)
+        ]
     sel = [sel] if isinstance(sel, str) else list(sel)
     out = [s for s in pool if s.name in sel]
     if not out:
@@ -277,6 +287,37 @@ def zmax_cache_key(cfg: dict) -> str:
 def _class_hash(ccfg) -> str:
     """Short hash of a class config (cache keys must change when the model changes)."""
     return hashlib.md5(json.dumps(ccfg, sort_keys=True, default=str).encode()).hexdigest()[:8]
+
+
+def write_madeup_files(ddir: Path, surveys: list, log: Callable[[str], object] = print) -> None:
+    """Store each made-up survey's file and card in the dataset.
+
+    ``A_SURVEYS/<LABEL>.yaml`` is the exact survey file used, and ``A_CARDS/`` holds its survey
+    card (``<LABEL>.yaml`` and ``<LABEL>.curves.csv``), which ``elynx_data`` reads. Real surveys
+    are skipped: their cards come with ``elynx_data``.
+
+    Parameters
+    ----------
+    ddir : Path
+        The dataset folder.
+    surveys : list of SurveySetup
+    log : callable, default print
+    """
+    from elynx.cards import build_card, write_card
+
+    made = [s for s in surveys if s.meta.get("made_up")]
+    if not made:
+        return
+    (ddir / "A_SURVEYS").mkdir(exist_ok=True)
+    for s in made:
+        cfg = s.meta.get("config", {})
+        (ddir / "A_SURVEYS" / f"{s.name}.yaml").write_text(
+            f"# made-up survey {s.name}, as used for this dataset (elynx {__version__})\n"
+            + yaml.safe_dump(cfg, sort_keys=False, width=110)
+        )
+        card, curves = build_card(cfg.get("name", s.name), survey=s)
+        write_card(card, curves, ddir / "A_CARDS")
+    log(f"  made-up surveys: files in A_SURVEYS/, cards in A_CARDS/ ({len(made)})")
 
 
 def build_surveys(cfg: dict) -> list:
@@ -838,6 +879,7 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
     t = time.time()
     surveys = build_surveys(cfg)
     log(f"  surveys: {[s.name for s in surveys]} (built in {time.time() - t:.0f}s)")
+    write_madeup_files(ddir, surveys, log)
     dust = MWDust(cfg.get("mw_dust", {}))
     hosts = HostLibrary(cfg["hosts"], cosmo) if cfg.get("hosts", {}).get("enabled", True) else None
     trig_surveys = trigger_surveys(cfg, surveys)

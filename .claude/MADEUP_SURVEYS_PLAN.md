@@ -9,6 +9,12 @@ survey *is* from its survey card, not from a survey name, and can be tested on s
 - TRUEGRID for made-up bands: off by default (an option turns it on per survey).
 - Keep the documentation up to date with every change, not only before pushing.
 
+## Status
+- 2026-12-06: PR A (G1-G3, simulator) built on branch `madeup-surveys`: tests pass (fast and slow), docs updated.
+  Differences from the plan: table mode also accepts `field_group`; per-band `delta_wave`/`trim_quantile` (needed for
+  an exact ZTF copy); seeing is drawn once per survey; the size estimate is rough (about 20-40% low on a test run).
+- Next: PR B (G4, elynx_data), then the pilot (G5).
+
 ## What exists and how G fits
 
 | Part | Today | G adds |
@@ -88,7 +94,8 @@ One YAML file per survey (`builder: custom`). Every value has a default, so a fi
 
 - Sizes in ELYNX_TRAIN_03 (55 GB): TRUEGRID 42 GB, PHOT 13 GB, HEAD 0.2 GB. LSST is about 26% of PHOT rows.
 - A pool of 40 made-up surveys with coverage 0.15 (each object seen by about 6) adds roughly 20 GB of
-  PHOT and HEAD. TRUEGRID for their bands would add roughly 5 GB *per survey*, so it is off by default:
+  PHOT and HEAD. (Update 2026-12-06: 12 surveys drawn with the default recipe add ~470 rows per object, ~10 GB per
+  200k objects, so 40 would be ~35 GB; the pilot will measure it.) TRUEGRID for their bands would add roughly 5 GB *per survey*, so it is off by default:
   PHOT already holds the noiseless flux at every observation (`SIM_FLUXCAL_TRUE`).
 - Run a pilot on 2 classes first; measure size and time; then the full run.
 - Each survey adds about 6 HEAD columns (NOBS, NDET, TSHIFT, FIELDGROUP, ...); 40 surveys add 240, under

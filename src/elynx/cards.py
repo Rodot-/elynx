@@ -28,6 +28,8 @@ import numpy as np
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
+    from elynx.surveys.base import SurveySetup
+
 CARD_FORMAT = 1
 SURVEYS = ["rubin", "ztf", "ps1", "roman", "euclid", "decam", "jwst"]
 FLUXCAL_ZP = 31.4  # flux [nJy] = 10 ** (-0.4 * (AB mag - 31.4))
@@ -94,11 +96,43 @@ CURVE_SCALE = {
 def _pixel_scales(s) -> dict:
     """Pixel scale [arcsec] that PSF_SIG1 and SKY_SIG are measured in, per band."""
     bands = list(s.passbands.filters)
+    if "pixel_scale" in s.meta:  # per band (made-up surveys)
+        return {b: float(s.meta["pixel_scale"][b]) for b in bands}
     if s.name.upper() == "EUCLID":
         from elynx.surveys.euclid import DEFAULTS
 
         return {b: float(DEFAULTS["pixel_scale"][b]) for b in bands}
     return {b: float(s.obstable.survey_values["pixel_scale"]) for b in bands}
+
+
+def _madeup_facts(s) -> dict:
+    """The hand-entered facts of a real survey, taken from a made-up survey's configuration."""
+    cfg = s.meta.get("config", {})
+    out = {
+        "telescope": "made-up survey (elynx builder: custom)",
+        "site": cfg.get("site", "ground"),
+        "aperture_m": float(cfg.get("aperture_m", 1.0)),
+        "source": "made up; see the made_up section",
+        "made_up": True,
+    }
+    out["made_up_info"] = {
+        k: cfg[k]
+        for k in (
+            "set",
+            "recipe",
+            "recipe_seed",
+            "index",
+            "obstruction",
+            "coverage",
+            "cadence_seed",
+        )
+        if k in cfg
+    }
+    out["made_up_info"]["depth"] = {
+        b: ("given" if v["depth_given"] else "computed from the telescope")
+        for b, v in s.meta.get("band_setup", {}).items()
+    }
+    return out
 
 
 def _depth_5sigma(s, idx) -> np.ndarray:
@@ -135,7 +169,9 @@ def _curve(pb) -> np.ndarray:
     return tab
 
 
-def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, dict]:
+def build_card(
+    name: str, n_sample: int = 20000, seed: int = 0, survey: SurveySetup | None = None
+) -> tuple[dict, dict]:
     """Build the survey card of one survey.
 
     Parameters
@@ -145,6 +181,8 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
     n_sample : int, default 20000
         Observations sampled for the per-band medians and percentiles.
     seed : int, default 0
+    survey : SurveySetup, optional
+        The survey, if it is already built (otherwise ``build_survey(name)``).
 
     Returns
     -------
@@ -157,7 +195,7 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
     from elynx.simulate import obs_noise_columns
     from elynx.surveys import build_survey
 
-    s = build_survey(name)
+    s = survey if survey is not None else build_survey(name)
     label = s.name.upper()
     filt = s.filters
     fu = s.meta.get("followup") if s.kind == "followup" else None
@@ -204,7 +242,7 @@ def build_card(name: str, n_sample: int = 20000, seed: int = 0) -> tuple[dict, d
         "made_by": f"elynx {elynx.__version__} (elynx survey-cards)",
         "made": datetime.date.today().isoformat(),
         "config": name,
-        **SURVEY_FACTS.get(label, {}),
+        **(_madeup_facts(s) if s.meta.get("made_up") else SURVEY_FACTS.get(label, {})),
         "kind": s.kind,
         "detector": {
             k: (float(s.obstable.survey_values[k]) if k in s.obstable.survey_values else None)

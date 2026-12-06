@@ -14,6 +14,8 @@ name (e.g. `SNIa-SALT3`).
 ├── A_DATASET.json                  creation date, config fingerprint, SNID blocks, list of runs
 ├── A_HISTORY.TXT                   run log (create / overwrite / append / resume)
 ├── classid_gentype_map.csv         MODEL -> GENTYPE -> ELAsTiCC2 classId
+├── A_SURVEYS/<LABEL>.yaml          made-up surveys only: the exact survey file used
+├── A_CARDS/<LABEL>.{yaml,curves.csv}  made-up surveys only: their survey cards (read by elynx_data)
 └── <GENVERSION>_<MODEL>/
     ├── <GENVERSION>_<MODEL>-0001_HEAD.FITS.gz       one row per object
     ├── <GENVERSION>_<MODEL>-0001_PHOT.FITS.gz       one row per observation
@@ -25,6 +27,9 @@ name (e.g. `SNIa-SALT3`).
     └── parquet/
         └── <GENVERSION>_<MODEL>-0001_{HEAD,PHOT,TRUEGRID}.parquet
 ```
+
+Made-up surveys (see {doc}`madeup_surveys`) appear like any other survey: their label in `SURVEY`, their bands in
+`BAND`, and `NOBS_/NDET_/TRIGGER_/SIM_TSHIFT_/SIM_FIELDGROUP_<LABEL>` in HEAD. By default they have no TRUEGRID rows.
 
 The FITS and Parquet files contain the same information.  The Parquet PHOT table has an `SNID`
 column and no `-777` separator rows; the FITS PHOT table follows the SNANA convention described

@@ -71,6 +71,10 @@ idempotently); a survey that is already present is refused unless `--overwrite-s
 surveys added by `add-survey`; original surveys cannot be replaced).  Later `--append` runs must
 include the added survey in their `surveys` list.
 
+Made-up surveys (see {doc}`madeup_surveys`) are added the same way, by name or file path
+(`-s madeup/A/MUA001`). Their survey file and card are stored in the dataset (`A_SURVEYS/`, `A_CARDS/`), and they add
+no TRUEGRID rows unless their file sets `truegrid: true`.
+
 ## Bookkeeping files
 
 * **`A_DATASET.json`**: dataset name, creation date and git commit, the configuration fingerprint

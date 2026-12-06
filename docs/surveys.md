@@ -126,6 +126,12 @@ The PHOT columns `PSF_SIG1` and `SKY_SIG` are per pixel, and pixel sizes differ 
 band's pixel size, so `elynx_data` can convert them to the same units for every survey: PSF width in arcseconds, and
 sky noise in nJy in 1 square arcsecond.
 
+## Made-up surveys
+
+Surveys that don't exist, with your own filters, schedule and telescope (`builder: custom`), written by hand or drawn
+at random with `elynx make-surveys`. They are location free, observe a share `coverage` of the objects, never trigger
+unless asked, and write no TRUEGRID rows by default. See {doc}`madeup_surveys`.
+
 ## Truth-only bands
 
 `euclid_truth`, `jwst_truth` and `miri_truth` add noiseless TRUEGRID fluxes in those filters

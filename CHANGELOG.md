@@ -11,6 +11,21 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Made-up surveys (plan G, first part):
+  - New survey builder `custom`: invented filters (top-hat, Gaussian, from a file, or a real filter shifted and
+    stretched), a schedule (tiers, seasons, cadence, weather, coverage) or a visit table, and a telescope (aperture,
+    pixels, PSF, sky, read noise, exposures). Depth is given, or worked out from the telescope; with LSST's values it
+    gives LSST's published depths to within 0.07 mag.
+  - New command `elynx make-surveys`: draws random surveys from a recipe (`configs/madeup/default.yaml`), redraws
+    impossible ones, writes their cards and prints a rough size estimate.
+  - Made-up surveys never trigger unless asked, and write no TRUEGRID rows by default.
+  - Datasets that use them store each survey's file (`A_SURVEYS/`) and card (`A_CARDS/`).
+  - Survey names can be paths to YAML files, or files in subfolders of `configs/surveys`.
+  - Examples: `configs/surveys/madeup/examples/`. New docs page: "Made-up surveys".
+  - No change to the built-in surveys' results. Made-up copies of DECam and ZTF give exactly their noise.
+  - Found: ZTF's `delta_wave: 10` setting has no effect (curves are sampled at 5 Angstrom); listed in known bugs,
+    not changed.
+
 - `elynx_data` phase 5:
   - New targets: the noiseless light curve (`noiseless`, from the TRUEGRID files, on a grid of times from the anchor)
     and host-galaxy properties (`host`).

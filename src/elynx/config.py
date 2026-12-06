@@ -142,7 +142,8 @@ def load_survey_config(name: str) -> dict:
     Parameters
     ----------
     name : str
-        Survey name (a file in ``configs/surveys``).
+        Survey name: a file in ``configs/surveys`` (subfolders allowed, e.g.
+        ``madeup/set1/MU001``), or the path of a YAML file.
 
     Returns
     -------
@@ -155,6 +156,8 @@ def load_survey_config(name: str) -> dict:
         For an unknown survey.
     """
     path = CONFIG_DIR / "surveys" / f"{name}.yaml"
+    if not path.exists() and str(name).endswith((".yaml", ".yml")) and Path(name).exists():
+        path = Path(name)
     if not path.exists():
         raise KeyError(f"Unknown survey '{name}'. Available: {available_surveys()}")
     cfg = load_yaml(path)
