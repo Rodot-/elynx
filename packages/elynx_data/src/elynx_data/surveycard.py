@@ -429,6 +429,33 @@ def load_cards(
     return out
 
 
+def export_cards(export_dir: str | Path, manifest: dict, surveys: Iterable[str]) -> dict:
+    """The survey cards an export was made with.
+
+    Cards copied into the export (``cards/``, e.g. those of made-up surveys) come first, then the
+    cards given in ``Prepare(cards=...)``, then the built-in cards.
+
+    Parameters
+    ----------
+    export_dir : str or Path
+    manifest : dict
+        The export's manifest.
+    surveys : list of str
+        Survey labels.
+
+    Returns
+    -------
+    dict of str to SurveyCard
+        Surveys without a card are left out.
+    """
+    extra: dict[str, SurveyCard | str | Path] = {
+        str(k).upper(): Path(export_dir) / v for k, v in (manifest.get("card_files") or {}).items()
+    }
+    for k, v in ((manifest.get("prepare") or {}).get("cards") or {}).items():
+        extra.setdefault(str(k).upper(), v)
+    return load_cards(surveys, extra)
+
+
 def band_feature_table(
     bands: pd.DataFrame,
     features: Iterable[str],

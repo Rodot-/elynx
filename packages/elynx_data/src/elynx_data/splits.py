@@ -32,7 +32,7 @@ import pandas as pd
 from elynx_data.catalog import KEY
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from elynx_data.catalog import Catalog
 
@@ -393,3 +393,70 @@ class Split:
         meta = path.with_suffix(".json")
         info = json.loads(meta.read_text()) if meta.exists() else {"method": "table"}
         return cls(t, info)
+
+
+def split_surveys(
+    export_dir: str | Path,
+    fractions: Sequence[float] = (0.6, 0.2, 0.2),
+    seed: int = 0,
+    where: Callable[[str, object], bool] | None = None,
+) -> dict[str, list[str]]:
+    """Split the surveys of an export into training, validation and test surveys.
+
+    For tests on surveys a model has never seen, e.g. many made-up surveys. Use it with
+    :func:`elynx_data.torch_data.cross_survey`. Objects are split separately (by the export's
+    object split), so no object is in two parts.
+
+    Parameters
+    ----------
+    export_dir : str or Path
+        An export.
+    fractions : tuple of float, default (0.6, 0.2, 0.2)
+        Shares of the surveys for train, val and test. Every part with a share above 0 gets at
+        least one survey.
+    seed : int, default 0
+        The same surveys, fractions and seed always give the same split.
+    where : callable, optional
+        ``where(label, card)``: only split the surveys where this is True (``card`` is the
+        survey card, or None); the others are listed under ``"other"``. For example
+        ``lambda s, c: c is not None and c.info.get("made_up")`` splits only made-up surveys.
+
+    Returns
+    -------
+    dict of str to list of str
+        ``train``, ``val``, ``test`` and ``other``.
+
+    Raises
+    ------
+    ValueError
+        For bad fractions, or fewer surveys than parts with a share above 0.
+    """
+    import json
+
+    from elynx_data.surveycard import export_cards
+
+    frac = _fractions(fractions)
+    manifest = json.loads((Path(export_dir) / "manifest.json").read_text())
+    surveys = sorted({b["survey"] for b in manifest["bands"]})
+    cards = export_cards(export_dir, manifest, surveys) if where is not None else {}
+    pool = [s for s in surveys if where is None or where(s, cards.get(s.upper()))]
+    other = [s for s in surveys if s not in pool]
+    need = int((frac > 0).sum())
+    if len(pool) < need:
+        raise ValueError(f"{len(pool)} surveys cannot fill {need} parts")
+    order = list(np.asarray(pool)[_rng(seed, "surveys").permutation(len(pool))])
+    # sizes: at least one per part with a share, the rest by largest remainder
+    n = len(pool)
+    base = np.where(frac > 0, 1, 0)
+    want = frac * n - base
+    rest = n - base.sum()
+    extra = np.floor(np.clip(want, 0, None) / max(np.clip(want, 0, None).sum(), 1e-12) * rest)
+    extra = extra.astype(int)
+    left = rest - extra.sum()
+    rem = np.clip(want, 0, None) - extra
+    for i in np.argsort(-rem, kind="stable")[:left]:
+        extra[i] += 1
+    sizes = base + extra
+    edges = np.concatenate([[0], np.cumsum(sizes)])
+    parts = [sorted(order[edges[i] : edges[i + 1]]) for i in range(3)]
+    return {"train": parts[0], "val": parts[1], "test": parts[2], "other": other}

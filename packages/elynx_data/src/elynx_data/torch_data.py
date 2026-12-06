@@ -276,7 +276,7 @@ class LightCurveDataset(torch.utils.data.Dataset):
         Returns
         -------
         numpy.ndarray
-            One bit mask per object (bit k = ``surveys[k]``).
+            bool [objects, surveys]: True where the object has points in ``surveys[k]``.
         """
         return survey_sets(self.store, self.keep_bands)[self.objects]
 
@@ -359,9 +359,9 @@ class LightCurveDataset(torch.utils.data.Dataset):
         ``cards``.
         """
         if getattr(self, "_batch_info", None) is None:
-            from elynx_data.surveycard import load_cards
+            from elynx_data.surveycard import export_cards
 
-            cards = load_cards(self.surveys, self.store.manifest.get("prepare", {}).get("cards"))
+            cards = export_cards(self.store.folder, self.store.manifest, self.surveys)
             rows = []
             for b in self.manifest["bands"]:
                 c = cards.get(b["survey"].upper())
@@ -1027,4 +1027,64 @@ def leave_out(
         "val": make_loader(export_dir, "val", **out_kw, **eval_kw),
         "test_seen": make_loader(export_dir, "test", **out_kw, **eval_kw),
         "test_unseen": make_loader(export_dir, "test", **in_kw, **eval_kw),
+    }
+
+
+def cross_survey(
+    export_dir: str | Path,
+    train_surveys: Iterable[str],
+    test_surveys: Iterable[str],
+    val_surveys: Iterable[str] | None = None,
+    **kwargs: Any,
+) -> dict:
+    """Loaders for a test on surveys never seen in training.
+
+    Train on some surveys, then test the test objects twice: with the training surveys, and with
+    the unseen test surveys. Like :func:`leave_out`, for many surveys at once (e.g. made-up
+    surveys split with :func:`elynx_data.splits.split_surveys`). Objects with no points left in a
+    loader are skipped. The band table still describes every band, so a model that reads band
+    descriptions (survey cards) can be run on the unseen surveys.
+
+    Parameters
+    ----------
+    export_dir : str or Path
+    train_surveys : list of str
+        Surveys for training (and for ``test_seen``).
+    test_surveys : list of str
+        Unseen surveys for ``test_unseen``.
+    val_surveys : list of str, optional
+        Surveys for validation (default: the training surveys). Give unseen surveys here to
+        choose a model by how well it does on new surveys.
+    **kwargs
+        Passed to :func:`make_loader` for every loader (balancing, dropout and augmentations only
+        for training).
+
+    Returns
+    -------
+    dict of str to Loader
+        ``train``, ``val``, ``test_seen`` and ``test_unseen``.
+
+    Raises
+    ------
+    ValueError
+        If a test survey is also a training survey.
+    """
+    train_s, test_s = list(train_surveys), list(test_surveys)
+    val_s = list(val_surveys) if val_surveys is not None else train_s
+    both = sorted(set(train_s) & set(test_s))
+    if both:
+        raise ValueError(f"surveys {both} are both training and test surveys")
+    eval_kw = {
+        k: v
+        for k, v in kwargs.items()
+        if k not in ("balance", "survey_dropout", "band_dropout", "transforms")
+    }
+    hide = [t for t in kwargs.get("transforms") or [] if getattr(t, "hides", False)]
+    if hide:
+        eval_kw["transforms"] = hide
+    return {
+        "train": make_loader(export_dir, "train", surveys=train_s, **kwargs),
+        "val": make_loader(export_dir, "val", surveys=val_s, **eval_kw),
+        "test_seen": make_loader(export_dir, "test", surveys=train_s, **eval_kw),
+        "test_unseen": make_loader(export_dir, "test", surveys=test_s, **eval_kw),
     }

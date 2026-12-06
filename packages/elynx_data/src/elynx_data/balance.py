@@ -6,7 +6,8 @@ of the epoch:
     class      the class target                  model     the simulated model
     redshift   true-redshift bin (target.redshift; ``z_bins`` equal-width bins)
     length     number-of-points bin (``length_bins`` bins, equal-width in log)
-    survey     which surveys the object has points in (e.g. "LSST+ZTF")
+    survey     which surveys the object has points in (e.g. "LSST+ZTF"), or which survey
+               groups (``survey_groups``, e.g. "real+made_up")
     dataset    the dataset the object came from
 
 ``power`` tempers this: 1 gives every group the same share, 0 keeps the natural mix, 0.5 is in
@@ -30,6 +31,8 @@ import numpy as np
 import pandas as pd
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from elynx_data.store import PointStore
 
 KEYS = ("class", "model", "redshift", "length", "survey", "dataset")
@@ -47,20 +50,62 @@ def survey_sets(store: PointStore, keep_bands: np.ndarray | None = None) -> np.n
     Returns
     -------
     numpy.ndarray
-        One bit mask per object (bit k = ``store.surveys[k]``).
+        bool [objects, surveys]: True where the object has points in ``store.surveys[k]``.
     """
     n_s = len(store.surveys)
-    out = np.zeros(len(store), np.int64)
+    out = np.zeros((len(store), n_s), bool)
     for s in range(n_s):
         kb = store.survey_of_band == s
         if keep_bands is not None:
             kb = kb & keep_bands
-        out |= (store.points_in_bands(kb) > 0).astype(np.int64) << s
+        out[:, s] = store.points_in_bands(kb) > 0
     return out
 
 
-def _mask_names(masks, surveys) -> list[str]:
-    return ["+".join(s for k, s in enumerate(surveys) if m >> k & 1) or "none" for m in masks]
+def _mask_names(masks: np.ndarray, names: list[str]) -> list[str]:
+    """Names like "A+B" of the sets in a bool [objects, n] table (each name once, in order)."""
+    out = []
+    for row in masks:
+        seen = list(dict.fromkeys(n for n, m in zip(names, row, strict=True) if m))
+        out.append("+".join(seen) or "none")
+    return out
+
+
+def survey_group_names(
+    store: PointStore, survey_groups: dict | str | Callable[[str, object], str]
+) -> list[str]:
+    """The group of each survey of a store, for ``Balance(by=["survey"], survey_groups=...)``.
+
+    Parameters
+    ----------
+    store : PointStore
+    survey_groups : dict, "made_up" or callable
+        {survey label: group} (surveys not listed are their own group); ``"made_up"`` for the
+        groups ``real`` and ``made_up`` (from the survey cards); or ``f(label, card)`` returning
+        a group name (``card`` is the survey card, or None).
+
+    Returns
+    -------
+    list of str
+        One group name per survey in ``store.surveys``.
+    """
+    from elynx_data.surveycard import export_cards
+
+    surveys = list(store.surveys)
+    if isinstance(survey_groups, dict):
+        g = {str(k).upper(): v for k, v in survey_groups.items()}
+        return [str(g.get(s.upper(), s)) for s in surveys]
+    cards = export_cards(store.folder, store.manifest, surveys)
+    if survey_groups == "made_up":
+        return [
+            "made_up"
+            if (c := cards.get(s.upper())) is not None and c.info.get("made_up")
+            else "real"
+            for s in surveys
+        ]
+    if callable(survey_groups):
+        return [str(survey_groups(s, cards.get(s.upper()))) for s in surveys]
+    raise ValueError("survey_groups must be a dict, 'made_up' or a function")
 
 
 @dataclasses.dataclass
@@ -89,6 +134,10 @@ class Balance:
         Equal-width true-redshift bins for ``by="redshift"``.
     length_bins : int, default 8
         Number-of-points bins (equal-width in log) for ``by="length"``.
+    survey_groups : dict, "made_up" or callable, optional
+        With ``by="survey"``: balance by sets of survey *groups* instead of surveys, e.g.
+        ``"made_up"`` (groups ``real`` and ``made_up``). With many surveys the sets of surveys
+        are too many to balance. See :func:`survey_group_names`.
 
     Raises
     ------
@@ -107,6 +156,7 @@ class Balance:
     num_samples: int | None = None
     z_bins: int = 10
     length_bins: int = 8
+    survey_groups: dict | str | Callable | None = None
 
     def __post_init__(self):
         if isinstance(self.by, str):
@@ -134,7 +184,7 @@ class Balance:
         objects : array of int, optional
             Object numbers (default: all).
         survey_mask : numpy.ndarray, optional
-            Survey bit masks to use for ``by="survey"`` (default: from the store).
+            bool [objects, surveys] table to use for ``by="survey"`` (default: from the store).
 
         Returns
         -------
@@ -166,7 +216,12 @@ class Balance:
                 out[k] = [f"{10 ** edges[i]:.0f}-{10 ** edges[i + 1]:.0f}" for i in b]
             elif k == "survey":
                 m = survey_sets(store) if survey_mask is None else survey_mask
-                out[k] = _mask_names(m[idx], store.surveys)
+                names = (
+                    list(store.surveys)
+                    if self.survey_groups is None
+                    else survey_group_names(store, self.survey_groups)
+                )
+                out[k] = _mask_names(m[idx], names)
         return pd.DataFrame(out)
 
     def groups(

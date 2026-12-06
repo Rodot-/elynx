@@ -13,11 +13,12 @@ from elynx_data.classmap import ClassMap  # noqa: E402
 from elynx_data.export import export  # noqa: E402
 from elynx_data.prepare import Prepare  # noqa: E402
 from elynx_data.reader import ExportReader  # noqa: E402
-from elynx_data.splits import Split  # noqa: E402
+from elynx_data.splits import Split, split_surveys  # noqa: E402
 
 _TORCH = {
     "make_loader",
     "leave_out",
+    "cross_survey",
     "LightCurveDataset",
     "BatchSampler",
     "Loader",
@@ -46,11 +47,13 @@ __all__ = [
     "Prepare",
     "Split",
     "class_weights",
+    "cross_survey",
     "export",
     "leave_out",
     "make_loader",
     "multi_view_loader",
     "shortcut_check",
+    "split_surveys",
     "to_device",
     "__version__",
 ]
