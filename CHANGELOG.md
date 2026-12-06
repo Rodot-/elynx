@@ -11,6 +11,18 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Made-up surveys in `elynx_data` (plan G, second part):
+  - Cards stored in datasets (`A_CARDS/`) are found (`Catalog.cards()`), copied into exports (`cards/`) and read
+    by the loaders; different cards for the same label are refused.
+  - `balance.survey_sets` now returns a yes/no table (object x survey) instead of bit masks, so any number of
+    surveys works (bit masks stopped at 63).
+  - `Balance(survey_groups=...)` balances by groups of surveys (e.g. real vs made-up).
+  - New `split_surveys`, `cross_survey` and `recipes.cross_survey`: train on some surveys, test on unseen ones.
+  - Made-up surveys keep 20 copies of their schedule by default (was 100): 40 surveys with 100 copies ran out of
+    memory.
+  - `add-survey` counts each object once in its summary ("objects with data") when several surveys are added.
+  - Set A of made-up surveys (`configs/surveys/madeup/A`, 40 surveys, `--n 40 --seed 1`), used for ELYNX_TRAIN_03.
+
 - Made-up surveys (plan G, first part):
   - New survey builder `custom`: invented filters (top-hat, Gaussian, from a file, or a real filter shifted and
     stretched), a schedule (tiers, seasons, cadence, weather, coverage) or a visit table, and a telescope (aperture,

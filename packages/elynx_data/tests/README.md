@@ -12,4 +12,5 @@ Tests for `elynx_data`. Run `pytest` in `packages/elynx_data`.
 | `test_phase4.py` | Parquet exports match safetensors exactly and are one row per object; several ranks (CPU processes with `gloo`) share the batches and train one model together |
 | `test_phase5.py` | noiseless curves match the model that made them, host target, Parquet entries, interpolation and forecasting (hidden + visible = all points), early-time cuts, every augmentation, repeatable with workers, on the GPU, and a tiny model that learns to fill in hidden points |
 | `test_phase6.py` | gaps, crops, runs of points, keeping bands or surveys, redshift augmentation, JEPA masks (no target point in the context), global and local views, repeatable and seeded views, very short light curves, ready-made loaders, GPU, speed with many views |
+| `test_madeup.py` | made-up surveys: cards found in datasets and copied into exports, clashing cards refused, more than 63 surveys, balancing by survey groups, seeded survey splits, cross-survey loaders use only their surveys |
 | `test_real_datasets.py` | the same on TRAIN_01-03 (`pytest -m slow`) |

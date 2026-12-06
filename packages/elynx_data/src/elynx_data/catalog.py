@@ -190,6 +190,41 @@ class Catalog:
         return cls(table, cols_by_ds, paths)
 
     # ------------------------------------------------------------------ basics
+    def cards(self) -> dict[str, str]:
+        """Survey cards stored in the datasets (``A_CARDS/``, written for made-up surveys).
+
+        Returns
+        -------
+        dict of str to str
+            Survey label -> path of its card's YAML file.
+
+        Raises
+        ------
+        ValueError
+            If two datasets hold different cards for the same survey label.
+        """
+        out: dict[str, str] = {}
+        for name in sorted(self.paths):
+            for p in sorted((Path(self.paths[name]) / "A_CARDS").glob("*.yaml")):
+                label = p.stem.upper()
+                if label in out and Path(out[label]).read_text() != p.read_text():
+                    other = Path(out[label]).read_text().splitlines()
+                    mine = p.read_text().splitlines()
+                    # the date the card was made may differ; anything else is a clash
+                    diff = [
+                        (a, b)
+                        for a, b in zip(other, mine, strict=False)
+                        if a != b and not a.startswith(("made:", "made_by:"))
+                    ]
+                    if diff or len(other) != len(mine):
+                        raise ValueError(
+                            f"two datasets hold different cards for survey {label}: "
+                            f"{out[label]} and {p}"
+                        )
+                    continue
+                out.setdefault(label, str(p))
+        return out
+
     def __len__(self) -> int:
         return len(self.table)
 

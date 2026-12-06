@@ -192,3 +192,16 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   ~470 rows/object -> ~10 GB per 200k objects; estimate (600-day window) is rough, pilot measures it.
   Seeing was first drawn per band (PSF jumping 2.4"/1.2" within a survey): now one draw per survey.
 
+- Second development machine (2026-12-06): from now on work runs on "babybunny" (i3-6100 2 cores/4 threads, 15 GB RAM,
+  RTX 2080 8 GB, hard disk), limits 2 jobs / 7 GB / 4 GB GPU; the main machine stays set up and may be used again.
+  Env built from an exact export of the main env (all versions equal); data/ copied (13 GB, dustmapsrc path fixed).
+  Checks on babybunny: 111 + 80 fast tests pass; seeded run (training.yaml, SNIa-SALT3 + TDE, n 30, seed 7,
+  --jobs 2) has the same values in all 12 files as the main machine's (--jobs 4). TDE: 1.7 min vs 1.2 min.
+  Workflow: edit/test/run on babybunny; the main repo has remote "babybunny" to fetch branches, push and open PRs
+  (gh is logged in only there). Results in these notes say which machine made them.
+- Plan G part B + pilot (2026-12-06, babybunny, branch madeup-surveys-data): elynx_data made-up survey support (cards
+  from datasets, bool survey sets, survey_groups, split_surveys, cross_survey). Pilot numbers and score in
+  .claude/MADEUP_SURVEYS_PLAN.md. add-survey memory: one chunk + all new rows + TRUEGRID per job, ~4 GB with 40
+  surveys; use --jobs 1 on babybunny. TRAIN_03 copied to babybunny (elynx_output/ELYNX_TRAIN_03) for the set A run;
+  the main machine's copy on the NVMe is unchanged (it will lack set A unless copied back).
+

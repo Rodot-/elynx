@@ -11,6 +11,10 @@ setting can be changed with keyword arguments (they go to ``make_loader``)::
     jepa(export)       two global and four local views per object, each local view
                        with time blocks hidden as JEPA targets; for self-supervised
                        training (no labels used)
+    cross_survey(export)  classification trained on some made-up surveys, validated
+                       and tested on made-up surveys it never saw, and tested on the
+                       real surveys (returns train, val, test_seen, test_unseen,
+                       test_real)
 
 No models or losses are included: those are yours.
 """
@@ -175,3 +179,63 @@ def jepa(
     ]
     base = {"targets": [], "views": views, "keep_base": False}
     return _three(export_dir, base, base, kw)
+
+
+def cross_survey(
+    export_dir: str | Path,
+    fractions: tuple[float, float, float] = (0.6, 0.2, 0.2),
+    seed: int = 0,
+    **kw: Any,
+) -> dict:
+    """Loaders for training on made-up surveys and testing on unseen and real ones.
+
+    The made-up surveys of the export (cards with ``made_up: true``) are split with
+    :func:`~elynx_data.splits.split_surveys`. Training uses the training surveys (balanced by
+    class, at most 10 uses of an object per epoch), validation the validation surveys, and the
+    test objects are seen three ways: with the training surveys, with the unseen test surveys,
+    and with only the real surveys.
+
+    Parameters
+    ----------
+    export_dir : str or Path
+        An export with a class target and made-up surveys.
+    fractions : tuple of float, default (0.6, 0.2, 0.2)
+        Shares of the made-up surveys for train, val and test.
+    seed : int, default 0
+        Seed of the survey split.
+    **kw
+        Settings for :func:`~elynx_data.torch_data.make_loader`; they replace the defaults.
+
+    Returns
+    -------
+    dict
+        Loaders ``train``, ``val``, ``test_seen``, ``test_unseen`` and ``test_real``, and
+        ``surveys`` (the survey split).
+
+    Raises
+    ------
+    ValueError
+        If the export has no made-up surveys.
+    """
+    from elynx_data.splits import split_surveys
+    from elynx_data.torch_data import cross_survey as _cross
+    from elynx_data.torch_data import make_loader
+
+    parts = split_surveys(
+        export_dir,
+        fractions,
+        seed,
+        where=lambda s, c: bool(getattr(c, "info", {}).get("made_up")),
+    )
+    if not parts["train"]:
+        raise ValueError("the export has no made-up surveys (cards with made_up: true)")
+    train = {**_BATCH, "balance": Balance(by=["class"], max_repeat=10), **kw}
+    out = _cross(export_dir, parts["train"], parts["test"], val_surveys=parts["val"], **train)
+    ev = {
+        **_BATCH,
+        **{k: v for k, v in kw.items() if k not in ("balance", "survey_dropout", "band_dropout")},
+    }
+    if parts["other"]:
+        out["test_real"] = make_loader(export_dir, "test", surveys=parts["other"], **ev)
+    out["surveys"] = parts
+    return out

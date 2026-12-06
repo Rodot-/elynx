@@ -1,0 +1,170 @@
+card_format: 1
+survey: MUA021
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-06'
+config: madeup/A/MUA021
+telescope: 'made-up survey (elynx builder: custom)'
+site: space
+aperture_m: 0.821
+source: made up; see the made_up section
+made_up: true
+made_up_info:
+  set: A
+  recipe: default
+  recipe_seed: 1
+  index: 21
+  obstruction: 0.086
+  coverage: 0.1556
+  cadence_seed: 184332761
+  depth:
+    b1: computed from the telescope
+    b2: computed from the telescope
+    b3: computed from the telescope
+    b4: computed from the telescope
+    b5: computed from the telescope
+kind: survey
+detector:
+  read_noise: 2.19
+  dark_current: 0.0104
+  gain: null
+cadence:
+  time_span_days: 722.1
+  n_visits: 3930
+  location_free: true
+footprint:
+  dec_min: null
+  dec_max: null
+curves:
+  file: MUA021.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  b1:
+    depth_5sigma_mag:
+      p10: 26.6917
+      p50: 26.7059
+      p90: 26.7216
+    psf_fwhm_arcsec:
+      p10: 0.1003
+      p50: 0.1027
+      p90: 0.105
+    sky_noise_njy_per_arcsec:
+      p10: 33.1534
+      p50: 34.7032
+      p90: 36.2973
+    zeropoint_mag_per_electron:
+      p10: 30.6782
+      p50: 30.6782
+      p90: 30.6782
+    exposure_s:
+      p10: 276.3
+      p50: 276.3
+      p90: 276.3
+    saturation_mag: 16.96
+    pixel_scale_arcsec: 0.1155
+    n_visits: 786
+  b2:
+    depth_5sigma_mag:
+      p10: 25.1363
+      p50: 25.1547
+      p90: 25.1747
+    psf_fwhm_arcsec:
+      p10: 0.1375
+      p50: 0.1407
+      p90: 0.1438
+    sky_noise_njy_per_arcsec:
+      p10: 114.0594
+      p50: 119.527
+      p90: 124.7402
+    zeropoint_mag_per_electron:
+      p10: 29.3221
+      p50: 29.3221
+      p90: 29.3221
+    exposure_s:
+      p10: 276.3
+      p50: 276.3
+      p90: 276.3
+    saturation_mag: 15.41
+    pixel_scale_arcsec: 0.1155
+    n_visits: 786
+  b3:
+    depth_5sigma_mag:
+      p10: 24.8516
+      p50: 24.8757
+      p90: 24.8995
+    psf_fwhm_arcsec:
+      p10: 0.1712
+      p50: 0.1752
+      p90: 0.1792
+    sky_noise_njy_per_arcsec:
+      p10: 147.998
+      p50: 155.3857
+      p90: 162.7206
+    zeropoint_mag_per_electron:
+      p10: 29.2656
+      p50: 29.2656
+      p90: 29.2656
+    exposure_s:
+      p10: 276.3
+      p50: 276.3
+      p90: 276.3
+    saturation_mag: 15.13
+    pixel_scale_arcsec: 0.1155
+    n_visits: 786
+  b4:
+    depth_5sigma_mag:
+      p10: 24.4631
+      p50: 24.4874
+      p90: 24.5118
+    psf_fwhm_arcsec:
+      p10: 0.2063
+      p50: 0.2108
+      p90: 0.2156
+    sky_noise_njy_per_arcsec:
+      p10: 182.4724
+      p50: 190.8357
+      p90: 199.6649
+    zeropoint_mag_per_electron:
+      p10: 29.0185
+      p50: 29.0185
+      p90: 29.0185
+    exposure_s:
+      p10: 276.3
+      p50: 276.3
+      p90: 276.3
+    saturation_mag: 14.74
+    pixel_scale_arcsec: 0.1155
+    n_visits: 786
+  b5:
+    depth_5sigma_mag:
+      p10: 25.3577
+      p50: 25.3988
+      p90: 25.4422
+    psf_fwhm_arcsec:
+      p10: 0.3254
+      p50: 0.3323
+      p90: 0.3397
+    sky_noise_njy_per_arcsec:
+      p10: 79.3343
+      p50: 83.0463
+      p90: 86.6758
+    zeropoint_mag_per_electron:
+      p10: 30.8589
+      p50: 30.8589
+      p90: 30.8589
+    exposure_s:
+      p10: 276.3
+      p50: 276.3
+      p90: 276.3
+    saturation_mag: 15.66
+    pixel_scale_arcsec: 0.1155
+    n_visits: 786

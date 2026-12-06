@@ -400,8 +400,18 @@ def export(
         {src for p, srcs in need_extra.items() if p in prepare.points for src in srcs}
     )
 
-    # ---- survey cards: per-band pixel scale and typical exposure time, and the band features
-    cards = load_cards(bands["survey"].unique(), prepare.cards) if prepare.needs_cards() else {}
+    # ---- survey cards: per-band pixel scale and typical exposure time, and the band features.
+    # Cards stored in the datasets (made-up surveys) are always used and copied into the export;
+    # cards given in Prepare(cards=...) replace them.
+    ds_cards = {
+        k: v for k, v in catalog.cards().items() if k in {str(s).upper() for s in bands["survey"]}
+    }
+    extra = {**ds_cards, **(prepare.cards or {})}
+    cards = (
+        load_cards(bands["survey"].unique(), extra)
+        if prepare.needs_cards()
+        else load_cards([k for k in ds_cards if k not in (prepare.cards or {})], extra)
+    )
 
     def _card_value(survey, band, field):
         c = cards.get(str(survey).upper())
@@ -422,6 +432,18 @@ def export(
         ]
         + [np.nan]
     )
+    copied = []
+    for label, src in ds_cards.items():
+        if label in (prepare.cards or {}):
+            continue
+        (tmp / "cards").mkdir(parents=True, exist_ok=True)
+        info_src = Path(src)
+        shutil.copy2(info_src, tmp / "cards" / f"{label}.yaml")
+        curves = info_src.with_name(f"{info_src.stem}.curves.csv")
+        if curves.exists():
+            shutil.copy2(curves, tmp / "cards" / curves.name)
+        copied.append(label)
+
     band_info: dict | None = None
     if prepare.band_features:
         bf, bfm, bf_names = band_feature_table(
@@ -580,11 +602,12 @@ def export(
         "bands": bands.to_dict(orient="records"),
         "point_columns": prepare.points,
         "band_features": band_info,
+        "card_files": {k: f"cards/{k}.yaml" for k in sorted(copied)},
         "cards": {
             k: {
                 "made_by": c.info.get("made_by"),
                 "card_format": c.info.get("card_format"),
-                "source": (prepare.cards or {}).get(k, "built-in"),
+                "source": (prepare.cards or {}).get(k, "dataset" if k in ds_cards else "built-in"),
                 "approximate_curves": sorted(c.approximate),
             }
             for k, c in cards.items()

@@ -588,7 +588,9 @@ def add_surveys(
         hdf = pd.concat(heads, ignore_index=True)
         write_dump(hdf, mdir, prefix)
         n_obs = int(sum(hdf.get(f"NOBS_{lab}", pd.Series(dtype=int)).sum() for lab in labels))
-        n_with = int(sum((hdf[f"NOBS_{lab}"] > 0).sum() for lab in labels if f"NOBS_{lab}" in hdf))
+        # objects with data from at least one of the new surveys (each object counted once)
+        nob_cols = [f"NOBS_{lab}" for lab in labels if f"NOBS_{lab}" in hdf]
+        n_with = int((hdf[nob_cols] > 0).any(axis=1).sum()) if nob_cols else 0
         annotate_readme(
             mdir,
             prefix,

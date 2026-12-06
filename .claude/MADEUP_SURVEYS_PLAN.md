@@ -13,7 +13,10 @@ survey *is* from its survey card, not from a survey name, and can be tested on s
 - 2026-12-06: PR A (G1-G3, simulator) built on branch `madeup-surveys`: tests pass (fast and slow), docs updated.
   Differences from the plan: table mode also accepts `field_group`; per-band `delta_wave`/`trim_quantile` (needed for
   an exact ZTF copy); seeing is drawn once per survey; the size estimate is rough (about 20-40% low on a test run).
-- Next: PR B (G4, elynx_data), then the pilot (G5).
+- 2026-12-06: PR A merged (#6). Development moved to babybunny (see NOTES).
+- 2026-12-06: PR B (G4, elynx_data) built on babybunny, branch `madeup-surveys-data`: Catalog.cards, cards
+  copied into exports, survey_sets as a bool table, Balance(survey_groups), split_surveys, cross_survey,
+  recipes.cross_survey; 9 new tests. Next: the first cross-survey score on a pilot, then the run (G5).
 
 ## What exists and how G fits
 
@@ -125,3 +128,10 @@ Effort: about 2 days for PR A, 1.5 days for PR B, then the run.
 - A different random survey for every object (item 5 of G). The pool with partial coverage already gives each
   object a different mix of surveys; true per-object surveys would need cards per object.
 - Made-up surveys that trigger, in new datasets only.
+- 2026-12-06 (babybunny): set A = make-surveys --n 40 --seed 1. Pilot on TRAIN_03 SNIIL-Nugent + SNIa-91T-Nugent (9,250
+  objects). With n_groups 100 (7.8 M visits) and with --jobs 2 the run hit the 7 GB limit; fixed: n_groups default 20
+  (1.6 M visits) and --jobs 1 (peak 3.8 GB). 58 min, 2,330 rows/object, 131 B/row -> ~61 GB / ~21 h for all TRAIN_03.
+  TRUEGRID rebuild check exact. Cross-survey score (tiny model, 6 min GPU, 24 train / 8 val / 8 test made-up surveys,
+  chance 0.5): train surveys 0.976, unseen made-up 0.82 (val 0.88), real surveys 0.61.
+  User decision 2026-12-06: add set A to TRAIN_03 (on babybunny), then open PR B.
+

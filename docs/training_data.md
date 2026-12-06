@@ -112,6 +112,39 @@ Speed on one machine (TRAIN_03, 256 objects per batch, 32-core CPU, RTX 5070 Ti)
 
 Measure your own machine with `elynx_data.bench.loader_speed(loader)`.
 
+## Made-up surveys
+
+Datasets that use made-up surveys (see {doc}`madeup_surveys`) store their cards in `A_CARDS/`. `elynx_data` uses
+them without any setting:
+
+- `Catalog.cards()` lists them. Two datasets with different cards for the same survey label are refused.
+- `export` copies them into the export (`cards/`), so an export always has the cards it was made with. Cards given in
+  `Prepare(cards=...)` still replace them.
+- Loaders read them: `loader.dataset.batch_info["cards"]`, `KeepSurveys(where=...)` and `survey_split(where=...)`
+  see `card.info["made_up"]`.
+
+With many surveys:
+
+- **Any number of surveys:** `balance.survey_sets` gives a yes/no table (object x survey).
+- **Balancing:** balancing by every set of surveys gives far too many groups. `Balance(by=["survey"],
+  survey_groups="made_up")` balances by the groups `real` and `made_up` instead. `survey_groups` can also be a dict
+  ({label: group}) or a function of the label and its card.
+- **Survey splits:** `split_surveys(export, (0.6, 0.2, 0.2), seed=0, where=...)` splits survey labels into training,
+  validation and test surveys. The same seed gives the same split, and `where` picks which surveys are split.
+- **Tests on unseen surveys:** `cross_survey(export, train_surveys, test_surveys, val_surveys=...)` gives `train`,
+  `val`, `test_seen` and `test_unseen` loaders, like `leave_out` but for many surveys. The ready-made
+  `recipes.cross_survey(export)` splits the made-up surveys, trains on some, and tests on unseen made-up surveys and
+  on the real surveys (`test_real`).
+
+```python
+from elynx_data import recipes
+
+loaders = recipes.cross_survey("output/exports/with_madeup", seed=0)
+loaders["surveys"]          # {"train": [...], "val": [...], "test": [...], "other": ["LSST", "ZTF", ...]}
+for batch in loaders["train"]:
+    ...                     # train on the training surveys; read the band table to know each band
+```
+
 ## More targets, early-time data and augmentations
 
 Not yet released (see the changelog).

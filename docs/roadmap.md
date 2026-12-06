@@ -10,7 +10,7 @@ open bugs are in {doc}`known_bugs`.
 | [Data module for PyTorch](#data-module) | all 6 phases built (phases 1-4 released in 0.4.0) |
 | [Survey cards](#survey-cards) | built, with leave-one-survey-out loaders |
 | [Views and augmentations (JEPA)](#views-and-augmentations) | built (phase 6, not yet released) |
-| [Made-up surveys](#made-up-surveys) | in progress: simulator part built; `elynx_data` part and the data run next |
+| [Made-up surveys](#made-up-surveys) | in progress: code built; set A being added to TRAIN_03 |
 | [Docstrings, type hints and code style](#code-style) | done (not yet released) |
 | [Other ideas](#other-ideas) | not scheduled |
 
@@ -95,11 +95,16 @@ existing one with `elynx add-survey`. They give many more surveys for testing mo
 **Built (not yet released):** the `custom` survey builder, `elynx make-surveys`, impossibility checks, size estimates,
 and cards for made-up surveys stored in each dataset (see {doc}`madeup_surveys`).
 
+**Also built (not yet released):** `elynx_data` support: cards found in datasets and copied into exports, any
+number of surveys, balancing by survey groups, survey splits and cross-survey loaders (see {doc}`training_data`).
+
+**Pilot (2 classes of TRAIN_03, 40 made-up surveys):** about 61 GB for all of TRAIN_03 (see
+{doc}`madeup_surveys`). A tiny test-only model trained on 24 made-up surveys scored (balanced accuracy, chance 0.5):
+0.98 on its training surveys, 0.82 on 8 unseen made-up surveys, and 0.61 on the 7 real surveys.
+
 **Next:**
-- `elynx_data` support: read the dataset's cards, split surveys into training and test sets, and balance with many
-  surveys.
-- A pilot run on 2 classes, then a choice between adding the surveys to TRAIN_03 or making a new TRAIN_04.
-- A first test of whether a model trained on made-up surveys works on unseen ones.
+- Set A (40 made-up surveys) is being added to TRAIN_03 (decided 2026-12-06).
+- Then: scores on all classes, and why the real surveys score lower.
 
 (other-ideas)=
 ## Other ideas

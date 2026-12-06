@@ -34,7 +34,8 @@ coverage: [0.05, 0.3]        # share of objects the survey observes
 start_mjd: [58000.0, 62000.0]
 duration_days: [365.0, 3650.0]
 season_days: {ground: [120.0, 300.0], space: null}
-n_groups: 100                # independent copies of the schedule
+n_groups: 20                 # independent copies of the schedule (memory grows with it; each object also
+                             # gets a random time shift, so few copies are enough)
 cadence_days: [0.5, 20.0]
 cadence_scatter: [0.0, 0.5]
 weather_loss: {ground: [0.0, 0.4], space: [0.0, 0.05]}

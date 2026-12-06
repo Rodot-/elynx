@@ -1,0 +1,95 @@
+card_format: 1
+survey: MUA013
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-06'
+config: madeup/A/MUA013
+telescope: 'made-up survey (elynx builder: custom)'
+site: space
+aperture_m: 2.475
+source: made up; see the made_up section
+made_up: true
+made_up_info:
+  set: A
+  recipe: default
+  recipe_seed: 1
+  index: 13
+  obstruction: 0.106
+  coverage: 0.2823
+  cadence_seed: 152589401
+  depth:
+    b1: computed from the telescope
+    b2: computed from the telescope
+kind: survey
+detector:
+  read_noise: 14.9
+  dark_current: 0.0417
+  gain: null
+cadence:
+  time_span_days: 1849.8
+  n_visits: 16832
+  location_free: true
+footprint:
+  dec_min: null
+  dec_max: null
+curves:
+  file: MUA013.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  b1:
+    depth_5sigma_mag:
+      p10: 27.1372
+      p50: 27.1711
+      p90: 28.3633
+    psf_fwhm_arcsec:
+      p10: 0.0696
+      p50: 0.0719
+      p90: 0.0743
+    sky_noise_njy_per_arcsec:
+      p10: 21.5025
+      p50: 45.122
+      p90: 47.8714
+    zeropoint_mag_per_electron:
+      p10: 31.0358
+      p50: 31.0358
+      p90: 32.6567
+    exposure_s:
+      p10: 34.4
+      p50: 34.4
+      p90: 153.08
+    saturation_mag: 18.54
+    pixel_scale_arcsec: 1.0761
+    n_visits: 8416
+  b2:
+    depth_5sigma_mag:
+      p10: 26.4033
+      p50: 26.464
+      p90: 27.4213
+    psf_fwhm_arcsec:
+      p10: 0.1263
+      p50: 0.1305
+      p90: 0.1348
+    sky_noise_njy_per_arcsec:
+      p10: 35.4491
+      p50: 74.1856
+      p90: 78.7259
+    zeropoint_mag_per_electron:
+      p10: 31.0375
+      p50: 31.0375
+      p90: 32.6584
+    exposure_s:
+      p10: 34.4
+      p50: 34.4
+      p90: 153.08
+    saturation_mag: 17.82
+    pixel_scale_arcsec: 1.0761
+    n_visits: 8416
