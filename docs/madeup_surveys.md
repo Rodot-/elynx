@@ -14,7 +14,8 @@ random. Then use it like any other survey: in `elynx generate`, or with `elynx a
 elynx make-surveys --recipe default --n 40 --seed 1
 
 # observe an existing dataset with two of them (existing data are not changed)
-elynx add-survey -d $ELYNX_OUTPUT_DIR/MY_DATASET -s madeup/A/MUA001 -s madeup/A/MUA002 --jobs 8
+elynx add-survey -d $ELYNX_OUTPUT_DIR/MY_DATASET -s madeup/A/MUA001 -s madeup/A/MUA002 --jobs 4
+# (each job needs up to about 4 GB with many surveys; see "Size, time and memory")
 
 # or include them in a new dataset
 elynx generate -o $ELYNX_OUTPUT_DIR/NEW --surveys rubin,ztf,madeup/A/MUA001,madeup/A/MUA002
@@ -171,11 +172,27 @@ Every dataset that uses a made-up survey stores, for each one:
   (set, recipe, seed, coverage, and whether each band's depth was given or worked out). The card is measured from the
   survey exactly as it was simulated, like the cards of the real surveys.
 
-## Size
+## Size, time and memory
 
-In ELYNX_TRAIN_03 one observation row takes about 111 bytes (FITS and Parquet together). How many rows a made-up survey
-adds depends on its coverage and cadence: the 12 surveys drawn by `--n 12 --seed 1` add about 470 rows per object, or
-roughly 10 GB for 200,000 objects. `make-surveys` prints this estimate for your set.
+How many rows a made-up survey adds depends on its coverage and cadence. `make-surveys` prints an estimate for your
+set; a pilot run on a few classes gives the real numbers.
+
+Pilot (2026-12-06): set A (`--n 40 --seed 1`) added to two classes of ELYNX_TRAIN_03 (SNIIL-Nugent and
+SNIa-91T-Nugent, 9,250 objects), on a 2-core machine with one job:
+
+| | |
+|---|---|
+| new rows | 2,330 per object (on average 6 of the 40 surveys see an object) |
+| disk | 131 bytes per new row (FITS and Parquet together); 3 GB for the pilot, about 61 GB for all 200,000 objects |
+| time | 58 minutes (about 2.7 objects per second per job) |
+| memory | 3.8 GB at most per job |
+
+- **Memory:** each job holds one chunk with all its new rows and its TRUEGRID table. With many surveys, plan about
+  4 GB per job (`--jobs`). Two jobs went over a 7 GB limit.
+- **Schedule copies** (`n_groups`) also cost memory: with 100 copies, set A held 7.8 million visits; with 20 (the
+  default) 1.6 million.
+- **A few surveys make most of the rows:** surveys that visit almost every night in every band. The four largest of
+  set A make half of its rows.
 
 ## Limits
 

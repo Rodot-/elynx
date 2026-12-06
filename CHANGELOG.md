@@ -18,6 +18,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     surveys works (bit masks stopped at 63).
   - `Balance(survey_groups=...)` balances by groups of surveys (e.g. real vs made-up).
   - New `split_surveys`, `cross_survey` and `recipes.cross_survey`: train on some surveys, test on unseen ones.
+  - Made-up surveys keep 20 copies of their schedule by default (was 100): 40 surveys with 100 copies ran out of
+    memory.
+  - `add-survey` counts each object once in its summary ("objects with data") when several surveys are added.
+  - Set A of made-up surveys (`configs/surveys/madeup/A`, 40 surveys, `--n 40 --seed 1`), used for ELYNX_TRAIN_03.
 
 - Made-up surveys (plan G, first part):
   - New survey builder `custom`: invented filters (top-hat, Gaussian, from a file, or a real filter shifted and

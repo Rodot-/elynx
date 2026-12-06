@@ -1,0 +1,170 @@
+card_format: 1
+survey: MUA007
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-06'
+config: madeup/A/MUA007
+telescope: 'made-up survey (elynx builder: custom)'
+site: ground
+aperture_m: 2.763
+source: made up; see the made_up section
+made_up: true
+made_up_info:
+  set: A
+  recipe: default
+  recipe_seed: 1
+  index: 7
+  obstruction: 0.032
+  coverage: 0.1386
+  cadence_seed: 1470005843
+  depth:
+    b1: computed from the telescope
+    b2: computed from the telescope
+    b3: computed from the telescope
+    b4: computed from the telescope
+    b5: computed from the telescope
+kind: survey
+detector:
+  read_noise: 9.88
+  dark_current: 0.0
+  gain: null
+cadence:
+  time_span_days: 1204.2
+  n_visits: 16136
+  location_free: true
+footprint:
+  dec_min: null
+  dec_max: null
+curves:
+  file: MUA007.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  b1:
+    depth_5sigma_mag:
+      p10: 20.2166
+      p50: 20.4697
+      p90: 20.7211
+    psf_fwhm_arcsec:
+      p10: 1.8551
+      p50: 2.3464
+      p90: 2.9588
+    sky_noise_njy_per_arcsec:
+      p10: 256.5762
+      p50: 311.8641
+      p90: 375.1991
+    zeropoint_mag_per_electron:
+      p10: 28.0958
+      p50: 28.0958
+      p90: 28.0958
+    exposure_s:
+      p10: 30.8
+      p50: 30.8
+      p90: 30.8
+    saturation_mag: 11.36
+    pixel_scale_arcsec: 0.1618
+    n_visits: 3233
+  b2:
+    depth_5sigma_mag:
+      p10: 21.133
+      p50: 21.3865
+      p90: 21.6458
+    psf_fwhm_arcsec:
+      p10: 1.8164
+      p50: 2.3025
+      p90: 2.9047
+    sky_noise_njy_per_arcsec:
+      p10: 201.1715
+      p50: 243.5851
+      p90: 294.2379
+    zeropoint_mag_per_electron:
+      p10: 29.0721
+      p50: 29.0721
+      p90: 29.0721
+    exposure_s:
+      p10: 30.8
+      p50: 30.8
+      p90: 30.8
+    saturation_mag: 12.29
+    pixel_scale_arcsec: 0.1618
+    n_visits: 3230
+  b3:
+    depth_5sigma_mag:
+      p10: 21.206
+      p50: 21.4712
+      p90: 21.7272
+    psf_fwhm_arcsec:
+      p10: 1.7617
+      p50: 2.2315
+      p90: 2.8159
+    sky_noise_njy_per_arcsec:
+      p10: 266.6455
+      p50: 325.6527
+      p90: 395.7318
+    zeropoint_mag_per_electron:
+      p10: 29.2427
+      p50: 29.2427
+      p90: 29.2427
+    exposure_s:
+      p10: 30.8
+      p50: 30.8
+      p90: 30.8
+    saturation_mag: 12.37
+    pixel_scale_arcsec: 0.1618
+    n_visits: 3228
+  b4:
+    depth_5sigma_mag:
+      p10: 21.2434
+      p50: 21.5208
+      p90: 21.796
+    psf_fwhm_arcsec:
+      p10: 1.6944
+      p50: 2.1307
+      p90: 2.691
+    sky_noise_njy_per_arcsec:
+      p10: 356.1028
+      p50: 430.8596
+      p90: 523.7569
+    zeropoint_mag_per_electron:
+      p10: 29.5326
+      p50: 29.5326
+      p90: 29.5326
+    exposure_s:
+      p10: 30.8
+      p50: 30.8
+      p90: 30.8
+    saturation_mag: 12.42
+    pixel_scale_arcsec: 0.1618
+    n_visits: 3226
+  b5:
+    depth_5sigma_mag:
+      p10: 20.6132
+      p50: 20.9128
+      p90: 21.2159
+    psf_fwhm_arcsec:
+      p10: 1.6191
+      p50: 2.0567
+      p90: 2.6023
+    sky_noise_njy_per_arcsec:
+      p10: 721.377
+      p50: 871.7381
+      p90: 1062.8498
+    zeropoint_mag_per_electron:
+      p10: 29.1456
+      p50: 29.1456
+      p90: 29.1456
+    exposure_s:
+      p10: 30.8
+      p50: 30.8
+      p90: 30.8
+    saturation_mag: 11.81
+    pixel_scale_arcsec: 0.1618
+    n_visits: 3219

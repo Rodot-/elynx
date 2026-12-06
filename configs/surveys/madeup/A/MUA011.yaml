@@ -1,0 +1,78 @@
+# made-up survey MUA011 (set A, recipe default, seed 1), made by elynx 0.4.0 on 2026-12-06
+builder: custom
+label: MUA011
+made_up: true
+set: A
+index: 11
+recipe: default
+recipe_seed: 1
+site: ground
+aperture_m: 2.001
+obstruction: 0.112
+pixel_scale: 0.8739
+read_noise: 8.85
+dark_current: 0.0
+coverage: 0.1727
+cadence_seed: 796956096
+start_mjd: 58120.3
+duration_days: 3242.2
+season_days: 156.2
+seeing_scatter: 0.158
+sky_scatter: 0.197
+depth_scatter: 0.131
+band_gap_minutes: 22.7
+bands:
+  b1:
+    shape: tophat
+    center: 4569.9
+    width: 1436.5
+    edge: 106.3
+    peak: 0.349
+    seeing: 2.1151
+    exptime: 187.8
+    saturation: 14.6
+  b2:
+    shape: tophat
+    center: 5839.5
+    width: 852.7
+    edge: 27.5
+    peak: 0.273
+    seeing: 2.0139
+    exptime: 187.8
+    saturation: 13.63
+  b3:
+    shape: tophat
+    center: 6912.9
+    width: 1199.6
+    edge: 146.7
+    peak: 0.596
+    seeing: 1.9471
+    exptime: 187.8
+    saturation: 13.87
+  b4:
+    shape: tophat
+    center: 7821.2
+    width: 447.2
+    edge: 61.7
+    peak: 0.494
+    seeing: 1.8996
+    exptime: 187.8
+    saturation: 12.91
+  b5:
+    shape: tophat
+    center: 8911.2
+    width: 1386.1
+    edge: 71.8
+    peak: 0.364
+    seeing: 1.8507
+    exptime: 187.8
+    saturation: 12.86
+tiers:
+  wide:
+    share: 1.0
+    n_groups: 20
+    cadence_days: 1.258
+    cadence_scatter: 0.089
+    weather_loss: 0.373
+    bands_per_visit: all
+recipe_attempt: 0
