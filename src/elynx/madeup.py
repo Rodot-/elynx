@@ -150,7 +150,7 @@ def _draw(recipe: dict, index: int, seed: int, attempt: int) -> dict:
     tiers: dict = {}
     main = {
         "share": 1.0,
-        "n_groups": int(recipe.get("n_groups", 100)),
+        "n_groups": int(recipe.get("n_groups", 20)),
         "cadence_days": round(
             _pick(rng, recipe.get("cadence_days", [0.5, 20.0]), site, log=True), 3
         ),

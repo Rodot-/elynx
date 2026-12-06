@@ -32,7 +32,9 @@ Made-up surveys are *location free*, like DECam and Euclid: the sky position doe
 - **Coverage:** each object is observed with probability `coverage`. The others get no rows from this survey
   (field group `none`).
 - **Schedule copies:** an observed object is put in one of `n_groups` copies of the schedule, so objects don't all
-  share the same visit dates.
+  share the same visit pattern. The random time shift (below) already places each object at a different point of the
+  schedule, so a few copies are enough; each copy costs memory (a survey with nightly visits in every band and 100
+  copies holds over a million visits).
 - **Time shift:** as for the other surveys, the object's time is shifted at random into the survey's time span
   (`SIM_TSHIFT_<LABEL>` in HEAD).
 - **No trigger:** made-up surveys never decide which objects are kept (the trigger), unless their file sets
@@ -114,7 +116,7 @@ moderate ecliptic latitude. These are approximate; set `sky_mag` to change them.
 | `band_gap_minutes` | time between the bands of one visit | 15 |
 | `tiers` | one or more parts of the survey (below) | one tier, `main` |
 
-Each tier has a `share` (of the observed objects), `n_groups` (schedule copies, default 100), `cadence_days`,
+Each tier has a `share` (of the observed objects), `n_groups` (schedule copies, default 20; memory grows with it), `cadence_days`,
 `cadence_scatter` (relative), `weather_loss` (share of visits lost), `bands_per_visit` (`all`, or a number: that many
 bands per visit, in turn), `bands` (which bands it uses), `exptime_scale` (longer or shorter exposures) and
 `depth_offset` (for given depths).

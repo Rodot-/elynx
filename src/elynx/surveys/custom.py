@@ -434,7 +434,7 @@ def make_schedule(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
         tb = [b for b in tier.get("bands", bands) if b in bands]
         escale = float(tier.get("exptime_scale", 1.0))
         doff = float(tier.get("depth_offset", 0.0))
-        for g in range(int(tier.get("n_groups", 100))):
+        for g in range(int(tier.get("n_groups", 20))):
             for k, t in enumerate(_visit_times(cfg, tier, rng)):
                 for j, b in enumerate(_visit_bands(tb, tier.get("bands_per_visit", "all"), k)):
                     depth = _band_value(cfg, b, "depth")
