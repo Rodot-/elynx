@@ -264,6 +264,8 @@ Do NOT start until ELYNX_TRAIN_02 has finished (no code changes during productio
 
 ## G. Made-up surveys (user request 2026-12-03; after the data API works)
 
+Status: IN PROGRESS from 2026-12-06 on branch `madeup-surveys`. Detailed plan and decisions: `.claude/MADEUP_SURVEYS_PLAN.md`.
+
 Goal: "observe" objects with invented surveys (own schedule, filters, properties), so models can be trained and tested on
 many different surveys, not just the seven real or planned ones.
 
