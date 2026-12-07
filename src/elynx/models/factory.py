@@ -577,12 +577,33 @@ def build_bayesn(cfg: dict) -> ModelSpec:
     mcfg = cfg["model"]
     ph_lo, ph_hi = map(float, mcfg.get("phase_range", [-10.0, 40.0]))
 
+    HSIAO_WAVE = (1000.0, 25000.0)  # noqa: N806  (wavelength grid of BayeSN's Hsiao template)
+
     class CachedBayesnModel(BayesnModel):
         """BayesnModel with cached Hsiao-template spline derivatives.
 
         The derivatives do not depend on the parameters, but upstream recomputes them on every
         call (~0.9 s per band evaluation). The phase range is restricted to ``phase_range``.
         """
+
+        def compute_sed(self, times, wavelengths, graph_state, **kwargs):
+            """The upstream SED, set to 0 outside the Hsiao template's 1000-25000 A.
+
+            Outside that range the template spline extrapolates and diverges (over 1e20 nJy at
+            30000 A), and the host dust law (F99) fails below 1000 A. Only far band wings reach
+            there (e.g. a very wide made-up band). Every wavelength is computed on its own, so
+            values inside the range are exactly those of the upstream model.
+            """
+            w = np.asarray(wavelengths, float)
+            inside = (w >= HSIAO_WAVE[0]) & (w <= HSIAO_WAVE[1])
+            if inside.all():
+                return BayesnModel.compute_sed(self, times, wavelengths, graph_state, **kwargs)
+            out = np.zeros((len(np.atleast_1d(times)), len(w)))
+            if inside.any():
+                out[:, inside] = BayesnModel.compute_sed(
+                    self, times, w[inside], graph_state, **kwargs
+                )
+            return out
 
         def minphase(self, **kwargs):
             return ph_lo

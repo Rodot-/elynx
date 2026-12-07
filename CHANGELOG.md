@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Fixed: adding made-up surveys to SNIa-BayeSN stopped with "Input x outside of range defined for F99". A very
+  wide made-up band (MUA015 `b4`, 1228-24181 A) reaches below 1000 A in the rest frame at z > 0.23, where the host
+  dust law is not defined; beyond 25000 A the BayeSN template also diverges. BayeSN's flux is now 0 outside
+  1000-25000 A (rest frame). Values inside that range are unchanged: 400 existing TRAIN_03 BayeSN objects (11,724
+  noiseless-curve rows) rebuild exactly.
+
 - Made-up surveys in `elynx_data` (plan G, second part):
   - Cards stored in datasets (`A_CARDS/`) are found (`Catalog.cards()`), copied into exports (`cards/`) and read
     by the loaders; different cards for the same label are refused.

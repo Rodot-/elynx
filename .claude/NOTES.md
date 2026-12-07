@@ -205,3 +205,13 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   surveys; use --jobs 1 on babybunny. TRAIN_03 copied to babybunny (elynx_output/ELYNX_TRAIN_03) for the set A run;
   the main machine's copy on the NVMe is unchanged (it will lack set A unless copied back).
 
+- Set A on TRAIN_03 (2026-12-06/07): babybunny run (master cc749a4, --jobs 1) from 17:07; main machine night run
+  (elynx-night-t03A, --jobs 6, 30 GB) from 22:03. First 23 classes on the main machine at cc749a4; CART and
+  FBOT-Magnetar match babybunny value for value. At SNIa-BayeSN the run stopped: F99 host dust failed for MUA015 b4
+  (1228-24181 A) below 1000 A rest. Fix (branch fix-bayesn-dust, d7d4c31): BayeSN flux 0 outside its Hsiao template's
+  1000-25000 A (the spline also diverges past 25000 A); 400 existing BayeSN objects / 11,724 TRUEGRID rows rebuild
+  exactly. Remaining classes (SNIa-BayeSN onward, alphabetical) on the main machine at d7d4c31.
+  Main machine finished 2026-12-07 02:52 (resumed run 00:33-02:52; 8 h CPU in all): all 40 classes, 199,852
+  objects with set A data, 466,351,420 new rows. TRAIN_03 58.9 -> 117.9 GB (+59.0 GB); NVMe datasets 222 GB.
+  SNIIn+HostXT_V19 chunks 1 and 14 (HEAD + PHOT) also match babybunny value for value. The babybunny run (old code)
+  was stopped at 02:5x after 12 classes; the finished NVMe TRAIN_03 was then synced to babybunny (rsync -c --delete).

@@ -74,6 +74,32 @@ def test_jwst_followup_and_truth_bands(ctx):
         assert isinstance(pj, pd.DataFrame)
 
 
+def test_bayesn_outside_template_wavelengths():
+    """A very wide band can reach outside BayeSN's Hsiao template (1000-25000 A rest frame),
+    where the template spline diverges and the host dust law (F99) fails below 1000 A. The SED
+    must be 0 there, and inside the range exactly the upstream model's."""
+    from lightcurvelynx.models.bayesn import BayesnModel
+
+    from elynx.config import load_class_config
+    from elynx.models.factory import build_model
+
+    spec = build_model(load_class_config("SNIa-BayeSN"))
+    m = spec.model
+    st = m.sample_parameters(
+        given_args={
+            "src": {"redshift": 0.5, "t0": 0.0, "Amplitude": 1e-9, "theta": 0.0, "Av": 0.3}
+        },
+        num_samples=1,
+    )
+    t = np.array([0.0, 10.0, 30.0])
+    w = np.array([800.0, 1000.0, 3000.0, 6000.0, 20000.0, 25000.0, 30000.0, 40000.0])
+    f = m.compute_sed(t, w, st)
+    assert np.all(np.isfinite(f))
+    assert np.all(f[:, [0, 6, 7]] == 0)
+    assert np.array_equal(f[:, 1:6], BayesnModel.compute_sed(m, t, w[1:6], st))
+    assert np.all(np.isfinite(m.compute_sed_with_extrapolation(t, w, st)))
+
+
 @pytest.mark.slow
 def test_bayesn_phase_range_no_divergence():
     """LightCurveLynx's BayeSN evaluates its W spline to phase 85, far past the M20 knots
