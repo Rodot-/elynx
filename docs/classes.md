@@ -67,6 +67,10 @@ W-spline knots).  LightCurveLynx's own range (-20 to +85 d) extrapolates the W s
 diverges in the blue (fluxes > 1e40 nJy below ~3500 A after +60 d) and made distant BayeSN objects
 spuriously detectable; outside the range the class `time_extrapolation` (0.3 mag/day rise before
 -10 d, 0.025 mag/day decline after +40 d) is used instead.
+BayeSN's flux is 0 outside 1000-25000 A in the rest frame, the wavelength range of its Hsiao template. Beyond
+that the template spline diverges (over 1e20 nJy at 30000 A), and the host dust law (F99) fails below 1000 A.
+Only the far wings of very wide bands reach there, such as some made-up bands; values inside the range are
+unchanged (existing BayeSN data rebuild exactly).
 
 **Lensed SNe Ia.**  `lensing:` in a class config multiplies the light curve into `lens_nimg`
 images (80% doubles, 20% quads) with magnifications `lens_mu1..4` (total log-normal, median 8,
