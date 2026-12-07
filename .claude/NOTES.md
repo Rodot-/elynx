@@ -211,3 +211,7 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   (1228-24181 A) below 1000 A rest. Fix (branch fix-bayesn-dust, d7d4c31): BayeSN flux 0 outside its Hsiao template's
   1000-25000 A (the spline also diverges past 25000 A); 400 existing BayeSN objects / 11,724 TRUEGRID rows rebuild
   exactly. Remaining classes (SNIa-BayeSN onward, alphabetical) on the main machine at d7d4c31.
+  Main machine finished 2026-12-07 02:52 (resumed run 00:33-02:52; 8 h CPU in all): all 40 classes, 199,852
+  objects with set A data, 466,351,420 new rows. TRAIN_03 58.9 -> 117.9 GB (+59.0 GB); NVMe datasets 222 GB.
+  SNIIn+HostXT_V19 chunks 1 and 14 (HEAD + PHOT) also match babybunny value for value. The babybunny run (old code)
+  was stopped at 02:5x after 12 classes; the finished NVMe TRAIN_03 was then synced to babybunny (rsync -c --delete).
