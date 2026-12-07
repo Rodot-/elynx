@@ -134,4 +134,10 @@ Effort: about 2 days for PR A, 1.5 days for PR B, then the run.
   TRUEGRID rebuild check exact. Cross-survey score (tiny model, 6 min GPU, 24 train / 8 val / 8 test made-up surveys,
   chance 0.5): train surveys 0.976, unseen made-up 0.82 (val 0.88), real surveys 0.61.
   User decision 2026-12-06: add set A to TRAIN_03 (on babybunny), then open PR B.
+- 2026-12-07: set A added to all of TRAIN_03 (main machine night run, see NOTES): 199,852 objects, 466 M rows,
+  +59 GB; synced to babybunny. Export TRAIN_03_A (template split, card band features): 160 M points after the
+  window (4x the export without set A), 2.2 GB; 7.6 min / 4.5 GB on the main machine, 17.6 min / 3.9 GB on babybunny.
+  All-class cross-survey score (tiny model, 20 min main GPU, 343 epochs, 2.9 GB GPU peak, same survey split as the
+  pilot, chance 0.083): train surveys 0.771, val (unseen made-up) 0.48, test unseen made-up 0.317, real 0.205.
+  Next (G5 follow-up): why real surveys score lower (compare card features of real vs set A; per-survey scores).
 

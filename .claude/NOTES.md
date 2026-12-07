@@ -215,3 +215,7 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   objects with set A data, 466,351,420 new rows. TRAIN_03 58.9 -> 117.9 GB (+59.0 GB); NVMe datasets 222 GB.
   SNIIn+HostXT_V19 chunks 1 and 14 (HEAD + PHOT) also match babybunny value for value. The babybunny run (old code)
   was stopped at 02:5x after 12 classes; the finished NVMe TRAIN_03 was then synced to babybunny (rsync -c --delete).
+- Set A follow-up (2026-12-07, branch set-a-train03, made on babybunny; export + score on the main machine, which
+  the user freed until 2026-12-10 05:20): export TRAIN_03_A on both machines (same counts: 159,967 / 20,017 /
+  20,018 objects, 160 M points); all-class cross-survey score in .claude/MADEUP_SURVEYS_PLAN.md. Catalog.open now
+  builds DATASET/MODEL with one concat (pandas warned about a fragmented frame with set A's ~200 HEAD columns).

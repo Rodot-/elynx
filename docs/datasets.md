@@ -6,12 +6,18 @@
 |---|---|---|---|
 | Classes | 21 (ELAsTiCC2) | 32 | 40 (adds 8 redback classes) |
 | Objects | 210,000 | 199,992 | 200,002 |
-| Observations | 120 million | 129 million | 127 million |
-| Surveys | Rubin, ZTF, PS1, Roman | + Euclid, JWST; DECam added later | + Euclid, DECam, JWST |
+| Observations | 120 million | 129 million | 127 million, plus 466 million from made-up surveys |
+| Surveys | Rubin, ZTF, PS1, Roman | + Euclid, JWST; DECam added later | + Euclid, DECam, JWST; 40 made-up surveys (set A) added later |
 | Redshifts, class sizes | uniform, 10,000 each | rate-based | rate-based |
-| Size on disk | 36 GB | 56 GB | 55 GB |
+| Size on disk | 36 GB | 56 GB | 118 GB (55 GB before set A) |
 | Run file | `final_10k.yaml` | `train_02.yaml` | `train_03.yaml` |
 | Status | frozen, 489 NaN rows removed | finished, 300 NaN rows removed | finished, 270 NaN rows removed |
+
+**Set A in TRAIN_03.** The 40 made-up surveys in `configs/surveys/madeup/A` were added to TRAIN_03 with
+`elynx add-survey` (December 2026). They observe the same 200,002 objects; 199,852 of them got at least one made-up
+observation. No existing value changed, and they add no noiseless (TRUEGRID) rows. All 40 classes passed the check
+that rebuilds stored noiseless curves exactly. Classes from SNIa-BayeSN onward (in alphabetical order) were made
+after the BayeSN wavelength fix (see the CHANGELOG and {doc}`classes`); the fix changes no class made before it.
 
 The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
 (see {doc}`installation`). See {doc}`known_bugs` before using them.
