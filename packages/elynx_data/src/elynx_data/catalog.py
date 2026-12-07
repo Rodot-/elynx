@@ -175,9 +175,10 @@ class Catalog:
                 if h.empty:
                     continue
                 have |= set(h.columns)
-                h.insert(0, "MODEL", model)
-                h.insert(0, "DATASET", name)
-                frames.append(h)
+                # one concat instead of two inserts: HEAD tables with many surveys have hundreds of
+                # columns, and inserting into them makes pandas warn about a fragmented frame
+                ids = pd.DataFrame({"DATASET": name, "MODEL": model}, index=h.index)
+                frames.append(pd.concat([ids, h], axis=1))
             cols_by_ds[name] = sorted(have)
             paths[name] = str(ddir.resolve())
         if not frames:

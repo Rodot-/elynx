@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Data: the 40 made-up surveys of set A were added to TRAIN_03 (466 million observations; 55 -> 118 GB). See the
+  datasets page. `elynx_data`: `Catalog.open` no longer warns about a fragmented frame on datasets with many
+  surveys.
+
 - Fixed: adding made-up surveys to SNIa-BayeSN stopped with "Input x outside of range defined for F99". A very
   wide made-up band (MUA015 `b4`, 1228-24181 A) reaches below 1000 A in the rest frame at z > 0.23, where the host
   dust law is not defined; beyond 25000 A the BayeSN template also diverges. BayeSN's flux is now 0 outside

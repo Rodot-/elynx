@@ -191,6 +191,8 @@ SNIa-91T-Nugent, 9,250 objects), on a 2-core machine with one job:
   4 GB per job (`--jobs`). Two jobs went over a 7 GB limit.
 - **Schedule copies** (`n_groups`) also cost memory: with 100 copies, set A held 7.8 million visits; with 20 (the
   default) 1.6 million.
+- **All of TRAIN_03** (December 2026): 466 million new rows (2,330 per object, as in the pilot), 59 GB. With 6 jobs
+  on 16 cores it took about 4.7 hours (8 hours of CPU time).
 - **A few surveys make most of the rows:** surveys that visit almost every night in every band. The four largest of
   set A make half of its rows.
 
