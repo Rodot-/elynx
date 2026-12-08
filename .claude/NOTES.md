@@ -219,3 +219,6 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   the user freed until 2026-12-10 05:20): export TRAIN_03_A on both machines (same counts: 159,967 / 20,017 /
   20,018 objects, 160 M points); all-class cross-survey score in .claude/MADEUP_SURVEYS_PLAN.md. Catalog.open now
   builds DATASET/MODEL with one concat (pandas warned about a fragmented frame with set A's ~200 HEAD columns).
+- SELDON compatibility (2026-12-08, issue #10, draft PR #11, main machine during the user's free period): converter
+  script + SeldonDataModule; checked against SELDON's own code (details in .claude/SELDON_PLAN.md). Rule from the
+  issue: on PR #11 only read/respond to comments by Rodot-.
