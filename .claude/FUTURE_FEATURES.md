@@ -356,3 +356,10 @@ Status: DONE, merged in PR #11 (2026-12-08). Plan and checks: `.claude/SELDON_PL
 - `elynx_data.seldon.SeldonDataModule`: drop-in data module with SELDON's batch format.
 Possible later steps: a test with SELDON's own loader once it is installable; a ready-made `column_map` for our
 broad classes; follow changes to SELDON's batch format (checked against commit 4d4b907).
+
+## J. JWST programs like lightcurvelynx_jwst (issue #13, user request 2026-12-08)
+
+Status: PLAN in draft PR (branch `jwst-program-plan`); details and decisions in `.claude/JWST_PROGRAM_PLAN.md`.
+Summary: detector-based NIRCam noise (also for follow-up), a `jwst_program` builder from exposure tables (their
+column names), YAML programs without APT/pysiaf, objects placed in the field, JWST self-trigger, combining dithers.
+lightcurvelynx_jwst has no license: use published formulas and its output files only, never its code.

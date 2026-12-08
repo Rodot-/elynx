@@ -12,6 +12,7 @@ open bugs are in {doc}`known_bugs`.
 | [Views and augmentations (JEPA)](#views-and-augmentations) | built (phase 6, not yet released) |
 | [Made-up surveys](#made-up-surveys) | in progress: code built, set A added to TRAIN_03, real-survey gap explained; next: choose a fix |
 | [SELDON compatibility](#seldon) | built (not yet released) |
+| [JWST programs](#jwst-programs) | planned (issue #13), waiting for decisions |
 | [Docstrings, type hints and code style](#code-style) | done (not yet released) |
 | [Other ideas](#other-ideas) | not scheduled |
 
@@ -156,6 +157,20 @@ Possible later steps:
 - a test that runs SELDON's own loader, when SELDON can be installed as a package;
 - class names: a ready-made SELDON `column_map` for our broad classes;
 - keeping up with changes to SELDON's batch format.
+
+(jwst-programs)=
+## JWST programs
+
+Planned (issue #13). Today JWST is simulated only as follow-up of objects LSST found. The plan adds JWST surveys
+like JETS (a deep field visited again and again), similar to what
+[lightcurvelynx_jwst](https://github.com/cndecoursey/lightcurvelynx_jwst) makes:
+
+- a NIRCam noise model built from the detector (readout pattern, read noise, dark current, sky, calibration), also
+  usable for the follow-up;
+- surveys read from a table of exposures (for example one made with `lightcurvelynx_jwst` from an APT file, MAST or
+  calibrated images), with real detector positions, so objects in the gaps between detectors are missed;
+- JWST programs written in a settings file, placing objects inside the program's field, triggering on JWST itself,
+  and combining the dithers of each epoch.
 
 (other-ideas)=
 ## Other ideas
