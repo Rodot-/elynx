@@ -10,7 +10,8 @@ open bugs are in {doc}`known_bugs`.
 | [Data module for PyTorch](#data-module) | all 6 phases built (phases 1-4 released in 0.4.0) |
 | [Survey cards](#survey-cards) | built, with leave-one-survey-out loaders |
 | [Views and augmentations (JEPA)](#views-and-augmentations) | built (phase 6, not yet released) |
-| [Made-up surveys](#made-up-surveys) | in progress: code built, set A added to TRAIN_03; next: why real surveys score lower |
+| [Made-up surveys](#made-up-surveys) | in progress: code built, set A added to TRAIN_03, real-survey gap explained; next: choose a fix |
+| [SELDON compatibility](#seldon) | built (not yet released) |
 | [Docstrings, type hints and code style](#code-style) | done (not yet released) |
 | [Other ideas](#other-ideas) | not scheduled |
 
@@ -115,8 +116,46 @@ model, trained for 20 minutes on 24 made-up surveys with all classes (balanced a
 Two things stand out: the score on unseen surveys depends a lot on which surveys they are (0.48 against 0.32), and
 real surveys score lowest. For comparison, the same model trained on the real surveys scores 0.92 on them.
 
-**Next:** find out why real surveys score lower, for example whether set A covers the range of real surveys'
-depths, cadences and bands.
+**Why real surveys score lower (December 2026).** Scores of the same model on each real survey (balanced
+accuracy, chance 0.083):
+
+| Survey | Score | Score with the filter "skew" feature held fixed |
+|---|---|---|
+| LSST | 0.18 | 0.50 |
+| Roman | 0.34 | 0.33 |
+| DECam | 0.20 | 0.20 |
+| PS1 | 0.14 | 0.14 |
+| JWST | 0.14 | 0.14 |
+| ZTF | 0.12 | 0.12 |
+| all 7 together | 0.19 | 0.40 |
+| all except JWST | 0.20 | 0.52 |
+
+Three causes:
+
+1. **Filter shape.** Every set A filter is symmetric (box or bell shaped), so the card feature that measures how
+   lopsided a filter is ("skew") is always 0 in training. Real filters are lopsided, so the model sees values it never
+   learned. Holding that feature fixed raises LSST from 0.18 to 0.50, as good as on unseen made-up surveys (0.34
+   to 0.48).
+2. **Infrared.** Set A filters stop at 1.9 micron, and 95% of them are below 1 micron. JWST reaches 4.4 micron and is
+   also deeper and sharper than any set A survey, so the model can't use it.
+3. **Shallow surveys.** ZTF and PS1 are much shallower than LSST; their errors agree with their card depths, so their
+   low scores look like a real limit of the data, not a mistake.
+
+**Next (to decide):** a warning in `elynx_data` when a card feature never changes in training but does at test time; a
+second set of made-up surveys (set B) with lopsided and real-like filters and a wider wavelength and depth range; or
+leaving the skew feature out for now.
+
+(seldon)=
+## SELDON compatibility
+
+Built (not yet released; issue #10): a script that writes a Parquet file SELDON's loader reads unchanged, and
+`elynx_data.seldon.SeldonDataModule`, a drop-in for SELDON's data module whose batches come from our exports, loaders
+and augmentations (see {doc}`training_data`). Both were checked against SELDON's own code.
+
+Possible later steps:
+- a test that runs SELDON's own loader, when SELDON can be installed as a package;
+- class names: a ready-made SELDON `column_map` for our broad classes;
+- keeping up with changes to SELDON's batch format.
 
 (other-ideas)=
 ## Other ideas

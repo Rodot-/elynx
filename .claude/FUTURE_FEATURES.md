@@ -265,6 +265,13 @@ Do NOT start until ELYNX_TRAIN_02 has finished (no code changes during productio
 ## G. Made-up surveys (user request 2026-12-03; after the data API works)
 
 Status: IN PROGRESS from 2026-12-06 on branch `madeup-surveys`. Detailed plan and decisions: `.claude/MADEUP_SURVEYS_PLAN.md`.
+Status 2026-12-08: parts A (code) and B (elynx_data) merged (PRs #6, #7); set A on TRAIN_03 (PR #9). Real-survey
+comparison done: the gap comes mostly from the filter "skew" card feature (always ~0 for set A's symmetric filters;
+holding it fixed: LSST 0.18 -> 0.50, real without JWST 0.20 -> 0.52), plus JWST/infrared outside set A's range
+(set A pivots < 1.95 micron), plus ZTF/PS1 being shallow (a real limit). Fix options awaiting the user's choice:
+(1) elynx_data warning for card features constant in training but varying at test; (2) set B with lopsided /
+real-like filters, wider wavelength (to ~5 micron) and depth ranges (babybunny has room; the NVMe has ~28 GB left);
+(3) drop skew for now. Numbers: output/analysis/xsurvey_per*.json on the main machine.
 
 Goal: "observe" objects with invented surveys (own schedule, filters, properties), so models can be trained and tested on
 many different surveys, not just the seven real or planned ones.
@@ -341,3 +348,11 @@ PEP 8, checked by tools so it stays that way.
    `ruff check`, `mypy`), and tests that run `ruff check` and `mypy` when they are installed.
 Effort: about 1 day for formatting and checks, 1-2 days for docstrings and 1 day for type hints (about 150 public
 functions and methods).
+
+## I. SELDON compatibility (issue #10, user request 2026-12-08)
+
+Status: DONE, merged in PR #11 (2026-12-08). Plan and checks: `.claude/SELDON_PLAN.md`.
+- `scripts/to_seldon_parquet.py`: Parquet file SELDON's `FlexibleLightCurveDataLoader(mode="parquet")` reads.
+- `elynx_data.seldon.SeldonDataModule`: drop-in data module with SELDON's batch format.
+Possible later steps: a test with SELDON's own loader once it is installable; a ready-made `column_map` for our
+broad classes; follow changes to SELDON's batch format (checked against commit 4d4b907).

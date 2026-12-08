@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Docs: known bugs and planned features updated for the SELDON tools; why real surveys score lower than made-up ones
+  (filter shape, infrared, shallow surveys) on the planned-features page, the made-up surveys page and the
+  limitations page.
+
 - SELDON compatibility (issue #10): `scripts/to_seldon_parquet.py` converts datasets into a Parquet file that SELDON's
   `FlexibleLightCurveDataLoader` reads unchanged, and `elynx_data.seldon.SeldonDataModule` is a drop-in data module
   whose batches have SELDON's format but come from `elynx_data` exports, loaders and augmentations.
