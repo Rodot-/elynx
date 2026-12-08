@@ -185,6 +185,65 @@ Not yet released (see the changelog).
 
 With 8 views per object, TRAIN_03 loads at about 13,000 objects per second on the GPU of the test machine.
 
+## Using the data with SELDON
+
+[SELDON](https://github.com/skai-institute/seldon) is a light-curve model with its own data loader
+(`FlexibleLightCurveDataLoader`). There are two ways to give it our data; both were checked against SELDON's own code
+(commit `4d4b907`).
+
+**1. A Parquet file that SELDON reads unchanged.** `scripts/to_seldon_parquet.py` turns dataset folders into one file
+with a row per object and the points as lists, in the columns SELDON reads (`MJD`, `FLUXCAL`, `FLUXCALERR`, `BAND`,
+`PHOTFLAG`, `ELASTICC_class`, `REDSHIFT_FINAL`, ...):
+
+```bash
+python scripts/to_seldon_parquet.py ELYNX_TRAIN_03 -o train_03_lsst.parquet          # LSST, SELDON's band map
+python scripts/to_seldon_parquet.py ELYNX_TRAIN_03 -o train_03_all.parquet --surveys all --band-names survey
+```
+
+- **Bands:** SELDON numbers bands with a band map. Its default map knows `ugrizy`, Roman and JWST names, so plain names
+  work for LSST, Roman and JWST. Several surveys share letters (LSST `g` and ZTF `g`), and Euclid and made-up bands are
+  not in the map: for those use `--band-names survey`, which names bands `SURVEY_band` and writes the band map to give
+  SELDON (`<output>.bands.json`, key `band_index_map`).
+- **Classes:** `ELASTICC_class` is the model name. SELDON turns ELAsTiCC model names into its class names, but keeps
+  other names as they are, so newer models (for example `SNIIL-Nugent` in TRAIN_03) become classes of their own. To use
+  our broad classes instead, read the `class` column: give SELDON a `column_map` with `"class": "class"` in place of
+  `"ELASTICC_class": "class"` (`--class-map` picks another `elynx_data` class map).
+- **Size:** all of TRAIN_03, LSST only: 200,002 objects, 28.7 million points, 0.8 GB, 85 s and 1.8 GB of memory to
+  write. SELDON reads it in about 30 s (5.5 GB) and keeps the 117,923 objects with at least 5 LSST detections (its
+  `min_points`).
+- The file is written one chunk at a time, so memory stays low.
+
+**2. A drop-in data module.** `elynx_data.seldon.SeldonDataModule` has the methods of `FlexibleLightCurveDataLoader`
+(`setup`, `train_dataloader`, `val_dataloader`, `test_dataloader`), the attributes SELDON's training code reads
+(`class_map`, `band_index_map`, `dataset.inverse_transform`, ...), and batches with the same keys, shapes and dtypes,
+so they can be fed straight into SELDON. The light curves come from an export and our loaders, so our splits,
+balancing and augmentations apply:
+
+```python
+from elynx_data.seldon import SeldonDataModule
+from elynx_data.transforms import Interpolate, PointDropout
+
+data = SeldonDataModule("output/exports/TRAIN_03_cards", batch_size=32, max_points=100, max_length=400,
+                        surveys=["LSST"], include_meta_data=True,
+                        transforms=[PointDropout(0.2), Interpolate(0.3)])
+data.setup()
+for batch in data.train_dataloader():
+    ...   # batch["x_input"], batch["x_input_full"], batch["in_sample_mask"], batch["class_name"], ...
+```
+
+- **What the model sees:** SELDON's "part" (`x_input`) is the points our transforms leave visible; points hidden by
+  `Interpolate` or `Forecast` are only in the full light curve (`x_input_full`, marked by `in_sample_mask`).
+  Without a hiding transform the part is the first `max_points` points, as SELDON's default does.
+- **Scaling:** by default the flux is scaled as SELDON does (log, then divided by the log of the largest training
+  flux); `log_flux=False, flux_normalization=None` keeps FLUXCAL. Time is days since the first visible point divided by
+  `t_max`.
+- **Not reimplemented:** SELDON's own augmentations; use ours instead. `min_points` counts points, not detections.
+- **Speed:** about 7,500 objects per second from disk and 12,500 with `in_memory=True` (TRAIN_03, LSST, 256 per
+  batch, one CPU process).
+- **Needs:** an export with the `time`, `flux`, `flux_err` and `band` point columns; `include_meta_data=True` also needs
+  `detected` and, for the redshift, the host photo-z (`objects=["photoz"]`). Lightning is optional: with it the module
+  is a `LightningDataModule`.
+
 ## Things to know
 
 - **Times and bands give away much of the class.** A small test model that sees only when each point was taken and

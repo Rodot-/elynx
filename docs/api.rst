@@ -85,6 +85,9 @@ Training data (``elynx_data``)
 .. automodule:: elynx_data.recipes
    :members:
 
+.. automodule:: elynx_data.seldon
+   :members:
+
 .. automodule:: elynx_data.encodings
    :members:
 

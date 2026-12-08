@@ -28,3 +28,22 @@ loaders, balancing and augmentations. SELDON's own augmentations, scaling and tr
 - A converted file loads with SELDON's own code path (load_data logic copied into a test, or SELDON installed in
   a scratch environment if its dependencies allow).
 - Batches from the wrapper have exactly the keys, shapes and dtypes of a SELDON batch for the same settings.
+
+## Status (2026-12-08, main machine)
+
+Built: `scripts/to_seldon_parquet.py`, `elynx_data.seldon.SeldonDataModule`, `packages/elynx_data/tests/test_seldon.py`
+(11 tests), docs section "Using the data with SELDON" in docs/training_data.md.
+
+Checks against SELDON's own code (repo tarball at 4d4b907 in the scratchpad, `lightning` and `omegaconf` stubbed,
+since neither is installed here):
+- Converted files (LSST with plain bands; all surveys with `--band-names survey` + the band map) load with
+  `FlexibleLightCurveDataLoader(mode="parquet", include_meta_data=True, include_non_detections=True)` and give batches.
+  All of TRAIN_03 LSST (200,002 objects, 28.7 M points, 804 MB, 85 s / 1.8 GB to write) loads in 32 s / 5.5 GB;
+  117,923 objects have >= 5 detections.
+- Batch structure: SELDON batch vs SeldonDataModule batch, same settings: every key, shape, dtype and list type
+  equal, with and without meta data.
+- Values: the same light curves through SELDON's LightCurvePreprocessor + enhanced_collate_fn (FullSample, no
+  resampling) and through SeldonDataModule.to_seldon: every tensor equal (rtol 1e-5); the flux scale differs only
+  in float32 vs float64.
+Notes: SELDON's class mapping only knows ELAsTiCC model names (others pass through); use column_map
+{"class": "class"} for our broad classes. `min_points` counts points in our module, detections in SELDON.

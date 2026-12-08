@@ -212,6 +212,9 @@ values, present, names = ExportReader("output/exports/with_cards", "train").band
 - **Exposure times:** datasets made before elynx 0.3.0 have no `EXPTIME`. For them, `exptime` takes the card's typical
   value for the band, and `exptime_mask` is False to show it was not measured.
 - **New surveys:** to add one, or replace a built-in card, see `src/elynx_data/cards/README.md`.
+- **SELDON:** `elynx_data.seldon.SeldonDataModule` gives batches in SELDON's format from an export (a drop-in for its
+  `FlexibleLightCurveDataLoader`); `scripts/to_seldon_parquet.py` writes a Parquet file SELDON reads unchanged. See the
+  docs page "Training data for PyTorch".
 - **Made-up surveys:** their cards come with the dataset (`A_CARDS/`) and are found, copied into the export and used
   without any setting. For many surveys: `Balance(survey_groups="made_up")`, `split_surveys` and `cross_survey`
   (or `recipes.cross_survey`). See the docs page "Training data for PyTorch".
