@@ -8,6 +8,34 @@ conda activate ./env
 pip install -e . --no-deps                         # installs the `elynx` command
 ```
 
+The data module for PyTorch is a second package in the same environment:
+`pip install -e packages/elynx_data --no-deps`.
+
+## Computers with and without a GPU
+
+The same `environment.yml` works on Linux and on Macs (Apple silicon and Intel), with or without a GPU. conda-forge
+picks the right PyTorch by itself:
+
+| Computer | PyTorch build |
+|---|---|
+| Linux with an NVIDIA GPU (and its driver) | CUDA build: training and `in_memory="cuda"` use the GPU |
+| Linux without a GPU | CPU build |
+| Mac | CPU build (there is no CUDA build for macOS) |
+
+Check which one you got with
+`python -c "import torch; print(torch.__version__, torch.cuda.is_available())"`.
+Everything works on the CPU build; only the options that put data on the GPU (`in_memory="cuda"`) need a GPU, and
+they say so if none is found. The few tests that need a GPU are skipped without one.
+
+Two ways to choose the build yourself:
+
+- to get the GPU build on a machine where the GPU driver isn't visible while installing (for example a cluster's
+  login node): `CONDA_OVERRIDE_CUDA=13.0 conda env create -p ./env -f environment.yml`;
+- to get the CPU build on a machine that has a GPU: `CONDA_OVERRIDE_CUDA= conda env create -p ./env -f environment.yml`
+  (an empty value means "no GPU").
+
+Windows is not supported: some packages (for example `dustmaps`) have no Windows build on conda-forge.
+
 Importing `elynx` redirects the caches of LightCurveLynx, sncosmo, astropy and dustmaps into
 `data/cache`, so nothing is written outside the project.  The same variables are also stored in
 the environment (`conda env config vars list -p ./env`).
@@ -39,7 +67,10 @@ Only the code is in git. To work on a second machine:
 
 1. Clone the repository and build the environment with the **same package versions**: export them on the first machine
    (`conda env export -p ./env > lock.yml`), remove the `pip:`, `variables:` and `prefix:` parts, then run
-   `CONDA_OVERRIDE_CUDA=13.0 mamba env create -p ./env -f lock.yml`. Add the pip-only packages with
+   `CONDA_OVERRIDE_CUDA=13.0 mamba env create -p ./env -f lock.yml` (leave out `CONDA_OVERRIDE_CUDA=13.0` if neither
+   machine has a GPU). A lock file holds the exact builds, so one made on a GPU machine asks for the CUDA build of
+   PyTorch: to move to a computer without a GPU or to a Mac, use `environment.yml` instead (versions may then
+   differ slightly; check with step 4). Add the pip-only packages with
    `pip install --no-deps redback==1.21.0 afterglowpy==0.8.1`, then `pip install --no-deps -e . -e packages/elynx_data`.
 2. Copy `data/` (about 13 GB; copying is faster than downloading again). Then fix the one file that stores a full path,
    `data/cache/dustmaps/dustmapsrc`, and delete `data/cache/matplotlib/fontlist-*.json` (it is rebuilt).

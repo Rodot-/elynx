@@ -268,6 +268,12 @@ def test_batches_built_on_the_gpu(ex):
             assert torch.equal(a[k], b[k].cpu()), k
 
 
+def test_gpu_loading_without_a_gpu_says_what_to_do(ex, monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(ValueError, match="in_memory=True"):
+        make_loader(ex, "train", batch_size=64, in_memory="cuda")
+
+
 # ---------------------------------------------------------------------- test-only model
 class TinyModel(torch.nn.Module):
     """For tests only (not part of the package): each point -> small MLP, then mean and max over
