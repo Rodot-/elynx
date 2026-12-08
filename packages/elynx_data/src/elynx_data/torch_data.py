@@ -143,8 +143,8 @@ class LightCurveDataset(torch.utils.data.Dataset):
     Raises
     ------
     ValueError
-        For unknown columns, surveys or bands, clashing settings, or a target that a transform
-        breaks.
+        For unknown columns, surveys or bands, clashing settings, a target that a transform
+        breaks, or ``in_memory="cuda"`` without a GPU.
     """
 
     def __init__(
@@ -214,6 +214,12 @@ class LightCurveDataset(torch.utils.data.Dataset):
         self.survey_dropout, self.band_dropout = float(survey_dropout), float(band_dropout)
         self.seed = int(seed)
         self.padded = padded
+        if in_memory == "cuda" and not torch.cuda.is_available():
+            raise ValueError(
+                "in_memory='cuda' needs a GPU that PyTorch can use, and none was found (or this "
+                "PyTorch is the CPU build): use in_memory=True to read the data into ordinary "
+                "memory instead"
+            )
         self.device = torch.device("cuda" if in_memory == "cuda" else "cpu")
         self.scale = {}
         sc = st.manifest.get("scaling", {}).get("points", {})

@@ -41,6 +41,8 @@ dependencies:
   # (macOS has no CUDA build); keep OpenBLAS (the GPU build would otherwise switch numpy to MKL).
   # To force the GPU build on a machine without a visible GPU:
   # Install with: CONDA_OVERRIDE_CUDA=13.0 mamba install -p ./env -c conda-forge "pytorch=*=cuda*" "libblas=*=*openblas" safetensors
+  # To force the CPU build on a machine with a GPU: CONDA_OVERRIDE_CUDA= conda env create -p ./env -f environment.yml
+  # (see docs/installation.md, "Computers with and without a GPU")
   - pytorch
   - libblas=*=*openblas
   - safetensors

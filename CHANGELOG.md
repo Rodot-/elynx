@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Installing without a GPU (issue #14): the environment was checked on Linux without and with a GPU and on Macs (Apple
+  silicon and Intel), and the tests pass with the CPU build of PyTorch. New docs section "Computers with and without a
+  GPU". `elynx_data`: `in_memory="cuda"` without a GPU now says to use `in_memory=True`, instead of PyTorch's error.
+
 - Install: `environment.yml` now solves on macOS (Apple silicon): it asks for `pytorch` instead of the CUDA-only
   build, which conda-forge still picks when a GPU is present. Roman: the effective-area table is downloaded from the
   new path in roman-technical-information (the one LightCurveLynx 0.8.x uses now returns 404). Tests that need the
