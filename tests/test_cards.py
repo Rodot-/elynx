@@ -8,6 +8,8 @@ import yaml
 from elynx import PROJECT_ROOT
 from elynx.cards import _depth_5sigma, build_card, write_card
 
+pytestmark = pytest.mark.slow  # needs the downloaded ZTF schedule
+
 SHIPPED = PROJECT_ROOT / "packages" / "elynx_data" / "src" / "elynx_data" / "cards"
 
 

@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Install: `environment.yml` now solves on macOS (Apple silicon): it asks for `pytorch` instead of the CUDA-only
+  build, which conda-forge still picks when a GPU is present. Roman: the effective-area table is downloaded from the
+  new path in roman-technical-information (the one LightCurveLynx 0.8.x uses now returns 404). Tests that need the
+  downloaded Rubin or ZTF schedules (`test_cards.py`, the Rubin case of `test_negative_flux.py`) are marked `slow`.
+
 - Docs: known bugs and planned features updated for the SELDON tools; why real surveys score lower than made-up ones
   (filter shape, infrared, shallow surveys) on the planned-features page, the made-up surveys page and the
   limitations page.
