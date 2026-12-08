@@ -25,12 +25,22 @@ from lightcurvelynx.obstable.roman_obstable import (
     RomanPoissonFluxNoiseModel,
     _get_roman_char,
 )
+from lightcurvelynx.utils.data_download import download_data_file_if_needed
 
 from elynx import DATA_DIR
 from elynx.surveys.base import SurveySetup
 
 if TYPE_CHECKING:
     from typing import Any
+
+# LightCurveLynx 0.8.x downloads the Roman effective areas from a path the
+# roman-technical-information repository no longer serves (404); fetch them from the new path
+# into the file LightCurveLynx looks for, so its own download is skipped.
+_EFFAREA_URL = (
+    "https://raw.githubusercontent.com/RomanSpaceTelescope/roman-technical-information/main/"
+    "roman_technical_information/data/WideFieldInstrument/Imaging/EffectiveAreas/"
+    "Roman_effarea_v8_SCA01_20240301.ecsv"
+)
 
 DEFAULT_TIERS = {
     "wide": {
@@ -129,6 +139,9 @@ def build_roman(cfg: dict) -> SurveySetup:
     table = make_hltds_table(cfg, rng)
     obstable = HLTDSObsTable(table, radius=0.3)
     filters = sorted(table["filter"].unique())
+    effarea = DATA_DIR / "passbands" / "Roman" / "roman_wfi_filters.ecsv"
+    if not download_data_file_if_needed(effarea, _EFFAREA_URL):
+        raise RuntimeError(f"Failed to download the Roman effective areas from {_EFFAREA_URL}.")
     passbands = PassbandGroup.from_preset(
         "Roman",
         table_dir=DATA_DIR / "passbands",

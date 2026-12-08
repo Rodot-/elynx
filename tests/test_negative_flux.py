@@ -16,7 +16,10 @@ class _Spec:
         return np.full(len(t), self.value)
 
 
-@pytest.mark.parametrize("survey", ["roman", "rubin"])
+@pytest.mark.parametrize(
+    "survey",
+    ["roman", pytest.param("rubin", marks=pytest.mark.slow)],  # rubin needs the OpSim
+)
 @pytest.mark.parametrize("flux", [-1.0e5, 0.0, 1.0e3])
 def test_negative_flux_is_finite(survey, flux):
     cfg = load_config(None, {})
