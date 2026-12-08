@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Tutorials (issue #18): five Jupyter notebooks in `docs/tutorials`, shown in the docs under "Tutorials", with
+  diagrams and plots: a first dataset; how observations and their noise are made; training data with `elynx_data`;
+  hiding points, augmentations and views; made-up surveys. `tests/test_tutorials.py` (slow) runs them. New in the
+  environment: `myst-nb`, `ipykernel`, `sphinxcontrib-mermaid`. Importing `elynx.plotting` no longer switches
+  matplotlib to the `Agg` backend (it turned off plots in notebooks); `elynx plot` is unchanged.
+
 - Installing without a GPU (issue #14): the environment was checked on Linux without and with a GPU and on Macs (Apple
   silicon and Intel), and the tests pass with the CPU build of PyTorch. New docs section "Computers with and without a
   GPU". `elynx_data`: `in_memory="cuda"` without a GPU now says to use `in_memory=True`, instead of PyTorch's error.

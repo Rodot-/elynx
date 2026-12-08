@@ -9,3 +9,6 @@ user-facing API has numpy-style docstrings and type hints.
 schedules, tiers and coverage, no trigger unless asked, add-survey keeps old data, `make-surveys` is seeded and rejects
 impossible surveys, and their cards pass `elynx_data`'s checks. Its slow tests check that made-up copies of DECam and
 ZTF give exactly the built-in noise, and that LSST's telescope values give LSST's published depths.
+`test_tutorials.py` (slow, about 6 minutes) runs the five tutorial notebooks of `docs/tutorials` in order, on copies
+and in a temporary output folder. `test_plotting.py` checks that importing `elynx.plotting` leaves matplotlib's backend
+alone.

@@ -16,7 +16,8 @@ _init = (Path(__file__).parents[1] / "src" / "elynx" / "__init__.py").read_text(
 release = version = re.search(r'__version__ = "([^"]+)"', _init).group(1)
 
 extensions = [
-    "myst_parser",
+    "myst_nb",  # Markdown pages and the tutorial notebooks (includes the MyST parser)
+    "sphinxcontrib.mermaid",
     "sphinx.ext.autodoc",
     "sphinx.ext.napoleon",
     "sphinx.ext.viewcode",
@@ -24,10 +25,15 @@ extensions = [
     "sphinx_autodoc_typehints",
 ]
 myst_enable_extensions = ["colon_fence", "deflist", "dollarmath"]
-source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
+# ```mermaid blocks are diagrams, as in JupyterLab and on GitHub
+myst_fence_as_directive = ["mermaid"]
+# The tutorials are stored with their outputs and are not run while building the docs (they
+# need the input data); tests/test_tutorials.py runs them.
+nb_execution_mode = "off"
+source_suffix = {".rst": "restructuredtext", ".md": "myst-nb", ".ipynb": "myst-nb"}
 html_theme = "sphinx_rtd_theme"
 html_static_path = ["_static"]
 html_title = "elynx documentation"
 autodoc_mock_imports = []
 autodoc_member_order = "bysource"
-exclude_patterns = ["_build", "README.md"]
+exclude_patterns = ["_build", "README.md", "tutorials/README.md", "**/.ipynb_checkpoints"]
