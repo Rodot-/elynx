@@ -203,3 +203,6 @@ SNIa-91T-Nugent, 9,250 objects), on a 2-core machine with one job:
   conditions.
 - Each made-up survey is the same for every object it observes. A different random survey for every object is a
   possible later step.
+- All set A filters are symmetric, and all are bluer than 1.9 micron. A model trained only on set A meets lopsided
+  real filters and JWST's infrared bands as something new; this explains much of the lower score on real surveys
+  (see {doc}`roadmap`).

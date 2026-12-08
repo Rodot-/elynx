@@ -34,3 +34,6 @@ Bugs are listed separately in {doc}`known_bugs`.
   classes (chance 0.083; measured 2026-12-05 with `elynx_data`). Some of this is real (for example, which band detects
   an object first). Some may come from how the simulation chooses time windows and follow-up. Not yet explained; see
   the `elynx_data` README.
+* **Made-up surveys of set A don't cover every real survey.** Their filters are all symmetric and bluer than
+  1.9 micron, so lopsided real filters and JWST's infrared bands are outside what a model trained on set A has seen
+  (see {doc}`roadmap`).

@@ -6,6 +6,11 @@ fixes are in the {doc}`changelog`. Counts were measured on 2026-12-03.
 `elynx_data` 0.1.0 has no known bugs. What to keep in mind when training is under "Things to know" in
 {doc}`training_data`.
 
+The SELDON tools (`scripts/to_seldon_parquet.py` and `elynx_data.seldon`, not yet released) have no known bugs. Where
+they differ from SELDON's own loader on purpose (class names, what `min_points` counts) is under "Using the data with
+SELDON" in {doc}`training_data`. They were checked against SELDON's code at commit `4d4b907`; a later SELDON version
+may change its batch format.
+
 ## At a glance
 
 | Bug | TRAIN_01 | TRAIN_02 | TRAIN_03 | Code |
