@@ -356,3 +356,6 @@ Status: DONE, merged in PR #11 (2026-12-08). Plan and checks: `.claude/SELDON_PL
 - `elynx_data.seldon.SeldonDataModule`: drop-in data module with SELDON's batch format.
 Possible later steps: a test with SELDON's own loader once it is installable; a ready-made `column_map` for our
 broad classes; follow changes to SELDON's batch format (checked against commit 4d4b907).
+
+Status J (2026-12-08): SHELVED by the user ("Let's shelf this for now", PR #17 closed). The plan is on the closed PR's
+branch history (PR #17, commit 124b8c8), not on master.

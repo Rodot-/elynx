@@ -86,7 +86,9 @@ Datasets are not needed to develop; copy one only if you need it.
 
 Run the tests with `pytest` (fast, no downloads) or `pytest -m slow` (uses the real data).
 
-Build this documentation with `sphinx-build -b html docs docs/_build/html`.
+Build this documentation with `sphinx-build -b html docs docs/_build/html`. The tutorial notebooks are shown with
+their stored outputs and are not run during the build; `pytest -m slow tests/test_tutorials.py` runs them. Their
+diagrams are drawn in the browser by mermaid, loaded from a CDN, so they need an internet connection.
 
 ## Code style
 

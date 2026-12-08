@@ -4,11 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
+import pandas as pd
+from matplotlib.figure import Figure  # no pyplot: importing this module leaves the backend alone
 
 SURVEY_ORDER = ["LSST", "ZTF", "PS1", "ROMAN"]
 
@@ -75,9 +72,8 @@ def plot_object(model_dir, snid=None, out=None):
         for s in SURVEY_ORDER
         if s in set(phot["SURVEY"]) | (set(grid["SURVEY"]) if grid is not None else set())
     ]
-    fig, axes = plt.subplots(
-        len(surveys), 1, figsize=(9, 2.6 * len(surveys)), sharex=True, squeeze=False
-    )
+    fig = Figure(figsize=(9, 2.6 * len(surveys)))
+    axes = fig.subplots(len(surveys), 1, sharex=True, squeeze=False)
     for ax, s in zip(axes[:, 0], surveys, strict=True):
         p = phot[phot["SURVEY"] == s]
         bands = sorted(
@@ -114,5 +110,4 @@ def plot_object(model_dir, snid=None, out=None):
     out = Path(out) if out else Path(model_dir) / "plots" / f"{h['SNID']}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=110)
-    plt.close(fig)
     return out

@@ -1,0 +1,14 @@
+# docs/tutorials
+
+The tutorial notebooks, shown in the docs under "Tutorials" (`index.md`). They are stored with their outputs; the docs
+build doesn't run them. `tests/test_tutorials.py` (slow) runs them all in a temporary output folder.
+
+| Notebook | What it shows |
+|---|---|
+| `01_first_dataset.ipynb` | make a small dataset (makes `$ELYNX_OUTPUT_DIR/ELYNX_TUTORIAL`), the files, one light curve |
+| `02_observations_and_noise.ipynb` | filters, depth, errors, the noise check, detection |
+| `03_training_data.ipynb` | `elynx_data`: catalog, split, export, batches, a tiny classifier |
+| `04_hiding_points_and_views.ipynb` | transforms that hide points, augmentations, views |
+| `05_madeup_surveys.ipynb` | `elynx make-surveys` and `elynx add-survey` on the tutorial dataset |
+
+To change a notebook, edit it, then run all five in order on a fresh output folder and save them with their outputs.

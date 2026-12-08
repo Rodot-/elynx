@@ -222,3 +222,7 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - SELDON compatibility (2026-12-08, issue #10, draft PR #11, main machine during the user's free period): converter
   script + SeldonDataModule; checked against SELDON's own code (details in .claude/SELDON_PLAN.md). Rule from the
   issue: on PR #11 only read/respond to comments by Rodot-.
+- Tutorials (2026-12-08, issue #18, main machine): docs/tutorials/*.ipynb, stored with outputs (myst-nb,
+  nb_execution_mode off). To regenerate: delete $ELYNX_OUTPUT_DIR/ELYNX_TUTORIAL and exports/ELYNX_TUTORIAL, then run
+  all five in order (tutorial 5 adds made-up surveys to the dataset, so reruns of 1-3 after 5 show them too).
+  The notebooks were written with a builder script in the scratchpad (not kept); edit the notebooks directly now.

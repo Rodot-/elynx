@@ -45,6 +45,7 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]  # typer's way of de
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["F811", "D"]  # fixtures are imported, then named as test arguments; no D rules
 "scripts/**" = ["D"]  # one-off scripts: their module docstring says what they do
+"docs/tutorials/*.ipynb" = ["D"]  # tutorial helpers are explained in the text around them
 # each transform's and target's __call__ is described once, on the base class
 "**/elynx_data/transforms.py" = ["D102"]
 "**/elynx_data/targets.py" = ["D102"]
