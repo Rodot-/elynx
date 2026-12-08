@@ -31,3 +31,11 @@ def test_tutorials_run_in_order(tmp_path, monkeypatch):
         errors = [o for c in nb.cells for o in c.get("outputs", []) if o.output_type == "error"]
         assert not errors, (path.name, errors)
     assert (tmp_path / "output" / "ELYNX_TUTORIAL" / "A_CARDS").is_dir()
+
+
+def test_stored_outputs_have_no_local_paths():
+    # outputs are saved with the notebooks; folders on the machine that ran them stay private
+    for path in NOTEBOOKS:
+        text = path.read_text()
+        for marker in ("/home/", "/media/", "/Users/", "C:\\\\Users"):
+            assert marker not in text, (path.name, marker)

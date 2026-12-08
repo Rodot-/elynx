@@ -12,3 +12,4 @@ build doesn't run them. `tests/test_tutorials.py` (slow) runs them all in a temp
 | `05_madeup_surveys.ipynb` | `elynx make-surveys` and `elynx add-survey` on the tutorial dataset |
 
 To change a notebook, edit it, then run all five in order on a fresh output folder and save them with their outputs.
+In the saved outputs, replace the project folder with `<project>`: a test fails if a home or media folder appears.
