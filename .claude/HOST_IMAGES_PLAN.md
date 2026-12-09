@@ -1,6 +1,6 @@
 # Host-galaxy images (issue #20) — plan
 
-Status: **PLAN, draft PR for discussion. No code yet.** Requested by the user on 2026-12-09
+Status: **DECIDED (2026-12-09), building.** Requested by the user on 2026-12-09
 (issue #20): add host-galaxy images that follow from the host properties the dataset already
 stores, and that are realistic for each transient class's host environment.
 
@@ -144,6 +144,11 @@ future and lsstdesc.coord (about 9 MB), and changes nothing else.
 5. **Host-aware splits:** make "each host galaxy in only one split" the default when images
    are used?
 
-## Decisions
+## Decisions (Rodot-, PR #21 comment, 2026-12-09)
 
-(none yet)
+1. Hubble images are the default; smooth (Sérsic) models are also offered as an option, not only as fallback.
+2. Download of the GalSim COSMOS sample approved. Also: an additional 250 GB on the NVMe drive for future
+   development (500 GB in total there).
+3. Start with reference images.
+4. Only add images to TRAIN_03 for now (no TRAIN_04; class-specific placement stays planned, not built).
+5. Yes: each host galaxy in only one split is the default when images are used.
