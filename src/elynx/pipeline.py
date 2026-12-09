@@ -38,7 +38,7 @@ from astropy.cosmology import FlatLambdaCDM
 from elynx import DATA_DIR, PROJECT_ROOT, __version__
 from elynx.config import available_classes, load_class_config
 from elynx.hosts import HostLibrary, MWDust
-from elynx.io import OPTIONAL_PHOT_COLS, ModelWriter, write_top_level
+from elynx.io import ModelWriter, write_top_level
 from elynx.models.factory import build_model
 from elynx.rates import (
     RedshiftSampler,
@@ -799,7 +799,7 @@ def prepare_dataset(
             "fingerprint": fingerprint(cfg),
             "snid_blocks": {},
             "runs": [],
-            "phot_columns": [] if old else list(OPTIONAL_PHOT_COLS),
+            "phot_columns": [] if old else ["EXPTIME"],
         }
         # datasets written by older versions: reconstruct SNID blocks from the model order
         for k, s in enumerate(sorted(old, key=lambda s: s["model"])):
@@ -879,6 +879,15 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
     t = time.time()
     surveys = build_surveys(cfg)
     log(f"  surveys: {[s.name for s in surveys]} (built in {time.time() - t:.0f}s)")
+    if any(
+        getattr(getattr(s, "noise_model", None), "output_uncorrected_err", False) for s in surveys
+    ):
+        cols = meta.setdefault("phot_columns", [])
+        if "SIM_FLUXCALERR_UNCORR" not in cols:
+            if run["run_id"] == 1:
+                cols.append("SIM_FLUXCALERR_UNCORR")
+            else:
+                log("  note: this dataset has no SIM_FLUXCALERR_UNCORR column; it isn't written")
     write_madeup_files(ddir, surveys, log)
     dust = MWDust(cfg.get("mw_dust", {}))
     hosts = HostLibrary(cfg["hosts"], cosmo) if cfg.get("hosts", {}).get("enabled", True) else None

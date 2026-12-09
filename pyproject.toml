@@ -7,7 +7,7 @@ name = "elynx"
 dynamic = ["version"]
 description = "ELAsTiCC-like multi-survey (Rubin/ZTF/PS1/Roman/Euclid/DECam/JWST) transient light-curve simulations with LightCurveLynx"
 requires-python = ">=3.11"
-dependencies = ["lightcurvelynx>=0.8", "sncosmo", "astropy", "numpy", "pandas", "pyarrow", "pyyaml", "typer"]
+dependencies = ["lightcurvelynx>=0.8.3", "sncosmo", "astropy", "numpy", "pandas", "pyarrow", "pyyaml", "typer"]
 
 [project.scripts]
 elynx = "elynx.cli:app"
