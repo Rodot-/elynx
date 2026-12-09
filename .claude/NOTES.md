@@ -3,7 +3,7 @@
 See PLAN.md for the approved plan.  This file records decisions, substitutions and status.
 
 ## Environment
-- conda env at `./env` (python 3.12, lightcurvelynx 0.8.1 from conda-forge). `environment.yml` in repo.
+- conda env at `./env` (python 3.12, lightcurvelynx 0.8.3 from conda-forge, since 2026-12-09; was 0.8.1). `environment.yml` in repo.
 - Library caches redirected into `data/cache` (set in `src/elynx/__init__.py` + conda env vars).
 - Resource caps: jobs <= 16 (MAX_JOBS in pipeline.py).
 

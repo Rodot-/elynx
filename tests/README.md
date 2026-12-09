@@ -12,3 +12,8 @@ ZTF give exactly the built-in noise, and that LSST's telescope values give LSST'
 `test_tutorials.py` (slow, about 6 minutes) runs the five tutorial notebooks of `docs/tutorials` in order, on copies
 and in a temporary output folder. `test_plotting.py` checks that importing `elynx.plotting` leaves matplotlib's backend
 alone.
+
+`test_uncle_val.py` checks the optional uncle-val noise model: it's off by default, refused for surveys
+other than LSST without a model of their own, makes errors grow for bright sources, and writes
+`SIM_FLUXCALERR_UNCORR` for LSST only (the last two are slow: they use the OpSim schedule and the
+downloaded model).

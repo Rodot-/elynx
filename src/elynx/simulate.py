@@ -293,7 +293,14 @@ def observe(
     # (NaN).
     # The noise is drawn for max(flux, 0) and the negative part is added back afterwards.
     flux_pos = np.clip(flux_true, 0.0, None)
-    flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
+    extra: dict = {}
+    if getattr(s.noise_model, "output_uncorrected_err", False):  # uncle-val, simple error kept
+        flux, err, extras = s.noise_model.apply_noise_with_extras(
+            flux_pos, obs_table=s.obstable, indices=idx, rng=rng
+        )
+        extra["SIM_FLUXCALERR_UNCORR"] = extras["fluxerr_uncorrected"] * NJY_TO_FLUXCAL
+    else:
+        flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
     flux = flux + (flux_true - flux_pos)
     flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
     sat = np.asarray(sat, bool)
@@ -315,6 +322,7 @@ def observe(
             "DETECT": det,
             "SATURATED": sat,
             **noise,
+            **extra,
             "OBS_INDEX": idx,
         }
     )

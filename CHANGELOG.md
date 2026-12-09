@@ -11,6 +11,13 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- LightCurveLynx 0.8.3 (issue #23). Simulated values are unchanged: a seeded run of 6 classes on all 7
+  surveys gives identical values with 0.8.1 and 0.8.3. New optional survey setting `noise_model: uncle_val`
+  (Rubin only by default): errors corrected by LightCurveLynx's uncle-val model, trained on real Rubin Data
+  Preview 2 measurements (about the same for faint sources, up to 2.7 times larger for bright ones). With
+  `store_uncorrected: true` the simple error is kept as the new optional PHOT column `SIM_FLUXCALERR_UNCORR`.
+  New in the environment: `onnxruntime` (CPU build). `tests/test_uncle_val.py`.
+
 - Tutorials (issue #18): five Jupyter notebooks in `docs/tutorials`, shown in the docs under "Tutorials", with
   diagrams and plots: a first dataset; how observations and their noise are made; training data with `elynx_data`;
   hiding points, augmentations and views; made-up surveys. `tests/test_tutorials.py` (slow) runs them. New in the

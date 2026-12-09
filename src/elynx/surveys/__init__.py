@@ -55,4 +55,63 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
     base = load_survey_config(name)
     cfg = deep_merge(base, cfg or {})
     builder = _BUILDERS[cfg.get("builder", name)]
-    return builder(cfg)
+    setup = builder(cfg)
+    return wrap_noise_model(setup, cfg)
+
+
+def wrap_noise_model(setup: SurveySetup, cfg: dict) -> SurveySetup:
+    """Swap in the noise model the survey configuration asks for.
+
+    ``noise_model: poisson`` (the default) keeps the builder's own model.
+    ``noise_model: uncle_val`` wraps it in LightCurveLynx's ``UncleValCorrectedNoiseModel``: a
+    model trained on real Rubin (Data Preview 2) measurements that scales each flux error by
+    the factor ``u`` by which the real scatter differs from the simple error (``u`` is about 1
+    for faint sources and up to about 2.7 for very bright ones). Settings go in an
+    ``uncle_val`` section: ``model_path`` (relative to ``data/``; default: the Rubin DP2 model,
+    downloaded once), ``feature_defaults``, ``input_col_map`` and ``store_uncorrected`` (also
+    write the simple error as ``SIM_FLUXCALERR_UNCORR``).
+
+    Parameters
+    ----------
+    setup : SurveySetup
+        The survey as its builder made it.
+    cfg : dict
+        The survey configuration.
+
+    Returns
+    -------
+    SurveySetup
+        The same object, with ``noise_model`` replaced when asked.
+
+    Raises
+    ------
+    ValueError
+        For an unknown ``noise_model``, or the default Rubin model on a survey that isn't LSST
+        (give ``uncle_val.model_path`` for other surveys).
+    """
+    kind = cfg.get("noise_model", "poisson")
+    if kind == "poisson":
+        return setup
+    if kind != "uncle_val":
+        raise ValueError(f"unknown noise_model '{kind}' (use 'poisson' or 'uncle_val')")
+    from lightcurvelynx.noise_models.uncle_val_noise_model import UncleValCorrectedNoiseModel
+
+    from elynx import DATA_DIR
+
+    uv = dict(cfg.get("uncle_val") or {})
+    model_path = uv.get("model_path")
+    if model_path is None and not str(setup.name).upper().startswith("LSST"):
+        raise ValueError(
+            f"{setup.name}: the default uncle-val model was trained on Rubin (LSST) data. Give "
+            "uncle_val.model_path for a model trained on this survey."
+        )
+    setup.noise_model = UncleValCorrectedNoiseModel(
+        setup.noise_model,
+        model_path=None if model_path is None else DATA_DIR / model_path,
+        feature_defaults=uv.get("feature_defaults"),
+        input_col_map=uv.get("input_col_map"),
+        output_uncorrected_err=bool(uv.get("store_uncorrected", False)),
+    )
+    setup.noise_model.check_compatibility(setup.obstable, fail_on_incompatible=True)
+    setup.meta["noise_model"] = f"uncle_val:{setup.noise_model.model_path.parent.name}"
+    return setup
