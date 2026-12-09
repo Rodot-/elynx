@@ -359,3 +359,12 @@ broad classes; follow changes to SELDON's batch format (checked against commit 4
 
 Status J (2026-12-08): SHELVED by the user ("Let's shelf this for now", PR #17 closed). The plan is on the closed PR's
 branch history (PR #17, commit 124b8c8), not on master.
+
+## K. Host-galaxy images (issue #20, user request 2026-12-09)
+
+Status: PLAN in draft PR, waiting for the user's answers. Plan: `.claude/HOST_IMAGES_PLAN.md`.
+- Real COSMOS HST (F814W) stamps of each object's actual host galaxy via GalSim, Sérsic model fallback,
+  re-blurred to each survey card's PSF, pixel size and depth; rendered on the fly in `elynx_data`.
+- Existing datasets: images added without changing stored values (galaxy rotated to fit the stored offset).
+- New datasets: class-specific transient placement (TDE nuclear, KN far out/hostless, LGRB/SLSN on the
+  brightest regions, Ia on the old stars) and host choice (dwarfs for SLSN/LGRB/FBOT, E+A for TDE).

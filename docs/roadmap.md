@@ -157,6 +157,16 @@ Possible later steps:
 - class names: a ready-made SELDON `column_map` for our broad classes;
 - keeping up with changes to SELDON's batch format.
 
+## Host-galaxy images
+
+Planned (issue #20; plan under discussion in a draft pull request):
+- images of each object's host galaxy, made from real Hubble images of the same COSMOS galaxy, as each
+  survey would see it (its blur, pixel size and depth);
+- more realistic places for transients in their hosts, by class: tidal disruption events at the centre,
+  kilonovae far out, long GRBs and superluminous supernovae on the brightest regions;
+- today every class has the same spread of host offsets, and no object is hostless (see
+  {doc}`limitations`).
+
 (other-ideas)=
 ## Other ideas
 

@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Docs: `limitations.md` now says that every class has the same spread of host offsets, that no object is
+  hostless, and that SLSN/LGRB/FBOT hosts aren't dwarfs; the roadmap lists host-galaxy images (issue #20, plan
+  under discussion).
+
 - Tutorials (issue #18): five Jupyter notebooks in `docs/tutorials`, shown in the docs under "Tutorials", with
   diagrams and plots: a first dataset; how observations and their noise are made; training data with `elynx_data`;
   hiding points, augmentations and views; made-up surveys. `tests/test_tutorials.py` (slow) runs them. New in the
