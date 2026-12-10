@@ -91,6 +91,10 @@ Build this documentation with `sphinx-build -b html docs docs/_build/html`. The 
 their stored outputs and are not run during the build; `pytest -m slow tests/test_tutorials.py` runs them. Their
 diagrams are drawn in the browser by mermaid, loaded from a CDN, so they need an internet connection.
 
+The published copy, [jackobrien.info/elynx](http://jackobrien.info/elynx/), is built by GitHub Actions
+(`.github/workflows/docs.yml`): every push to `master` rebuilds and publishes it, and every pull request builds it as a
+check (warnings fail the build). The docs tools are listed in `docs/requirements.txt` (and in `environment.yml`).
+
 ## Code style
 
 The code follows PEP 8 with lines of up to 99 characters. Three tools keep it that way:

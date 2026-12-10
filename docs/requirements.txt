@@ -1,0 +1,7 @@
+# Tools needed to build the documentation (on top of the elynx and elynx_data packages).
+# Used by the GitHub Pages workflow (.github/workflows/docs.yml); the conda environment (environment.yml) has them too.
+sphinx>=9
+myst-nb>=1.4
+sphinx-rtd-theme>=3
+sphinxcontrib-mermaid>=2
+sphinx-autodoc-typehints>=3
