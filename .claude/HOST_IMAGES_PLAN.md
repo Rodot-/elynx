@@ -228,3 +228,10 @@ Blast (blast.scimma.org): finds hosts of real TNS transients and stores their su
 2MASS, WISE, GALEX...). It can't fetch images of our simulated positions without one request per object, so use it
 only for a **check**: compare our survey images with Blast's real host images of real transients of the same
 classes (a few hundred API calls, rate-limited).
+
+### Decisions (Rodot-, PR #21 comment, 2026-12-10 01:10 UTC)
+
+1. Order: yes. Legacy Surveys, Pan-STARRS1 and SDSS first, then ZTF, then JWST.
+2. JWST: on the NVMe drive only (raw mosaics and JWST stamps; not copied to babybunny).
+3. HSC: not right now.
+4. Galaxy Zoo and Blast: neither, shelved for now.
