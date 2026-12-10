@@ -185,3 +185,46 @@ future and lsstdesc.coord (about 9 MB), and changes nothing else.
   host photometry.
 - **New finding:** TRAIN_01-03 offsets used ground-based sizes (seeing-inflated), so offsets are ~2x too wide
   relative to real galaxies. Documented in limitations; fix belongs with step 5 (new datasets).
+
+## New requests (Rodot-, PR #21 comments, 2026-12-09 23:43-23:44 UTC)
+
+1. "do not limit the image sources to Hubble. Try to also build images from real ZTF, JWST, PanSTARRS, etc. galaxy
+   images if they are available and easy to access without overloading host servers. Some of these can be found
+   with blast from scimma using their APIs."
+2. "Make sure to also pull the latest changes in the remote so that there are no merge conflicts" (done: master
+   merged into the branch, aa10ccd).
+3. "Look at SDSS and Galaxy Zoo for host galaxy images as well"
+
+Note: these arrived before the PR was marked ready (19:05 CST); it was marked ready without re-reading them, then
+returned to draft.
+
+### Plan (proposed in PR #21, waiting for answers)
+
+All our hosts are real COSMOS galaxies in one ~2 deg^2 patch (RA ~150, Dec ~+2.2), so **real images of the same
+galaxies** exist in many surveys. A "real" image source = cut a stamp of the actual host from that survey's own
+coadd, so it has that survey's true PSF, noise, depth and neighbours. Small corrections for the object's redshift
+(DMAG; size change <10% for most objects) are applied to the flux only (no resampling of real noise).
+
+Fetch strategy (no per-object requests): download the few big coadd tiles covering COSMOS once, then cut 62,593
+stamps locally.
+
+| Source | Bands | Covers | How | Rough size |
+|---|---|---|---|---|
+| Legacy Surveys DR10 (DECam) | g r i z (+ WISE) | all | brick coadds (~70 bricks), static files | ~20 GB |
+| Pan-STARRS1 3pi stacks | g r i z y | all | MAST skycells (~20) | ~10 GB |
+| SDSS DR17 | u g r i z | all | SAS frames | ~1 GB |
+| ZTF reference images | g r i | all | IRSA reference images (a few field/CCD quadrants) | ~2 GB |
+| JWST COSMOS-Web DR1 | F115W F150W F277W F444W | 0.54 deg^2 (~1/4 of hosts) | 20 mosaic tiles, 60 mas | ~50+ GB (to check) |
+| HSC-SSP (optional) | g r i z y | all, deep | needs a free account | ~20 GB |
+
+Stamps: 64x64 per band per host (float16), about 10 GB for 20 bands. Stored as `HOSTIMG/real_<survey>.npy` plus a
+mask of missing stamps.
+
+Galaxy Zoo: Galaxy Zoo: Hubble classified COSMOS galaxies (and GZ DESI the Legacy Surveys ones). Its images are
+the same HST/Legacy cut-outs, so use it for **morphology labels** (a possible target, and a check that look-alikes
+match the host's type), not as a separate image source.
+
+Blast (blast.scimma.org): finds hosts of real TNS transients and stores their survey cut-outs (PS1, SDSS, DES,
+2MASS, WISE, GALEX...). It can't fetch images of our simulated positions without one request per object, so use it
+only for a **check**: compare our survey images with Blast's real host images of real transients of the same
+classes (a few hundred API calls, rate-limited).
