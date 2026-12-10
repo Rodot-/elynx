@@ -39,10 +39,10 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    observation (or over the full model window with `truth.grid_span: model`) in every valid
    filter of every survey, including follow-up and truth-only bands (Euclid, JWST).
 8. **Host galaxy.**  A COSMOS2020 galaxy within |dz| < 0.02(1+z) is chosen with probability
-   proportional to stellar mass, SFR or the Sullivan et al. (2006) A+B rate (class setting); its
+   proportional to stellar mass, SFR or the [Sullivan et al. (2006)](#ref-sullivan2006) A+B rate (class setting); its
    magnitudes are shifted to the object's distance; the transient is offset from the host
    following an exponential disk with the galaxy's half-light radius.  Host photo-z and errors use
-   the LSST photo-z library of Graham et al. (2018).  A spectroscopic redshift is assigned with
+   the LSST photo-z library of [Graham et al. (2018)](#ref-graham2018).  A spectroscopic redshift is assigned with
    50% probability for hosts with r < 22.5; `REDSHIFT_HELIO` is the spec-z if present, else the
    photo-z.
 

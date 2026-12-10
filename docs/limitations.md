@@ -40,7 +40,7 @@ Bugs are listed separately in {doc}`known_bugs`.
 * **WV07 host extinction** is approximated (exponential tau=0.334 + Gaussian core).
 * **Rubin AVRO alerts, DIA source/forced-source schema and the non-transient classes** are not
   produced (the class/model design supports adding LCLIB-based variable classes later).
-* **Roman noise** follows LightCurveLynx's implementation of Rose et al. (2025).
+* **Roman noise** follows LightCurveLynx's implementation of [Rose et al. (2025)](#ref-rose2025).
 * **DECam** (DES-like) cadence/depths are approximate and tiers are assigned independently of sky
   position (as for Euclid).
 * **When and in which bands an object is seen gives away much of its class.** A small test model that sees only the

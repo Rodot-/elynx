@@ -15,6 +15,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - Type checking (issue #43): `mypy` now checks the command-line module, `elynx add-survey`, plotting, rates
   and the survey builders too, and requires type hints on every function in them. Rates, plotting and the
   survey builders are on the API page. No results or command help text changed.
+- Docs (issue #49): new References page listing the papers, data sets and software that the docs and the code use,
+  each with where it is used, and a "How to cite" section. Short citations in the docs link to it. Corrected
+  "Dhawan et al. 2019" to 2020 (ApJ 888, 67).
 
 - Host-galaxy images (issue #20): new command `elynx add-host-images` adds a picture of each object's host galaxy
   to a dataset (`HOSTIMG/`), with no stored value changed. Pictures are real HST images from the GalSim COSMOS
