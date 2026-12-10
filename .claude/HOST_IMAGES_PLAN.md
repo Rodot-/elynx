@@ -252,3 +252,7 @@ classes (a few hundred API calls, rate-limited).
   corrected; TILE_ZP_OFFSET stored.
 - ZTF reference images keep their sky: subtracted a 128-px box background. ZTF i covers 80% of hosts.
 - JWST: cosmos2025.iap.fr (COSMOS-Web DR1 portal) timed out twice; retry later.
+- Real stamps copied to babybunny's TRAIN_03 (checksums match); JWST stays NVMe only (user decision).
+- JWST source: only the official portal cosmos2025.iap.fr has the DR1 i2d tiles (20 tiles, 30/60 mas, SCI/ERR/WHT);
+  it timed out again at 22:40 CST. CDS has only HiPS (resampled) maps; not used. Retry in the GitHub checks.
+  Cite Franco et al. 2025 (arXiv:2506.03256), Shuntov et al. 2025 (arXiv:2506.03243); acknowledge CANDIDE.
