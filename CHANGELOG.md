@@ -11,6 +11,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Docs: the planned features page links each feature to its GitHub issue (#22, #25-#43).
+
 - Host-galaxy images (issue #20): new command `elynx add-host-images` adds a picture of each object's host galaxy
   to a dataset (`HOSTIMG/`), with no stored value changed. Pictures are real HST images from the GalSim COSMOS
   sample: the host itself when it is in the sample, otherwise an HST look-alike (closest in magnitude, size and

@@ -15,6 +15,31 @@ open bugs are in {doc}`known_bugs`.
 | [Docstrings, type hints and code style](#code-style) | done (not yet released) |
 | [Other ideas](#other-ideas) | not scheduled |
 
+Each planned feature has a GitHub issue, where the work is discussed:
+
+| Issue | Feature |
+|---|---|
+| [#22](https://github.com/Rodot-/elynx/issues/22) | Swift photometry as a survey |
+| [#25](https://github.com/Rodot-/elynx/issues/25) | Real JWST (COSMOS-Web) host-galaxy stamps |
+| [#26](https://github.com/Rodot-/elynx/issues/26) | Made-up surveys: close the gap on real surveys |
+| [#27](https://github.com/Rodot-/elynx/issues/27) | Made-up surveys: a different random survey for each object |
+| [#28](https://github.com/Rodot-/elynx/issues/28) | Full balanced training dataset (TRAIN_04) |
+| [#29](https://github.com/Rodot-/elynx/issues/29) | Host galaxies: place transients by class in new datasets |
+| [#30](https://github.com/Rodot-/elynx/issues/30) | Host-galaxy images: colour gradients and a stamp per observation |
+| [#31](https://github.com/Rodot-/elynx/issues/31) | Host light in the photometry and other host effects |
+| [#32](https://github.com/Rodot-/elynx/issues/32) | More transient models and classes |
+| [#33](https://github.com/Rodot-/elynx/issues/33) | Non-transient classes: AGN, variable stars, flares, microlensing |
+| [#34](https://github.com/Rodot-/elynx/issues/34) | Survey-wide test-set mode |
+| [#35](https://github.com/Rodot-/elynx/issues/35) | ELAsTiCC-style alerts and DIA tables |
+| [#36](https://github.com/Rodot-/elynx/issues/36) | More surveys: ATLAS, Argus, SkyMapper, LS4, BlackGEM, ULTRASAT/UVEX |
+| [#37](https://github.com/Rodot-/elynx/issues/37) | Spectra and a realistic spec-z selection |
+| [#38](https://github.com/Rodot-/elynx/issues/38) | Detection efficiency curves and bogus detections |
+| [#39](https://github.com/Rodot-/elynx/issues/39) | HATS/LSDB export and Zenodo packaging |
+| [#40](https://github.com/Rodot-/elynx/issues/40) | Automated comparison with ELAsTiCC |
+| [#41](https://github.com/Rodot-/elynx/issues/41) | Faster model building: cached interpolators and GPU evaluation |
+| [#42](https://github.com/Rodot-/elynx/issues/42) | SELDON compatibility: later steps |
+| [#43](https://github.com/Rodot-/elynx/issues/43) | Type checking for the remaining modules |
+
 (training-data-settings)=
 ## Training-data settings
 
@@ -28,7 +53,7 @@ mixed redshifts, one time span for every class, realistic spec-z errors, and LSS
 * Objects with at least 2 ZTF detections: 2% in TRAIN_03, 18% in the trial.
 * Size per object about the same (270 vs. 295 kB). A 200,000-object dataset would be about 55 GB.
 
-A full TRAIN_04 is up to the user.
+A full TRAIN_04 is up to the user ([#28](https://github.com/Rodot-/elynx/issues/28)).
 
 (generator-fixes)=
 ## Generator fixes
@@ -141,7 +166,7 @@ Three causes:
 3. **Shallow surveys.** ZTF and PS1 are much shallower than LSST; their errors agree with their card depths, so their
    low scores look like a real limit of the data, not a mistake.
 
-**Next (to decide):** a warning in `elynx_data` when a card feature never changes in training but does at test time; a
+**Next (to decide, [#26](https://github.com/Rodot-/elynx/issues/26)):** a warning in `elynx_data` when a card feature never changes in training but does at test time; a
 second set of made-up surveys (set B) with lopsided and real-like filters and a wider wavelength and depth range; or
 leaving the skew feature out for now.
 
@@ -152,7 +177,7 @@ Built (not yet released; issue #10): a script that writes a Parquet file SELDON'
 `elynx_data.seldon.SeldonDataModule`, a drop-in for SELDON's data module whose batches come from our exports, loaders
 and augmentations (see {doc}`training_data`). Both were checked against SELDON's own code.
 
-Possible later steps:
+Possible later steps ([#42](https://github.com/Rodot-/elynx/issues/42)):
 - a test that runs SELDON's own loader, when SELDON can be installed as a package;
 - class names: a ready-made SELDON `column_map` for our broad classes;
 - keeping up with changes to SELDON's batch format.
@@ -171,14 +196,15 @@ Still to do:
 - more realistic places for transients in their hosts, by class: tidal disruption events at the centre,
   kilonovae far out, long GRBs and superluminous supernovae on the brightest regions; hostless objects
   and dwarf hosts where they belong (new datasets only; today every class has the same spread of host
-  offsets, see {doc}`limitations`);
-- colour gradients (bulges redder than disks), and a stamp at each observation (host plus transient).
+  offsets, see {doc}`limitations`; [#29](https://github.com/Rodot-/elynx/issues/29));
+- colour gradients (bulges redder than disks), and a stamp at each observation (host plus transient; [#30](https://github.com/Rodot-/elynx/issues/30)).
 
 (other-ideas)=
 ## Other ideas
 
-* Non-transient classes (variable stars and similar).
-* A full balanced dataset (TRAIN_04), if the trial looks good.
+* Non-transient classes: AGN, variable stars, flares and microlensing ([#33](https://github.com/Rodot-/elynx/issues/33)).
+* Everything else in the table above: more transient classes, more surveys, alerts, spectra and more ([#31](https://github.com/Rodot-/elynx/issues/31), [#32](https://github.com/Rodot-/elynx/issues/32), [#34](https://github.com/Rodot-/elynx/issues/34)-[#41](https://github.com/Rodot-/elynx/issues/41)).
+* A full balanced dataset (TRAIN_04), if the trial looks good ([#28](https://github.com/Rodot-/elynx/issues/28)).
 
 (code-style)=
 ## Docstrings, type hints and code style
@@ -190,4 +216,4 @@ Done (not yet released):
 - the same results before and after, checked with the tests and a seeded run.
 
 Still to do: type checking for the command-line module, `elynx add-survey`, plotting, rates and
-the individual survey builders.
+the individual survey builders ([#43](https://github.com/Rodot-/elynx/issues/43)).
