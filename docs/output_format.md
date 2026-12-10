@@ -47,6 +47,7 @@ describes every column.
 | `objects.parquet` | one row per object: `CLASS`, `SNID`, `HOST_INDEX` (-1 = no host), `SCALE` (size factor to the object's redshift), `DMAG` (magnitude shift), `OFFSET_EAST/NORTH` [arcsec], `ANGLE_DEG` (turn of the picture), `FIT_HST/FIT_SERSIC` (light at the object relative to the peak) |
 | `stamps_hst.npy`, `stamps_sersic.npy` | float16 (hosts, 128, 128); rows grow to the north, columns to the east; maximum scaled to 1 |
 | `HOSTIMG.json` | settings, counts and timing |
+| `real_<survey>.npy` / `.mask.npy` / `.parquet` / `.json` | only after `elynx add-real-host-images`: real survey stamps of each host (float16 (hosts, bands, 64, 64), peak scaled to 1), bad-pixel bits, and per host and band `HAS_IMAGE`, `PEAK_NJY`, `SIGMA_NJY`, `SIGMA_BG_NJY`, `PSF_FWHM_ARCSEC`, `CENTRE_X/Y` (host position in pixels), `EDGE_PIXELS`, `CENTRE_BAD`, `TILE`, `APER6_FLUX_NJY`, `TILE_ZP_OFFSET` |
 
 ## Conventions
 

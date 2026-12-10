@@ -33,7 +33,8 @@ Bugs are listed separately in {doc}`known_bugs`.
   galaxy's peak).
 * **Host images** (TRAIN_03 only): one picture per galaxy (no colour gradients), Gaussian PSFs, HST noise kept in
   the pictures, and look-alike pictures for the 69% of objects whose host isn't in the HST sample (see
-  {doc}`host_images`).
+  {doc}`host_images`). Real survey stamps show the host at its catalogue redshift (only its brightness is matched to
+  the object's), include real neighbours, and agree with the catalogue to about ±0.15 mag.
 * **Saturation** uses LightCurveLynx defaults (LSST, ZTF) and 13.5 mag for PS1.
 * **SALT3 late times** use a 0.025 mag/day linear decline instead of SNANA's 2-exponential model.
 * **WV07 host extinction** is approximated (exponential tau=0.334 + Gaussian core).

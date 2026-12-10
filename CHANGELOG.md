@@ -20,6 +20,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   batches (with turns and flips), and `Split.make(method="host", host_images=...)` keeps each picture in one part.
   Added to TRAIN_03 (3.9 GB). New in the environment: `galsim`. New input: the GalSim COSMOS 25.2 sample (6 GB). New
   docs page "Host-galaxy images"; `limitations.md` now says that TRAIN_01-03 offsets use ground-based galaxy sizes.
+- Real survey images of hosts (PR #21): new command `elynx add-real-host-images -s {legacysurveys,panstarrs1,sdss,ztf}`
+  cuts a 64x64 stamp of each host from that survey's own images (`HOSTIMG/real_<survey>.*`: stamps in nJy, bad-pixel
+  mask, noise, PSF size, host position and a per-tile calibration check against COSMOS2020). New script
+  `scripts/fetch_host_image_sources.py` downloads the tiles covering COSMOS, one file at a time. New folder setting
+  `ELYNX_HOST_IMAGE_SOURCES`. `HostImages.draw_real` and `HostImageLoader(real=[...])` in `elynx_data`. Added to
+  TRAIN_03 for all four surveys (8.3 GB).
 
 - Docs: `limitations.md` now says that every class has the same spread of host offsets, that no object is
   hostless, and that SLSN/LGRB/FBOT hosts aren't dwarfs; the roadmap lists host-galaxy images (issue #20, plan

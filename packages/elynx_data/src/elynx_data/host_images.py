@@ -296,6 +296,161 @@ class HostImages:
         }
         self._sed = h[list(SED_BANDS)].to_numpy(np.float64)
         self._on_device: dict = {}
+        self._real: dict = {}
+
+    @property
+    def real_sources(self) -> list[str]:
+        """Real survey images available (``elynx add-real-host-images``), e.g. ``sdss``."""
+        return sorted(f.stem[len("real_") :] for f in self.path.glob("real_*.json"))
+
+    def real_info(self, source: str) -> dict:
+        """What ``real_<source>.json`` says: bands, pivot wavelengths, pixel size, credit.
+
+        Parameters
+        ----------
+        source : str
+
+        Returns
+        -------
+        dict
+        """
+        return dict(self._load_real(source)["meta"])
+
+    def _load_real(self, source: str) -> dict:
+        if source not in self._real:
+            f = self.path / f"real_{source}.json"
+            if not f.exists():
+                raise FileNotFoundError(
+                    f"no real {source} images in {self.path}; run `elynx add-real-host-images`"
+                )
+            import json
+
+            meta = json.loads(f.read_text())
+            t = pd.read_parquet(self.path / f"real_{source}.parquet")
+            n, nb = len(self.hosts), len(meta["bands"])
+
+            def grid(col: str, dtype: Any = np.float64) -> np.ndarray:
+                return t[col].to_numpy(dtype).reshape(nb, n).T
+
+            self._real[source] = {
+                "meta": meta,
+                "stamps": np.load(self.path / f"real_{source}.npy", mmap_mode="r"),
+                "masks": np.load(self.path / f"real_{source}.mask.npy", mmap_mode="r"),
+                "peak": grid("PEAK_NJY"),
+                "sigma": grid("SIGMA_NJY"),
+                "psf": grid("PSF_FWHM_ARCSEC"),
+                "cx": grid("CENTRE_X"),
+                "cy": grid("CENTRE_Y"),
+                "has": grid("HAS_IMAGE", bool),
+            }
+        return self._real[source]
+
+    def draw_real(
+        self,
+        rows: Sequence[int] | np.ndarray,
+        source: str,
+        bands: list[str] | None = None,
+        pixels: int | None = None,
+        centre: str = "object",
+        brightness: bool = True,
+        device: str | torch.device | None = None,
+    ) -> dict:
+        """Real survey stamps of the objects' hosts (no resampling, real noise and neighbours).
+
+        The stamp shows the host as that survey saw it. With ``brightness`` it is scaled by
+        ``10**(-0.4 DMAG)``, the object's host brightness against the catalogue's; its size is
+        not changed (``scale_ok`` marks the 98% of objects within 10% of the catalogue size).
+
+        Parameters
+        ----------
+        rows : array-like of int
+            Rows of :attr:`objects` (-1: no host, empty image).
+        source : str
+            One of :attr:`real_sources`.
+        bands : list of str, optional
+            Default: all of the source's bands.
+        pixels : int, optional
+            Output size (default: the stored stamp size).
+        centre : {"object", "host"}, default "object"
+            Put the object (nearest pixel) or the host in the middle.
+        brightness : bool, default True
+        device : torch.device or str, optional
+
+        Returns
+        -------
+        dict
+            ``image`` (N, bands, pixels, pixels) nJy per pixel; ``bad`` (same shape, bool; also
+            outside the stored stamp); ``has_image`` (N, bands); ``noise_sigma`` and
+            ``psf_fwhm`` (N, bands); ``object_pixel`` (N, bands, 2) column (east) and row
+            (north) of the object; ``scale_ok`` (N,); ``bands``; ``pixel_scale``.
+        """
+        import torch
+
+        r = self._load_real(source)
+        meta = r["meta"]
+        names = list(meta["bands"])
+        bands = list(bands or names)
+        bi = np.array([names.index(b) for b in bands])
+        p0 = int(meta["pixels"])
+        p = int(pixels or p0)
+        pix = float(meta["pixel_scale_arcsec"])
+        rows = np.asarray(rows, np.int64)
+        n, nb = len(rows), len(bi)
+        ok = rows >= 0
+        rr = np.clip(rows, 0, None)
+        hi = np.where(ok, self._o["HOST_INDEX"][rr], -1)
+        ok &= hi >= 0
+        hh = np.clip(hi, 0, None)
+        has = r["has"][hh][:, bi] & ok[:, None]
+        dmag = np.nan_to_num(self._o["DMAG"][rr]) if brightness else np.zeros(n)
+        f = np.where(ok, 10 ** (-0.4 * dmag), 0.0)
+        sc = np.where(ok, self._o["SCALE"][rr], 1.0)
+        cx, cy = r["cx"][hh][:, bi], r["cy"][hh][:, bi]
+        ox = cx + np.nan_to_num(self._o["OFFSET_EAST"][rr])[:, None] / sc[:, None] / pix
+        oy = cy + np.nan_to_num(self._o["OFFSET_NORTH"][rr])[:, None] / sc[:, None] / pix
+        ax, ay = (ox, oy) if centre == "object" else (cx, cy)
+        ax, ay = np.nan_to_num(ax, nan=p0 / 2), np.nan_to_num(ay, nan=p0 / 2)
+        c0x = np.clip(np.rint(ax).astype(int) - p // 2, -p, p0)
+        c0y = np.clip(np.rint(ay).astype(int) - p // 2, -p, p0)
+        ii = c0y[..., None] + np.arange(p)  # (n, nb, p) rows of the stored stamp
+        jj = c0x[..., None] + np.arange(p)
+        inside = ((ii >= 0) & (ii < p0))[..., :, None] & ((jj >= 0) & (jj < p0))[..., None, :]
+        ic, jc = np.clip(ii, 0, p0 - 1), np.clip(jj, 0, p0 - 1)
+        img = np.zeros((n, nb, p, p), np.float32)
+        bd = np.ones((n, nb, p, p), bool)
+        u = np.unique(hh[ok])
+        if len(u):
+            # read each host's stamps once, from disk, nJy per pixel
+            st = np.asarray(r["stamps"][u])[:, bi]
+            mk = np.unpackbits(np.asarray(r["masks"][u])[:, bi], axis=-1)[..., : p0 * p0]
+            mk = mk.reshape(len(u), nb, p0, p0).astype(bool)
+            k = np.flatnonzero(ok)
+            loc = np.searchsorted(u, hh[k])[:, None, None, None]
+            bj = np.arange(nb)[None, :, None, None]
+            sel_i, sel_j = ic[k][..., :, None], jc[k][..., None, :]
+            gain = (r["peak"][hh[k]][:, bi] * f[k, None]).astype(np.float32)
+            inn = inside[k]
+            img[k] = (
+                np.where(inn, st[loc, bj, sel_i, sel_j].astype(np.float32), 0.0)
+                * gain[:, :, None, None]
+            )
+            bd[k] = ~inn | mk[loc, bj, sel_i, sel_j] | ~has[k][:, :, None, None]
+        out_pix = np.stack([ox - c0x, oy - c0y], -1)
+
+        def t(a: np.ndarray) -> torch.Tensor:
+            return torch.as_tensor(np.ascontiguousarray(a), device=device)
+
+        return {
+            "image": t(img),
+            "bad": t(bd),
+            "has_image": t(has),
+            "noise_sigma": t((r["sigma"][hh][:, bi] * f[:, None]).astype(np.float32)),
+            "psf_fwhm": t(r["psf"][hh][:, bi].astype(np.float32)),
+            "object_pixel": t(out_pix.astype(np.float32)),
+            "scale_ok": t(ok & (np.abs(sc - 1) <= 0.1)),
+            "bands": bands,
+            "pixel_scale": pix,
+        }
 
     def to(self, device: str | torch.device, source: str = "hst") -> HostImages:
         """Keep one kind of stamp in memory on a device (2 GB for TRAIN_03), for speed.
@@ -567,6 +722,12 @@ class HostImageLoader:
     ``host_image_noiseless``  the same without sky noise (a target)
     ``has_host``              (B,) bool; objects without a host get empty images
 
+    and, with ``real``, for each real source (``elynx add-real-host-images``):
+
+    ``host_image_real``       dict source -> (B, n_bands, pixels, pixels) real stamps [nJy / pixel]
+    ``host_bad_real``         dict source -> bad pixels (bool, same shape)
+    ``host_noise_real``       dict source -> (B, n_bands) noise per pixel [nJy]
+
     Parameters
     ----------
     loader : Loader
@@ -580,6 +741,11 @@ class HostImageLoader:
         be in the export: images of any survey can be drawn.
     bands : dict of str to list of str, optional
         Bands per survey (default: all bands of the card).
+    real : list of str, optional
+        Real survey images to add, e.g. ``["legacysurveys", "sdss"]``. Pass ``surveys=[]`` for
+        real images only.
+    real_bands : dict of str to list of str, optional
+        Bands per real source (default: all).
     pixels : int, default 64
     source : {"hst", "sersic"}, default "hst"
     centre : {"object", "host"}, default "object"
@@ -600,6 +766,8 @@ class HostImageLoader:
         bands: dict[str, list[str]] | None = None,
         pixels: int = 64,
         source: str = "hst",
+        real: list[str] | None = None,
+        real_bands: dict[str, list[str]] | None = None,
         centre: str = "object",
         extra_depth: float = 1.25,
         noise: bool = True,
@@ -612,7 +780,8 @@ class HostImageLoader:
 
         known = loader.dataset.batch_info["cards"]
         self.cards: dict[str, SurveyCard] = {}
-        for x in surveys or [c for c in loader.dataset.surveys if c.upper() in known]:
+        default = [c for c in loader.dataset.surveys if c.upper() in known]
+        for x in surveys if surveys is not None else default:
             card: SurveyCard | None
             if isinstance(x, SurveyCard):
                 card = x
@@ -633,6 +802,12 @@ class HostImageLoader:
             "noise": noise,
         }
         self.augment, self.seed = bool(augment), int(seed)
+        self.real = list(real or [])
+        self.real_bands = dict(real_bands or {})
+        for h in self.images.values():
+            miss = [x for x in self.real if x not in h.real_sources]
+            if miss:
+                raise ValueError(f"no real images {miss} in {h.path}")
 
     # the loader interface, unchanged
     def __len__(self) -> int:
@@ -727,12 +902,32 @@ class HostImageLoader:
         imgs: dict = {}
         clean: dict = {}
         has = torch.zeros(n, dtype=torch.bool, device=dev)
+        real: dict = {"image": {}, "bad": {}, "noise_sigma": {}}
         groups = {id(h): h for h in his}
         for h in groups.values():
             sel = np.flatnonzero([x is h for x in his])
-            out = h.draw_surveys(rows[sel], want, device=dev, generator=gen, **self.kw)
             ix = torch.as_tensor(sel, device=dev)
-            has[ix] = out[next(iter(out))]["has_host"]
+            r = rows[sel]
+            hi = np.where(r >= 0, h._o["HOST_INDEX"][np.clip(r, 0, None)], -1)
+            has[ix] = torch.as_tensor(hi >= 0, device=dev)
+            for src in self.real:
+                o = h.draw_real(
+                    r,
+                    src,
+                    bands=self.real_bands.get(src),
+                    pixels=self.kw["pixels"],
+                    centre=self.kw["centre"],
+                    device=dev,
+                )
+                for key in real:
+                    if src not in real[key]:
+                        real[key][src] = torch.zeros(
+                            (n, *o[key].shape[1:]), dtype=o[key].dtype, device=dev
+                        )
+                    real[key][src][ix] = o[key]
+            if not want:
+                continue
+            out = h.draw_surveys(r, want, device=dev, generator=gen, **self.kw)
             for sv, o in out.items():
                 if len(groups) == 1:
                     imgs[sv], clean[sv] = o["image"], o["noiseless"]
@@ -744,7 +939,7 @@ class HostImageLoader:
         if self.augment:
             turns = torch.randint(0, 4, (n,), generator=gen, device=dev)
             flips = torch.randint(0, 2, (n,), generator=gen, device=dev).bool()
-            for d in (imgs, clean):
+            for d in (imgs, clean, real["image"], real["bad"]):
                 for sv, x in d.items():
                     x = torch.where(flips[:, None, None, None], x.flip(-1), x)
                     y = x.clone()
@@ -754,6 +949,10 @@ class HostImageLoader:
                             y[m] = torch.rot90(x[m], q, (-2, -1))
                     d[sv] = y
         batch["host_image"], batch["host_image_noiseless"], batch["has_host"] = imgs, clean, has
+        if self.real:
+            batch["host_image_real"] = real["image"]
+            batch["host_bad_real"] = real["bad"]
+            batch["host_noise_real"] = real["noise_sigma"]
         return batch
 
     def __iter__(self) -> Iterator[dict]:

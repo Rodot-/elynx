@@ -7,6 +7,7 @@
    elynx yields          Expected observed yields and rate-based class sizes (pilot runs)
    elynx add-survey      Observe the objects of an existing dataset with another survey
    elynx add-host-images Add host-galaxy pictures (HST and smooth models) to a dataset
+   elynx add-real-host-images  Cut real survey stamps of each host (Legacy Surveys, PS1, SDSS, ZTF)
    elynx list-classes    List available classes
    elynx list-surveys    List available surveys
    elynx inspect DIR     Summarise a generated dataset
@@ -54,6 +55,9 @@ Other commands:
   {doc}`datasets`).  Re-run the same command to continue an interrupted run.
 * `elynx add-host-images -d DIR [--class NAME] [--jobs N] [--seed S] [--overwrite]` adds a picture of each
   object's host galaxy (`HOSTIMG/`; needs the GalSim COSMOS sample, see {doc}`data`). No stored value changes.
+* `elynx add-real-host-images -d DIR -s {legacysurveys,panstarrs1,sdss,ztf} [--images DIR] [--jobs N] [--overwrite]`
+  cuts a real stamp of each host from that survey's downloaded tiles (`HOSTIMG/real_<survey>.*`; run
+  `add-host-images` first; tiles from `scripts/fetch_host_image_sources.py`, kept in `ELYNX_HOST_IMAGE_SOURCES`).
   `elynx_data` draws survey images from it (see {doc}`host_images`).
 * `elynx inspect DIR` prints, per model, the number of objects, mean and maximum redshift and the
   fraction triggered by each survey, followed by `A_MODEL_SUMMARY.TXT`.

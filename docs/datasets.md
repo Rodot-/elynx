@@ -21,7 +21,8 @@ after the BayeSN wavelength fix (see the CHANGELOG and {doc}`classes`); the fix 
 
 **Host images in TRAIN_03.** `elynx add-host-images` added a picture of every host galaxy (December 2026;
 `HOSTIMG/`, 3.9 GB, 4 minutes): 62,593 hosts, 27% of them with their own HST image and the rest with an HST
-look-alike. No existing value changed. See {doc}`host_images`.
+look-alike. No existing value changed. `elynx add-real-host-images` then added real stamps of every host from Legacy
+Surveys DR10, Pan-STARRS1, SDSS DR17 and ZTF (8.3 GB). See {doc}`host_images`.
 
 The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
 (see {doc}`installation`). See {doc}`known_bugs` before using them.
@@ -92,7 +93,8 @@ no TRUEGRID rows unless their file sets `truegrid: true`.
   across runs) and one entry per run (id, date, mode, git commit, command line, class sizes).
   Newer datasets also store the resolved run configuration (`config`) and a hash of every class
   config (`class_hashes`); `added_surveys` lists surveys added by `add-survey` (label, run, date,
-  overrides); `host_images` lists `add-host-images` runs (version, date, counts, seed).
+  overrides); `host_images` lists `add-host-images` runs (version, date, counts, seed); `real_host_images` lists
+  `add-real-host-images` runs (version, date, survey, hosts).
 * **`A_HISTORY.TXT`**: human-readable run log, one `START` / `CMD` / `MODEL` / `END` line per event.
 * **`A_MODEL_SUMMARY.TXT/.json`**: per model, the run that wrote it (`RUN_ID`, `RUN_DATE`) and
   `APPENDED` (1 if added to the dataset by a later `--append` run).

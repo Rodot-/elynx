@@ -235,3 +235,20 @@ classes (a few hundred API calls, rate-limited).
 2. JWST: on the NVMe drive only (raw mosaics and JWST stamps; not copied to babybunny).
 3. HSC: not right now.
 4. Galaxy Zoo and Blast: neither, shelved for now.
+
+### Progress on real survey images (2026-12-09 evening, main machine)
+
+- Downloads on the NVMe drive (folder in ELYNX_HOST_IMAGE_SOURCES, set in ./env): Legacy Surveys
+  DR10 42 bricks (546 files, 3.8 GB), PS1 16 skycells x 5 bands (240 files, 9 GB), SDSS 136 fields x 5 (680 files,
+  2.3 GB; SkyServer was down, used window_flist.fits), ZTF 30 reference images (60 files, 2.5 GB). One file at a time,
+  1 s pause. Repeatable with scripts/fetch_host_image_sources.py.
+- `elynx add-real-host-images` (src/elynx/real_host_images.py): 64x64 stamps, column=east/row=north, no resampling for
+  LS/PS1/ZTF (aligned), cubic spline for SDSS (90 deg + 1.5 deg tilt; spline prefilter once per tile). Orientation
+  checked with neighbouring hosts (98-99% on the expected side). TRAIN_03: LS 40 s, PS1 91 s, SDSS 393 s, ZTF 286 s
+  (12 jobs); 8.3 GB.
+- Calibration: each survey's own (PS1 asinh undone, verified equal to STScI linear cutouts; header ZP with EXPTIME;
+  the per-pixel exp map was tried and does not explain offsets, slope 0.07). 6" aperture on compact hosts vs
+  COSMOS2020 (median flux ratio): LS -0.10..+0.02, PS1 +0.04..+0.10, SDSS -0.03..+0.15, ZTF -0.01..+0.10. Not
+  corrected; TILE_ZP_OFFSET stored.
+- ZTF reference images keep their sky: subtracted a 128-px box background. ZTF i covers 80% of hosts.
+- JWST: cosmos2025.iap.fr (COSMOS-Web DR1 portal) timed out twice; retry later.

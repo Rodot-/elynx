@@ -12,6 +12,9 @@ ZTF give exactly the built-in noise, and that LSST's telescope values give LSST'
 `test_host_images.py` checks `elynx add-host-images`: the rotation that puts an offset on the galaxy's light, and
 host matching (exact or look-alike); its slow test makes a small dataset, adds host images and checks the files and
 that no stored value changed (skipped without the GalSim sample).
+`test_real_host_images.py` checks cutting real survey stamps from made-up tiles (aligned, swapped and tilted WCS):
+the host lands in the middle, a neighbour to the east lands to the right, the edge is marked bad, and the 6" aperture
+and noise measurements.
 `test_tutorials.py` (slow, about 7 minutes) runs the six tutorial notebooks of `docs/tutorials` in order, on copies
 and in a temporary output folder. `test_plotting.py` checks that importing `elynx.plotting` leaves matplotlib's backend
 alone.

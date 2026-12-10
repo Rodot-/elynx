@@ -106,6 +106,64 @@ magnitudes and photo-z) reaches 0.206. So the images carry about the same class 
 already in the dataset — through redshift and the host type each class prefers — and the object's position on its
 host gives nothing away (offsets don't depend on the class in TRAIN_02/03; see {doc}`limitations`).
 
+## Real survey images
+
+All hosts are real COSMOS galaxies, so real surveys have pictures of the **same galaxies**. `elynx add-real-host-images`
+cuts a 64×64 stamp of each host from four surveys' own images. A real stamp keeps that survey's true blur, noise,
+depth, artefacts and neighbouring galaxies — things the drawn pictures above only model.
+
+```bash
+# once: download the tiles covering COSMOS (one file at a time, resumable)
+python scripts/fetch_host_image_sources.py legacysurveys      # also panstarrs1, sdss, ztf
+
+# cut stamps for every host (needs add-host-images first; TRAIN_03: 40 s to 7 min per survey)
+elynx add-real-host-images -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 -s legacysurveys --jobs 12
+```
+
+```python
+H.real_sources                                   # ['legacysurveys', 'panstarrs1', 'sdss', 'ztf']
+out = H.draw_real(H.rows(["390000002"]), "legacysurveys")
+out["image"].shape                               # (1, 4, 64, 64), nJy per pixel, real noise
+out["bad"], out["noise_sigma"], out["object_pixel"]
+
+loader = HostImageLoader(loader, H, surveys=[], real=["legacysurveys", "ztf"])   # real images only
+batch["host_image_real"]["ztf"]                  # (B, 3, 64, 64); also host_bad_real, host_noise_real
+```
+
+TRAIN_03 (62,593 hosts):
+
+| Survey | Bands | Pixel | Blur (median FWHM) | Hosts with a stamp | Size | Tiles |
+|---|---|---|---|---|---|---|
+| Legacy Surveys DR10 (DECam) | g r i z | 0.262" | 1.2–1.4" | all | 2.1 GB | 42 bricks, 3.8 GB |
+| Pan-STARRS1 3π stacks | g r i z y | 0.25" | about 1.0–1.3" (typical values) | all | 2.5 GB | 16 skycells, 9 GB |
+| SDSS DR17 (single visits) | u g r i z | 0.396" | about 1.2–1.5" (typical values) | all | 2.5 GB | 136 fields, 2.3 GB |
+| ZTF reference images | g r i | 1.0" | 2.3–3.1" | 98% (i: 80%) | 1.5 GB | 30 images, 2.5 GB |
+
+How the stamps are made:
+
+* **Same layout as the other pictures:** column = east, row = north, the host in the middle (its exact sub-pixel place is
+  stored). Legacy Surveys, Pan-STARRS1 and ZTF pixels already line up with north and east, so they are cut **without
+  resampling**; SDSS frames are turned by about 90° and tilted 1.5°, so they are resampled with a cubic spline (which
+  smooths the noise a little).
+* **Units:** nJy per pixel, from each survey's own published calibration (Pan-STARRS1: its asinh pixel scaling undone
+  and the header zero point, as STScI documents; ZTF: `MAGZP`, and a smooth sky subtracted, because ZTF reference
+  images keep their sky).
+* **Noise and bad pixels:** noise per pixel from the survey's weight or uncertainty map (SDSS: measured from the stamp),
+  and a mask of bad or missing pixels (also where a stamp runs off its tile).
+* **The object:** placed at its stored offset, shrunk by `SCALE` (the host's size change to the object's redshift). The
+  stamp is scaled by `10^(-0.4 DMAG)` so the host has the brightness the object's host should have. Its size isn't
+  changed: 98% of objects are within 10% of the catalogue size (`scale_ok`).
+
+**Calibration check.** For every tile and band, compact bright hosts are measured in a 6" aperture and compared with
+the COSMOS2020 catalogue (HSC, or CFHT for u). The median offsets are within ±0.15 mag (Legacy Surveys −0.10 to +0.02;
+Pan-STARRS1 +0.04 to +0.10; SDSS −0.03 to +0.15, noisy; ZTF −0.01 to +0.10). This is the usual spread between surveys'
+filters and the catalogue's own magnitudes, so no survey is corrected; each tile's offset is stored
+(`TILE_ZP_OFFSET`) for anyone who wants to apply it.
+
+**Limits of real stamps.** They show the host at the catalogue redshift (only its brightness is matched), carry real
+neighbours that can overlap the host, and use one tile per host (where the stamp sits furthest inside). The PSF size
+of Pan-STARRS1 and SDSS is a typical value per band, not measured per tile. JWST (COSMOS-Web) is planned next.
+
 ## Limits
 
 * **One picture per galaxy:** every band has the F814W shape (no colour gradients: bulges aren't redder than disks).
@@ -126,3 +184,7 @@ host gives nothing away (offsets don't depend on the class in TRAIN_02/03; see {
 | `objects.parquet` | one row per object: host row, turn, size scale, magnitude shift, offset, fit |
 | `stamps_hst.npy`, `stamps_sersic.npy` | float16, (hosts, 128, 128), maximum scaled to 1 |
 | `HOSTIMG.json` | settings, counts and timing |
+| `real_<survey>.npy` | float16 (hosts, bands, 64, 64): real stamps, each band scaled to a peak of 1 (× `PEAK_NJY` = nJy) |
+| `real_<survey>.mask.npy` | bad pixels, packed bits (`numpy.unpackbits`) |
+| `real_<survey>.parquet` | one row per host and band: `HAS_IMAGE`, `PEAK_NJY`, `SIGMA_NJY`, `PSF_FWHM_ARCSEC`, `CENTRE_X/Y`, `TILE`, `APER6_FLUX_NJY`, `TILE_ZP_OFFSET` |
+| `real_<survey>.json` | bands, wavelengths, pixel size, credit, counts and the calibration check |

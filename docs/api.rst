@@ -46,6 +46,9 @@ API reference
 .. automodule:: elynx.host_images
    :members:
 
+.. automodule:: elynx.real_host_images
+   :members:
+
 Training data (``elynx_data``)
 ------------------------------
 

@@ -199,7 +199,10 @@ loader = HostImageLoader(make_loader(...), H, surveys=["LSST", "EUCLID"])
 batch["host_image"]["LSST"]                                 # (B, 6, 64, 64), nJy per pixel
 ```
 
-About 8,000 objects per second for 3 surveys (13 bands) on one GPU. See the docs page "Host-galaxy images".
+About 8,000 objects per second for 3 surveys (13 bands) on one GPU. After `elynx add-real-host-images`, real survey
+stamps of the same hosts can be added too: `HostImages.draw_real(rows, "legacysurveys")`, or
+`HostImageLoader(..., real=["legacysurveys", "ztf"])` (`batch["host_image_real"]`). See the docs page
+"Host-galaxy images".
 
 ## Code style
 

@@ -248,3 +248,90 @@ def test_augmentation_turns_all_surveys_the_same_way(hostimg):
                     torch.testing.assert_close(y, e[i], rtol=0, atol=1e-4 * float(pe.max()))
                     seen += 1
     assert seen >= 16
+
+
+# ---------------------------------------------------------------- real survey stamps
+P0, PIX = 16, 0.25
+
+
+def _add_real(hostimg, name="fake"):
+    """Write a made-up real_<name> source: host 0 has a point at the centre, host 1 none."""
+    import json
+
+    d = hostimg.path
+    st = np.zeros((2, 2, P0, P0), np.float16)
+    st[0, :, P0 // 2, P0 // 2] = 1.0  # bright pixel at the host
+    st[1] = 0.25
+    np.save(d / f"real_{name}.npy", st)
+    mask = np.zeros((2, 2, P0, P0), bool)
+    mask[1, 1, 0, 0] = True
+    np.save(d / f"real_{name}.mask.npy", np.packbits(mask.reshape(2, 2, -1), axis=-1))
+    rows = []
+    for b in ("g", "r"):
+        rows.append(
+            pd.DataFrame(
+                {
+                    "HOST_INDEX": [0, 1],
+                    "BAND": b,
+                    "HAS_IMAGE": [True, b == "g"],
+                    "PEAK_NJY": [100.0, 8.0],
+                    "SIGMA_NJY": [2.0, 3.0],
+                    "PSF_FWHM_ARCSEC": [1.0, 1.1],
+                    "CENTRE_X": [P0 // 2 + 0.0, P0 // 2 + 0.0],
+                    "CENTRE_Y": [P0 // 2 + 0.0, P0 // 2 + 0.0],
+                }
+            )
+        )
+    pd.concat(rows).to_parquet(d / f"real_{name}.parquet")
+    meta = {"bands": ["g", "r"], "pixels": P0, "pixel_scale_arcsec": PIX, "pivot_nm": [480, 620]}
+    (d / f"real_{name}.json").write_text(json.dumps(meta))
+    return HostImages(d)
+
+
+def test_real_stamps_keep_their_pixels_and_scale_by_dmag(hostimg):
+    h = _add_real(hostimg)
+    assert h.real_sources == ["fake"]
+    out = h.draw_real([0, 1], "fake", centre="host")
+    img = out["image"].numpy()
+    assert img.shape == (2, 2, P0, P0)
+    assert img[0, 0, P0 // 2, P0 // 2] == pytest.approx(100.0)
+    # object 2 is 0.5 mag fainter than its catalogue host
+    assert img[1, 0, P0 // 2, P0 // 2] == pytest.approx(100.0 * 10 ** (-0.2), rel=1e-3)
+    assert out["noise_sigma"][1, 0] == pytest.approx(2.0 * 10 ** (-0.2), rel=1e-3)
+    np.testing.assert_allclose(out["object_pixel"][1, 0].numpy(), [P0 // 2 + 0.5 / PIX, P0 // 2])
+
+
+def test_real_stamps_centred_on_the_object_shift_the_host_west(hostimg):
+    h = _add_real(hostimg)
+    out = h.draw_real([1], "fake", centre="object")  # 0.5" east = 2 pixels
+    img = out["image"][0, 0].numpy()
+    r, c = np.unravel_index(np.argmax(img), img.shape)
+    assert (r, c) == (P0 // 2, P0 // 2 - 2)
+    # the window reaches past the stored stamp on the east side: those pixels are bad
+    assert out["bad"][0, 0, :, -1].all()
+    assert not out["bad"][0, 0, :, 0].any()
+
+
+def test_real_stamps_missing_host_or_band_are_empty_and_bad(hostimg):
+    h = _add_real(hostimg)
+    out = h.draw_real([2, 3], "fake", centre="host")
+    assert out["has_image"].tolist() == [[True, False], [False, False]]
+    assert out["bad"][0, 1].all() and out["bad"][1].all()
+    assert float(out["image"][1].abs().sum()) == 0.0
+    assert out["bad"][0, 0, 0, 0].item() is False  # host 1 band g: its mask is clear
+    with pytest.raises(FileNotFoundError):
+        h.draw_real([0], "nope")
+
+
+def test_loader_adds_real_images_only(hostimg):
+    from elynx_data.host_images import HostImageLoader
+
+    h = _add_real(hostimg)
+    ld = _FakeLoader([{"index": torch.tensor([0, 2, 3])}])
+    b = next(iter(HostImageLoader(ld, {"D": h}, surveys=[], real=["fake"], pixels=8)))
+    assert b["host_image"] == {}
+    assert b["host_image_real"]["fake"].shape == (3, 2, 8, 8)
+    assert b["host_noise_real"]["fake"].shape == (3, 2)
+    assert b["has_host"].tolist() == [True, True, False]
+    with pytest.raises(ValueError):
+        HostImageLoader(ld, h, surveys=[], real=["nope"])

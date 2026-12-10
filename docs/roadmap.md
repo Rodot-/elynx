@@ -162,9 +162,12 @@ Possible later steps:
 Done (not yet released; issue #20, see {doc}`host_images`):
 - a picture of each object's host galaxy, from real Hubble images (the galaxy itself, or an HST look-alike),
   with smooth models as an option, drawn on the fly for any survey (its blur, pixel size, bands and depth);
-- added to TRAIN_03; split by picture, augmentations and a loader for training.
+- added to TRAIN_03; split by picture, augmentations and a loader for training;
+- real survey stamps of every TRAIN_03 host from Legacy Surveys DR10, Pan-STARRS1, SDSS DR17 and ZTF
+  (`elynx add-real-host-images`).
 
 Still to do:
+- real JWST stamps from COSMOS-Web (about a quarter of the hosts; next);
 - more realistic places for transients in their hosts, by class: tidal disruption events at the centre,
   kilonovae far out, long GRBs and superluminous supernovae on the brightest regions; hostless objects
   and dwarf hosts where they belong (new datasets only; today every class has the same spread of host
