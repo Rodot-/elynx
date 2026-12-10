@@ -25,12 +25,12 @@ taken from the public ELAsTiCC2 README files (`data/derived/elasticc2_readmes`).
 | TDE | 42 | 2243 | SIMSED MOSFiT TDE; host A_V exp(0.4) | PLAsTiCC |
 | ILOT | 45 | 2244 | SIMSED MOSFiT ILOT | PLAsTiCC |
 | CART | 46 | 2245 | SIMSED MOSFiT CART | PLAsTiCC |
-| KN_K17 | 50 | 2232 | SIMSED Kasen et al. 2017 | PLAsTiCC |
-| KN_B19 | 51 | 2232 | POSSIS grid (Bulla 2019; Dhawan et al. 2019), isotropic viewing angles | POSSIS (Google Drive), converted |
+| KN_K17 | 50 | 2232 | SIMSED [Kasen et al. 2017](#ref-kasen2017) | PLAsTiCC |
+| KN_B19 | 51 | 2232 | POSSIS grid ([Bulla 2019](#ref-bulla2019); [Dhawan et al. 2020](#ref-dhawan2020)), isotropic viewing angles | POSSIS (Google Drive), converted |
 | PISN | 59 | 2246 | SIMSED MOSFiT PISN | PLAsTiCC |
 
 Classes using SIMSED libraries with `GENAV_WV07` in ELAsTiCC get host extinction from the
-Wood-Vasey et al. (2007)-like distribution (approximation: exponential tau=0.334 plus a
+[Wood-Vasey et al. (2007)](#ref-wood-vasey2007)-like distribution (approximation: exponential tau=0.334 plus a
 half-Gaussian core).
 
 **KN_B19** uses the public POSSIS 2019 grid (200 models x 11 viewing angles, uniform in
@@ -47,7 +47,7 @@ Alternative models of populations already covered, for model-systematics studies
 |---|---|---|---|---|
 | SNIa-SALT2 | 110 | 2222 | SALT2 (`salt2`, K21 retraining; sncosmo) | as SNIa-SALT3 |
 | SNIa-BayeSN | 111 | 2222 | BayeSN M20 (LightCurveLynx `BayesnModel`) | theta ~ N(0,1), A_V ~ Exp(0.252), R_V = 2.9, M_B = -19.6 +- 0.1 |
-| SNIa-Hsiao | 112 | 2222 | Hsiao et al. 2007 template (sncosmo `hsiao`) | M_B ~ N(-19.6, 0.15), A_V ~ Exp(0.25), R_V = 2 |
+| SNIa-Hsiao | 112 | 2222 | [Hsiao et al. 2007](#ref-hsiao2007) template (sncosmo `hsiao`) | M_B ~ N(-19.6, 0.15), A_V ~ Exp(0.25), R_V = 2 |
 | SNIa-91T-Nugent | 113 | 2222 | Nugent `nugent-sn91t` | M_B ~ N(-19.6, 0.2); rate 9% of SN Ia |
 | SNIa-91bg-Nugent | 114 | 2226 | Nugent `nugent-sn91bg` | M_B ~ N(-17.4, 0.4) |
 | SNIbc-Nugent | 120 | 2223 | Nugent `nugent-sn1bc` | M_B ~ N(-17.5, 0.8), WV07 host dust |
@@ -57,7 +57,7 @@ Alternative models of populations already covered, for model-systematics studies
 | SNIIn-Nugent | 132 | 2224 | Nugent `nugent-sn2n` | M_B ~ N(-18.5, 1.0) |
 | SNIa-Lensed | 150 | 2222 | SALT3 + strong lensing (unresolved images) | see below |
 
-The luminosity functions follow Richardson et al. (2014)-like values (configurable via
+The luminosity functions follow [Richardson et al. (2014)](#ref-richardson2014)-like values (configurable via
 `normalize`).  BayeSN's amplitude is calibrated numerically against the model's own rest-frame
 B-band peak; the BayeSN and Hsiao means are set to the median brightness of the SALT3 population
 (-19.365 - alpha<x1> + beta<c>).  elynx evaluates BayeSN's Hsiao-template spline with a cached,
@@ -81,7 +81,7 @@ for any class.
 
 The peak absolute magnitudes produced by these settings agree with the luminosity functions they
 were tuned to, e.g. V19 classes (mean M_B): IIn -18.7, IIb -17.1, Ib -17.6, Ic -17.8
-(Richardson et al. 2014); SNIa-91bg -17.3; KN_B19 M_R -16.6 to -13.7.
+([Richardson et al. 2014](#ref-richardson2014)); SNIa-91bg -17.3; KN_B19 M_R -16.6 to -13.7.
 
 ## redback classes (from ELYNX_TRAIN_03)
 

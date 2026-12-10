@@ -10,15 +10,15 @@ public ELAsTiCC2 READMEs (`DNDZ`, `DNDZ_ALLSCALE`):
 |---|---|---|
 | `powerlaw` | `r0 (1+z)^alpha` | SNIa-91bg (3e-6, 1.5), kilonovae (3.2e-7, 0) |
 | `powerlaw2` | piecewise `r0 (1+z)^alpha` on `[zmin, zmax)` | SN Ia: 2.5e-5 (1+z)^1.5 (z < 1), 9.7e-5 (1+z)^-0.5 |
-| `md14` | `r0 (1+z)^2.7 / (1 + ((1+z)/2.9)^5.6)` (Madau & Dickinson 2014) | SNIax 6e-6, SLSN-I 2e-8, CART 2.3e-6, PISN |
-| `cc_s15` | `k h^2 A (1+z)^C / (((1+z)/B)^D + 1)` (Strolger et al. 2015; A=0.015, B=1.5, C=5, D=6.1, k=0.0091, h=0.7) x `scale` | all core-collapse classes, ILOT (`scale` = ELAsTiCC `DNDZ_ALLSCALE`) |
+| `md14` | `r0 (1+z)^2.7 / (1 + ((1+z)/2.9)^5.6)` ([Madau & Dickinson 2014](#ref-madau2014)) | SNIax 6e-6, SLSN-I 2e-8, CART 2.3e-6, PISN |
+| `cc_s15` | `k h^2 A (1+z)^C / (((1+z)/B)^D + 1)` ([Strolger et al. 2015](#ref-strolger2015); A=0.015, B=1.5, C=5, D=6.1, k=0.0091, h=0.7) x `scale` | all core-collapse classes, ILOT (`scale` = ELAsTiCC `DNDZ_ALLSCALE`) |
 | `tde` | `r0 10^(-5z/6)` | TDE (1e-6) |
 | `table` | interpolated from a two-column file `(z, R)` under `data/` | anything |
 
 Optional keys: `scale` (multiplies R), `group` / `group_weight` (see below).
 
-Approximations: PISN uses the MD14 shape with R0 = 0.33 x 2e-9 instead of the Pan, Loeb & Kasen
-(2012) curve (replace with `model: table` if needed); `SNIa-Lensed` is the SN Ia rate times an
+Approximations: PISN uses the MD14 shape with R0 = 0.33 x 2e-9 instead of the [Pan, Loeb & Kasen
+(2012)](#ref-pan2012) curve (replace with `model: table` if needed); `SNIa-Lensed` is the SN Ia rate times an
 approximate lensing probability (`scale: 5e-4`).
 
 **Model-variant groups.**  Classes that are alternative *models* of the same physical population

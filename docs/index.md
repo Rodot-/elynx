@@ -58,6 +58,7 @@ validation
 limitations
 known_bugs
 roadmap
+references
 changelog
 api
 ```

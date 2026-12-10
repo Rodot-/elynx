@@ -56,7 +56,7 @@ re-centred on each object.
 ## Pan-STARRS1 (synthetic)
 
 Frame-level PS1 metadata is not public through the PS1 DR2 TAP service, so the cadence is
-estimated from published survey statistics (Chambers et al. 2016):
+estimated from published survey statistics ([Chambers et al. 2016](#ref-chambers2016)):
 
 * **3pi** (default): May 2010 - Mar 2014, dec > -30, quasi-uniform field grid (2.65 deg spacing,
   1.5 deg radius); fields observed within +-75 d of opposition; ~1.7 TTI pairs (2 exposures
@@ -68,13 +68,13 @@ estimated from published survey statistics (Chambers et al. 2016):
 
 ## Roman (synthetic HLTDS)
 
-* Reference High Latitude Time Domain Survey (Rose et al. 2021): 2 years from 2027-01-01, 5-day
+* Reference High Latitude Time Domain Survey ([Rose et al. 2021](#ref-rose2021)): 2 years from 2027-01-01, 5-day
   cadence, 5% missed visits.
 * Wide tier (19 deg^2): F062 (160 s), F087, F106, F129 (100 s); deep tier (4.2 deg^2): F106,
   F129, F158 (300 s), F184 (900 s).  Each object is assigned a tier with probability proportional
   to area.
 * Noise: LightCurveLynx Roman model (zodiacal + thermal background, zero points and PSF areas
-  from the public Roman technical information, MultiAccum read noise of Rose et al. 2025).
+  from the public Roman technical information, MultiAccum read noise of [Rose et al. 2025](#ref-rose2025)).
 
 ## Euclid (synthetic)
 
@@ -95,8 +95,8 @@ estimated from published survey statistics (Chambers et al. 2016):
   * **`sn_<field>`**: the 10 DES supernova fields (8 shallow: C1, C2, E1, E2, S1, S2, X1, X2;
     2 deep: C3, X3; ~2.7 deg^2 each), griz every ~7 days (x U(0.7, 1.3), 15% of visits lost to
     weather) during five August-February seasons from 2013-08-31.  Per-visit 5-sigma depths:
-    shallow 23.7 / 23.6 / 23.5 / 23.3, deep 24.6 / 24.6 / 24.5 / 24.3 (Kessler et al. 2015;
-    Smith et al. 2020).
+    shallow 23.7 / 23.6 / 23.5 / 23.3, deep 24.6 / 24.6 / 24.5 / 24.3 ([Kessler et al. 2015](#ref-kessler2015);
+    [Smith et al. 2020](#ref-smith2020)).
   * **`wide_<k>`**: the DES Wide survey (~5000 deg^2), ~10 random 90-s epochs per band in grizY
     over six seasons; 5-sigma depths 24.3 / 24.1 / 23.5 / 22.9 / 21.4 (from the DES DR1 10-sigma
     single-epoch depths).  1,000 sub-fields with independent epochs.

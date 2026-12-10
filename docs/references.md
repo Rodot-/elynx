@@ -1,0 +1,447 @@
+# References
+
+Papers, data sets and software that elynx and its documentation use. Each entry says where it is used.
+Short citations elsewhere in the docs (such as "Kessler et al. 2019") link here.
+
+Links go to arXiv, the journal (DOI) or the NASA ADS record. If you publish work that uses elynx data, see
+[How to cite](#how-to-cite) at the end.
+
+## Simulation tools
+
+(ref-dai2026)=
+**Dai, M., et al. 2026**, *LightCurveLynx: Forward Modeling of Time-Domain Surveys with Application to ZTF SN Ia
+DR2*, [arXiv:2604.07134](https://arxiv.org/abs/2604.07134).
+With **Kubica, J., et al.** (in review), *LightCurveLynx: Fast and Nimble Time Domain Simulation for Astronomical
+Surveys*. Software: [lightcurvelynx.readthedocs.io](https://lightcurvelynx.readthedocs.io/).
+*Used in:* the whole simulator (models, observation tables, noise, passbands); `elynx.simulate`, `elynx.surveys`.
+
+(ref-kessler2009)=
+**Kessler, R., et al. 2009**, *SNANA: A Public Software Package for Supernova Analysis*, PASP 121, 1028,
+[arXiv:0908.4280](https://arxiv.org/abs/0908.4280).
+*Used in:* the output format (`HEAD`/`PHOT` FITS), SIMSED and NON1A libraries, the `GENAV_WV07` and `CC_S15` options
+({doc}`output_format`, {doc}`classes`, {doc}`rates`).
+
+(ref-kessler2019)=
+**Kessler, R., et al. 2019**, *Models and Simulations for the Photometric LSST Astronomical Time Series
+Classification Challenge (PLAsTiCC)*, PASP 131, 094501, [arXiv:1903.11756](https://arxiv.org/abs/1903.11756).
+Model files: [Zenodo 2612896](https://doi.org/10.5281/zenodo.2612896).
+*Used in:* most transient SED libraries ({doc}`classes`, {doc}`data`).
+
+(ref-elasticc)=
+**ELAsTiCC team (DESC)**, *The Extended LSST Astronomical Time-series Classification Challenge*,
+[project page](https://portal.nersc.gov/cfs/lsst/DESC_TD_PUBLIC/ELASTICC/). No overview paper yet.
+*Used in:* class names and numbers, population settings and the file layout ({doc}`classes`, {doc}`output_format`).
+
+## Surveys
+
+### Rubin Observatory (LSST)
+
+(ref-ivezic2019)=
+**Ivezić, Ž., et al. 2019**, *LSST: From Science Drivers to Reference Design and Anticipated Data Products*,
+ApJ 873, 111, [arXiv:0805.2366](https://arxiv.org/abs/0805.2366).
+*Used in:* the LSST survey card (6.42 m effective aperture), sky brightness of made-up ground surveys
+(`elynx.cards`, `elynx.surveys.custom`).
+
+(ref-bianco2022)=
+**Bianco, F. B., et al. 2022**, *Optimization of the Observing Cadence for the Rubin Observatory Legacy Survey of
+Space and Time*, ApJS 258, 1, [arXiv:2108.01683](https://arxiv.org/abs/2108.01683).
+Cadence: OpSim `baseline_v5.3.7_10yrs` from the Rubin sim-data release.
+*Used in:* the Rubin cadence ({doc}`surveys`, {doc}`data`).
+
+### Zwicky Transient Facility (ZTF)
+
+(ref-bellm2019)=
+**Bellm, E. C., et al. 2019**, *The Zwicky Transient Facility: System Overview, Performance, and First Results*,
+PASP 131, 018002, [arXiv:1902.01932](https://arxiv.org/abs/1902.01932).
+*Used in:* the ZTF survey and survey card, real ZTF host images (`elynx.surveys.ztf`, `elynx.real_host_images`).
+
+(ref-masci2019)=
+**Masci, F. J., et al. 2019**, *The Zwicky Transient Facility: Data Processing, Products, and Archive*,
+PASP 131, 018003, [arXiv:1902.01872](https://arxiv.org/abs/1902.01872).
+Observation log from IRSA (`ztf.ztf_current_meta_sci`).
+*Used in:* the ZTF cadence and reference images ({doc}`data`, `elynx.real_host_images`).
+
+### Pan-STARRS1 (PS1)
+
+(ref-chambers2016)=
+**Chambers, K. C., et al. 2016**, *The Pan-STARRS1 Surveys*, [arXiv:1612.05560](https://arxiv.org/abs/1612.05560).
+*Used in:* the PS1 cadence and depths, survey card, real PS1 host images ({doc}`surveys`, `elynx.surveys.ps1`).
+
+(ref-tonry2012)=
+**Tonry, J. L., et al. 2012**, *The Pan-STARRS1 Photometric System*, ApJ 750, 99,
+[arXiv:1203.0297](https://arxiv.org/abs/1203.0297).
+*Used in:* PS1 zero points (`elynx.surveys.ps1`).
+
+(ref-waters2020)=
+**Waters, C. Z., et al. 2020**, *Pan-STARRS Pixel Processing: Detrending, Warping, Stacking*, ApJS 251, 4,
+[arXiv:1612.05245](https://arxiv.org/abs/1612.05245).
+*Used in:* real PS1 host images (`elynx.real_host_images`).
+
+### Nancy Grace Roman Space Telescope
+
+(ref-spergel2015)=
+**Spergel, D., et al. 2015**, *Wide-Field InfrarRed Survey Telescope-Astrophysics Focused Telescope Assets
+WFIRST-AFTA 2015 Report*, [arXiv:1503.03757](https://arxiv.org/abs/1503.03757).
+*Used in:* the Roman survey card.
+
+(ref-rose2021)=
+**Rose, B. M., et al. 2021**, *A Reference Survey for Supernova Cosmology with the Nancy Grace Roman Space
+Telescope*, [arXiv:2111.03081](https://arxiv.org/abs/2111.03081).
+*Used in:* the Roman High Latitude Time Domain Survey design ({doc}`surveys`, `elynx.surveys.roman`).
+
+(ref-rose2025)=
+**Rose, B. M., et al. 2025**, ApJ 988, 65,
+[ADS 2025ApJ...988...65R](https://ui.adsabs.harvard.edu/abs/2025ApJ...988...65R/abstract).
+*Used in:* the Roman MultiAccum read noise (eq. 9 and 10), through LightCurveLynx ({doc}`surveys`,
+{doc}`limitations`).
+
+### Euclid
+
+(ref-mellier2025)=
+**Euclid Collaboration: Mellier, Y., et al. 2025**, *Euclid. I. Overview of the Euclid mission*, A&A 697, A1,
+[arXiv:2405.13491](https://arxiv.org/abs/2405.13491). (The survey card says 2024, the arXiv year.)
+*Used in:* the Euclid survey and survey card (`elynx.surveys.euclid`, `elynx.cards`).
+
+(ref-scaramella2022)=
+**Euclid Collaboration: Scaramella, R., et al. 2022**, *Euclid preparation. I. The Euclid Wide Survey*,
+A&A 662, A112, [arXiv:2108.01201](https://arxiv.org/abs/2108.01201).
+*Used in:* the Euclid Wide and Deep survey layout (`elynx.surveys.euclid`).
+
+### Dark Energy Camera (DECam) and the Dark Energy Survey (DES)
+
+(ref-flaugher2015)=
+**Flaugher, B., et al. 2015**, *The Dark Energy Camera*, AJ 150, 150,
+[arXiv:1504.02900](https://arxiv.org/abs/1504.02900).
+*Used in:* the DECam survey card.
+
+(ref-kessler2015)=
+**Kessler, R., et al. 2015**, *The Difference Imaging Pipeline for the Transient Search in the Dark Energy
+Survey*, AJ 150, 172, [arXiv:1507.05137](https://arxiv.org/abs/1507.05137).
+*Used in:* the DES supernova field depths ({doc}`surveys`, `elynx.surveys.decam`).
+
+(ref-smith2020)=
+**Smith, M., et al. 2020**, *First Cosmology Results using Supernovae Ia from the Dark Energy Survey: Survey
+Overview, Performance, and Supernova Spectroscopy*, AJ 160, 267, [arXiv:2001.11294](https://arxiv.org/abs/2001.11294).
+*Used in:* the DES supernova fields ({doc}`surveys`, `elynx.surveys.decam`).
+
+(ref-des2024)=
+**DES Collaboration 2024**, *The Dark Energy Survey: Cosmology Results with ~1500 New High-redshift Type Ia
+Supernovae Using the Full 5 yr Data Set*, ApJL 973, L14, [arXiv:2401.02929](https://arxiv.org/abs/2401.02929).
+*Used in:* the DES supernova fields (`elynx.surveys.decam`).
+
+(ref-abbott2018)=
+**Abbott, T. M. C., et al. 2018**, *The Dark Energy Survey: Data Release 1*, ApJS 239, 18,
+[arXiv:1801.03181](https://arxiv.org/abs/1801.03181); and **Abbott, T. M. C., et al. 2021**, *The Dark Energy
+Survey Data Release 2*, ApJS 255, 20, [arXiv:2101.05765](https://arxiv.org/abs/2101.05765).
+*Used in:* the DES Wide survey (`elynx.surveys.decam`).
+
+### James Webb Space Telescope (JWST)
+
+(ref-gardner2023)=
+**Gardner, J. P., et al. 2023**, *The James Webb Space Telescope Mission*, PASP 135, 068001,
+[arXiv:2304.04869](https://arxiv.org/abs/2304.04869).
+*Used in:* the JWST survey card. NIRCam depths come from the JWST user documentation (JDox) sensitivity table.
+
+### Imaging surveys used for host images
+
+(ref-dey2019)=
+**Dey, A., et al. 2019**, *Overview of the DESI Legacy Imaging Surveys*, AJ 157, 168,
+[arXiv:1804.08657](https://arxiv.org/abs/1804.08657). Images from Data Release 10.
+*Used in:* real Legacy Surveys host images ({doc}`host_images`, `elynx.real_host_images`).
+
+(ref-flewelling2020)=
+**Flewelling, H. A., et al. 2020**, *The Pan-STARRS1 Database and Data Products*, ApJS 251, 7,
+[arXiv:1612.05243](https://arxiv.org/abs/1612.05243).
+*Used in:* real PS1 3π stack images ({doc}`host_images`).
+
+(ref-york2000)=
+**York, D. G., et al. 2000**, *The Sloan Digital Sky Survey: Technical Summary*, AJ 120, 1579,
+[arXiv:astro-ph/0006396](https://arxiv.org/abs/astro-ph/0006396); and **Abdurro'uf, et al. 2022**, *The
+Seventeenth Data Release of the Sloan Digital Sky Surveys*, ApJS 259, 35,
+[arXiv:2112.02026](https://arxiv.org/abs/2112.02026).
+*Used in:* real SDSS host images ({doc}`host_images`, `elynx.real_host_images`).
+
+### Filters and sky
+
+(ref-rodrigo2020)=
+**Rodrigo, C., Solano, E., & Bayo, A. 2012**, *SVO Filter Profile Service*, IVOA Working Draft
+([ADS](https://ui.adsabs.harvard.edu/abs/2012ivoa.rept.1015R/abstract)); and **Rodrigo, C., & Solano, E. 2020**,
+*The SVO Filter Profile Service*, XIV.0 Scientific Meeting of the Spanish Astronomical Society, 182
+([ADS](https://ui.adsabs.harvard.edu/abs/2020sea..confE.182R/abstract)).
+Service: [svo2.cab.inta-csic.es/theory/fps](http://svo2.cab.inta-csic.es/theory/fps/).
+*Used in:* Euclid, DECam and JWST filters, and the real filters used by made-up surveys ({doc}`surveys`,
+{doc}`madeup_surveys`).
+
+(ref-leinert1998)=
+**Leinert, Ch., et al. 1998**, *The 1997 reference of diffuse night sky brightness*, A&AS 127, 1
+([ADS](https://ui.adsabs.harvard.edu/abs/1998A%26AS..127....1L/abstract)); and **Aldering, G. 2001**, *SNAP Sky
+Background at the North Ecliptic Pole*, LBNL report LBNL-51157.
+*Used in:* sky brightness of made-up surveys (`elynx.surveys.custom`).
+
+## Transient models
+
+### Type Ia supernovae
+
+(ref-kenworthy2021)=
+**Kenworthy, W. D., et al. 2021**, *SALT3: An Improved Type Ia Supernova Model for Measuring Cosmic Distances*,
+ApJ 923, 265, [arXiv:2104.07795](https://arxiv.org/abs/2104.07795).
+*Used in:* SNIa-SALT3, SNIa-Lensed ({doc}`classes`).
+
+(ref-pierel2022)=
+**Pierel, J. D. R., et al. 2022**, *SALT3-NIR: Taking the Open-source Type Ia Supernova Model to Longer
+Wavelengths for Next-generation Cosmological Measurements*, ApJ 939, 11,
+[arXiv:2209.05594](https://arxiv.org/abs/2209.05594).
+*Used in:* the SALT3-NIR model used by SNIa-SALT3 ({doc}`data`).
+
+(ref-guy2007)=
+**Guy, J., et al. 2007**, *SALT2: using distant supernovae to improve the use of type Ia supernovae as distance
+indicators*, A&A 466, 11, [arXiv:astro-ph/0701828](https://arxiv.org/abs/astro-ph/0701828); with the K21
+retraining of **Taylor, G., et al. 2021**, MNRAS 504, 4111, [arXiv:2102.05678](https://arxiv.org/abs/2102.05678).
+*Used in:* SNIa-SALT2 ({doc}`classes`).
+
+(ref-scolnic2016)=
+**Scolnic, D., & Kessler, R. 2016**, *Measuring Type Ia Supernova Populations of Stretch and Color and Predicting
+Distance Biases*, ApJL 822, L35, [arXiv:1603.01559](https://arxiv.org/abs/1603.01559).
+*Used in:* the SALT3 stretch and colour distributions (SK16, {doc}`classes`).
+
+(ref-mandel2022)=
+**Mandel, K. S., et al. 2022**, *A hierarchical Bayesian SED model for Type Ia supernovae in the optical to
+near-infrared*, MNRAS 510, 3939, [arXiv:2008.07538](https://arxiv.org/abs/2008.07538).
+*Used in:* SNIa-BayeSN, the M20 model via LightCurveLynx (`elynx.models.factory`).
+
+(ref-hsiao2007)=
+**Hsiao, E. Y., et al. 2007**, *K-Corrections and Spectral Templates of Type Ia Supernovae*, ApJ 663, 1187,
+[arXiv:astro-ph/0703529](https://arxiv.org/abs/astro-ph/0703529).
+*Used in:* SNIa-Hsiao and the BayeSN base template ({doc}`classes`).
+
+(ref-nugent2002)=
+**Nugent, P., Kim, A., & Perlmutter, S. 2002**, *K-Corrections and Extinction Corrections for Type Ia
+Supernovae*, PASP 114, 803, [arXiv:astro-ph/0205351](https://arxiv.org/abs/astro-ph/0205351).
+Templates: [Peter Nugent's spectral templates](https://c3.lbl.gov/nugent/nugent_templates.html), through sncosmo.
+*Used in:* the Nugent classes ({doc}`classes`).
+
+### Core-collapse supernovae
+
+(ref-vincenzi2019)=
+**Vincenzi, M., et al. 2019**, *Spectrophotometric templates for core-collapse supernovae and their application in
+simulations of time-domain surveys*, MNRAS 489, 5802, [arXiv:1908.05228](https://arxiv.org/abs/1908.05228).
+Files from SNANA's `SNDATA_ROOT` (Zenodo).
+*Used in:* the `+HostXT_V19` classes ({doc}`classes`, {doc}`data`).
+
+(ref-richardson2014)=
+**Richardson, D., et al. 2014**, *Absolute-magnitude Distributions of Supernovae*, AJ 147, 118,
+[arXiv:1403.5755](https://arxiv.org/abs/1403.5755).
+*Used in:* peak brightness of the model-variant classes ({doc}`classes`).
+
+(ref-wood-vasey2007)=
+**Wood-Vasey, W. M., et al. 2007**, *Observational Constraints on the Nature of Dark Energy: First Cosmological
+Results from the ESSENCE Supernova Survey*, ApJ 666, 694, [arXiv:astro-ph/0701041](https://arxiv.org/abs/astro-ph/0701041).
+*Used in:* host dust distribution (`GENAV_WV07`; {doc}`classes`, `elynx.models.factory`).
+
+### MOSFiT models
+
+(ref-guillochon2018)=
+**Guillochon, J., et al. 2018**, *MOSFiT: Modular Open Source Fitter for Transients*, ApJS 236, 6,
+[arXiv:1710.02145](https://arxiv.org/abs/1710.02145).
+*Used in:* the SIMSED MOSFiT libraries (SNIIn, SLSN-I, TDE, ILOT, CART, PISN) from PLAsTiCC ({doc}`classes`).
+
+(ref-nicholl2017)=
+**Nicholl, M., Guillochon, J., & Berger, E. 2017**, *The Magnetar Model for Type I Superluminous Supernovae. I.
+Bayesian Analysis of the Full Multicolor Light-curve Sample with MOSFiT*, ApJ 850, 55,
+[arXiv:1706.00825](https://arxiv.org/abs/1706.00825).
+*Used in:* SLSN-I ({doc}`classes`).
+
+(ref-mockler2019)=
+**Mockler, B., Guillochon, J., & Ramirez-Ruiz, E. 2019**, *Weighing Black Holes Using Tidal Disruption Events*,
+ApJ 872, 151, [arXiv:1801.08221](https://arxiv.org/abs/1801.08221).
+*Used in:* TDE ({doc}`classes`).
+
+### Kilonovae
+
+(ref-kasen2017)=
+**Kasen, D., et al. 2017**, *Origin of the heavy elements in binary neutron-star mergers from a
+gravitational-wave event*, Nature 551, 80, [arXiv:1710.05463](https://arxiv.org/abs/1710.05463).
+*Used in:* KN_K17 ({doc}`classes`).
+
+(ref-bulla2019)=
+**Bulla, M. 2019**, *POSSIS: predicting spectra, light curves, and polarization for multidimensional models of
+supernovae and kilonovae*, MNRAS 489, 5037, [arXiv:1906.04205](https://arxiv.org/abs/1906.04205).
+Model grid: [github.com/mbulla/kilonova_models](https://github.com/mbulla/kilonova_models).
+*Used in:* KN_B19 ({doc}`classes`, {doc}`data`).
+
+(ref-dhawan2020)=
+**Dhawan, S., Bulla, M., et al. 2020**, ApJ 888, 67
+([ADS](https://ui.adsabs.harvard.edu/abs/2020ApJ...888...67D/abstract)).
+*Used in:* KN_B19 settings ({doc}`classes`).
+
+### redback models
+
+(ref-sarin2024)=
+**Sarin, N., et al. 2024**, *Redback: a Bayesian inference software package for electromagnetic transients*,
+MNRAS 531, 1203, [arXiv:2308.12806](https://arxiv.org/abs/2308.12806).
+*Used in:* all redback classes ({doc}`classes`, `elynx.models.redback_lib`). The individual redback models cite
+their own papers in the redback documentation; the main ones used here are below.
+
+(ref-ryan2020)=
+**Ryan, G., et al. 2020**, *Gamma-Ray Burst Afterglows in the Multimessenger Era: Numerical Models and Closed-form
+Light-curve Approximations*, ApJ 896, 166, [arXiv:1909.11691](https://arxiv.org/abs/1909.11691) (afterglowpy).
+*Used in:* GRB-Afterglow.
+
+(ref-chatzopoulos2012)=
+**Chatzopoulos, E., Wheeler, J. C., & Vinko, J. 2012**, *Generalized Semi-analytical Models of Supernova Light
+Curves*, ApJ 746, 121, [arXiv:1111.5237](https://arxiv.org/abs/1111.5237).
+*Used in:* SNIbn-CSM and SNIcn-CSM (redback `csm_interaction`).
+
+(ref-arnett1982)=
+**Arnett, W. D. 1982**, *Type I supernovae. I. Analytic solutions for the early part of the light curve*, ApJ 253,
+785 ([ADS](https://ui.adsabs.harvard.edu/abs/1982ApJ...253..785A/abstract)).
+*Used in:* the nickel-powered part of SNIb-CSMShock and SNIIb-ShockCooling.
+
+(ref-morag2023)=
+**Morag, J., Sapir, N., & Waxman, E. 2023**, *Shock cooling emission from explosions of red supergiants: I. A
+numerically calibrated analytic model*, MNRAS 522, 2764, [arXiv:2207.06179](https://arxiv.org/abs/2207.06179).
+*Used in:* SNIIb-ShockCooling.
+
+### Strong lensing
+
+(ref-oguri2010)=
+**Oguri, M., & Marshall, P. J. 2010**, *Gravitationally lensed quasars and supernovae in future wide-field optical
+imaging surveys*, MNRAS 405, 2579, [arXiv:1001.2037](https://arxiv.org/abs/1001.2037); and
+**Goldstein, D. A., et al. 2019**, *Rates and Properties of Strongly Gravitationally Lensed Supernovae and
+Kilonovae*, ApJS 243, 6, [arXiv:1809.10147](https://arxiv.org/abs/1809.10147).
+*Used in:* SNIa-Lensed image numbers, magnifications and delays (`elynx.models.factory`).
+
+## Rates
+
+(ref-madau2014)=
+**Madau, P., & Dickinson, M. 2014**, *Cosmic Star-Formation History*, ARA&A 52, 415,
+[arXiv:1403.0007](https://arxiv.org/abs/1403.0007).
+*Used in:* the `md14` rate shape ({doc}`rates`, `elynx.rates`).
+
+(ref-strolger2015)=
+**Strolger, L.-G., et al. 2015**, *The Rate of Core Collapse Supernovae to Redshift 2.5 from the CANDELS and CLASH
+Supernova Surveys*, ApJ 813, 93, [arXiv:1509.06574](https://arxiv.org/abs/1509.06574).
+*Used in:* the `cc_s15` core-collapse rate ({doc}`rates`, `elynx.rates`).
+
+(ref-kochanek2016)=
+**Kochanek, C. S. 2016**, *Tidal disruption event demographics*, MNRAS 461, 371,
+[arXiv:1601.06787](https://arxiv.org/abs/1601.06787).
+*Used in:* the `tde` rate (`elynx.rates`).
+
+(ref-pan2012)=
+**Pan, T., Loeb, A., & Kasen, D. 2012**, *Pair-instability supernovae at the epoch of reionization*, MNRAS 423,
+2203, [arXiv:1112.2710](https://arxiv.org/abs/1112.2710).
+*Used in:* mentioned as the PISN rate that elynx approximates ({doc}`rates`).
+
+## Host galaxies and dust
+
+(ref-weaver2022)=
+**Weaver, J. R., et al. 2022**, *COSMOS2020: A panchromatic view of the Universe to z~10 from two complementary
+catalogs*, ApJS 258, 11, [arXiv:2110.13923](https://arxiv.org/abs/2110.13923).
+*Used in:* the host-galaxy catalogue ({doc}`data`, `elynx.hosts`).
+
+(ref-sullivan2006)=
+**Sullivan, M., et al. 2006**, *Rates and Properties of Type Ia Supernovae as a Function of Mass and Star
+Formation in Their Host Galaxies*, ApJ 648, 868, [arXiv:astro-ph/0605455](https://arxiv.org/abs/astro-ph/0605455).
+*Used in:* the `mass+sfr` host weighting ({doc}`simulation`, `elynx.hosts`).
+
+(ref-graham2018)=
+**Graham, M. L., et al. 2018**, *Photometric Redshifts with the LSST: Evaluating Survey Observing Strategies*,
+AJ 155, 1, [arXiv:1706.09507](https://arxiv.org/abs/1706.09507).
+*Used in:* host photo-z errors ({doc}`simulation`, {doc}`data`, `elynx.hosts`).
+
+(ref-mandelbaum2014)=
+**Mandelbaum, R., et al. 2014**, *The Third Gravitational Lensing Accuracy Testing (GREAT3) Challenge Handbook*,
+ApJS 212, 5, [arXiv:1308.4982](https://arxiv.org/abs/1308.4982); and **Mandelbaum, R., et al. 2012**, *Precision
+simulation of ground-based lensing data using observations from space*, MNRAS 420, 1518,
+[arXiv:1107.4629](https://arxiv.org/abs/1107.4629).
+*Used in:* the GalSim COSMOS galaxy images ({doc}`host_images`, {doc}`data`).
+
+(ref-koekemoer2007)=
+**Koekemoer, A. M., et al. 2007**, *The COSMOS Survey: Hubble Space Telescope Advanced Camera for Surveys
+Observations and Data Processing*, ApJS 172, 196, [arXiv:astro-ph/0703095](https://arxiv.org/abs/astro-ph/0703095);
+and **Scoville, N., et al. 2007**, *The Cosmic Evolution Survey (COSMOS): Overview*, ApJS 172, 1,
+[arXiv:astro-ph/0612305](https://arxiv.org/abs/astro-ph/0612305).
+*Used in:* the HST images behind the host pictures ({doc}`host_images`).
+
+(ref-rowe2015)=
+**Rowe, B. T. P., et al. 2015**, *GalSim: The modular galaxy image simulation toolkit*, Astronomy and Computing
+10, 121, [arXiv:1407.7676](https://arxiv.org/abs/1407.7676).
+*Used in:* host images (`elynx.host_images`).
+
+(ref-schlegel1998)=
+**Schlegel, D. J., Finkbeiner, D. P., & Davis, M. 1998**, *Maps of Dust Infrared Emission for Use in Estimation of
+Reddening and Cosmic Microwave Background Radiation Foregrounds*, ApJ 500, 525,
+[arXiv:astro-ph/9710327](https://arxiv.org/abs/astro-ph/9710327).
+*Used in:* Milky Way E(B-V) (SFD98; {doc}`simulation`, {doc}`output_format`, `elynx.hosts`).
+
+(ref-schlafly2011)=
+**Schlafly, E. F., & Finkbeiner, D. P. 2011**, *Measuring Reddening with Sloan Digital Sky Survey Stellar Spectra
+and Recalibrating SFD*, ApJ 737, 103, [arXiv:1012.4804](https://arxiv.org/abs/1012.4804).
+*Used in:* the 0.86 rescaling of SFD98 (`elynx.hosts`).
+
+(ref-fitzpatrick1999)=
+**Fitzpatrick, E. L. 1999**, *Correcting for the Effects of Interstellar Extinction*, PASP 111, 63,
+[arXiv:astro-ph/9809387](https://arxiv.org/abs/astro-ph/9809387).
+*Used in:* the dust law (F99; {doc}`classes`).
+
+(ref-green2018)=
+**Green, G. M. 2018**, *dustmaps: A Python interface for maps of interstellar dust*, JOSS 3, 695,
+[doi:10.21105/joss.00695](https://doi.org/10.21105/joss.00695).
+*Used in:* reading the SFD98 map (`elynx.hosts`).
+
+## Software
+
+(ref-sncosmo)=
+**Barbary, K., et al.**, *sncosmo*, [doi:10.5281/zenodo.592747](https://doi.org/10.5281/zenodo.592747).
+*Used in:* SALT2/SALT3, Hsiao and Nugent models, ZTF and PS1 filters.
+
+(ref-astropy)=
+**Astropy Collaboration 2013, 2018, 2022**, A&A 558, A33 ([arXiv:1307.6212](https://arxiv.org/abs/1307.6212));
+AJ 156, 123 ([arXiv:1801.02634](https://arxiv.org/abs/1801.02634)); ApJ 935, 167
+([arXiv:2206.14220](https://arxiv.org/abs/2206.14220)).
+*Used in:* cosmology, units, FITS files.
+
+(ref-numpy)=
+**Harris, C. R., et al. 2020**, *Array programming with NumPy*, Nature 585, 357,
+[arXiv:2006.10256](https://arxiv.org/abs/2006.10256).
+
+(ref-scipy)=
+**Virtanen, P., et al. 2020**, *SciPy 1.0: fundamental algorithms for scientific computing in Python*, Nature
+Methods 17, 261, [arXiv:1907.10121](https://arxiv.org/abs/1907.10121).
+
+(ref-pandas)=
+**McKinney, W. 2010**, *Data Structures for Statistical Computing in Python*, Proc. 9th Python in Science
+Conference, 56, [doi:10.25080/Majora-92bf1922-00a](https://doi.org/10.25080/Majora-92bf1922-00a); and
+**The pandas development team**, *pandas*, [doi:10.5281/zenodo.3509134](https://doi.org/10.5281/zenodo.3509134).
+
+(ref-matplotlib)=
+**Hunter, J. D. 2007**, *Matplotlib: A 2D Graphics Environment*, Computing in Science & Engineering 9, 90,
+[doi:10.1109/MCSE.2007.55](https://doi.org/10.1109/MCSE.2007.55).
+*Used in:* `elynx.plotting`.
+
+(ref-pytorch)=
+**Paszke, A., et al. 2019**, *PyTorch: An Imperative Style, High-Performance Deep Learning Library*, NeurIPS 32,
+[arXiv:1912.01703](https://arxiv.org/abs/1912.01703).
+*Used in:* `elynx_data` loaders ({doc}`training_data`).
+
+Software with no paper to cite: [Apache Arrow / pyarrow](https://arrow.apache.org/) (Parquet files),
+[safetensors](https://github.com/huggingface/safetensors) (`elynx_data` exports),
+[PyYAML](https://pyyaml.org/) (settings), [Typer](https://typer.tiangolo.com/) (command line),
+[Sphinx](https://www.sphinx-doc.org/) and [MyST](https://myst-parser.readthedocs.io/) (these docs),
+[ruff](https://docs.astral.sh/ruff/) and [mypy](https://mypy-lang.org/) (code checks).
+
+(how-to-cite)=
+## How to cite
+
+elynx has no paper of its own yet. If you use elynx data or code in published work, please cite:
+
+* the simulation tools: LightCurveLynx ([Dai et al. 2026](#ref-dai2026) and Kubica et al.), SNANA
+  ([Kessler et al. 2009](#ref-kessler2009)) and PLAsTiCC ([Kessler et al. 2019](#ref-kessler2019)), and
+  mention ELAsTiCC;
+* the model papers of the classes you use (see the sections above, and {doc}`classes`);
+* the survey papers of the surveys you use;
+* COSMOS2020 ([Weaver et al. 2022](#ref-weaver2022)) if you use host-galaxy properties, and the image sources if
+  you use host images;
+* this repository, [github.com/Rodot-/elynx](https://github.com/Rodot-/elynx), with the version (`ELYNXVER`) and
+  git commit (`ELYNXGIT`) stored in each dataset.
