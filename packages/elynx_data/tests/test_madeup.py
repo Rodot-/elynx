@@ -250,7 +250,7 @@ def test_cross_survey_warns_about_unseen_card_values(mu_export):
         cross_survey(mu_export, MADE_UP[:4], MADE_UP[4:], batch_size=32)
     # validation surveys are checked too
     with pytest.warns(UserWarning, match=r"depth_5sigma_mag \(MUA006\)"):
-        cross_survey(mu_export, MADE_UP[:4], ["MUA005"], val_surveys=["MUA006"], batch_size=32)
+        cross_survey(mu_export, MADE_UP[:4], ["MUA002"], val_surveys=["MUA006"], batch_size=32)
     # inside the training range: no warning
     with warnings.catch_warnings():
         warnings.simplefilter("error")
