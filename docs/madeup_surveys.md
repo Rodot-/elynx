@@ -70,11 +70,12 @@ Each entry under `bands` is one filter. `shape` sets the curve:
 | Shape | Keys |
 |---|---|
 | `tophat` | `center`, `width` (at half height), `edge` (width of each soft edge; default 5% of `width`) [Angstrom] |
+| `tilted` | like `tophat`, plus `edge_hi` (width of the red edge; `edge` is then the blue one) and `tilt` (throughput changes by `tilt` times the peak across the band; negative: falling towards the red) |
 | `gaussian` | `center`, `width` (full width at half maximum) |
 | `file` | `path` to a two-column text file (wavelength in Angstrom, throughput), relative to the data folder |
-| `real` | an existing filter: `svo: CTIO/DECam.r`, `sncosmo: ztfr` or `lsst: r`; optional `shift` [Angstrom] and `stretch` (about the band's mean wavelength) |
+| `real` | an existing filter: `svo: CTIO/DECam.r`, `sncosmo: ztfr` or `lsst: r`; optional `shift` [Angstrom], `stretch` (about the band's mean wavelength) and `normalize: true` (scale the curve to a highest point of 1 before `peak`) |
 
-`peak` multiplies the curve (default 0.5 for `tophat` and `gaussian`, 1 for `file` and `real`). The curve is the
+`peak` multiplies the curve (default 0.5 for `tophat`, `tilted` and `gaussian`, 1 for `file` and `real`). The curve is the
 **whole system's** throughput (mirror, camera, detector and, on the ground, the atmosphere), like the LSST and Roman
 curves.
 
@@ -158,6 +159,19 @@ How the default recipe draws a survey:
 
 `elynx.madeup.check_survey` runs the same checks on any survey file.
 
+**Set B recipe** (`configs/madeup/set_b.yaml`, issue #26): the default recipe with filters closer to real ones and a
+wider wavelength range, to close the gap on real surveys (see {doc}`roadmap`):
+
+- **Shapes:** `tilted` 40%, `real` 30%, `tophat` 20%, `gaussian` 10%. Tilted bands have uneven edges and a tilt of
+  up to ±0.8.
+- **Real bands:** a filter from a pool of 35 real filters of *other* instruments (GALEX, Swift UVOT, Bessell, SDSS,
+  SkyMapper, HSC, Gaia, VISTA, 2MASS, HST WFC3, WISE, Spitzer IRAC). None of the 7 test surveys' filters is in the
+  pool, so their exact shapes stay unseen. The filter is picked among the 3 closest in wavelength, stretched towards
+  the band's width (0.5–2 times) and moved to the band's centre. The curves are downloaded from SVO once.
+- **Wavelengths:** space surveys reach 2000–50000 Å (set A: 22000).
+- In a trial of 40 surveys, filter skew ranges from −0.48 to +0.81 (set A: ±0.0001). The real surveys' bands lie
+  between −0.67 and +0.83, except LSST u (10.8, from a faint red tail).
+
 The command writes the survey files, `recipe.yaml`, `rejected.txt` and the cards (`cards/`). It then prints a rough
 size estimate, in rows per object and GB for a dataset of `--n-objects` objects. A pilot run on a few classes gives the
 real size.
@@ -205,4 +219,5 @@ SNIa-91T-Nugent, 9,250 objects), on a 2-core machine with one job:
   possible later step.
 - All set A filters are symmetric, and all are bluer than 1.9 micron. A model trained only on set A meets lopsided
   real filters and JWST's infrared bands as something new; this explains much of the lower score on real surveys
-  (see {doc}`roadmap`).
+  (see {doc}`roadmap`). The set B recipe adds lopsided and real-like filters and reaches 5 micron.
+  `elynx_data.checks.card_coverage` shows which card features of a survey lie outside what training saw.

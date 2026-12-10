@@ -12,6 +12,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 ## Unreleased
 
 - Docs: the planned features page links each feature to its GitHub issue (#22, #25-#43).
+- Made-up surveys (issue #26): `elynx_data.checks.card_coverage` lists the survey-card features of test surveys
+  that lie outside the training surveys' range, and `cross_survey` warns about them. New filter shape `tilted`
+  (lopsided top-hat) and `normalize` for `real` filters; recipes can draw `tilted` and `real` bands (a pool of real
+  filters, moved and stretched). New recipe `configs/madeup/set_b.yaml`. Set A is drawn exactly as before.
 - Type checking (issue #43): `mypy` now checks the command-line module, `elynx add-survey`, plotting, rates
   and the survey builders too, and requires type hints on every function in them. Rates, plotting and the
   survey builders are on the API page. No results or command help text changed.

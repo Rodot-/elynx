@@ -99,6 +99,25 @@ def _tophat(center: float, width: float, edge: float, peak: float) -> np.ndarray
     return np.column_stack([w, peak * t])
 
 
+def _tilted(
+    center: float, width: float, edge_lo: float, edge_hi: float, tilt: float, peak: float
+) -> np.ndarray:
+    """A lopsided top-hat with soft edges of different widths.
+
+    The throughput rises (``tilt`` > 0) or falls (``tilt`` < 0) across the band; the highest
+    point is ``peak``.
+    """
+    lo_e, hi_e = max(float(edge_lo), 1.0), max(float(edge_hi), 1.0)
+    lo, hi = center - width / 2.0, center + width / 2.0
+    w = np.arange(lo - lo_e, hi + hi_e + 1.0, min(min(lo_e, hi_e) / 4.0, 10.0))
+    t = np.ones_like(w)
+    for side, x0, edge in ((-1, lo, lo_e), (1, hi, hi_e)):
+        d = side * (w - x0) / edge
+        t = np.minimum(t, 0.5 - 0.5 * np.sin(np.pi * np.clip(d, -0.5, 0.5)))
+    t = t * np.clip(1.0 + tilt * (w - center) / width, 0.05, None)
+    return np.column_stack([w, peak * t / t.max()])
+
+
 def _gaussian(center: float, width: float, peak: float) -> np.ndarray:
     """A Gaussian with full width at half maximum ``width``."""
     sig = width / (2.0 * np.sqrt(2.0 * np.log(2.0)))
@@ -136,11 +155,15 @@ def filter_curve(spec: dict) -> np.ndarray:
 
         * ``tophat``: ``center``, ``width`` (at half height) and ``edge`` (width of each soft
           edge, default 5% of ``width``) [Angstrom];
+        * ``tilted``: like ``tophat``, with a separate ``edge_hi`` for the red edge and a
+          ``tilt`` (throughput changes by ``tilt`` times the peak across ``width``; negative:
+          falling towards the red);
         * ``gaussian``: ``center`` and ``width`` (full width at half maximum);
         * ``file``: ``path`` to a two-column text file (wavelength [Angstrom], throughput),
           relative to the data folder unless absolute;
         * ``real``: an existing filter (``svo``, ``sncosmo`` or ``lsst`` key), optionally moved by
-          ``shift`` [Angstrom] and stretched by ``stretch`` about its mean wavelength.
+          ``shift`` [Angstrom] and stretched by ``stretch`` about its mean wavelength; with
+          ``normalize: true`` the curve is first scaled so its highest point is 1.
 
         ``peak`` (default 0.5 for the made shapes, 1 for ``file`` and ``real``) multiplies the
         curve: it is the whole system's efficiency at the top of the band.
@@ -161,6 +184,17 @@ def filter_curve(spec: dict) -> np.ndarray:
         tab = _tophat(c, w, float(spec.get("edge", 0.05 * w)), float(spec.get("peak", 0.5)))
     elif shape == "gaussian":
         tab = _gaussian(float(spec["center"]), float(spec["width"]), float(spec.get("peak", 0.5)))
+    elif shape == "tilted":
+        c, w = float(spec["center"]), float(spec["width"])
+        e = float(spec.get("edge", 0.05 * w))
+        tab = _tilted(
+            c,
+            w,
+            e,
+            float(spec.get("edge_hi", e)),
+            float(spec.get("tilt", 0.0)),
+            float(spec.get("peak", 0.5)),
+        )
     elif shape in ("file", "real"):
         if shape == "file":
             p = Path(spec["path"])
@@ -169,6 +203,8 @@ def filter_curve(spec: dict) -> np.ndarray:
         else:
             tab = _real_curve(spec)
         tab = tab.copy()
+        if spec.get("normalize"):
+            tab[:, 1] /= np.max(tab[:, 1])
         mean = np.trapezoid(tab[:, 0] * tab[:, 1], tab[:, 0]) / np.trapezoid(tab[:, 1], tab[:, 0])
         tab[:, 0] = mean + (tab[:, 0] - mean) * float(spec.get("stretch", 1.0))
         tab[:, 0] += float(spec.get("shift", 0.0))
