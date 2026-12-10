@@ -1,5 +1,7 @@
 # Future features — planning document
 
+GitHub issues (2026-12-10): every planned feature has one. Swift #22, JWST host stamps #25, made-up survey gap #26, per-object surveys #27 (G5), TRAIN_04 #28, host placement by class #29 (K step 5), host colour gradients/stamps #30, D7 host effects #31, C leftovers #32, D1 non-transients #33, D2 test-set mode #34, D3 alerts #35, D4 surveys #36, D5 spectra #37, D6 efficiency #38, D8 HATS/Zenodo #39, D9 ELAsTiCC comparison #40, D10 performance #41, SELDON later steps #42, remaining type checking #43.
+
 ## DECISIONS (user, 2026-12-01) — these override the options discussed below
 * All suggestions in sections A-D are to be incorporated (transients first).
 * **Redshift default = expected observed distribution** (`redshift.distribution: rate`);
