@@ -52,7 +52,9 @@ Other commands:
 * `elynx add-survey -d DIR -s SURVEY [-s ...] [-c RUN.yaml] [--class NAME] [--jobs N] [--verify N]
   [--force] [--overwrite-survey]` adds survey(s) to an existing dataset: the same objects are
   rebuilt from their HEAD rows and observed by the new survey; existing data are unchanged (see
-  {doc}`datasets`).  Re-run the same command to continue an interrupted run.
+  {doc}`datasets`).  Re-run the same command to continue an interrupted run. With `--class`, a run can be
+  split over several calls (for example one class at a time); the surveys count as added once every class has
+  them, and until then each call with the same surveys continues the same run.
 * `elynx add-host-images -d DIR [--class NAME] [--jobs N] [--seed S] [--overwrite]` adds a picture of each
   object's host galaxy (`HOSTIMG/`; needs the GalSim COSMOS sample, see {doc}`data`). No stored value changes.
 * `elynx add-real-host-images -d DIR -s {legacysurveys,panstarrs1,sdss,ztf} [--images DIR] [--jobs N] [--overwrite]`

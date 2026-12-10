@@ -16,6 +16,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   that lie outside the training surveys' range, and `cross_survey` warns about them. New filter shape `tilted`
   (lopsided top-hat) and `normalize` for `real` filters; recipes can draw `tilted` and `real` bands (a pool of real
   filters, moved and stretched). New recipe `configs/madeup/set_b.yaml`. Set A is drawn exactly as before.
+  Fix: `elynx add-survey --class X` marked the surveys as added to the whole dataset, so later calls for other
+  classes were refused; the run now stays open until every class has the surveys.
   New band feature `skew_robust` (lopsidedness from the 10/50/90% light wavelengths; LSST u: −0.16, where `skew`
   gives 10.8 because of a faint red tail).
 - Type checking (issue #43): `mypy` now checks the command-line module, `elynx add-survey`, plotting, rates
