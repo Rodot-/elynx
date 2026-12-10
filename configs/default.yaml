@@ -18,6 +18,7 @@ class_sizes:
 classes: transients              # "transients", "all", or a list of class names
 seed: 20261201
 jobs: 8                          # worker processes (capped at 16 = half the CPU threads)
+niceness: 10                     # process niceness 0-19 for data-making commands (higher = lower CPU priority)
 batch_size: 50
 max_attempt_factor: 300          # give up after simulating this many x n_per_class objects
 objects_per_file: 1000           # objects per HEAD/PHOT file pair (ELAsTiCC-style chunking)

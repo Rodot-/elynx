@@ -26,6 +26,7 @@ The most important settings:
 | `truth.grid_step_days` | 0.5 | step of the true-flux grid |
 | `format` | both | `fits`, `parquet` or `both` |
 | `jobs` | 8 | worker processes (max 16) |
+| `niceness` | 10 | CPU priority of data-making commands, 0 (normal) to 19 (lowest); see {doc}`cli` |
 
 Run files provided:
 

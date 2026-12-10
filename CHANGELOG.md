@@ -35,6 +35,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   `ELYNX_HOST_IMAGE_SOURCES`. `HostImages.draw_real` and `HostImageLoader(real=[...])` in `elynx_data`. Added to
   TRAIN_03 for all four surveys (8.3 GB). Real JWST (COSMOS-Web) stamps are planned as a follow-up (issue #25).
 
+- Niceness (issue #48): data-making commands (`generate`, `yields`, `add-survey`, `add-host-images`,
+  `add-real-host-images`) run at niceness 10 by default (lower CPU priority; worker processes inherit it). Set it with
+  `--niceness N` or the `niceness` setting (0-19). No simulated values change.
+
 - Docs: `limitations.md` now says that every class has the same spread of host offsets, that no object is
   hostless, and that SLSN/LGRB/FBOT hosts aren't dwarfs; the roadmap lists host-galaxy images (issue #20, plan
   under discussion).
