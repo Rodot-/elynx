@@ -25,7 +25,7 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   mask, noise, PSF size, host position and a per-tile calibration check against COSMOS2020). New script
   `scripts/fetch_host_image_sources.py` downloads the tiles covering COSMOS, one file at a time. New folder setting
   `ELYNX_HOST_IMAGE_SOURCES`. `HostImages.draw_real` and `HostImageLoader(real=[...])` in `elynx_data`. Added to
-  TRAIN_03 for all four surveys (8.3 GB).
+  TRAIN_03 for all four surveys (8.3 GB). Real JWST (COSMOS-Web) stamps are planned as a follow-up (issue #25).
 
 - Docs: `limitations.md` now says that every class has the same spread of host offsets, that no object is
   hostless, and that SLSN/LGRB/FBOT hosts aren't dwarfs; the roadmap lists host-galaxy images (issue #20, plan

@@ -167,7 +167,7 @@ Done (not yet released; issue #20, see {doc}`host_images`):
   (`elynx add-real-host-images`).
 
 Still to do:
-- real JWST stamps from COSMOS-Web (about a quarter of the hosts; next);
+- real JWST stamps from COSMOS-Web (about a quarter of the hosts; [issue #25](https://github.com/Rodot-/elynx/issues/25));
 - more realistic places for transients in their hosts, by class: tidal disruption events at the centre,
   kilonovae far out, long GRBs and superluminous supernovae on the brightest regions; hostless objects
   and dwarf hosts where they belong (new datasets only; today every class has the same spread of host

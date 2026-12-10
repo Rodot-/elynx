@@ -256,3 +256,6 @@ classes (a few hundred API calls, rate-limited).
 - JWST source: only the official portal cosmos2025.iap.fr has the DR1 i2d tiles (20 tiles, 30/60 mas, SCI/ERR/WHT);
   it timed out again at 22:40 CST. CDS has only HiPS (resampled) maps; not used. Retry in the GitHub checks.
   Cite Franco et al. 2025 (arXiv:2506.03256), Shuntov et al. 2025 (arXiv:2506.03243); acknowledge CANDIDE.
+- 2026-12-10: the portal was still down at 08:23 CST (all retries since 22:40). User decision: mark PR #21 ready
+  without JWST; JWST is a follow-up PR, tracked in issue #25. After #21 is merged: open issues for all planned
+  future features.

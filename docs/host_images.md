@@ -162,7 +162,8 @@ filters and the catalogue's own magnitudes, so no survey is corrected; each tile
 
 **Limits of real stamps.** They show the host at the catalogue redshift (only its brightness is matched), carry real
 neighbours that can overlap the host, and use one tile per host (where the stamp sits furthest inside). The PSF size
-of Pan-STARRS1 and SDSS is a typical value per band, not measured per tile. JWST (COSMOS-Web) is planned next.
+of Pan-STARRS1 and SDSS is a typical value per band, not measured per tile. JWST (COSMOS-Web) is planned as a follow-up
+([issue #25](https://github.com/Rodot-/elynx/issues/25)); its download site was unreachable when this was built.
 
 ## Limits
 
