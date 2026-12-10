@@ -24,22 +24,41 @@ The functional forms follow the ELAsTiCC2 / SNANA ``DNDZ`` options (see docs/rat
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 import numpy as np
+from numpy.typing import ArrayLike
 
 from elynx import DATA_DIR
+
+# R(z): rate in events / yr / Mpc^3 at redshift z
+RateFunction = Callable[[ArrayLike], np.ndarray]
 
 # Strolger et al. (2015) CSFH-based core-collapse rate (SNANA CC_S15):
 #   R_CC(z) = k_CC h^2 A (1+z)^C / (((1+z)/B)^D + 1)
 _S15 = {"A": 0.015, "B": 1.5, "C": 5.0, "D": 6.1, "k": 0.0091, "h": 0.70}
 
 
-def _md14_shape(z):
+def _md14_shape(z: ArrayLike) -> np.ndarray:
     """Madau & Dickinson (2014) star-formation-history shape (=1 at z=0 up to 0.25%)."""
+    z = np.asarray(z, float)
     return (1 + z) ** 2.7 / (1 + ((1 + z) / 2.9) ** 5.6)
 
 
-def rate_function(rcfg: dict | None):
-    """Return R(z) [yr^-1 Mpc^-3] for a class ``rate`` block (None if no rate is defined)."""
+def rate_function(rcfg: dict | None) -> RateFunction | None:
+    """Return R(z) [yr^-1 Mpc^-3] for a class ``rate`` block.
+
+    Parameters
+    ----------
+    rcfg : dict or None
+        The class's ``rate`` block (see the module docstring).
+
+    Returns
+    -------
+    callable or None
+        R(z) for an array of redshifts; None if no rate is defined.
+    """
     if not rcfg:
         return None
     model = rcfg.get("model", "powerlaw").lower()
@@ -47,12 +66,12 @@ def rate_function(rcfg: dict | None):
     if model == "powerlaw":
         r0, alpha = float(rcfg.get("r0", 2.5e-5)), float(rcfg.get("alpha", 0.0))
 
-        def f(z):
+        def f(z: ArrayLike) -> np.ndarray:
             return r0 * (1 + np.asarray(z, float)) ** alpha
     elif model == "powerlaw2":
         terms = [tuple(map(float, t)) for t in rcfg["terms"]]  # (r0, alpha, zmin, zmax)
 
-        def f(z):
+        def f(z: ArrayLike) -> np.ndarray:
             z = np.asarray(z, float)
             out = np.zeros_like(z)
             for r0, a, zlo, zhi in terms:
@@ -64,37 +83,52 @@ def rate_function(rcfg: dict | None):
     elif model == "md14":
         r0 = float(rcfg.get("r0", 1e-6))
 
-        def f(z):
+        def f(z: ArrayLike) -> np.ndarray:
             return r0 * _md14_shape(np.asarray(z, float))
     elif model == "cc_s15":
         p = {**_S15, **(rcfg.get("params") or {})}
 
-        def f(z):
+        def f(z: ArrayLike) -> np.ndarray:
             zp1 = 1 + np.asarray(z, float)
             return p["k"] * p["h"] ** 2 * p["A"] * zp1 ** p["C"] / ((zp1 / p["B"]) ** p["D"] + 1)
     elif model == "tde":
         # SNANA TDE option: R0 * 10^(-5 z / 6) (declining with z, after Kochanek 2016)
         r0 = float(rcfg.get("r0", 1e-6))
 
-        def f(z):
+        def f(z: ArrayLike) -> np.ndarray:
             return r0 * 10 ** (-5.0 * np.asarray(z, float) / 6.0)
     elif model == "table":
         tab = np.loadtxt(DATA_DIR / rcfg["file"])
         zt, rt = tab[:, 0], tab[:, 1]
 
-        def f(z):
+        def f(z: ArrayLike) -> np.ndarray:
             return np.interp(np.asarray(z, float), zt, rt, left=rt[0], right=rt[-1])
     else:
         raise ValueError(f"Unknown rate model '{model}'")
 
-    def scaled(z):
+    def scaled(z: ArrayLike) -> np.ndarray:
         return scale * f(z)
 
     return scaled
 
 
-def dndz(z, rfunc, cosmo):
-    """Events / yr / unit z over the full sky: R(z)/(1+z) * dV_c/dz."""
+def dndz(z: ArrayLike, rfunc: RateFunction, cosmo: Any) -> np.ndarray:
+    """Events / yr / unit z over the full sky: R(z)/(1+z) * dV_c/dz.
+
+    Parameters
+    ----------
+    z : array-like
+        Redshifts.
+    rfunc : callable
+        R(z), from `rate_function`.
+    cosmo : astropy.cosmology.FLRW
+        Cosmology for the comoving volume.
+
+    Returns
+    -------
+    numpy.ndarray
+        dN/dz at each redshift.
+    """
     z = np.asarray(z, float)
     dvdz = 4 * np.pi * cosmo.differential_comoving_volume(z).to_value("Mpc3 / sr")
     return rfunc(z) / (1 + z) * dvdz
@@ -112,9 +146,34 @@ class RedshiftSampler:
       is stored per object as ``SIM_RATE_WEIGHT`` (weights average to 1).
 
     In every mode ``weight`` returns p_rate/p_gen (1 for ``rate``), or 1 if no rate is known.
+
+    Parameters
+    ----------
+    zrange : sequence of 2 floats
+        (zmin, zmax); zmin is raised to at least 0.001.
+    rcfg : dict or None
+        The class's ``rate`` block; without one, redshifts are drawn flat.
+    cosmo : astropy.cosmology.FLRW
+        Cosmology for the comoving volume.
+    mode : str
+        ``uniform``, ``rate``, ``mixture`` or ``rate_weighted_uniform``.
+    ngrid : int
+        Number of grid points for the redshift distribution.
+    uniform_fraction : float
+        Share drawn flat in z in the ``mixture`` mode.
     """
 
-    def __init__(self, zrange, rcfg, cosmo, mode="rate", ngrid=4000, uniform_fraction=0.5):
+    pdf: np.ndarray | None
+
+    def __init__(
+        self,
+        zrange: tuple[float, float] | list[float],
+        rcfg: dict | None,
+        cosmo: Any,
+        mode: str = "rate",
+        ngrid: int = 4000,
+        uniform_fraction: float = 0.5,
+    ) -> None:
         self.uniform_fraction = float(uniform_fraction)
         self.zmin, self.zmax = float(max(zrange[0], 1e-3)), float(zrange[1])
         self.rfunc = rate_function(rcfg)
@@ -134,13 +193,15 @@ class RedshiftSampler:
             self.n_per_year_fullsky = float("nan")
             self.pdf = None
 
-    def sample(self, n, rng):
+    def sample(self, n: int, rng: np.random.Generator) -> np.ndarray:
         """Draw redshifts.
 
         Parameters
         ----------
         n : int
+            Number of redshifts.
         rng : numpy.random.Generator
+            Random number generator.
 
         Returns
         -------
@@ -157,12 +218,13 @@ class RedshiftSampler:
             )
         return rng.uniform(self.zmin, self.zmax, n)
 
-    def weight(self, z):
+    def weight(self, z: ArrayLike) -> np.ndarray:
         """Weight that turns this sampler's redshift mix back into the rate-based mix.
 
         Parameters
         ----------
         z : float or array-like
+            Redshifts.
 
         Returns
         -------
@@ -171,7 +233,7 @@ class RedshiftSampler:
         """
         if self.pdf is None:
             return np.ones(len(np.atleast_1d(z)))
-        p_rate = np.interp(z, self.zgrid, self.pdf)
+        p_rate = np.interp(np.asarray(z, float), self.zgrid, self.pdf)
         if self.mode == "rate":
             return np.ones_like(p_rate)
         p_uni = 1.0 / (self.zmax - self.zmin)
@@ -180,8 +242,18 @@ class RedshiftSampler:
         return p_rate / p_uni
 
 
-def sky_fraction(cfg) -> float:
-    """Fraction of the sphere inside the configured declination band."""
+def sky_fraction(cfg: dict) -> float:
+    """Fraction of the sphere inside the configured declination band.
+
+    Parameters
+    ----------
+    cfg : dict
+        Run configuration; its ``sky`` block may set ``dec_min`` and ``dec_max`` (degrees).
+
+    Returns
+    -------
+    float
+    """
     sky = cfg.get("sky", {})
     d0, d1 = np.radians(sky.get("dec_min", -90.0)), np.radians(sky.get("dec_max", 90.0))
     return float((np.sin(d1) - np.sin(d0)) / 2.0)
@@ -190,9 +262,17 @@ def sky_fraction(cfg) -> float:
 def effective_rates(class_cfgs: dict) -> dict:
     """Apply ``rate.group`` sharing: members of a group split the group's rate by ``group_weight``.
 
-    Returns {class: multiplicative factor} (1 for classes without a group).
+    Parameters
+    ----------
+    class_cfgs : dict
+        {class name: class config}.
+
+    Returns
+    -------
+    dict
+        {class: multiplicative factor} (1 for classes without a group).
     """
-    groups = {}
+    groups: dict[str, list[str]] = {}
     for name, cc in class_cfgs.items():
         g = (cc.get("rate") or {}).get("group")
         if g:
@@ -212,10 +292,25 @@ def tempered_yields(expected: dict, power: float = 0.5, groups: dict | None = No
 
     With ``groups`` ({class: label}) the power law sets the size of each group, and again how the
     group's share is split over its classes.
+
+    Parameters
+    ----------
+    expected : dict
+        {class: expected observed yield}.
+    power : float
+        Exponent applied to the yields.
+    groups : dict, optional
+        {class: group label}.
+
+    Returns
+    -------
+    dict
+        {class: relative size}.
     """
     y = {k: max(float(v), 0.0) for k, v in expected.items()}
     groups = groups or {k: k for k in y}
-    tot, inner = {}, {}
+    tot: dict[Any, float] = {}
+    inner: dict[Any, float] = {}
     for k, v in y.items():
         tot[groups[k]] = tot.get(groups[k], 0.0) + v
         inner[groups[k]] = inner.get(groups[k], 0.0) + (v**power if v > 0 else 0.0)
@@ -236,6 +331,24 @@ def allocate_class_sizes(
 
     ``fixed`` classes keep their given size (and are not counted in the proportional split).
     Every other class gets at least ``min_per_class`` (and at most ``max_per_class``).
+
+    Parameters
+    ----------
+    expected : dict
+        {class: expected observed yield}.
+    n_total : int
+        Total number of objects.
+    min_per_class : int
+        Smallest size of a class that is not fixed.
+    max_per_class : int, optional
+        Largest size of a class that is not fixed.
+    fixed : dict, optional
+        {class: size} for classes with a given size.
+
+    Returns
+    -------
+    dict
+        {class: number of objects}.
     """
     fixed = dict(fixed or {})
     free = {k: max(float(v), 0.0) for k, v in expected.items() if k not in fixed}
@@ -244,7 +357,7 @@ def allocate_class_sizes(
     if not free:
         return sizes
     # iterative: classes below the floor are pinned at the floor and removed from the split
-    pinned = {}
+    pinned: dict[str, int] = {}
     for _ in range(len(free) + 1):
         rest = {k: v for k, v in free.items() if k not in pinned}
         tot = sum(rest.values())

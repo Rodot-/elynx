@@ -130,7 +130,17 @@ def build_jwst(cfg: dict) -> SurveySetup:
 
 
 def build_truth_bands(cfg: dict) -> SurveySetup:
-    """Noiseless truth-only bands (TRUEGRID only), from SVO filter ids: ``svo: {band: id}``."""
+    """Noiseless truth-only bands (TRUEGRID only), from SVO filter ids: ``svo: {band: id}``.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration (``label``, ``svo`` and optionally ``delta_wave``).
+
+    Returns
+    -------
+    SurveySetup
+    """
     passbands = svo_passbands(
         cfg["label"], dict(cfg["svo"]), delta_wave=cfg.get("delta_wave", 20.0)
     )

@@ -68,7 +68,7 @@ class HLTDSObsTable(RomanObsTable):
         As for LightCurveLynx's ``RomanObsTable``.
     """
 
-    def __init__(self, table: pd.DataFrame, **kwargs: Any):
+    def __init__(self, table: pd.DataFrame, **kwargs: Any) -> None:
         char = _get_roman_char()
         zp_tab, psf_tab = char["zp_table"], char["psf_table"]
         thermal_tab, zodi_tab = char["thermal_table"], char["zodiacal_min_table"]

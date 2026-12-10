@@ -10,12 +10,15 @@ from matplotlib.figure import Figure  # no pyplot: importing this module leaves 
 SURVEY_ORDER = ["LSST", "ZTF", "PS1", "ROMAN"]
 
 
-def load_object(model_dir: Path, snid: str | None = None):
+def load_object(
+    model_dir: str | Path, snid: str | None = None
+) -> tuple[pd.Series, pd.DataFrame, pd.DataFrame | None]:
     """Read one object of a model folder (Parquet files).
 
     Parameters
     ----------
-    model_dir : Path
+    model_dir : str or Path
+        Model folder of a dataset.
     snid : str, optional
         Default: the first object.
 
@@ -50,12 +53,15 @@ def load_object(model_dir: Path, snid: str | None = None):
     raise KeyError(f"SNID {snid} not found in {model_dir}")
 
 
-def plot_object(model_dir, snid=None, out=None):
+def plot_object(
+    model_dir: str | Path, snid: str | None = None, out: str | Path | None = None
+) -> Path:
     """Plot an object's light curve in every survey, with the noiseless curve (``elynx plot``).
 
     Parameters
     ----------
-    model_dir : Path
+    model_dir : str or Path
+        Model folder of a dataset.
     snid : str, optional
         Default: the first object.
     out : str or Path, optional

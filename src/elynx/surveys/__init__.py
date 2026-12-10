@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from elynx.surveys.base import MaglimObsTable, SurveySetup  # noqa: F401
 
-_BUILDERS = {}
+_BUILDERS: dict[str, Callable[[dict], SurveySetup]] = {}
 
 
-def _register():
+def _register() -> None:
     from elynx.surveys.custom import build_custom
     from elynx.surveys.decam import build_decam
     from elynx.surveys.euclid import build_euclid

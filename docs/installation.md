@@ -101,7 +101,9 @@ The code follows PEP 8 with lines of up to 99 characters. Three tools keep it th
 
 Run all three from the top folder before you commit. The tools are in `environment.yml`.
 `tests/test_code_style.py` runs them too, when they are installed. It also checks that every
-function, class and method on the API page has a numpy-style docstring and type hints.
+function, class and method on the API page has a numpy-style docstring and type hints. The command-line
+module, `elynx add-survey`, plotting, rates and the survey builders must have type hints on every
+function, private ones too (`disallow_untyped_defs` in `pyproject.toml`).
 
 Docstrings use the numpy layout (Parameters, Returns, Raises, Examples). The wording stays plain.
 To skip the formatting commit when you use `git blame`, run

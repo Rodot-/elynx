@@ -10,6 +10,9 @@ API reference
 .. automodule:: elynx.zmax
    :members:
 
+.. automodule:: elynx.rates
+   :members:
+
 .. automodule:: elynx.models.factory
    :members:
 
@@ -31,6 +34,21 @@ API reference
 .. automodule:: elynx.surveys.roman
    :members:
 
+.. automodule:: elynx.surveys.rubin
+   :members:
+
+.. automodule:: elynx.surveys.ztf
+   :members:
+
+.. automodule:: elynx.surveys.decam
+   :members:
+
+.. automodule:: elynx.surveys.euclid
+   :members:
+
+.. automodule:: elynx.surveys.jwst
+   :members:
+
 .. automodule:: elynx.hosts
    :members:
 
@@ -47,6 +65,9 @@ API reference
    :members:
 
 .. automodule:: elynx.real_host_images
+   :members:
+
+.. automodule:: elynx.plotting
    :members:
 
 Training data (``elynx_data``)
