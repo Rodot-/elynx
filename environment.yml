@@ -8,6 +8,7 @@ dependencies:
   # uncle-val noise model (optional survey setting noise_model: uncle_val); the CPU build is enough
   - onnxruntime=*=*cpu*
   - sncosmo
+  - galsim             # host-galaxy images (elynx add-host-images)
   - astropy
   - numpy
   - scipy

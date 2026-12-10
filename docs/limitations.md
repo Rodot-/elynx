@@ -21,6 +21,20 @@ Bugs are listed separately in {doc}`known_bugs`.
   for the supernova-like ones (no spectral lines).
 * **Non-transient classes** are planned but not yet included.
 * **Host light** is not added to the photometry (difference imaging, as in ELAsTiCC).
+* **Where transients sit in their hosts** is the same for every class: the offset follows an
+  exponential disk in a random direction (median offset of 1 host half-light radius for all 40 classes on
+  TRAIN_03). Real tidal disruption events sit at the centre, kilonovae are often far out, long GRBs and
+  superluminous supernovae sit on the brightest regions. No object is hostless, and superluminous
+  supernovae, long GRBs and FBOTs get ordinary hosts (median log stellar mass about 10) instead of the
+  dwarf galaxies they prefer. A fix is planned (see {doc}`roadmap`).
+* **Host offsets use ground-based sizes.** The offsets in TRAIN_01–03 were drawn with COSMOS2020's ground-based
+  galaxy sizes, which include the atmosphere's blur and are about twice the Hubble sizes. Objects therefore sit
+  relatively far out on their galaxies (on TRAIN_03's host images, the median light at the object is 11% of the
+  galaxy's peak).
+* **Host images** (TRAIN_03 only): one picture per galaxy (no colour gradients), Gaussian PSFs, HST noise kept in
+  the pictures, and look-alike pictures for the 69% of objects whose host isn't in the HST sample (see
+  {doc}`host_images`). Real survey stamps show the host at its catalogue redshift (only its brightness is matched to
+  the object's), include real neighbours, and agree with the catalogue to about ±0.15 mag.
 * **Saturation** uses LightCurveLynx defaults (LSST, ZTF) and 13.5 mag for PS1.
 * **SALT3 late times** use a 0.025 mag/day linear decline instead of SNANA's 2-exponential model.
 * **WV07 host extinction** is approximated (exponential tau=0.334 + Gaussian core).

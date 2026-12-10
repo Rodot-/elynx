@@ -14,9 +14,11 @@ sequentially, resumably and rate-limited.
 | KN_B19 grid | POSSIS models (Bulla 2019), Google Drive folder linked from github.com/mbulla/kilonova_models | manual download to `data/sed_models/possis/`, then `python scripts/convert_possis.py data/sed_models/possis/2019_bulla data/sed_models/possis/SIMSED.KN-B19-POSSIS` |
 | SN Ia model | SALT3-NIR (Pierel et al. 2022) via sncosmo | automatic |
 | Host galaxies | COSMOS2020 Classic (Weaver et al. 2022), IRSA TAP | `python scripts/fetch_cosmos2020_hosts.py` |
+| Host-galaxy images | GalSim COSMOS 25.2 sample (HST ACS F814W, the GREAT3 training sample; Mandelbaum et al. 2014), 6 GB | `galsim_download_cosmos -s 25.2 -d data/galsim_cosmos --nolink` (only for `elynx add-host-images`) |
+| Real host images | Legacy Surveys DR10 bricks, Pan-STARRS1 3π stacks, SDSS DR17 frames, ZTF reference images covering COSMOS, about 18 GB | `python scripts/fetch_host_image_sources.py SURVEY` into `ELYNX_HOST_IMAGE_SOURCES` (only for `elynx add-real-host-images`) |
 | Photo-z errors | LSST photo-z library of Graham et al. 2018 (PLAsTiCC Zenodo) | `scripts/download_data.sh` |
 | Milky Way dust | SFD98 maps (sfddata mirror) | see `data/dustmaps/README.md` |
 | ELAsTiCC2 settings | public ELAsTiCC2 training-set READMEs | stored in `data/derived/elasticc2_readmes` |
 
-Total size of `data/` is about 13 GB (the SNDATA_ROOT archive accounts for 2.6 GB and can be
+Total size of `data/` is about 13 GB, or 19 GB with the GalSim sample (the SNDATA_ROOT archive accounts for 2.6 GB and can be
 deleted after extracting the V19 templates).

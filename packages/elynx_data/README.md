@@ -22,6 +22,9 @@ Version 0.1.0, released with elynx 0.4.0. The user guide is the docs page "Train
 
 All planned phases are done. Next: docstrings, type hints and code style (plan H).
 
+(not yet released) Host-galaxy images: reference images of each object's host for any survey, drawn on the GPU
+(`host_images.py`; see "Host-galaxy images" below and the docs page of the same name).
+
 ```python
 from elynx_data import Catalog, ClassMap, ExportReader, Prepare, Split, export, shortcut_check
 
@@ -180,6 +183,26 @@ loaders = recipes.jepa("output/exports/my_export")   # or recipes.classify / red
   | 8 views, 4 workers | 8,300 |
   | 8 views, on the GPU | 13,400 |
   | `recipes.jepa` (on the GPU) | 11,800 |
+
+## Host-galaxy images
+
+After `elynx add-host-images` (simulator), a dataset has a `HOSTIMG/` folder with one HST picture and one smooth model
+per host galaxy. `host_images.py` draws them as any survey would see them (from its card) and adds them to batches:
+
+```python
+from elynx_data.host_images import HostImages, HostImageLoader
+from elynx_data.splits import Split
+
+H = HostImages("ELYNX_TRAIN_03").to("cuda")
+split = Split.make(catalog, method="host", host_images=H)   # no galaxy picture in two parts
+loader = HostImageLoader(make_loader(...), H, surveys=["LSST", "EUCLID"])
+batch["host_image"]["LSST"]                                 # (B, 6, 64, 64), nJy per pixel
+```
+
+About 8,000 objects per second for 3 surveys (13 bands) on one GPU. After `elynx add-real-host-images`, real survey
+stamps of the same hosts can be added too: `HostImages.draw_real(rows, "legacysurveys")`, or
+`HostImageLoader(..., real=["legacysurveys", "ztf"])` (`batch["host_image_real"]`). See the docs page
+"Host-galaxy images".
 
 ## Code style
 

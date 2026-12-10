@@ -11,6 +11,26 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Host-galaxy images (issue #20): new command `elynx add-host-images` adds a picture of each object's host galaxy
+  to a dataset (`HOSTIMG/`), with no stored value changed. Pictures are real HST images from the GalSim COSMOS
+  sample: the host itself when it is in the sample, otherwise an HST look-alike (closest in magnitude, size and
+  redshift); smooth bulge+disk models are an option. Each picture is turned so the stored offset lands on the most
+  light. New module `elynx_data.host_images`: `HostImages.draw` makes reference images for any survey card (blur,
+  pixels, brightness per band, sky noise at card depth + 1.25 mag) on the CPU or GPU, `HostImageLoader` adds them to
+  batches (with turns and flips), and `Split.make(method="host", host_images=...)` keeps each picture in one part.
+  Added to TRAIN_03 (3.9 GB). New in the environment: `galsim`. New input: the GalSim COSMOS 25.2 sample (6 GB). New
+  docs page "Host-galaxy images"; `limitations.md` now says that TRAIN_01-03 offsets use ground-based galaxy sizes.
+- Real survey images of hosts (PR #21): new command `elynx add-real-host-images -s {legacysurveys,panstarrs1,sdss,ztf}`
+  cuts a 64x64 stamp of each host from that survey's own images (`HOSTIMG/real_<survey>.*`: stamps in nJy, bad-pixel
+  mask, noise, PSF size, host position and a per-tile calibration check against COSMOS2020). New script
+  `scripts/fetch_host_image_sources.py` downloads the tiles covering COSMOS, one file at a time. New folder setting
+  `ELYNX_HOST_IMAGE_SOURCES`. `HostImages.draw_real` and `HostImageLoader(real=[...])` in `elynx_data`. Added to
+  TRAIN_03 for all four surveys (8.3 GB). Real JWST (COSMOS-Web) stamps are planned as a follow-up (issue #25).
+
+- Docs: `limitations.md` now says that every class has the same spread of host offsets, that no object is
+  hostless, and that SLSN/LGRB/FBOT hosts aren't dwarfs; the roadmap lists host-galaxy images (issue #20, plan
+  under discussion).
+
 - LightCurveLynx 0.8.3 (issue #23). Simulated values are unchanged: a seeded run of 6 classes on all 7
   surveys gives identical values with 0.8.1 and 0.8.3. New optional survey setting `noise_model: uncle_val`
   (Rubin only by default): errors corrected by LightCurveLynx's uncle-val model, trained on real Rubin Data

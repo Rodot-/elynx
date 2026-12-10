@@ -453,6 +453,71 @@ def paths():
     typer.echo("Change one with, for example:  export ELYNX_OUTPUT_DIR=/path/to/big/disk")
 
 
+@app.command("add-host-images")
+def add_host_images_cmd(
+    dataset: Path = typer.Option(..., "--dataset", "-d", help="Existing dataset directory."),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="Only these classes (default: all)."
+    ),
+    jobs: int = typer.Option(1, help="Worker processes for drawing the pictures (max 16)."),
+    seed: int = typer.Option(1, help="Seed for the rotation tie-breaks and plain-disk shapes."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace an existing HOSTIMG."),
+):
+    """Add host-galaxy pictures (HST and smooth models) to a dataset; no stored value changes."""
+    from elynx.host_images import add_host_images
+
+    warnings.filterwarnings("ignore")
+    try:
+        out = add_host_images(
+            dataset,
+            classes=list(classes) if classes else None,
+            jobs=min(max(jobs, 1), 16),
+            seed=seed,
+            overwrite=overwrite,
+            log=typer.echo,
+        )
+    except (FileNotFoundError, FileExistsError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+    typer.echo(
+        f"added HOSTIMG: {out['n_hosts']} host galaxies ({out['n_exact']} in the HST sample), "
+        f"{out['n_objects_with_host']} objects with a host"
+    )
+
+
+@app.command("add-real-host-images")
+def add_real_host_images_cmd(
+    dataset: Path = typer.Option(..., "--dataset", "-d", help="Dataset with HOSTIMG/."),
+    source: str = typer.Option(
+        ..., "--source", "-s", help="legacysurveys, panstarrs1, sdss or ztf."
+    ),
+    images: Path | None = typer.Option(
+        None,
+        "--images",
+        help="Folder with the downloaded tiles (default: $ELYNX_HOST_IMAGE_SOURCES).",
+    ),
+    jobs: int = typer.Option(1, help="Worker processes, one tile each (max 16)."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace this source's stamps."),
+):
+    """Cut real survey stamps of every host galaxy (needs add-host-images first)."""
+    from elynx.real_host_images import add_real_host_images
+
+    warnings.filterwarnings("ignore")
+    try:
+        out = add_real_host_images(
+            dataset,
+            source,
+            images=images,
+            jobs=min(max(jobs, 1), 16),
+            overwrite=overwrite,
+            log=typer.echo,
+        )
+    except (FileNotFoundError, FileExistsError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+    typer.echo(f"added HOSTIMG/real_{source}: hosts with an image {out['hosts_with_image']}")
+
+
 @app.command("survey-cards")
 def survey_cards(
     surveys: list[str] | None = typer.Option(

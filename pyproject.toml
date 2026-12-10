@@ -67,7 +67,7 @@ warn_redundant_casts = true
 [[tool.mypy.overrides]]
 module = ["lightcurvelynx.*", "sncosmo.*", "redback.*", "afterglowpy.*", "dustmaps.*",
           "safetensors.*", "pyarrow.*", "astropy.*", "scipy.*", "matplotlib.*", "healpy.*",
-          "typer.*", "yaml", "astroquery.*"]
+          "typer.*", "yaml", "astroquery.*", "galsim.*"]
 ignore_missing_imports = true
 
 # Plan H checks the user-facing modules (elynx_data, and the elynx modules in docs/api.rst).

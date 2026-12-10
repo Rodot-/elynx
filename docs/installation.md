@@ -42,13 +42,14 @@ the environment (`conda env config vars list -p ./env`).
 
 ## Your folders
 
-elynx uses three folders. Each has a default inside the project, and each can be moved with an environment variable:
+elynx uses four folders. Each has a default inside the project, and each can be moved with an environment variable:
 
 | Variable | What it holds | Default |
 |---|---|---|
 | `ELYNX_DATA_DIR` | downloaded input data and caches (about 13 GB) | `data/` |
 | `ELYNX_CONFIG_DIR` | settings files for classes, surveys and runs | `configs/` |
 | `ELYNX_OUTPUT_DIR` | your datasets (a full one is about 55 GB) | `output/` |
+| `ELYNX_HOST_IMAGE_SOURCES` | downloaded survey tiles for real host images (about 20 GB, only for `elynx add-real-host-images`) | `data/host_image_sources/` |
 
 For example, to keep datasets on a large disk:
 

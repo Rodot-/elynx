@@ -34,6 +34,7 @@ configuration
 cli
 datasets
 madeup_surveys
+host_images
 training_data
 ```
 
