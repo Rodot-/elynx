@@ -8,6 +8,7 @@
 | `augment.py` | `elynx add-survey`: rebuild objects from HEAD and add a survey's observations to an existing dataset |
 | `models/` | SED library loading and LightCurveLynx model factories per class |
 | `hosts.py` | COSMOS2020 host galaxies, photo-z, SFD Milky Way dust |
+| `host_images.py` | `elynx add-host-images`: HST and smooth-model pictures of host galaxies (GalSim), turned to fit the offsets |
 | `simulate.py` | per-object multi-survey simulation driver (time shifts, noise, trigger, truth grid) |
 | `rates.py` | volumetric rates, rate-based redshift sampling, expected yields, class-size allocation |
 | `zmax.py` | a-priori detectability redshift limit per class |

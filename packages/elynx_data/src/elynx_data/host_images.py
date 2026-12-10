@@ -26,12 +26,17 @@ HST stamps keep the HST noise (about mag 27 deep), also in the "noiseless" image
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
 
 from elynx_data.surveycard import SurveyCard
+
+if TYPE_CHECKING:
+    import torch
 
 #: Host library magnitude columns and their effective wavelengths [Angstrom].
 SED_BANDS = {
@@ -106,16 +111,16 @@ def noise_sigma_per_pixel(depth_mag: float, psf_fwhm: float, pixel_scale: float)
 
 
 def render(
-    stamps,
-    stamp_scale,
-    ref_psf,
-    angle_deg,
-    centre,
+    stamps: torch.Tensor,
+    stamp_scale: torch.Tensor,
+    ref_psf: torch.Tensor,
+    angle_deg: torch.Tensor,
+    centre: torch.Tensor,
     out_pixels: int,
-    out_scale,
-    out_psf,
-    stamp_sum,
-):
+    out_scale: torch.Tensor,
+    out_psf: torch.Tensor,
+    stamp_sum: torch.Tensor,
+) -> torch.Tensor:
     """Draw stamps as a survey would see them, with unit total flux.
 
     All per-object arguments are 1-D tensors of length ``B`` (``centre``: ``(B, 2)``), on the
@@ -148,24 +153,86 @@ def render(
     torch.Tensor
         (B, out_pixels, out_pixels): the fraction of the galaxy's light in each pixel.
     """
+    return render_spectrum(
+        stamp_spectrum(stamps),
+        stamps.shape[1],
+        stamp_scale,
+        ref_psf,
+        angle_deg,
+        centre,
+        out_pixels,
+        out_scale,
+        out_psf,
+        stamp_sum,
+    )
+
+
+def stamp_spectrum(stamps: torch.Tensor, pad: int | None = None) -> torch.Tensor:
+    """Fourier transform of padded stamps (see :func:`render`).
+
+    Parameters
+    ----------
+    stamps : torch.Tensor
+        (B, N, N).
+    pad : int, optional
+        Pixels added on each side, so blurred light has room before the image wraps around
+        (default N; about 4 blur sigmas is enough).
+
+    Returns
+    -------
+    torch.Tensor
+        (B, P, P // 2 + 1) complex, with P = N + 2 pad.
+    """
     import torch
     import torch.nn.functional as tfn
 
     n = stamps.shape[1]
-    dev, dt = stamps.device, torch.float32
-    s = stamps.to(dt)
-    # 1. blur in Fourier space: survey PSF minus the stamp's PSF, plus the pixel's own width
+    pad = n if pad is None else int(pad)
+    return torch.fft.rfft2(tfn.pad(stamps.to(torch.float32), (pad, pad, pad, pad)))
+
+
+def render_spectrum(
+    f: torch.Tensor,
+    n: int,
+    stamp_scale: torch.Tensor,
+    ref_psf: torch.Tensor,
+    angle_deg: torch.Tensor,
+    centre: torch.Tensor,
+    out_pixels: int,
+    out_scale: torch.Tensor,
+    out_psf: torch.Tensor,
+    stamp_sum: torch.Tensor,
+) -> torch.Tensor:
+    """:func:`render`, from :func:`stamp_spectrum` (to draw many bands from one transform).
+
+    Parameters
+    ----------
+    f : torch.Tensor
+        From :func:`stamp_spectrum`.
+    n : int
+        Stamp size N (unused; the padded size is read from ``f``).
+    stamp_scale, ref_psf, angle_deg, centre, out_pixels, out_scale, out_psf, stamp_sum
+        As in :func:`render`.
+
+    Returns
+    -------
+    torch.Tensor
+        (B, out_pixels, out_pixels).
+    """
+    import torch
+    import torch.nn.functional as tfn
+
+    dev, dt = f.device, torch.float32
+    p_ = f.shape[-2]
+    # 1. blur: survey PSF minus the stamp's PSF, plus the pixel's own width
     var = (out_psf**2 - ref_psf**2).clamp(min=0) * FWHM_TO_SIGMA**2 + out_scale**2 / 12.0
     sig_pix = var.sqrt() / stamp_scale  # in stamp pixels
-    # pad by n on each side so blurred light has room before the image wraps around
-    s = tfn.pad(s, (n, n, n, n))
-    p_ = 3 * n
-    f = torch.fft.rfft2(s)
     fy = torch.fft.fftfreq(p_, device=dev)[:, None]
     fx = torch.fft.rfftfreq(p_, device=dev)[None, :]
     k2 = (fx**2 + fy**2)[None]
-    f = f * torch.exp(-2.0 * math.pi**2 * sig_pix[:, None, None] ** 2 * k2)
-    s = torch.fft.irfft2(f, s=(p_, p_))
+    s = torch.fft.irfft2(
+        f * torch.exp(-2.0 * math.pi**2 * sig_pix[:, None, None] ** 2 * k2), s=(p_, p_)
+    )
     # 2. turn and resample onto the survey pixels
     j = torch.arange(out_pixels, device=dev, dtype=dt) - (out_pixels - 1) / 2.0
     u = j[None, None, :] * out_scale[:, None, None] - centre[:, 0, None, None]  # east
@@ -210,23 +277,57 @@ class HostImages:
         self.objects = pd.read_parquet(p / "objects.parquet")
         self.stamps = {k: np.load(p / f"stamps_{k}.npy", mmap_mode="r") for k in SOURCES}
         self._key = pd.Series(
-            np.arange(len(self.objects)),
-            index=pd.MultiIndex.from_arrays([self.objects.CLASS, self.objects.SNID.astype(str)]),
+            np.arange(len(self.objects)), index=self.objects.SNID.astype(str).to_numpy()
         )
+        o, h = self.objects, self.hosts
+        self._o = {
+            c: o[c].to_numpy(np.float64)
+            for c in ("SCALE", "DMAG", "OFFSET_EAST", "OFFSET_NORTH", "ANGLE_DEG")
+        }
+        self._o["HOST_INDEX"] = o.HOST_INDEX.to_numpy(np.int64)
+        self._h = {
+            c: h[c].to_numpy(np.float64)
+            for c in (
+                "PIXEL_SCALE_ARCSEC",
+                "REF_PSF_FWHM_ARCSEC",
+                "STAMP_SUM_HST",
+                "STAMP_SUM_SERSIC",
+            )
+        }
+        self._sed = h[list(SED_BANDS)].to_numpy(np.float64)
+        self._on_device: dict = {}
 
-    def rows(self, classes, snids) -> np.ndarray:
+    def to(self, device: str | torch.device, source: str = "hst") -> HostImages:
+        """Keep one kind of stamp in memory on a device (2 GB for TRAIN_03), for speed.
+
+        Parameters
+        ----------
+        device : torch.device or str
+        source : {"hst", "sersic"}, default "hst"
+
+        Returns
+        -------
+        HostImages
+            Itself.
+        """
+        import torch
+
+        self._on_device[source] = torch.from_numpy(np.array(self.stamps[source])).to(device)
+        return self
+
+    def rows(self, snids: Sequence | np.ndarray) -> np.ndarray:
         """Rows of :attr:`objects` for some objects (-1 when unknown).
 
         Parameters
         ----------
-        classes, snids : array-like
-            Class names (``MODEL``, as in the dataset folder names) and SNIDs.
+        snids : array-like
+            SNIDs (unique within a dataset).
 
         Returns
         -------
         numpy.ndarray
         """
-        idx = pd.MultiIndex.from_arrays([np.asarray(classes), np.asarray(snids).astype(str)])
+        idx = np.asarray(snids).astype(str)
         return self._key.reindex(idx).fillna(-1).to_numpy(np.int64)
 
     def groups(self, rows: np.ndarray, by: str = "galaxy") -> np.ndarray:
@@ -245,7 +346,8 @@ class HostImages:
         numpy.ndarray
             One integer per row; -1 for objects without a host.
         """
-        h = self.objects.HOST_INDEX.to_numpy()[rows]
+        rows = np.asarray(rows, np.int64)
+        h = np.where(rows >= 0, self.objects.HOST_INDEX.to_numpy()[np.clip(rows, 0, None)], -1)
         if by == "host":
             return np.where(h >= 0, h, -1)
         g = self.hosts.GALSIM_INDEX.to_numpy()
@@ -253,7 +355,7 @@ class HostImages:
 
     def draw(
         self,
-        rows,
+        rows: Sequence[int] | np.ndarray,
         card: SurveyCard | str,
         bands: list[str] | None = None,
         pixels: int = 64,
@@ -261,8 +363,8 @@ class HostImages:
         centre: str = "object",
         extra_depth: float = 1.25,
         noise: bool = True,
-        device=None,
-        generator=None,
+        device: str | torch.device | None = None,
+        generator: torch.Generator | None = None,
     ) -> dict:
         """Reference images of some objects' hosts, as a survey would see them.
 
@@ -295,74 +397,367 @@ class HostImages:
             pixel]; ``has_host`` (B,) bool; ``noise_sigma`` (n_bands,) [nJy per pixel];
             ``object_pixel`` (B, 2) column and row of the object in the image; ``bands``.
         """
+        card = SurveyCard.load(card) if isinstance(card, str) else card
+        out = self.draw_surveys(
+            rows,
+            {card.survey: (card, list(bands or card.bands))},
+            pixels=pixels,
+            source=source,
+            centre=centre,
+            extra_depth=extra_depth,
+            noise=noise,
+            device=device,
+            generator=generator,
+        )
+        return out[card.survey]
+
+    def draw_surveys(
+        self,
+        rows: Sequence[int] | np.ndarray,
+        surveys: dict,
+        pixels: int = 64,
+        source: str = "hst",
+        centre: str = "object",
+        extra_depth: float = 1.25,
+        noise: bool = True,
+        device: str | torch.device | None = None,
+        generator: torch.Generator | None = None,
+    ) -> dict:
+        """:meth:`draw` for several surveys at once (each stamp is transformed only once).
+
+        Parameters
+        ----------
+        rows : array-like
+        surveys : dict
+            Label -> (SurveyCard, list of bands).
+        pixels, source, centre, extra_depth, noise, device, generator
+            As in :meth:`draw`.
+
+        Returns
+        -------
+        dict
+            Label -> the dict :meth:`draw` returns.
+        """
         import torch
 
         if source not in SOURCES:
             raise ValueError(f"source must be one of {SOURCES}")
         if centre not in ("object", "host"):
             raise ValueError("centre must be 'object' or 'host'")
-        card = SurveyCard.load(card) if isinstance(card, str) else card
-        bands = list(bands or card.bands)
         rows = np.asarray(rows, np.int64)
         has = rows >= 0
-        o = self.objects.iloc[np.clip(rows, 0, None)]
-        h_idx = np.where(has, o.HOST_INDEX.to_numpy(), -1)
+        r = np.clip(rows, 0, None)
+        ob, hb = self._o, self._h
+        h_idx = np.where(has, ob["HOST_INDEX"][r], -1)
         has &= h_idx >= 0
-        h = self.hosts.iloc[np.clip(h_idx, 0, None)]
-        st = np.asarray(self.stamps[source][np.clip(h_idx, 0, None)], np.float32)
-        k = np.where(has, o.SCALE.to_numpy(), 1.0)
+        hh = np.clip(h_idx, 0, None)
+        k = np.where(has, ob["SCALE"][r], 1.0)
         dev = torch.device(device) if device is not None else torch.device("cpu")
 
         def t(a):
             return torch.as_tensor(np.asarray(a, np.float32), device=dev)
 
-        off = np.c_[o.OFFSET_EAST.to_numpy(), o.OFFSET_NORTH.to_numpy()]
+        if source in self._on_device and self._on_device[source].device == dev:
+            st = self._on_device[source][torch.as_tensor(hh, device=dev)]
+        else:
+            st = torch.as_tensor(np.asarray(self.stamps[source][hh]), device=dev)
+        n = st.shape[1]
+        spectra: dict = {}
+        scale_np = hb["PIXEL_SCALE_ARCSEC"][hh] * k
+        ref_np = hb["REF_PSF_FWHM_ARCSEC"][hh] * k
+
+        def spectrum(sel: np.ndarray, b: int, sig_max: float):
+            # stamps of `sel`, summed in b x b blocks, padded by 5 blur sigmas (in steps of 8
+            # pixels) so no light wraps around; reused by bands that need the same
+            pad = int(8 * math.ceil(max(5.0 * sig_max, 1.0) / 8))
+            key = (b, pad, sel.tobytes())
+            if key not in spectra:
+                x = st[torch.as_tensor(sel, device=dev)].to(torch.float32)
+                if b > 1:
+                    x = torch.nn.functional.avg_pool2d(x[:, None], b)[:, 0] * (b * b)
+                spectra[key] = stamp_spectrum(x, pad)
+            return spectra[key]
+
+        off = np.c_[ob["OFFSET_EAST"][r], ob["OFFSET_NORTH"][r]]
         off = np.where(has[:, None], off, 0.0)
-        cen = -off if centre == "object" else np.zeros_like(off)
-        ssum = h[f"STAMP_SUM_{source.upper()}"].to_numpy()
-        piv = np.array([card.curve_summary(b)["pivot_A"] for b in bands])
-        mags = band_magnitudes(
-            h[list(SED_BANDS)].to_numpy(float), np.where(has, o.DMAG.to_numpy(), 0.0), piv
-        )
-        flux = np.where(has[:, None] & np.isfinite(mags), 10 ** (-0.4 * (mags - NJY_ZP)), 0.0)
+        cen = t(-off if centre == "object" else np.zeros_like(off))
+        ssum = t(hb[f"STAMP_SUM_{source.upper()}"][hh])
+        ang = t(np.where(has, ob["ANGLE_DEG"][r], 0.0))
+        dmag = np.where(has, ob["DMAG"][r], 0.0)
         nobj = len(rows)
-        imgs, sigmas = [], []
-        for bi, b in enumerate(bands):
-            psf = card.band_value(b, "psf_fwhm_arcsec")
-            pix = card.band_value(b, "pixel_scale_arcsec")
-            depth = card.band_value(b, "depth_5sigma_mag")
-            if psf is None or pix is None or depth is None:
-                raise ValueError(f"{card.survey} {b}: the card needs psf, pixel scale and depth")
-            im = render(
-                t(st),
-                t(h.PIXEL_SCALE_ARCSEC.to_numpy() * k),
-                t(h.REF_PSF_FWHM_ARCSEC.to_numpy() * k),
-                t(np.where(has, o.ANGLE_DEG.to_numpy(), 0.0)),
-                t(cen),
-                pixels,
-                t(np.full(nobj, pix)),
-                t(np.full(nobj, psf)),
-                t(ssum),
-            )
-            imgs.append(im * t(flux[:, bi])[:, None, None])
-            sigmas.append(noise_sigma_per_pixel(depth + extra_depth, psf, pix))
-        clean = torch.stack(imgs, dim=1)
-        sig = torch.tensor(sigmas, dtype=torch.float32, device=dev)
-        noisy = clean
-        if noise:
-            eps = torch.randn(clean.shape, generator=generator, device=dev)
-            noisy = clean + eps * sig[None, :, None, None]
-        pix0 = np.array([card.band_value(b, "pixel_scale_arcsec") for b in bands])[0]
-        c0 = (pixels - 1) / 2.0
-        obj_pix = np.c_[
-            c0 + (0 if centre == "object" else off[:, 0] / pix0),
-            c0 + (0 if centre == "object" else off[:, 1] / pix0),
-        ]
-        return {
-            "image": noisy,
-            "noiseless": clean,
-            "has_host": torch.as_tensor(has, device=dev),
-            "noise_sigma": sig,
-            "object_pixel": torch.as_tensor(obj_pix, dtype=torch.float32, device=dev),
-            "bands": bands,
+        result = {}
+        for label, (card, bands) in surveys.items():
+            piv = np.array([card.curve_summary(b)["pivot_A"] for b in bands])
+            mags = band_magnitudes(self._sed[hh], dmag, piv)
+            flux = np.where(has[:, None] & np.isfinite(mags), 10 ** (-0.4 * (mags - NJY_ZP)), 0.0)
+            imgs, sigmas, pix0 = [], [], None
+            for bi, b in enumerate(bands):
+                psf = card.band_value(b, "psf_fwhm_arcsec")
+                pix = card.band_value(b, "pixel_scale_arcsec")
+                depth = card.band_value(b, "depth_5sigma_mag")
+                if psf is None or pix is None or depth is None:
+                    raise ValueError(
+                        f"{card.survey} {b}: the card needs psf, pixel scale and depth"
+                    )
+                pix0 = pix if pix0 is None else pix0
+                # blur still to add, in stamp pixels; where it is wide, sum the stamp in
+                # blocks first (2, 4 or 8 pixels) - much faster, and the block's own width is
+                # taken out of the blur
+                var = np.clip(psf**2 - ref_np**2, 0, None) * FWHM_TO_SIGMA**2 + pix**2 / 12
+                sig = np.sqrt(var) / scale_np
+                # blocks stay under an eighth of the blur sigma and a quarter of a survey pixel,
+                # so resampling keeps the total light (to about 0.05%)
+                lim = np.minimum(sig / 8.0, pix / (4.0 * scale_np))
+                blk = np.clip(2 ** np.floor(np.log2(np.maximum(lim, 1.0))), 1, 8)
+                im = torch.empty((nobj, pixels, pixels), device=dev)
+                for b in np.unique(blk).astype(int):
+                    sel = np.flatnonzero(blk == b)
+                    # FWHM of a b-pixel box, as a Gaussian of the same variance
+                    box = b * scale_np[sel] / math.sqrt(12.0) / FWHM_TO_SIGMA
+                    ix = torch.as_tensor(sel, device=dev)
+                    im[ix] = render_spectrum(
+                        spectrum(sel, b, float(sig[sel].max()) / b),
+                        n // b,
+                        t(scale_np[sel] * b),
+                        t(np.sqrt(ref_np[sel] ** 2 + box**2)),
+                        ang[ix],
+                        cen[ix],
+                        pixels,
+                        t(np.full(len(sel), pix)),
+                        t(np.full(len(sel), psf)),
+                        ssum[ix],
+                    )
+                imgs.append(im * t(flux[:, bi])[:, None, None])
+                sigmas.append(noise_sigma_per_pixel(depth + extra_depth, psf, pix))
+            clean = torch.stack(imgs, dim=1)
+            sig = torch.tensor(sigmas, dtype=torch.float32, device=dev)
+            noisy = clean
+            if noise:
+                eps = torch.randn(clean.shape, generator=generator, device=dev)
+                noisy = clean + eps * sig[None, :, None, None]
+            c0 = (pixels - 1) / 2.0
+            shift = np.zeros_like(off) if centre == "object" else off / float(pix0 or 1.0)
+            result[label] = {
+                "image": noisy,
+                "noiseless": clean,
+                "has_host": torch.as_tensor(has, device=dev),
+                "noise_sigma": sig,
+                "object_pixel": t(c0 + shift),
+                "bands": list(bands),
+            }
+        return result
+
+
+def _as_images(images) -> dict:
+    if isinstance(images, (HostImages, str, Path)):
+        images = {None: images}
+    return {k: v if isinstance(v, HostImages) else HostImages(v) for k, v in images.items()}
+
+
+class HostImageLoader:
+    """A loader that adds host-galaxy reference images to every batch.
+
+    The images are drawn after the batch is made, on the batch's device (the GPU, if the
+    loader puts batches there), for each chosen survey. The loader's order, epochs and
+    :meth:`state_dict` are unchanged.
+
+    Adds to each batch:
+
+    ``host_image``            dict survey -> (B, n_bands, pixels, pixels) images [nJy / pixel]
+    ``host_image_noiseless``  the same without sky noise (a target)
+    ``has_host``              (B,) bool; objects without a host get empty images
+
+    Parameters
+    ----------
+    loader : Loader
+        From :func:`~elynx_data.torch_data.make_loader` (or a recipe).
+    images : HostImages, path, or dict
+        The dataset's host images; for exports of several datasets, a dict dataset name ->
+        HostImages or path.
+    surveys : list of str, SurveyCard or path, optional
+        Surveys to draw: labels (the export's cards first, then the built-in cards), or cards
+        or card files. Default: all the loader's surveys with a card. A survey doesn't need to
+        be in the export: images of any survey can be drawn.
+    bands : dict of str to list of str, optional
+        Bands per survey (default: all bands of the card).
+    pixels : int, default 64
+    source : {"hst", "sersic"}, default "hst"
+    centre : {"object", "host"}, default "object"
+    extra_depth : float, default 1.25
+        Reference-image depth beyond one visit [mag].
+    noise : bool, default True
+    augment : bool, default True
+        Random 90-degree turns and mirror flips, the same for all surveys of an object.
+    seed : int, default 0
+        For the noise and the augmentations (also changes with the epoch and batch).
+    """
+
+    def __init__(
+        self,
+        loader: Any,
+        images: HostImages | str | Path | dict,
+        surveys: list[str | SurveyCard | Path] | None = None,
+        bands: dict[str, list[str]] | None = None,
+        pixels: int = 64,
+        source: str = "hst",
+        centre: str = "object",
+        extra_depth: float = 1.25,
+        noise: bool = True,
+        augment: bool = True,
+        seed: int = 0,
+    ):
+        self.base = loader
+        self.images = _as_images(images)
+        from elynx_data.surveycard import load_cards
+
+        known = loader.dataset.batch_info["cards"]
+        self.cards: dict[str, SurveyCard] = {}
+        for x in surveys or [c for c in loader.dataset.surveys if c.upper() in known]:
+            card: SurveyCard | None
+            if isinstance(x, SurveyCard):
+                card = x
+            elif isinstance(x, Path) or (isinstance(x, str) and x.endswith((".yaml", ".yml"))):
+                card = SurveyCard.load(x)
+            else:
+                card = known.get(str(x).upper()) or load_cards([str(x)]).get(str(x).upper())
+                if card is None:
+                    raise ValueError(f"no survey card for {x}")
+            self.cards[card.survey] = card
+        bands = {str(k).upper(): v for k, v in (bands or {}).items()}
+        self.bands = {x: list(bands.get(x) or c.bands) for x, c in self.cards.items()}
+        self.kw = {
+            "pixels": pixels,
+            "source": source,
+            "centre": centre,
+            "extra_depth": extra_depth,
+            "noise": noise,
         }
+        self.augment, self.seed = bool(augment), int(seed)
+
+    # the loader interface, unchanged
+    def __len__(self) -> int:
+        return len(self.base)
+
+    @property
+    def dataset(self) -> Any:
+        """The loader's dataset."""
+        return self.base.dataset
+
+    @property
+    def epoch(self) -> int:
+        """The current epoch."""
+        return self.base.epoch
+
+    def set_epoch(self, epoch: int) -> None:
+        """Start the given epoch from its first batch (see ``Loader.set_epoch``).
+
+        Parameters
+        ----------
+        epoch : int
+        """
+        self.base.set_epoch(epoch)
+
+    def state_dict(self) -> dict:
+        """Where training is (see ``Loader.state_dict``); images add no state."""
+        return self.base.state_dict()
+
+    def load_state_dict(self, state: dict) -> None:
+        """Resume (see ``Loader.load_state_dict``).
+
+        Parameters
+        ----------
+        state : dict
+            From :meth:`state_dict`.
+        """
+        self.base.load_state_dict(state)
+
+    def rows(self, index: torch.Tensor | np.ndarray) -> tuple[list, np.ndarray]:
+        """The host images and their rows for each object of a batch.
+
+        Parameters
+        ----------
+        index : torch.Tensor or numpy.ndarray
+            The batch's ``index``.
+
+        Returns
+        -------
+        list of HostImages
+            One per object (the one of its dataset).
+        numpy.ndarray
+            Rows of each object in its HostImages (-1 when unknown).
+        """
+        import torch
+
+        idx = index.cpu().numpy() if isinstance(index, torch.Tensor) else np.asarray(index)
+        keys = self.base.dataset.keys(idx)
+        out_imgs, rows = [], np.full(len(keys), -1, np.int64)
+        for ds, _snid in keys:
+            h = self.images.get(ds, self.images.get(None))
+            if h is None:
+                raise KeyError(f"no host images for dataset {ds}")
+            out_imgs.append(h)
+        for h in {id(h): h for h in out_imgs}.values():
+            sel = np.array([x is h for x in out_imgs])
+            rows[sel] = h.rows([k[1] for k, m in zip(keys, sel, strict=True) if m])
+        return out_imgs, rows
+
+    def add(self, batch: dict, epoch: int = 0, number: int = 0) -> dict:
+        """Add host images to one batch (what iterating does).
+
+        Parameters
+        ----------
+        batch : dict
+        epoch, number : int
+            Epoch and batch number, for the random numbers.
+
+        Returns
+        -------
+        dict
+            The same batch, with ``host_image``, ``host_image_noiseless`` and ``has_host``.
+        """
+        import torch
+
+        dev = batch["index"].device
+        his, rows = self.rows(batch["index"])
+        gen = torch.Generator(device=dev).manual_seed(
+            (self.seed * 1_000_003 + epoch * 100_003 + number) % (2**63)
+        )
+        n = len(rows)
+        want = {sv: (card, self.bands[sv]) for sv, card in self.cards.items()}
+        imgs: dict = {}
+        clean: dict = {}
+        has = torch.zeros(n, dtype=torch.bool, device=dev)
+        groups = {id(h): h for h in his}
+        for h in groups.values():
+            sel = np.flatnonzero([x is h for x in his])
+            out = h.draw_surveys(rows[sel], want, device=dev, generator=gen, **self.kw)
+            ix = torch.as_tensor(sel, device=dev)
+            has[ix] = out[next(iter(out))]["has_host"]
+            for sv, o in out.items():
+                if len(groups) == 1:
+                    imgs[sv], clean[sv] = o["image"], o["noiseless"]
+                    continue
+                for d, key in ((imgs, "image"), (clean, "noiseless")):
+                    if sv not in d:
+                        d[sv] = torch.zeros((n, *o[key].shape[1:]), device=dev)
+                    d[sv][ix] = o[key]
+        if self.augment:
+            turns = torch.randint(0, 4, (n,), generator=gen, device=dev)
+            flips = torch.randint(0, 2, (n,), generator=gen, device=dev).bool()
+            for d in (imgs, clean):
+                for sv, x in d.items():
+                    x = torch.where(flips[:, None, None, None], x.flip(-1), x)
+                    y = x.clone()
+                    for q in (1, 2, 3):
+                        m = turns == q
+                        if m.any():
+                            y[m] = torch.rot90(x[m], q, (-2, -1))
+                    d[sv] = y
+        batch["host_image"], batch["host_image_noiseless"], batch["has_host"] = imgs, clean, has
+        return batch
+
+    def __iter__(self) -> Iterator[dict]:
+        ep = self.base.epoch
+        start = self.base.sampler.skip
+        for i, b in enumerate(self.base):
+            yield self.add(b, ep, start + i)

@@ -6,6 +6,7 @@
    elynx generate        Generate light curves (see options below)
    elynx yields          Expected observed yields and rate-based class sizes (pilot runs)
    elynx add-survey      Observe the objects of an existing dataset with another survey
+   elynx add-host-images Add host-galaxy pictures (HST and smooth models) to a dataset
    elynx list-classes    List available classes
    elynx list-surveys    List available surveys
    elynx inspect DIR     Summarise a generated dataset
@@ -51,6 +52,9 @@ Other commands:
   [--force] [--overwrite-survey]` adds survey(s) to an existing dataset: the same objects are
   rebuilt from their HEAD rows and observed by the new survey; existing data are unchanged (see
   {doc}`datasets`).  Re-run the same command to continue an interrupted run.
+* `elynx add-host-images -d DIR [--class NAME] [--jobs N] [--seed S] [--overwrite]` adds a picture of each
+  object's host galaxy (`HOSTIMG/`; needs the GalSim COSMOS sample, see {doc}`data`). No stored value changes.
+  `elynx_data` draws survey images from it (see {doc}`host_images`).
 * `elynx inspect DIR` prints, per model, the number of objects, mean and maximum redshift and the
   fraction triggered by each survey, followed by `A_MODEL_SUMMARY.TXT`.
 * `elynx plot MODEL_DIR [--snid ID] [--out FILE]` writes a PNG with one panel per survey.

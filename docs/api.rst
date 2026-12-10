@@ -43,6 +43,9 @@ API reference
 .. automodule:: elynx.cards
    :members:
 
+.. automodule:: elynx.host_images
+   :members:
+
 Training data (``elynx_data``)
 ------------------------------
 
@@ -65,6 +68,9 @@ Training data (``elynx_data``)
    :members:
 
 .. automodule:: elynx_data.surveycard
+   :members:
+
+.. automodule:: elynx_data.host_images
    :members:
 
 .. automodule:: elynx_data.torch_data

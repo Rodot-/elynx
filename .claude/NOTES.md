@@ -226,3 +226,8 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   nb_execution_mode off). To regenerate: delete $ELYNX_OUTPUT_DIR/ELYNX_TUTORIAL and exports/ELYNX_TUTORIAL, then run
   all five in order (tutorial 5 adds made-up surveys to the dataset, so reruns of 1-3 after 5 show them too).
   The notebooks were written with a builder script in the scratchpad (not kept); edit the notebooks directly now.
+- Host images (2026-12-09, issue #20, draft PR #21, main machine during the free period): GalSim 2.8.5 + COSMOS 25.2
+  sample in data/galsim_cosmos on both machines. `elynx add-host-images` on NVMe TRAIN_03 (14 jobs, 4 min, 3.9 GB),
+  HOSTIMG + A_DATASET.json + A_HISTORY.TXT rsynced to babybunny (checksums match). Only 27% of hosts are in the HST
+  sample (random subsample) -> look-alikes for the rest (details in .claude/HOST_IMAGES_PLAN.md "Progress").
+  Rule from the issue/PR: only read/respond to Rodot- content.

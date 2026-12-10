@@ -70,7 +70,7 @@ def hostimg(tmp_path):
 
 
 def test_rows_and_groups(hostimg):
-    rows = hostimg.rows(["A", "B", "B", "C"], ["2", "3", "4", "1"])
+    rows = hostimg.rows(["2", "3", "4", "9"])
     assert rows.tolist() == [1, 2, 3, -1]
     assert hostimg.groups(np.array([0, 1, 2, 3]), by="host").tolist() == [0, 0, 1, -1]
     # both hosts use the same HST picture: one group, so they stay in one split part
@@ -182,3 +182,69 @@ def test_render_conserves_flux_for_any_angle():
         st.sum((1, 2)),
     )
     torch.testing.assert_close(im.sum((1, 2)), one, rtol=2e-3, atol=0)
+
+
+class _FakeDataset:
+    surveys = ["LSST", "EUCLID"]
+
+    def __init__(self):
+        self.batch_info = {"cards": {s: SurveyCard.load(s) for s in self.surveys}}
+
+    def keys(self, index):
+        snids = ["1", "2", "3", "4"]
+        return [("D", snids[int(i)]) for i in index]
+
+
+class _FakeLoader:
+    def __init__(self, batches):
+        self.dataset, self.batches = _FakeDataset(), batches
+        self.epoch = 0
+
+        class _S:
+            skip = 0
+
+        self.sampler = _S()
+
+    def __len__(self):
+        return len(self.batches)
+
+    def __iter__(self):
+        for b in self.batches:
+            yield dict(b)
+
+
+def test_loader_adds_images_for_each_survey(hostimg):
+    from elynx_data.host_images import HostImageLoader
+
+    ld = _FakeLoader([{"index": torch.tensor([0, 2, 3])}])
+    loader = HostImageLoader(ld, {"D": hostimg}, pixels=32, seed=1)
+    b = next(iter(loader))
+    assert b["host_image"]["LSST"].shape == (3, 6, 32, 32)
+    assert b["host_image"]["EUCLID"].shape == (3, 4, 32, 32)
+    assert b["has_host"].tolist() == [True, True, False]
+    # the same seed, epoch and batch give the same images
+    b2 = next(iter(HostImageLoader(ld, {"D": hostimg}, pixels=32, seed=1)))
+    torch.testing.assert_close(b["host_image"]["LSST"], b2["host_image"]["LSST"])
+    with pytest.raises(ValueError):
+        HostImageLoader(ld, hostimg, surveys=["NOPE"])
+
+
+def test_augmentation_turns_all_surveys_the_same_way(hostimg):
+    from elynx_data.host_images import HostImageLoader
+
+    ld = _FakeLoader([{"index": torch.tensor([1] * 16)}])
+    plain = next(iter(HostImageLoader(ld, hostimg, pixels=32, noise=False, augment=False)))
+    aug = next(iter(HostImageLoader(ld, hostimg, pixels=32, noise=False, seed=5)))
+    a, e = aug["host_image"]["LSST"][:, 0], aug["host_image"]["EUCLID"][:, 0]
+    p, pe = plain["host_image"]["LSST"][0, 0], plain["host_image"]["EUCLID"][0, 0]
+    seen = 0
+    for i in range(16):
+        # find the turn/flip that maps the plain LSST image to this one; Euclid must match it
+        for flip in (False, True):
+            for q in range(4):
+                x = torch.rot90(p.flip(-1) if flip else p, q, (-2, -1))
+                if torch.allclose(x, a[i], atol=1e-3 * float(p.max())):
+                    y = torch.rot90(pe.flip(-1) if flip else pe, q, (-2, -1))
+                    torch.testing.assert_close(y, e[i], rtol=0, atol=1e-4 * float(pe.max()))
+                    seen += 1
+    assert seen >= 16

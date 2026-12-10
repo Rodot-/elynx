@@ -14,7 +14,9 @@ How objects are grouped:
   default: class ID), so every class keeps some models for training. A class with one model goes
   entirely to training.
 * ``host``: group = host galaxy (SIM_HOST_OBJID, or HOSTGAL_OBJID in older datasets). Use for
-  host-property targets.
+  host-property targets. With ``host_images=``, group = the HST picture used for the host's
+  image (a look-alike picture can be shared by several hosts), so no picture is in two parts:
+  use this when training on host images.
 * A table: ``Split.from_table(df, catalog)``, with the columns DATASET, SNID, split.
 
 Groups ignore the dataset, so the same template in two datasets is in one split.
@@ -24,7 +26,7 @@ from __future__ import annotations
 
 import zlib
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -125,6 +127,7 @@ class Split:
         seed: int = 0,
         min_templates: int = 20,
         labels: Sequence[int] | np.ndarray | None = None,
+        host_images: Any = None,
     ) -> Split:
         """Split a catalog into training, validation and test objects.
 
@@ -147,6 +150,9 @@ class Split:
         labels : array-like, optional
             With ``method="model"``: the label of each catalog object. Models are split separately
             for each label. Default: the class ID.
+        host_images : HostImages, path, or dict, optional
+            With ``method="host"``: group by the HST picture of each object's host image
+            (:class:`~elynx_data.host_images.HostImages`; a dict maps dataset name to one).
 
         Returns
         -------
@@ -211,10 +217,24 @@ class Split:
             if "SIM_HOST_OBJID" in t and "HOSTGAL_OBJID" in t:  # datasets of both kinds
                 h = t["SIM_HOST_OBJID"].fillna(t["HOSTGAL_OBJID"])
             has = h.notna().to_numpy()
+            key = "host:" + h.fillna(-1).astype("int64").astype(str).to_numpy()
+            if host_images is not None:
+                from elynx_data.host_images import _as_images
+
+                imgs = _as_images(host_images)
+                pic = np.full(len(t), -1, np.int64)
+                for ds, idx in t.groupby("DATASET").indices.items():
+                    hi = imgs.get(ds, imgs.get(None))
+                    if hi is None:
+                        raise KeyError(f"no host images for dataset {ds}")
+                    pic[idx] = hi.groups(hi.rows(t["SNID"].iloc[idx].to_numpy()))
+                has = pic >= 0
+                key = "picture:" + pic.astype(str)
+                info["host_images"] = True
             if (~has).any():
                 by_object(np.flatnonzero(~has), "no-host")
             idx = np.flatnonzero(has)
-            by_group(idx, "host:" + h.iloc[idx].astype("int64").astype(str).to_numpy(), "all")
+            by_group(idx, key[idx], "all")
         out = pd.DataFrame(
             {
                 "DATASET": t["DATASET"],

@@ -1,4 +1,4 @@
-"""The tutorial notebooks in docs/tutorials run from start to end (slow: about 6 minutes).
+"""The tutorial notebooks in docs/tutorials run from start to end (slow: about 7 minutes).
 
 They are run on copies, in a temporary output folder, so the stored notebooks and your datasets
 don't change.
@@ -16,7 +16,7 @@ NOTEBOOKS = sorted((Path(__file__).parents[1] / "docs" / "tutorials").glob("*.ip
 def test_tutorials_run_in_order(tmp_path, monkeypatch):
     nbformat = pytest.importorskip("nbformat")
     nbclient = pytest.importorskip("nbclient")
-    assert len(NOTEBOOKS) == 5
+    assert len(NOTEBOOKS) == 6
     monkeypatch.setenv("ELYNX_OUTPUT_DIR", str(tmp_path / "output"))  # the kernels inherit it
     work = tmp_path / "tutorials"
     work.mkdir()
@@ -31,6 +31,7 @@ def test_tutorials_run_in_order(tmp_path, monkeypatch):
         errors = [o for c in nb.cells for o in c.get("outputs", []) if o.output_type == "error"]
         assert not errors, (path.name, errors)
     assert (tmp_path / "output" / "ELYNX_TUTORIAL" / "A_CARDS").is_dir()
+    assert (tmp_path / "output" / "ELYNX_TUTORIAL" / "HOSTIMG" / "objects.parquet").exists()
 
 
 def test_stored_outputs_have_no_local_paths():

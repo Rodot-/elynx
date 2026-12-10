@@ -362,7 +362,8 @@ branch history (PR #17, commit 124b8c8), not on master.
 
 ## K. Host-galaxy images (issue #20, user request 2026-12-09)
 
-Status: PLAN in draft PR, waiting for the user's answers. Plan: `.claude/HOST_IMAGES_PLAN.md`.
+Status: images BUILT (PR #21, 2026-12-09): add-host-images, renderer, loader, split, TRAIN_03 done.
+Class-specific placement for new datasets NOT started. Plan and results: `.claude/HOST_IMAGES_PLAN.md`.
 - Real COSMOS HST (F814W) stamps of each object's actual host galaxy via GalSim, Sérsic model fallback,
   re-blurred to each survey card's PSF, pixel size and depth; rendered on the fly in `elynx_data`.
 - Existing datasets: images added without changing stored values (galaxy rotated to fit the stored offset).

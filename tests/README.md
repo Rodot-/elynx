@@ -9,6 +9,9 @@ user-facing API has numpy-style docstrings and type hints.
 schedules, tiers and coverage, no trigger unless asked, add-survey keeps old data, `make-surveys` is seeded and rejects
 impossible surveys, and their cards pass `elynx_data`'s checks. Its slow tests check that made-up copies of DECam and
 ZTF give exactly the built-in noise, and that LSST's telescope values give LSST's published depths.
-`test_tutorials.py` (slow, about 6 minutes) runs the five tutorial notebooks of `docs/tutorials` in order, on copies
+`test_host_images.py` checks `elynx add-host-images`: the rotation that puts an offset on the galaxy's light, and
+host matching (exact or look-alike); its slow test makes a small dataset, adds host images and checks the files and
+that no stored value changed (skipped without the GalSim sample).
+`test_tutorials.py` (slow, about 7 minutes) runs the six tutorial notebooks of `docs/tutorials` in order, on copies
 and in a temporary output folder. `test_plotting.py` checks that importing `elynx.plotting` leaves matplotlib's backend
 alone.

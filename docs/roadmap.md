@@ -159,13 +159,17 @@ Possible later steps:
 
 ## Host-galaxy images
 
-Planned (issue #20; plan under discussion in a draft pull request):
-- images of each object's host galaxy, made from real Hubble images of the same COSMOS galaxy, as each
-  survey would see it (its blur, pixel size and depth);
+Done (not yet released; issue #20, see {doc}`host_images`):
+- a picture of each object's host galaxy, from real Hubble images (the galaxy itself, or an HST look-alike),
+  with smooth models as an option, drawn on the fly for any survey (its blur, pixel size, bands and depth);
+- added to TRAIN_03; split by picture, augmentations and a loader for training.
+
+Still to do:
 - more realistic places for transients in their hosts, by class: tidal disruption events at the centre,
-  kilonovae far out, long GRBs and superluminous supernovae on the brightest regions;
-- today every class has the same spread of host offsets, and no object is hostless (see
-  {doc}`limitations`).
+  kilonovae far out, long GRBs and superluminous supernovae on the brightest regions; hostless objects
+  and dwarf hosts where they belong (new datasets only; today every class has the same spread of host
+  offsets, see {doc}`limitations`);
+- colour gradients (bulges redder than disks), and a stamp at each observation (host plus transient).
 
 (other-ideas)=
 ## Other ideas

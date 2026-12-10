@@ -161,31 +161,36 @@ def match_hosts(hosts: pd.DataFrame, gal: pd.DataFrame) -> pd.DataFrame:
     """
     from scipy.spatial import cKDTree
 
-    d, j = cKDTree(_xyz(gal.ra.values, gal.dec.values)).query(
-        _xyz(hosts.ra.values, hosts.dec.values)
+    d, j = cKDTree(_xyz(gal.ra.to_numpy(), gal.dec.to_numpy())).query(
+        _xyz(hosts.ra.to_numpy(), hosts.dec.to_numpy())
     )
     sep = np.degrees(d) * 3600.0
     exact = sep < MATCH_RADIUS
     # ground-based FLUX_RADIUS -> HST FLUX_RADIUS, fitted on the exact matches
-    r_ground = np.clip(hosts.flux_radius.values * COSMOS_PIXEL_SCALE, 1e-3, None)
-    lg, lh = np.log10(r_ground[exact]), np.log10(np.clip(gal.rflux.values[j[exact]], 1e-3, None))
+    r_ground = np.clip(hosts.flux_radius.to_numpy() * COSMOS_PIXEL_SCALE, 1e-3, None)
+    lg, lh = (
+        np.log10(r_ground[exact]),
+        np.log10(np.clip(gal.rflux.to_numpy()[j[exact]], 1e-3, None)),
+    )
     coef = np.polyfit(lg, lh, 2) if exact.sum() > 50 else np.array([0.0, 1.0, np.log10(0.52)])
     r_hst = 10 ** np.polyval(coef, np.log10(r_ground))
 
     def feat(mag, r, z):
         return np.c_[mag / 0.25, np.log10(np.clip(r, 1e-3, None)) / 0.05, z / 0.05]
 
-    tree = cKDTree(feat(gal.mag.values, gal.rflux.values, gal.z.values))
-    _, k = tree.query(feat(hosts.hsc_i_mag_auto.values + I_TO_F814W, r_hst, hosts.lp_zpdf.values))
+    tree = cKDTree(feat(gal.mag.to_numpy(), gal.rflux.to_numpy(), gal.z.to_numpy()))
+    _, k = tree.query(
+        feat(hosts.hsc_i_mag_auto.to_numpy() + I_TO_F814W, r_hst, hosts.lp_zpdf.to_numpy())
+    )
     idx = np.where(exact, j, k)
-    dilate = np.where(exact, 1.0, r_hst / np.clip(gal.rflux.values[k], 1e-3, None))
+    dilate = np.where(exact, 1.0, r_hst / np.clip(gal.rflux.to_numpy()[k], 1e-3, None))
     dilate = np.clip(dilate, 0.25, 4.0)
     return pd.DataFrame(
         {
             "GALSIM_INDEX": idx.astype(np.int64),
             "MATCH": np.where(exact, "exact", "lookalike"),
             "MATCH_SEP_ARCSEC": np.where(exact, sep, -1.0),
-            "HST_R50": gal.r50.values[idx] * dilate,
+            "HST_R50": gal.r50.to_numpy()[idx] * dilate,
             "DILATE": dilate,
         }
     )
@@ -293,7 +298,7 @@ def best_angles(
     n = stamp.shape[0]
     c = (n - 1) / 2.0
     s = stamp.astype(np.float64)
-    smax = s.max() if s.max() > 0 else 1.0
+    smax = float(np.max(s)) if float(np.max(s)) > 0 else 1.0
     start = rng.uniform(0, 2 * np.pi / n_angles, size=len(dx))
     th = start[:, None] + np.arange(n_angles)[None, :] * (2 * np.pi / n_angles)
     # the galaxy turned by th has, at offset (dx, dy), the light the unturned galaxy has at
@@ -389,8 +394,8 @@ def add_host_images(
 
     obj = _read_heads(ddir, classes, meta["genversion"])
     log(f"  {len(obj)} objects in {obj.CLASS.nunique()} classes")
-    has_host = obj.HOSTGAL_OBJID.values >= 0
-    ids = np.unique(obj.HOSTGAL_OBJID.values[has_host].astype(np.int64))
+    has_host = obj.HOSTGAL_OBJID.to_numpy() >= 0
+    ids = np.unique(obj.HOSTGAL_OBJID.to_numpy()[has_host].astype(np.int64))
     lib = pd.read_parquet(
         lib_path, columns=["id", "ra", "dec", "flux_radius", "lp_zpdf"] + list(HOST_SED_BANDS)
     )
@@ -401,7 +406,7 @@ def add_host_images(
     hosts = pd.concat([lib.rename(columns={"id": "HOSTGAL_OBJID"}), m], axis=1)
     hosts.insert(0, "HOST_INDEX", np.arange(len(hosts)))
     scale = np.clip(
-        hosts.HST_R50.values * STAMP_HALF_WIDTH_HLR * 2 / STAMP_PIXELS,
+        hosts.HST_R50.to_numpy() * STAMP_HALF_WIDTH_HLR * 2 / STAMP_PIXELS,
         MIN_PIXEL_SCALE,
         MAX_PIXEL_SCALE,
     )
@@ -439,7 +444,7 @@ def add_host_images(
             hosts.HST_R50,
             scale,
             hosts.REF_PSF_FWHM_ARCSEC,
-            gal.viable.values[hosts.GALSIM_INDEX.values],
+            gal.viable.to_numpy()[hosts.GALSIM_INDEX.to_numpy()],
             hosts.HOSTGAL_OBJID,
             strict=True,
         )
@@ -451,10 +456,10 @@ def add_host_images(
     done = 0
     with get_context("spawn").Pool(max(1, jobs), _init_worker, (str(gdir),)) as pool:
         for res in pool.imap_unordered(_draw_chunk, chunks):
-            for hi, a, b, s in res:
-                st_h[hi], peak_h[hi], sum_h[hi] = _scale_to_peak(a)
-                st_s[hi], _, sum_s[hi] = _scale_to_peak(b)
-                src[hi] = s
+            for h_i, a, b, s_src in res:
+                st_h[h_i], peak_h[h_i], sum_h[h_i] = _scale_to_peak(a)
+                st_s[h_i], _, sum_s[h_i] = _scale_to_peak(b)
+                src[h_i] = s_src
             done += len(res)
             if done % 10000 < len(res):
                 log(f"  stamps: {done}/{len(hosts)} ({time.time() - t0:.0f} s)")
@@ -463,21 +468,23 @@ def add_host_images(
     hosts["SERSIC_FROM"] = src.astype(str)
 
     # ---- per object: size scale, magnitude shift, rotation
-    hix = pd.Series(hosts.HOST_INDEX.values, index=hosts.HOSTGAL_OBJID.values)
-    obj["HOST_INDEX"] = np.where(has_host, hix.reindex(obj.HOSTGAL_OBJID.values).fillna(-1), -1)
+    hix = pd.Series(hosts.HOST_INDEX.to_numpy(), index=hosts.HOSTGAL_OBJID.to_numpy())
+    obj["HOST_INDEX"] = np.where(
+        has_host, hix.reindex(obj.HOSTGAL_OBJID.to_numpy()).fillna(-1), -1
+    )
     obj["HOST_INDEX"] = obj["HOST_INDEX"].astype(np.int64)
-    zl = np.clip(obj.HOSTGAL_ZTRUE_LIB.values, 1e-4, None)
-    zo = np.clip(obj.SIM_REDSHIFT_CMB.values, 1e-4, None)
+    zl = np.clip(obj.HOSTGAL_ZTRUE_LIB.to_numpy(), 1e-4, None)
+    zo = np.clip(obj.SIM_REDSHIFT_CMB.to_numpy(), 1e-4, None)
     k = cosmo.angular_diameter_distance(zl).value / cosmo.angular_diameter_distance(zo).value
     obj["SCALE"] = np.where(has_host, k, np.nan)
-    hi = obj.HOST_INDEX.values
-    lib_i = np.where(hi >= 0, hosts.hsc_i_mag_auto.values[np.clip(hi, 0, None)], np.nan)
-    obj["DMAG"] = np.where(has_host, obj.HOSTGAL_MAG_i.values - lib_i, np.nan)
-    dec0 = np.radians(obj.HOSTGAL_DEC.values)
-    dra = ((obj.RA.values - obj.HOSTGAL_RA.values + 180.0) % 360.0) - 180.0
+    hi = obj.HOST_INDEX.to_numpy()
+    lib_i = np.where(hi >= 0, hosts.hsc_i_mag_auto.to_numpy()[np.clip(hi, 0, None)], np.nan)
+    obj["DMAG"] = np.where(has_host, obj.HOSTGAL_MAG_i.to_numpy() - lib_i, np.nan)
+    dec0 = np.radians(obj.HOSTGAL_DEC.to_numpy())
+    dra = ((obj.RA.to_numpy() - obj.HOSTGAL_RA.to_numpy() + 180.0) % 360.0) - 180.0
     obj["OFFSET_EAST"] = np.where(has_host, dra * np.cos(dec0) * 3600.0, np.nan)
     obj["OFFSET_NORTH"] = np.where(
-        has_host, (obj.DEC.values - obj.HOSTGAL_DEC.values) * 3600.0, np.nan
+        has_host, (obj.DEC.to_numpy() - obj.HOSTGAL_DEC.to_numpy()) * 3600.0, np.nan
     )
     ang = np.full(len(obj), np.nan)
     fit_h, fit_s = np.full(len(obj), np.nan), np.full(len(obj), np.nan)
@@ -488,8 +495,8 @@ def add_host_images(
         h = hi[grp[0]]
         if h < 0:
             continue
-        sc = scale[h] * obj.SCALE.values[grp]
-        dx, dy = obj.OFFSET_EAST.values[grp], obj.OFFSET_NORTH.values[grp]
+        sc = scale[h] * obj.SCALE.to_numpy()[grp]
+        dx, dy = obj.OFFSET_EAST.to_numpy()[grp], obj.OFFSET_NORTH.to_numpy()[grp]
         # one call per object scale (scales differ slightly per object), done in pixels
         a, f = best_angles(np.asarray(st_h[h]), 1.0, dx / sc, dy / sc, rng)
         ang[grp], fit_h[grp] = a, f
@@ -523,7 +530,7 @@ def add_host_images(
         "n_objects_with_host": int(has_host.sum()),
         "n_hosts": int(len(hosts)),
         "n_exact": n_exact,
-        "objects_exact": float((hosts.MATCH.values[hi[hi >= 0]] == "exact").mean()),
+        "objects_exact": float((hosts.MATCH.to_numpy()[hi[hi >= 0]] == "exact").mean()),
         "stamp_pixels": STAMP_PIXELS,
         "stamp_half_width_hlr": STAMP_HALF_WIDTH_HLR,
         "pixel_scale_range_arcsec": [MIN_PIXEL_SCALE, MAX_PIXEL_SCALE],
@@ -566,7 +573,8 @@ def _light_at(stamp: np.ndarray, dx: np.ndarray, dy: np.ndarray, th: np.ndarray)
     x = ct * dx + st * dy + c
     y = -st * dx + ct * dy + c
     v = map_coordinates(s, [y, x], order=1, mode="constant", cval=0.0)
-    return v, np.clip(v / (s.max() if s.max() > 0 else 1.0), 0.0, 1.0)
+    smax = float(np.max(s))
+    return v, np.clip(v / (smax if smax > 0 else 1.0), 0.0, 1.0)
 
 
 README = """HOSTIMG: host-galaxy pictures for this dataset (made by `elynx add-host-images`)

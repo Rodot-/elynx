@@ -1,6 +1,9 @@
 # Host-galaxy images (issue #20) — plan
 
-Status: **DECIDED (2026-12-09), building.** Requested by the user on 2026-12-09
+Status: **Steps 1-4 and 6 BUILT (2026-12-09), PR #21; step 5 (class placement for new datasets) not started.**
+Results are in "Progress" at the end.
+
+Original status: DECIDED (2026-12-09), building. Requested by the user on 2026-12-09
 (issue #20): add host-galaxy images that follow from the host properties the dataset already
 stores, and that are realistic for each transient class's host environment.
 
@@ -38,7 +41,8 @@ stores, and that are realistic for each transient class's host environment.
   Each stamp comes with its PSF, so GalSim can re-blur it correctly to any survey's PSF and
   pixel size. The same sample has bulge+disk (Sérsic) fits for every galaxy.
 - **Match** our COSMOS2020 hosts to that sample by position (0.3"). Expected match rate:
-  roughly 90%+ of objects (hosts brighter than 25.2 inside the ACS area).
+  roughly 90%+ of objects (hosts brighter than 25.2 inside the ACS area). **Measured: 31% of objects (27% of
+  hosts); the sample is a random subsample of COSMOS, see Progress.**
 - **Fallback** for unmatched hosts (fainter or outside the ACS area): a smooth Sérsic model
   using the COSMOS2020 size (`flux_radius`), a mass-dependent profile shape, and a random axis
   ratio and angle. Flagged as `model` in a new column, so a user can drop them.
@@ -152,3 +156,32 @@ future and lsstdesc.coord (about 9 MB), and changes nothing else.
 3. Start with reference images.
 4. Only add images to TRAIN_03 for now (no TRAIN_04; class-specific placement stays planned, not built).
 5. Yes: each host galaxy in only one split is the default when images are used.
+
+
+## Progress (2026-12-09)
+
+- **Match (step 1):** the GalSim 25.2 sample is a random ("fair") subsample, so only 27% of TRAIN_03's 62,593
+  hosts (31% of objects) are in it, even 34% of hosts brighter than i=22 (93% of hosts lie inside its area).
+  Decision (mine, within "Hubble images are the default"): every other host gets an **HST look-alike** — the
+  sample galaxy nearest in (i mag / 0.25, log HST size / 0.05, z / 0.05). Ground FLUX_RADIUS is ~2x the HST one;
+  a quadratic fit on exact matches converts it first. Look-alike medians: 0.04 mag, 2% size, 0.007 z;
+  32,085 distinct pictures for 62,593 hosts. `MATCH` column says which. Sersic fits that disagree with
+  FLUX_RADIUS by >3x (failed fits, hlr 10-170") are replaced by a plain disk (`SERSIC_FROM=size`, 5%); they
+  also caused 216 GB FFT requests (OOM) in the first TRAIN_03 run.
+- **Stamps:** 128x128 float16 per host, pixel = FLUX_RADIUS*16/128 clipped to 0.03-0.2", PSF max(0.12",
+  2.5 px). Per object: SCALE (D_A ratio), DMAG, offsets, ANGLE_DEG, FIT_*.
+- **Rotation trick:** TRAIN_03 median light at the object 0.11 of peak (HST), 0.05 (smooth); 90 degrees
+  off: 0.02. Rendered images agree with FIT_HST (Spearman 0.98 on the pilot).
+- **Renderer (step 2):** `elynx_data.host_images`; flux within 0.2% of the host magnitude for all 7 surveys,
+  centroids within 0.03", size = quadrature sum. Speed 8k objects/s for LSST+Euclid+ZTF (13 bands, 64 px) on the
+  RTX 5070 Ti with stamps on the GPU; block-summing stamps limited to sigma/8 and pixel/4 (larger blocks lost
+  0.4% of the light).
+- **TRAIN_03 (step 3):** 4 min with 14 jobs, 3.9 GB, on the main machine; copied to babybunny (checksums
+  match). A_DATASET.json `host_images` entry and A_HISTORY line added.
+- **elynx_data (step 4):** HostImageLoader (turns/flips), Split host+host_images (by picture; 0 pictures in two
+  parts on TRAIN_03).
+- **Shortcut check (step 6):** images-only tiny CNN (LSST, 32 px) 0.205 balanced accuracy on 12 broad classes vs
+  host catalogue numbers only (u..Y + photo-z) 0.206; chance 0.083. Images add no class information beyond the
+  host photometry.
+- **New finding:** TRAIN_01-03 offsets used ground-based sizes (seeing-inflated), so offsets are ~2x too wide
+  relative to real galaxies. Documented in limitations; fix belongs with step 5 (new datasets).

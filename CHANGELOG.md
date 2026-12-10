@@ -11,6 +11,16 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Host-galaxy images (issue #20): new command `elynx add-host-images` adds a picture of each object's host galaxy
+  to a dataset (`HOSTIMG/`), with no stored value changed. Pictures are real HST images from the GalSim COSMOS
+  sample: the host itself when it is in the sample, otherwise an HST look-alike (closest in magnitude, size and
+  redshift); smooth bulge+disk models are an option. Each picture is turned so the stored offset lands on the most
+  light. New module `elynx_data.host_images`: `HostImages.draw` makes reference images for any survey card (blur,
+  pixels, brightness per band, sky noise at card depth + 1.25 mag) on the CPU or GPU, `HostImageLoader` adds them to
+  batches (with turns and flips), and `Split.make(method="host", host_images=...)` keeps each picture in one part.
+  Added to TRAIN_03 (3.9 GB). New in the environment: `galsim`. New input: the GalSim COSMOS 25.2 sample (6 GB). New
+  docs page "Host-galaxy images"; `limitations.md` now says that TRAIN_01-03 offsets use ground-based galaxy sizes.
+
 - Docs: `limitations.md` now says that every class has the same spread of host offsets, that no object is
   hostless, and that SLSN/LGRB/FBOT hosts aren't dwarfs; the roadmap lists host-galaxy images (issue #20, plan
   under discussion).
