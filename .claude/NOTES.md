@@ -231,3 +231,10 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   HOSTIMG + A_DATASET.json + A_HISTORY.TXT rsynced to babybunny (checksums match). Only 27% of hosts are in the HST
   sample (random subsample) -> look-alikes for the rest (details in .claude/HOST_IMAGES_PLAN.md "Progress").
   Rule from the issue/PR: only read/respond to Rodot- content.
+
+- Set B on TRAIN_03 (2026-12-10, issue #26, PR #46): 40 surveys from recipe set_b, seed 2 (configs/surveys/madeup/B;
+  estimate 64 GB). babybunny run (--jobs 1, 7 GB) was OOM-killed at SLSN-I (one chunk, 7G peak); restarted one class
+  at a time, SLSN-I skipped there. That exposed a bug: add-survey --class marked the surveys as added to the whole
+  dataset (fixed in fd7cfa4: run stays "partial" until every class is done). babybunny's A_DATASET.json was repaired
+  by hand (backup A_DATASET.json.before_setB_repair; run 3 reopened with classes_done [CART]; MUB removed from
+  fingerprint/added_surveys). The main machine's NVMe copy runs all classes at night (30 GB); then copy to babybunny.
