@@ -70,10 +70,10 @@ module = ["lightcurvelynx.*", "sncosmo.*", "redback.*", "afterglowpy.*", "dustma
           "typer.*", "yaml", "astroquery.*", "galsim.*"]
 ignore_missing_imports = true
 
-# Plan H checks the user-facing modules (elynx_data, and the elynx modules in docs/api.rst).
-# The CLI, add-survey, plotting and the individual survey builders are not checked yet.
+# Fully typed modules: every function, private ones too, has type hints (issue #43). The
+# user-facing API is checked by tests/test_code_style.py instead.
 [[tool.mypy.overrides]]
 module = ["elynx.cli", "elynx.augment", "elynx.plotting", "elynx.rates", "elynx.surveys",
-          "elynx.surveys.decam", "elynx.surveys.euclid", "elynx.surveys.jwst",
-          "elynx.surveys.rubin", "elynx.surveys.ztf", "elynx.models.redback_lib"]
-ignore_errors = true
+          "elynx.surveys.*", "elynx.models.redback_lib"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true

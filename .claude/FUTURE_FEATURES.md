@@ -303,8 +303,10 @@ Status: DONE 2026-12-05 on branch `code-style` (commits a-d plus docs). Differen
 - ruff's ANN rules were not used; `tests/test_code_style.py` checks docstrings and hints on the API-page items.
 - ruff ignores D401 (first word a verb: the plain-language summaries often start with a noun) and D105 (special
   methods); D102 is off for transforms.py and targets.py (`__call__`/`setup` documented once on the base class).
-- mypy skips (ignore_errors) elynx.cli, augment, plotting, rates, surveys.{decam,euclid,jwst,rubin,ztf,__init__} and
-  models.redback_lib: not on the user-facing list yet.
+- mypy skipped (ignore_errors) elynx.cli, augment, plotting, rates, surveys.{decam,euclid,jwst,rubin,ztf,__init__} and
+  models.redback_lib. Done in issue #43 (PR #45, 2026-12-10): all checked, and fully typed (mypy
+  disallow_untyped_defs for these modules); rates, plotting and the survey builders added to docs/api.rst.
+  113 private helpers in other modules still have no hints (mypy --disallow-untyped-defs lists them).
 - CLI command docstrings are the --help text, so they stay short (no numpy sections).
 
 Goal: every user-facing function, class and method has a numpy-style docstring and type hints, and all code follows

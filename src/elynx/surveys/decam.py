@@ -20,6 +20,8 @@ assignment ignores the object's RA/Dec (as for Euclid and Roman).
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 from lightcurvelynx.noise_models.base_noise_models import PoissonFluxNoiseModel
@@ -39,7 +41,7 @@ SN_FIELDS = {
     "X2": "shallow",
     "X3": "deep",
 }
-DEFAULTS = {
+DEFAULTS: dict[str, Any] = {
     "zp_per_sec": {
         "u": 24.6,
         "g": 26.4,
@@ -92,13 +94,15 @@ def _tier(cfg: dict, name: str) -> dict:
     }
 
 
-def _season_times(rng, start, n_seasons, season_days, n):
+def _season_times(
+    rng: np.random.Generator, start: float, n_seasons: int, season_days: float, n: int
+) -> np.ndarray:
     """``n`` random epochs inside the observing seasons."""
     season = rng.integers(0, n_seasons, n)
     return start + 365.25 * season + rng.uniform(0, season_days, n)
 
 
-def make_decam_table(cfg: dict, rng) -> pd.DataFrame:
+def make_decam_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
     """Synthetic DECam cadence (see the module description).
 
     Parameters
@@ -106,6 +110,7 @@ def make_decam_table(cfg: dict, rng) -> pd.DataFrame:
     cfg : dict
         The survey configuration.
     rng : numpy.random.Generator
+        Random number generator.
 
     Returns
     -------
@@ -116,9 +121,9 @@ def make_decam_table(cfg: dict, rng) -> pd.DataFrame:
     start = float(cfg.get("start_mjd", 56535.0))
     season_days = float(cfg.get("season_days", 165.0))
     dscat, sscat = float(cfg.get("depth_scatter", 0.25)), float(cfg.get("seeing_scatter", 0.15))
-    rows = []
+    rows: list[tuple] = []
 
-    def add(t, band, tier, group):
+    def add(t: float, band: str, tier: dict, group: str) -> None:
         s = seeing[band] * np.exp(rng.normal(0, sscat))
         rows.append(
             (
@@ -158,8 +163,21 @@ def make_decam_table(cfg: dict, rng) -> pd.DataFrame:
     )
 
 
-def field_weights(cfg: dict, groups) -> dict:
-    """Tier probabilities: by area unless ``tier_weights`` gives them explicitly."""
+def field_weights(cfg: dict, groups: list[str]) -> dict:
+    """Tier probabilities: by area unless ``tier_weights`` gives them explicitly.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration.
+    groups : list of str
+        Field groups in the visit table (``sn_<field>`` and ``wide_<n>``).
+
+    Returns
+    -------
+    dict
+        {field group: probability}, plus ``none`` for objects outside every field.
+    """
     sky_area = float(cfg.get("sim_sky_area_deg2", 16270.0))
     fields = cfg.get("sn_fields", SN_FIELDS)
     tw = cfg.get("tier_weights") or {}

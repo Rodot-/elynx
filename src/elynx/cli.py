@@ -38,7 +38,7 @@ app = typer.Typer(
 )
 
 
-def _show_version(value: bool):
+def _show_version(value: bool) -> None:
     if value:
         typer.echo(f"elynx {elynx.__version__}")
         raise typer.Exit()
@@ -53,7 +53,7 @@ def main(
         is_eager=True,
         help="Show the version and exit.",
     ),
-):
+) -> None:
     """ELAsTiCC-like multi-survey light-curve simulations (LightCurveLynx)."""
 
 
@@ -142,7 +142,7 @@ def generate(
         None, "--set", help="Generic override KEY=VALUE (YAML value), repeatable."
     ),
     verbose: bool = typer.Option(False, "-v", help="Verbose logging."),
-):
+) -> None:
     """Generate light curves."""
     import yaml
 
@@ -210,7 +210,7 @@ def generate(
 
 
 @app.command("list-classes")
-def list_classes():
+def list_classes() -> None:
     """List available classes (configs/classes)."""
     from elynx.config import available_classes, load_class_config
 
@@ -223,7 +223,7 @@ def list_classes():
 
 
 @app.command("list-surveys")
-def list_surveys():
+def list_surveys() -> None:
     """List available surveys (configs/surveys)."""
     from elynx.config import available_surveys, load_survey_config
 
@@ -232,7 +232,9 @@ def list_surveys():
 
 
 @app.command()
-def inspect(path: Path = typer.Argument(..., help="GENVERSION directory or a model directory.")):
+def inspect(
+    path: Path = typer.Argument(..., help="GENVERSION directory or a model directory."),
+) -> None:
     """Summarise a generated dataset (objects, observations, detections per survey)."""
     import pandas as pd
 
@@ -265,7 +267,7 @@ def plot(
     out: Path | None = typer.Option(
         None, help="Output PNG (default: <model_dir>/plots/<SNID>.png)."
     ),
-):
+) -> None:
     """Plot one object's light curves (data, true flux and the half-day true-flux grid)."""
     from elynx.plotting import plot_object
 
@@ -277,7 +279,7 @@ def plot(
 def zmax(
     classes: list[str] | None = typer.Option(None, "--class"),
     config: Path | None = typer.Option(None, "--config", "-c"),
-):
+) -> None:
     """Compute (and cache) the a-priori detectability z_max for classes."""
     from astropy.cosmology import FlatLambdaCDM
 
@@ -304,7 +306,7 @@ def yields(
     classes: list[str] | None = typer.Option(None, "--class"),
     n_total: int | None = typer.Option(None, "--n-total"),
     jobs: int | None = typer.Option(None, help="Worker processes (max 16)."),
-):
+) -> None:
     """Expected observed yields per class (pilot runs, cached) and the rate-based class sizes."""
     from astropy.cosmology import FlatLambdaCDM
 
@@ -396,7 +398,7 @@ def add_survey(
     overwrite_survey: bool = typer.Option(
         False, "--overwrite-survey", help="Redo a survey added earlier by add-survey."
     ),
-):
+) -> None:
     """Add surveys to an existing dataset: new observations of the same objects, same selection."""
     import json
 
@@ -439,7 +441,7 @@ def add_survey(
 
 
 @app.command()
-def paths():
+def paths() -> None:
     """Show the folders elynx uses, and the environment variable that changes each one."""
     import os
 
@@ -462,7 +464,7 @@ def add_host_images_cmd(
     jobs: int = typer.Option(1, help="Worker processes for drawing the pictures (max 16)."),
     seed: int = typer.Option(1, help="Seed for the rotation tie-breaks and plain-disk shapes."),
     overwrite: bool = typer.Option(False, "--overwrite", help="Replace an existing HOSTIMG."),
-):
+) -> None:
     """Add host-galaxy pictures (HST and smooth models) to a dataset; no stored value changes."""
     from elynx.host_images import add_host_images
 
@@ -498,7 +500,7 @@ def add_real_host_images_cmd(
     ),
     jobs: int = typer.Option(1, help="Worker processes, one tile each (max 16)."),
     overwrite: bool = typer.Option(False, "--overwrite", help="Replace this source's stamps."),
-):
+) -> None:
     """Cut real survey stamps of every host galaxy (needs add-host-images first)."""
     from elynx.real_host_images import add_real_host_images
 
@@ -529,7 +531,7 @@ def survey_cards(
         "-o",
         help="Folder for the cards (default: the elynx_data package's cards folder).",
     ),
-):
+) -> None:
     """Write survey cards: filter curves, depth, PSF width, pixel size and other public facts."""
     from elynx.cards import write_cards
 
@@ -556,7 +558,7 @@ def make_surveys_cmd(
     window_days: float = typer.Option(
         600.0, "--window-days", help="Observation window [days], for the size estimate."
     ),
-):
+) -> None:
     """Draw random made-up surveys from a recipe and write one YAML file per survey.
 
     Also writes their survey cards and prints the expected size they add to a dataset.

@@ -215,5 +215,6 @@ Done (not yet released):
 - the whole codebase formatted to PEP 8 with `ruff`, with a test that keeps it so;
 - the same results before and after, checked with the tests and a seeded run.
 
-Still to do: type checking for the command-line module, `elynx add-survey`, plotting, rates and
-the individual survey builders ([#43](https://github.com/Rodot-/elynx/issues/43)).
+Also done ([#43](https://github.com/Rodot-/elynx/issues/43), not yet released): the command-line module,
+`elynx add-survey`, plotting, rates and the individual survey builders are fully typed and checked with
+`mypy` too; rates, plotting and the survey builders are on the API page.

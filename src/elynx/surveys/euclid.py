@@ -54,7 +54,7 @@ class EuclidObsTable(MaglimObsTable):
     }
 
 
-def make_euclid_table(cfg: dict, rng) -> pd.DataFrame:
+def make_euclid_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
     """Synthetic Euclid cadence (see the module description).
 
     Parameters
@@ -62,6 +62,7 @@ def make_euclid_table(cfg: dict, rng) -> pd.DataFrame:
     cfg : dict
         The survey configuration.
     rng : numpy.random.Generator
+        Random number generator.
 
     Returns
     -------
@@ -72,9 +73,9 @@ def make_euclid_table(cfg: dict, rng) -> pd.DataFrame:
     start, dur = cfg.get("start_mjd", 60354.0), cfg.get("duration_days", 2190.0)
     bands = list(cfg.get("filters", list(EUCLID_SVO)))
     scat = cfg.get("depth_scatter", 0.15)
-    rows = []
+    rows: list[tuple] = []
 
-    def visit(t, group):
+    def visit(t: float, group: str) -> None:
         for k, b in enumerate(bands):
             # PSF FWHM scaled to a common 0.1"/pix grid so one pixel_scale serves all bands
             seeing = p["seeing"][b] * 0.1 / p["pixel_scale"][b]

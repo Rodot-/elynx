@@ -32,7 +32,9 @@ import os
 import shutil
 import sys
 import zlib
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -50,7 +52,7 @@ from elynx.io import (
     write_dump,
     write_frames,
 )
-from elynx.models.factory import LABEL, build_model
+from elynx.models.factory import LABEL, ModelSpec, build_model
 from elynx.pipeline import (
     COMPAT_KEYS,
     MAX_JOBS,
@@ -96,11 +98,24 @@ _RESERVED = {
 }
 
 
-def object_params(spec, head: pd.DataFrame) -> dict:
-    """Per-object class parameters (as ``simulate_batch``'s ``class_par``) from SIM_* columns."""
+def object_params(spec: ModelSpec, head: pd.DataFrame) -> dict:
+    """Per-object class parameters (as ``simulate_batch``'s ``class_par``) from SIM_* columns.
+
+    Parameters
+    ----------
+    spec : ModelSpec
+        The class's model.
+    head : pandas.DataFrame
+        HEAD rows of the objects.
+
+    Returns
+    -------
+    dict
+        {parameter name: array with one value per object}.
+    """
     names = set(spec.param_names) | set(spec.model.setters) | {"lens_dt_max"}
     skip = {"redshift", "t0", "ra", "dec", "distance", "mwebv"}
-    out = {}
+    out: dict[str, np.ndarray] = {}
     for k in sorted(names - skip):
         col = f"SIM_PAR_{k}" if f"SIM_PAR_{k}" in head.columns else f"SIM_{k}"
         if col in head.columns:
@@ -108,12 +123,26 @@ def object_params(spec, head: pd.DataFrame) -> dict:
     return out
 
 
-def explosion_time(spec, head: pd.DataFrame, par: dict) -> np.ndarray:
+def explosion_time(spec: ModelSpec, head: pd.DataFrame, par: dict) -> np.ndarray:
     """Model t0 of each object.
 
     Datasets made before ``simulate.param_column`` stored a library parameter named ``T0``
     (POSSIS kilonova temperature, class KN_B19) in ``SIM_T0``; t0 is then recovered exactly from
     ``SIM_PEAKMJD = t0 + peak_phase_B[template] * (1 + z)``.
+
+    Parameters
+    ----------
+    spec : ModelSpec
+        The class's model.
+    head : pandas.DataFrame
+        HEAD rows of the objects.
+    par : dict
+        Per-object parameters, from `object_params`.
+
+    Returns
+    -------
+    numpy.ndarray
+        t0 (MJD) of each object.
     """
     legacy = [k for k in spec.param_names if k in _RESERVED and f"SIM_PAR_{k}" not in head.columns]
     if not legacy:
@@ -130,8 +159,27 @@ def explosion_time(spec, head: pd.DataFrame, par: dict) -> np.ndarray:
     )
 
 
-def rebuild_states(spec, head: pd.DataFrame, cosmo) -> tuple[list, list[dict]]:
-    """Model states and per-object parameter dicts for the objects in ``head``."""
+def rebuild_states(
+    spec: ModelSpec, head: pd.DataFrame, cosmo: FlatLambdaCDM
+) -> tuple[list, list[dict]]:
+    """Model states and per-object parameter dicts for the objects in ``head``.
+
+    Parameters
+    ----------
+    spec : ModelSpec
+        The class's model.
+    head : pandas.DataFrame
+        HEAD rows of the objects.
+    cosmo : astropy.cosmology.FlatLambdaCDM
+        The dataset's cosmology.
+
+    Returns
+    -------
+    states : list
+        One LightCurveLynx model state per object.
+    params : list of dict
+        One parameter dict per object.
+    """
     n = len(head)
     z = head["SIM_REDSHIFT_CMB"].to_numpy(float)
     par = object_params(spec, head)
@@ -156,7 +204,7 @@ def rebuild_states(spec, head: pd.DataFrame, cosmo) -> tuple[list, list[dict]]:
     return states, params
 
 
-def _object_grid(grid: pd.DataFrame | None, snid: str):
+def _object_grid(grid: pd.DataFrame | None, snid: str) -> tuple[np.ndarray, float] | None:
     """Existing TRUEGRID time axis of one object (None if it has no grid)."""
     if grid is None:
         return None
@@ -171,9 +219,38 @@ def _object_grid(grid: pd.DataFrame | None, snid: str):
 
 # ----------------------------------------------------------------------------- verification
 def verify_class(
-    spec, chunk: dict, surveys_by_name: dict, cosmo, cfg, n: int = 3, rtol: float = 1e-3
+    spec: ModelSpec,
+    chunk: dict,
+    surveys_by_name: dict,
+    cosmo: FlatLambdaCDM,
+    cfg: dict,
+    n: int = 3,
+    rtol: float = 1e-3,
 ) -> dict:
-    """Recompute stored TRUEGRID fluxes of an existing survey for ``n`` objects."""
+    """Recompute stored TRUEGRID fluxes of an existing survey for ``n`` objects.
+
+    Parameters
+    ----------
+    spec : ModelSpec
+        The class's model.
+    chunk : dict
+        A chunk as read by ``read_chunk`` (``head`` and ``grid`` are used).
+    surveys_by_name : dict
+        {survey label: SurveySetup} of the surveys already in the dataset.
+    cosmo : astropy.cosmology.FlatLambdaCDM
+        The dataset's cosmology.
+    cfg : dict
+        Run configuration.
+    n : int
+        Number of objects to check.
+    rtol : float
+        Largest relative error that counts as a match.
+
+    Returns
+    -------
+    dict
+        ``checked`` (number of objects), ``max_rel_err`` and ``ok``.
+    """
     head, grid = chunk["head"], chunk["grid"]
     if grid is None or n <= 0:
         return {"checked": 0, "max_rel_err": float("nan")}
@@ -239,7 +316,7 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
     states, params = rebuild_states(spec, head, cosmo)
     t0s = explosion_time(spec, head, object_params(spec, head))
     new_phot, new_grid = [], []
-    cols = {}
+    cols: dict[str, Any] = {}
     n_obs = 0
     for i, h in enumerate(head.to_dict("records")):
         snid, z, t0 = str(h["SNID"]), float(h["SIM_REDSHIFT_CMB"]), float(t0s[i])
@@ -344,12 +421,12 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
         new_phot = [p.drop(columns=extra, errors="ignore") for p in new_phot]
     phot = pd.concat([phot] + new_phot, ignore_index=True) if new_phot else phot
     phot = phot.sort_values(["MJD", "SURVEY"], kind="stable").reset_index(drop=True)
-    order = {s: k for k, s in enumerate(head["SNID"])}
+    snid_order = {s: k for k, s in enumerate(head["SNID"])}
     if grid is not None:
         if new_grid:
             grid = pd.concat([grid, pd.DataFrame(new_grid)], ignore_index=True)
         grid = grid.iloc[
-            np.argsort(grid["SNID"].map(order).to_numpy(), kind="stable")
+            np.argsort(grid["SNID"].map(snid_order).to_numpy(), kind="stable")
         ].reset_index(drop=True)
     for k, v in cols.items():
         head[k] = v
@@ -396,8 +473,9 @@ def _chunk_done(model_dir: Path, stem: str, labels: list[str], run_id: int) -> b
     return all(f"{lab}@{run_id}" in have for lab in labels)
 
 
-def _worker(args):
+def _worker(args: tuple[str | Path, str]) -> dict:
     model_dir, stem = args
+    assert _CTX is not None  # set by add_surveys before the workers start
     out = augment_chunk(_CTX, Path(model_dir), stem)
     return out
 
@@ -412,9 +490,36 @@ def add_surveys(
     verify: int = 3,
     force: bool = False,
     overwrite_survey: bool = False,
-    log=print,
+    log: Callable[[str], object] = print,
 ) -> dict:
-    """Add ``survey_names`` (survey config names, e.g. ``decam``) to an existing dataset."""
+    """Add ``survey_names`` (survey config names, e.g. ``decam``) to an existing dataset.
+
+    Parameters
+    ----------
+    cfg : dict
+        Run configuration; it must match the one the dataset was made with.
+    dataset : Path
+        Dataset folder.
+    survey_names : list of str
+        Survey config names to add.
+    classes : list of str, optional
+        Only these classes (default: all).
+    jobs : int
+        Parallel worker processes.
+    verify : int
+        Objects per class whose stored true fluxes are recomputed first.
+    force : bool
+        Continue when the configuration differs or the check fails.
+    overwrite_survey : bool
+        Redo a survey added earlier with add-survey.
+    log : callable
+        Progress messages.
+
+    Returns
+    -------
+    dict
+        Summary of the run.
+    """
     global _CTX
     ddir = Path(dataset)
     meta = _load_meta(ddir) if ddir.exists() else None
@@ -626,6 +731,8 @@ def add_surveys(
 
     # ---- dataset bookkeeping
     meta = _load_meta(ddir)
+    if meta is None:
+        raise FileNotFoundError(f"{ddir}: A_DATASET.json disappeared during add-survey")
     run = next(r for r in meta["runs"] if r["run_id"] == run_id)
     run.update(status="done", finished=_now(), classes=classes, summary=summary)
     for name, s in zip(survey_names, new_surveys, strict=True):

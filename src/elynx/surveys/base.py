@@ -231,7 +231,7 @@ class MaglimObsTable(ObsTable):
         "zp_err_mag": 0.0,
     }
 
-    def _derive_noise_columns(self):
+    def _derive_noise_columns(self) -> None:
         if "zp" in self and "sky_bg_e" in self and "psf_footprint" in self:
             return
         filters = self._table["filter"].astype(str).to_numpy()

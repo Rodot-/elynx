@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 from importlib.metadata import version
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -28,18 +29,31 @@ _CACHE_VERSION = 1
 class _TenParsec:
     """Minimal cosmology stand-in: every source is at 10 pc."""
 
-    def luminosity_distance(self, z):
+    def luminosity_distance(self, z: Any) -> Any:
         from astropy import units as u
 
         return 10.0 * u.pc
 
 
-def draw_prior(p, n, rng):
+def draw_prior(p: float | dict, n: int, rng: np.random.Generator) -> np.ndarray:
     """Draw ``n`` values from a prior.
 
     ``p`` is a number (fixed), ``{uniform|loguniform|cosuniform: [lo, hi]}`` or
     ``{normal|lognormal: {mean|median, sigma|sigma_dex, range}}``. ``cosuniform`` is an
     isotropic angle [rad].
+
+    Parameters
+    ----------
+    p : float or dict
+        The prior, as above.
+    n : int
+        Number of values.
+    rng : numpy.random.Generator
+        Random number generator.
+
+    Returns
+    -------
+    numpy.ndarray
     """
     if isinstance(p, (int, float)):
         return np.full(n, float(p))
@@ -59,7 +73,14 @@ def draw_prior(p, n, rng):
     raise ValueError(f"Unknown prior '{kind}'")
 
 
-def _evaluate(func, name, pars, phases, waves, fixed):
+def _evaluate(
+    func: Any,
+    name: str,
+    pars: dict,
+    phases: np.ndarray,
+    waves: np.ndarray,
+    fixed: dict,
+) -> np.ndarray:
     """Rest-frame F_lambda(phase, wave) at 10 pc [erg/s/cm2/A]."""
     kw = {**pars, **fixed, "redshift": 0.0, "cosmology": _TenParsec()}
     if name == "tophat":  # monochromatic flux density [mJy]
@@ -108,13 +129,9 @@ def library_from_redback(mcfg: dict, name: str, use_cache: bool = True) -> Templ
         if use_cache:
             cache.parent.mkdir(parents=True, exist_ok=True)
             tmp = cache.with_suffix(".tmp.npz")
-            np.savez_compressed(
-                tmp,
-                phases=ph,
-                waves=wv,
-                fluxes=fl,
-                **{f"par_{c}": params[c].to_numpy() for c in params},
-            )
+            arrays: dict[str, Any] = {"phases": ph, "waves": wv, "fluxes": fl}
+            arrays.update({f"par_{c}": params[c].to_numpy() for c in params})
+            np.savez_compressed(tmp, **arrays)
             tmp.replace(cache)
     params = params.copy()
     params.insert(0, "file", [f"{mcfg['redback_model']}:{i}" for i in range(len(params))])
@@ -126,7 +143,7 @@ def library_from_redback(mcfg: dict, name: str, use_cache: bool = True) -> Templ
     return lib
 
 
-def _build(mcfg, name):
+def _build(mcfg: dict, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.DataFrame]:
     from lightcurvelynx.models.redback_models import try_import_redback
 
     redback = try_import_redback()
@@ -140,7 +157,9 @@ def _build(mcfg, name):
     wv = np.geomspace(wlo, whi, int(mcfg.get("n_waves", 160)))
     bright, faint = mcfg.get("peak_absmag_range", [-99.0, 99.0])  # accepted peak M_B
     uv = mcfg.get("uv_cutoff")
-    fl, rows, tried, bad = [], [], 0, 0
+    fl: list[np.ndarray] = []
+    rows: list[dict] = []
+    tried, bad = 0, 0
     while len(fl) < n:
         if tried >= 100 * n:
             raise RuntimeError(
@@ -162,6 +181,7 @@ def _build(mcfg, name):
         f = np.clip(f, 0.0, None).astype(np.float32)
         one = TemplateLibrary(name, [ph], [wv], [f.astype(float)], pd.DataFrame([pars]), 1.0)
         one.compute_peak_absmag()
+        assert one.peak_absmag_b is not None  # set by compute_peak_absmag
         if not bright <= one.peak_absmag_b[0] <= faint:
             continue
         fl.append(f)

@@ -29,7 +29,20 @@ _COLS = [
 
 
 def load_opsim_table(db_path: Path, sql_where: str | None = None) -> pd.DataFrame:
-    """Read the needed OpSim columns (cached as parquet next to ``data/derived``)."""
+    """Read the needed OpSim columns (cached as parquet next to ``data/derived``).
+
+    Parameters
+    ----------
+    db_path : Path
+        OpSim database (``.db``).
+    sql_where : str, optional
+        SQL condition on the visits; results with a condition are not cached.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per visit.
+    """
     cache = DATA_DIR / "derived" / f"{db_path.stem}_visits.parquet"
     if cache.exists() and sql_where is None:
         return pd.read_parquet(cache)
