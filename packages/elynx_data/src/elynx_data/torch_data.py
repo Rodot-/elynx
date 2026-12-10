@@ -32,6 +32,7 @@ every rank gets its own equal share of the batches (``rank``, ``world_size``; re
 
 from __future__ import annotations
 
+import warnings
 import zlib
 from typing import TYPE_CHECKING, cast
 
@@ -1074,12 +1075,25 @@ def cross_survey(
     ------
     ValueError
         If a test survey is also a training survey.
+
+    Warns
+    -----
+    UserWarning
+        If the survey cards of a test or validation survey have band features outside the
+        range seen in training (see :func:`elynx_data.checks.card_coverage`).
     """
     train_s, test_s = list(train_surveys), list(test_surveys)
     val_s = list(val_surveys) if val_surveys is not None else train_s
     both = sorted(set(train_s) & set(test_s))
     if both:
         raise ValueError(f"surveys {both} are both training and test surveys")
+    from elynx_data.checks import card_coverage_warning
+
+    msg = card_coverage_warning(
+        export_dir, train_s, sorted(set(test_s) | set(val_s) - set(train_s))
+    )
+    if msg:
+        warnings.warn(msg, stacklevel=2)
     eval_kw = {
         k: v
         for k, v in kwargs.items()

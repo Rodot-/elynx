@@ -221,3 +221,49 @@ def test_recipe_cross_survey(mu_export):
     assert used <= {"LSST", "ZTF"}
     b = next(iter(out["train"]))
     assert b["class"].ndim == 1 and len(b["class"]) == len(b["flux"])
+
+
+# ----------------------------------------------------------------------------- card coverage
+def test_card_coverage_finds_features_outside_training(mu_export):
+    from elynx_data.checks import card_coverage
+
+    # made-up depths are 20.0, 20.2, ..., 21.0; train on the first four, test on the last two
+    df = card_coverage(mu_export, MADE_UP[:4], MADE_UP[4:])
+    depth = df[df["feature"] == "depth_5sigma_mag"].set_index("survey")
+    assert depth.loc["MUA005", "n_outside"] == 1 and depth.loc["MUA006", "n_outside"] == 1
+    assert depth.loc["MUA006", "distance"] == pytest.approx((21.0 - 20.6) / 0.6, rel=1e-3)
+    # the curves are copies of the ZTF r band: nothing outside
+    others = df[df["feature"] != "depth_5sigma_mag"]
+    assert len(others) and (others["n_outside"] == 0).all()
+    assert df.iloc[0]["feature"] == "depth_5sigma_mag"  # worst rows first
+    with pytest.raises(ValueError, match="not in the export"):
+        card_coverage(mu_export, ["MUA001"], ["NOPE"])
+
+
+def test_cross_survey_warns_about_unseen_card_values(mu_export):
+    import warnings
+
+    from elynx_data import cross_survey
+    from elynx_data.checks import card_coverage_warning
+
+    with pytest.warns(UserWarning, match=r"depth_5sigma_mag \(MUA005, MUA006\)"):
+        cross_survey(mu_export, MADE_UP[:4], MADE_UP[4:], batch_size=32)
+    # validation surveys are checked too
+    with pytest.warns(UserWarning, match=r"depth_5sigma_mag \(MUA006\)"):
+        cross_survey(mu_export, MADE_UP[:4], ["MUA005"], val_surveys=["MUA006"], batch_size=32)
+    # inside the training range: no warning
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        cross_survey(mu_export, ["MUA001", "MUA006"], ["MUA002", "MUA003"], batch_size=32)
+    assert card_coverage_warning(mu_export, ["MUA001", "MUA006"], MADE_UP[1:5]) is None
+
+
+def test_card_coverage_needs_band_features(tmp_path):
+    import json
+
+    from elynx_data.checks import card_coverage, card_coverage_warning
+
+    (tmp_path / "manifest.json").write_text(json.dumps({"bands": [], "band_features": None}))
+    with pytest.raises(ValueError, match="no band features"):
+        card_coverage(tmp_path, ["LSST"], ["ZTF"])
+    assert card_coverage_warning(tmp_path, ["LSST"], ["ZTF"]) is None
