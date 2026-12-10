@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Docs (issue #47): GitHub Pages shows the built documentation. A GitHub Actions workflow
+  (`.github/workflows/docs.yml`) builds the docs on every pull request and publishes them on every push to `master`;
+  docs tools listed in `docs/requirements.txt`.
 - Docs: the planned features page links each feature to its GitHub issue (#22, #25-#43).
 - Type checking (issue #43): `mypy` now checks the command-line module, `elynx add-survey`, plotting, rates
   and the survey builders too, and requires type hints on every function in them. Rates, plotting and the

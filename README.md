@@ -60,4 +60,5 @@ available: `elynx list-classes`.  Datasets: ELYNX_TRAIN_01 (21 x 10,000, uniform
 
 Version: `elynx --version`.  Changes: `CHANGELOG.md`.  Known bugs: `docs/known_bugs.md`.
 
-Full documentation: `docs/_build/html/index.html` (build with `sphinx-build -b html docs docs/_build/html`).
+Full documentation: http://jackobrien.info/elynx/ (rebuilt on every push to `master`), or build it locally with
+`sphinx-build -b html docs docs/_build/html` and open `docs/_build/html/index.html`.
