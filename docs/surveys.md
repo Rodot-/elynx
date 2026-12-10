@@ -27,6 +27,20 @@ re-centred on each object.
 * OpSim `baseline_v5.3.7_10yrs` (1.81 million visits, 2026-2036), LightCurveLynx `OpSim`.
 * Noise: LightCurveLynx Poisson model using OpSim seeing, sky brightness, airmass-dependent
   zero points and exposure times.
+* Optional, off by default: `noise_model: uncle_val` (in `configs/surveys/rubin.yaml` or
+  `survey_overrides`) uses LightCurveLynx's uncle-val model (LightCurveLynx 0.8.3 or later). It was
+  trained on real Rubin Data Preview 2 measurements and scales each error to the scatter real Rubin
+  data shows: about the same for faint sources, about 1.2 times larger at 3,000 nJy (22.2 mag),
+  2.3 times at 30,000 nJy (19.7 mag) and 2.7 times at 300,000 nJy (17.2 mag) (medians over the
+  schedule). The noise drawn matches the new errors.
+  * The model file (about 1 MB) is downloaded once into `data/cache/lightcurvelynx`.
+  * With `uncle_val: {store_uncorrected: true}`, the simple error is also written as
+    `SIM_FLUXCALERR_UNCORR`.
+  * Inputs that our schedule doesn't have use the model's defaults: a point source, at a typical
+    detector position.
+  * For another survey, give a model trained on its data with `uncle_val: {model_path: ...}`; the
+    Rubin model is refused for other surveys.
+  * Needs `onnxruntime`, which is in `environment.yml` (pip: `pip install onnxruntime`).
 * Filters `u g r i z y` (LSST throughputs).
 
 ## ZTF

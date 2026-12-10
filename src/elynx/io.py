@@ -40,8 +40,9 @@ PHOT_COLS = [
     "MJD_NATIVE",
 ]
 # Optional PHOT columns: written only if the dataset has them (EXPTIME: datasets made with elynx >=
-# 0.3.0).
-OPTIONAL_PHOT_COLS = ["EXPTIME"]
+# 0.3.0; SIM_FLUXCALERR_UNCORR: only when a survey uses the uncle-val noise model with
+# ``store_uncorrected``, NaN for the other surveys' rows).
+OPTIONAL_PHOT_COLS = ["EXPTIME", "SIM_FLUXCALERR_UNCORR"]
 
 
 def _to_table(df: pd.DataFrame) -> Table:

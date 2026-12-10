@@ -4,7 +4,9 @@ channels:
   - defaults
 dependencies:
   - python=3.12
-  - lightcurvelynx=0.8.1
+  - lightcurvelynx=0.8.3
+  # uncle-val noise model (optional survey setting noise_model: uncle_val); the CPU build is enough
+  - onnxruntime=*=*cpu*
   - sncosmo
   - galsim             # host-galaxy images (elynx add-host-images)
   - astropy

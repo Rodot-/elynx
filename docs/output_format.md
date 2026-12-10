@@ -121,6 +121,7 @@ describes every column.
 | `SKY_SIG` | sky noise per pixel [electrons] |
 | `ZEROPT` | AB magnitude producing one electron in the exposure |
 | `EXPTIME` | exposure time [seconds], from the survey's schedule. Only in datasets made with elynx 0.3.0 or later; TRAIN_01-03 and DEV_TRAINING do not have it |
+| `SIM_FLUXCALERR_UNCORR` | the error before the uncle-val correction, in FLUXCAL units. Only in datasets made with the uncle-val noise model and `store_uncorrected: true` (see {doc}`surveys`); empty for surveys that don't use it |
 | `SNID` | object id (Parquet only) |
 
 ## TRUEGRID table (one row per object, survey and band)

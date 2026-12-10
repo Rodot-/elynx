@@ -6,3 +6,8 @@ detector_footprint: null   # e.g. "lsst-approx" for chip gaps (slower)
 snr_detect: 5.0
 min_visits: 10             # positions with fewer total visits are outside the footprint
 delta_wave: 10.0
+noise_model: poisson       # or uncle_val: flux errors corrected by LightCurveLynx's uncle-val model,
+                           # trained on real Rubin DP2 measurements (see docs/configuration.md)
+uncle_val:
+  model_path: null         # relative to data/; null = the Rubin DP2 model (downloaded once)
+  store_uncorrected: false # also write the simple error as SIM_FLUXCALERR_UNCORR
