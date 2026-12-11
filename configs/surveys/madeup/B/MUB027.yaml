@@ -1,0 +1,85 @@
+# made-up survey MUB027 (set B, recipe set_b, seed 2), made by elynx 0.4.0 on 2026-12-10
+builder: custom
+label: MUB027
+made_up: true
+set: B
+index: 27
+recipe: set_b
+recipe_seed: 2
+site: space
+aperture_m: 1.054
+obstruction: 0.088
+pixel_scale: 0.138
+read_noise: 12.97
+dark_current: 0.0424
+coverage: 0.2197
+cadence_seed: 54864262
+start_mjd: 59235.4
+duration_days: 1432.9
+season_days: null
+seeing_scatter: 0.033
+sky_scatter: 0.066
+depth_scatter: 0.28
+band_gap_minutes: 25.1
+bands:
+  b1:
+    shape: tilted
+    center: 3157.1
+    width: 1730.1
+    edge: 67.1
+    edge_hi: 105.9
+    tilt: 0.031
+    peak: 0.373
+    seeing: 0.1013
+    exptime: 70.1
+    saturation: 16.29
+  b2:
+    shape: tilted
+    center: 4790.7
+    width: 902.4
+    edge: 126.3
+    edge_hi: 128.7
+    tilt: -0.238
+    peak: 0.636
+    seeing: 0.153
+    exptime: 70.1
+    saturation: 15.21
+  b3:
+    shape: gaussian
+    center: 5539.3
+    width: 367.8
+    peak: 0.452
+    seeing: 0.1775
+    exptime: 70.1
+    saturation: 13.73
+  b4:
+    shape: tilted
+    center: 7110.2
+    width: 2305.2
+    edge: 97.7
+    edge_hi: 341.9
+    tilt: 0.513
+    peak: 0.599
+    seeing: 0.2311
+    exptime: 70.1
+    saturation: 15.18
+  b5:
+    shape: tilted
+    center: 25405.0
+    width: 31810.2
+    edge: 1103.0
+    edge_hi: 1025.8
+    tilt: 0.227
+    peak: 0.497
+    seeing: 0.8336
+    exptime: 70.1
+    saturation: 15.32
+tiers:
+  wide:
+    share: 1.0
+    n_groups: 20
+    cadence_days: 7.967
+    cadence_scatter: 0.379
+    weather_loss: 0.04
+    bands_per_visit: all
+recipe_attempt: 0

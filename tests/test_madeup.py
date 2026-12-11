@@ -203,6 +203,72 @@ def test_add_made_up_survey_keeps_data(ctx, tmp_path):  # noqa: F811
 
 
 # ----------------------------------------------------------------------------- make-surveys
+def _skew(tab):
+    w, t = tab[:, 0], tab[:, 1]
+    a = np.trapezoid(t, w)
+    m = np.trapezoid(w * t, w) / a
+    sd = np.sqrt(np.trapezoid(t * (w - m) ** 2, w) / a)
+    return np.trapezoid(t * (w - m) ** 3, w) / a / sd**3
+
+
+def test_tilted_curve_is_lopsided():
+    base = {"shape": "tilted", "center": 6000, "width": 1200, "edge": 60, "peak": 0.5}
+    flat = filter_curve({**base, "tilt": 0.0})
+    up = filter_curve({**base, "tilt": 0.8})
+    down = filter_curve({**base, "tilt": -0.8})
+    assert flat[:, 1].max() == pytest.approx(0.5) and up[:, 1].max() == pytest.approx(0.5)
+    assert abs(_skew(flat)) < 1e-3
+    assert _skew(up) < -0.1 < 0.1 < _skew(down)  # more light on the red side: tail to the blue
+    assert curve_stats(up)["mean_A"] > 6000 > curve_stats(down)["mean_A"]
+    soft_red = filter_curve({**base, "tilt": 0.0, "edge_hi": 400})
+    assert _skew(soft_red) > 0.05 and soft_red[-1, 0] > flat[-1, 0] + 100
+
+
+def test_real_band_is_moved_and_stretched():
+    from elynx.madeup import _real_band
+
+    recipe = {"real_filters": [{"lsst": "g"}, {"lsst": "r"}, {"lsst": "i"}], "real_pick": 1}
+    spec = _real_band(recipe, 6500.0, 1500.0, np.random.default_rng(0))
+    assert spec["shape"] == "real" and spec["lsst"] == "r" and spec["normalize"]
+    st = curve_stats(filter_curve({**spec, "peak": 0.4}))
+    assert st["mean_A"] == pytest.approx(6500.0, abs=2)
+    assert st["width_A"] == pytest.approx(1500.0, rel=0.05)
+    assert filter_curve({**spec, "peak": 0.4})[:, 1].max() == pytest.approx(0.4)
+    with pytest.raises(ValueError, match="real_filters"):
+        _real_band({}, 6500.0, 1500.0, np.random.default_rng(0))
+
+
+def test_set_a_is_still_drawn_the_same():
+    """New recipe options must not change the surveys an old recipe draws."""
+    from elynx import CONFIG_DIR
+
+    folder = CONFIG_DIR / "surveys" / "madeup" / "A"
+    recipe = yaml.safe_load((folder / "recipe.yaml").read_text())
+    recipe["_name"] = "default"
+    for k in (1, 23, 40):
+        want = yaml.safe_load((folder / f"MUA{k:03d}.yaml").read_text())
+        got = _draw(recipe, k, int(want["recipe_seed"]), int(want.pop("recipe_attempt")))
+        assert got == want
+
+
+def test_set_b_recipe_has_lopsided_and_infrared_bands():
+    from elynx.madeup import load_recipe
+
+    recipe = load_recipe("set_b")
+    recipe["real_filters"] = [{"lsst": b} for b in "ugrizy"]  # no downloads in tests
+    shapes, means, skews = set(), [], []
+    for k in range(1, 13):
+        cfg = _draw(recipe, k, 2, 0)
+        for b in cfg["bands"].values():
+            shapes.add(b["shape"])
+            tab = filter_curve(b)
+            means.append(curve_stats(tab)["mean_A"])
+            skews.append(_skew(tab))
+    assert {"tilted", "real"} <= shapes
+    assert max(np.abs(skews)) > 0.2
+    assert max(means) > 30000  # space bands beyond set A's 1.9 micron
+
+
 def test_make_surveys_is_seeded(tmp_path):
     a = make_surveys("default", 3, 7, tmp_path / "a", log=lambda *_: None)
     b = make_surveys("default", 5, 7, tmp_path / "b", log=lambda *_: None)

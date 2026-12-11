@@ -1,0 +1,68 @@
+# made-up survey MUB037 (set B, recipe set_b, seed 2), made by elynx 0.4.0 on 2026-12-10
+builder: custom
+label: MUB037
+made_up: true
+set: B
+index: 37
+recipe: set_b
+recipe_seed: 2
+site: space
+aperture_m: 1.693
+obstruction: 0.031
+pixel_scale: 0.5861
+read_noise: 9.37
+dark_current: 0.0311
+coverage: 0.2543
+cadence_seed: 1789899392
+start_mjd: 60573.7
+duration_days: 626.4
+season_days: null
+seeing_scatter: 0.045
+sky_scatter: 0.071
+depth_scatter: 0.295
+band_gap_minutes: 15.7
+bands:
+  b1:
+    shape: real
+    svo: Subaru/HSC.g
+    normalize: true
+    stretch: 2.0
+    shift: -4.5
+    peak: 0.249
+    seeing: 0.0688
+    exptime: 151.6
+    saturation: 17.88
+  b2:
+    shape: gaussian
+    center: 9992.0
+    width: 4472.2
+    peak: 0.611
+    seeing: 0.1428
+    exptime: 151.6
+    saturation: 17.74
+  b3:
+    shape: gaussian
+    center: 19148.3
+    width: 10841.8
+    peak: 0.63
+    seeing: 0.2737
+    exptime: 151.6
+    saturation: 17.45
+  b4:
+    shape: tophat
+    center: 37084.4
+    width: 19970.0
+    edge: 2940.3
+    peak: 0.628
+    seeing: 0.53
+    exptime: 151.6
+    saturation: 17.02
+tiers:
+  wide:
+    share: 1.0
+    n_groups: 20
+    cadence_days: 1.113
+    cadence_scatter: 0.177
+    weather_loss: 0.041
+    bands_per_visit: all
+recipe_attempt: 0

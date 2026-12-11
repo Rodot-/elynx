@@ -6,10 +6,10 @@
 |---|---|---|---|
 | Classes | 21 (ELAsTiCC2) | 32 | 40 (adds 8 redback classes) |
 | Objects | 210,000 | 199,992 | 200,002 |
-| Observations | 120 million | 129 million | 127 million, plus 466 million from made-up surveys |
-| Surveys | Rubin, ZTF, PS1, Roman | + Euclid, JWST; DECam added later | + Euclid, DECam, JWST; 40 made-up surveys (set A) added later |
+| Observations | 120 million | 129 million | 127 million, plus 831 million from made-up surveys (466 M set A, 365 M set B) |
+| Surveys | Rubin, ZTF, PS1, Roman | + Euclid, JWST; DECam added later | + Euclid, DECam, JWST; 80 made-up surveys (sets A and B) added later |
 | Redshifts, class sizes | uniform, 10,000 each | rate-based | rate-based |
-| Size on disk | 36 GB | 56 GB | 118 GB (55 GB before set A) |
+| Size on disk | 36 GB | 56 GB | 178 GB with host images (55 GB before set A) |
 | Run file | `final_10k.yaml` | `train_02.yaml` | `train_03.yaml` |
 | Status | frozen, 489 NaN rows removed | finished, 300 NaN rows removed | finished, 270 NaN rows removed |
 
@@ -18,6 +18,11 @@
 observation. No existing value changed, and they add no noiseless (TRUEGRID) rows. All 40 classes passed the check
 that rebuilds stored noiseless curves exactly. Classes from SNIa-BayeSN onward (in alphabetical order) were made
 after the BayeSN wavelength fix (see the CHANGELOG and {doc}`classes`); the fix changes no class made before it.
+
+**Set B in TRAIN_03.** The 40 made-up surveys in `configs/surveys/madeup/B` (recipe `set_b`, seed 2; issue #26)
+were added to TRAIN_03 with `elynx add-survey` in December 2026: 365 million new rows, about 48 GB, so TRAIN_03 is
+now about 178 GB. Existing values are unchanged, and the noiseless curves rebuilt from the stored settings match
+exactly in every class.
 
 **Host images in TRAIN_03.** `elynx add-host-images` added a picture of every host galaxy (December 2026;
 `HOSTIMG/`, 3.9 GB, 4 minutes): 62,593 hosts, 27% of them with their own HST image and the rest with an HST
