@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Docs (issue #58): the front page is now an Introduction: what elynx is for, a "Getting Started" table of the
+  user guide, an "About" section with example figures (a light curve in four surveys, joint LSST + ZTF and
+  Roman + JWST photometry, the classes, real and made-up filter curves, host images) and a short "Limitations" section. New "Contributing" page and a short
+  `CONTRIBUTING.md`, with how to report bugs, limitations and ideas, and the rules every change follows.
+  `scripts/make_docs_figures.py` remakes the figures from ELYNX_TRAIN_03. The project now has an MIT license
+  (`LICENSE`), and GitHub issue forms for bugs, limitations and feature requests.
 - Swift UVOT (issue #22): new follow-up survey `swift` (UVW2, UVM2, UVW1, U, B, V). Objects are chosen by brightness
   (default: noiseless LSST *g* or *r* brighter than 18.5 mag), redshift, a random fraction, or every object; visits follow the Swift
   supernova programmes after the LSST trigger, or (`schedule: full`) cover the object's whole time window. Depths from
@@ -20,6 +26,16 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   (`.github/workflows/docs.yml`) builds the docs on every pull request and publishes them on every push to `master`;
   docs tools listed in `docs/requirements.txt`.
 - Docs: the planned features page links each feature to its GitHub issue (#22, #25-#43).
+- Made-up surveys (issue #26): `elynx_data.checks.card_coverage` lists the survey-card features of test surveys
+  that lie outside the training surveys' range, and `cross_survey` warns about them. New filter shape `tilted`
+  (lopsided top-hat) and `normalize` for `real` filters; recipes can draw `tilted` and `real` bands (a pool of real
+  filters, moved and stretched). New recipe `configs/madeup/set_b.yaml`. Set A is drawn exactly as before.
+  Fix: `elynx add-survey --class X` marked the surveys as added to the whole dataset, so later calls for other
+  classes were refused; the run now stays open until every class has the surveys.
+  New band feature `skew_robust` (lopsidedness from the 10/50/90% light wavelengths; LSST u: −0.16, where `skew`
+  gives 10.8 because of a faint red tail).
+  Set B added to ELYNX_TRAIN_03 (365 M rows, about 48 GB). With sets A and B, the tiny test model scores 0.61 on
+  unseen made-up surveys (set A alone: 0.31) and 0.23 on the real surveys (0.21); details on the roadmap page.
 - Type checking (issue #43): `mypy` now checks the command-line module, `elynx add-survey`, plotting, rates
   and the survey builders too, and requires type hints on every function in them. Rates, plotting and the
   survey builders are on the API page. No results or command help text changed.

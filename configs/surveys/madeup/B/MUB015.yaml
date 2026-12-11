@@ -1,0 +1,72 @@
+# made-up survey MUB015 (set B, recipe set_b, seed 2), made by elynx 0.4.0 on 2026-12-10
+builder: custom
+label: MUB015
+made_up: true
+set: B
+index: 15
+recipe: set_b
+recipe_seed: 2
+site: ground
+aperture_m: 1.04
+obstruction: 0.196
+pixel_scale: 0.1742
+read_noise: 11.55
+dark_current: 0.0
+coverage: 0.2763
+cadence_seed: 1084579657
+start_mjd: 58671.5
+duration_days: 1403.3
+season_days: 294.6
+seeing_scatter: 0.142
+sky_scatter: 0.472
+depth_scatter: 0.056
+band_gap_minutes: 26.7
+bands:
+  b1:
+    shape: real
+    svo: SLOAN/SDSS.g
+    normalize: true
+    stretch: 0.5348
+    shift: -140.4
+    peak: 0.207
+    seeing: 2.4366
+    exptime: 159.2
+    saturation: 10.79
+  b2:
+    shape: gaussian
+    center: 5302.1
+    width: 701.4
+    peak: 0.458
+    seeing: 2.3662
+    exptime: 159.2
+    saturation: 11.67
+  b3:
+    shape: real
+    svo: GAIA/GAIA3.G
+    normalize: true
+    stretch: 0.5
+    shift: -114.2
+    peak: 0.52
+    seeing: 2.2877
+    exptime: 159.2
+    saturation: 12.6
+  b4:
+    shape: tilted
+    center: 7970.3
+    width: 1965.9
+    edge: 203.0
+    edge_hi: 54.4
+    tilt: 0.659
+    peak: 0.284
+    seeing: 2.1751
+    exptime: 159.2
+    saturation: 11.33
+tiers:
+  wide:
+    share: 1.0
+    n_groups: 20
+    cadence_days: 0.691
+    cadence_scatter: 0.126
+    weather_loss: 0.336
+    bands_per_visit: all
+recipe_attempt: 0

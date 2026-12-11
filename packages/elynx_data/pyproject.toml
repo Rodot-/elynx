@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "elynx_data"
 dynamic = ["version"]
 description = "Training, validation and test data for PyTorch from finished elynx light-curve datasets"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["numpy", "pandas", "pyarrow", "pyyaml"]
 
 [project.optional-dependencies]

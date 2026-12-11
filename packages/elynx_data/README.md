@@ -220,7 +220,7 @@ facts, instead of a learned survey ID, can be tried on a survey it has never see
 from elynx_data.surveycard import SurveyCard
 
 card = SurveyCard.load("LSST")
-card.curve_summary("r")              # pivot wavelength, width, skewness, peak throughput
+card.curve_summary("r")              # pivot wavelength, width, skewness, robust skewness, peak
 
 prep = Prepare(points=["flux", "flux_err", "band", "psf_fwhm", "sky_noise", "exptime"],
                band_features=["curve", "curve_summary", "depth", "space"])
@@ -230,6 +230,9 @@ values, present, names = ExportReader("output/exports/with_cards", "train").band
 ```
 
 - **Band features** are stored once per band, not per point.
+- **Filter shape:** `curve_summary` includes `skew`, the third moment of the curve, which a faint tail far from the
+  band can dominate (LSST u: 10.8). `skew_robust` measures lopsidedness from the wavelengths that hold 10%, 50% and
+  90% of the light, so it hardly notices such tails (LSST u: −0.16). Real bands lie between −0.16 and +0.23.
 - **New point columns** are in the same units for every survey: `psf_fwhm` (arcsec), `sky_noise` (nJy in 1 square
   arcsec) and `njy_per_e` (nJy per electron).
 - **Exposure times:** datasets made before elynx 0.3.0 have no `EXPTIME`. For them, `exptime` takes the card's typical

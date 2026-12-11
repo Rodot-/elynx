@@ -1,0 +1,27 @@
+name: Feature request
+description: A new class, survey, output or training option.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Planned features, each with its issue, are on the [roadmap](http://jackobrien.info/elynx/roadmap.html).
+        If your idea is already there, please comment on that issue instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What it is for
+      description: The use case, for example the model or study it would help.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Settings, data sources, papers or examples, if you have them.
