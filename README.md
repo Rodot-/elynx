@@ -26,6 +26,8 @@ elynx yields -c configs/runs/train_02.yaml                                # rate
 elynx inspect output/ELYNX_TEST_100
 ```
 
+Bug reports, notes on limitations and feature requests are welcome as GitHub issues; see `CONTRIBUTING.md`.
+
 Input data must be downloaded first (see `data/README.md` and `docs/data.md`).
 Tutorials with diagrams and plots are Jupyter notebooks in `docs/tutorials/` (start with `01_first_dataset.ipynb`).
 It installs on Linux and Macs, with or without a GPU (see "Computers with and without a GPU" in `docs/installation.md`).
