@@ -589,5 +589,28 @@ def make_surveys_cmd(
     )
 
 
+@app.command()
+def checksums(
+    dataset: Path = typer.Argument(
+        ..., help="Dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03)."
+    ),
+    verify: bool = typer.Option(
+        False, "--verify", help="Check the folder against its A_FILES.json instead of writing it."
+    ),
+    jobs: int = typer.Option(2, "--jobs", "-j", help="Files checked at the same time."),
+) -> None:
+    """Write SHA256SUMS and A_FILES.json for a dataset, or check a copy against them."""
+    from elynx.sharing import verify_checksums, write_checksums
+
+    if verify:
+        problems = verify_checksums(dataset, jobs=jobs, log=typer.echo)
+        if problems:
+            typer.echo(f"{len(problems)} problems found")
+            raise typer.Exit(1)
+        typer.echo("all files match")
+    else:
+        write_checksums(dataset, jobs=jobs, log=typer.echo)
+
+
 if __name__ == "__main__":
     app()
