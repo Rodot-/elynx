@@ -273,3 +273,19 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   Score (scratchpad xsurvey_ab.py, TinyModel width 96, 10 min, survey split 0.6/0.2/0.2 seed 0 of the made-up
   surveys; A-only = only MUA surveys split): unseen made-up 0.311 -> 0.610, real 0.206 -> 0.233 (table in
   docs/roadmap.md). The user allowed daytime use of the main machine on 2026-12-11 until 17:00.
+
+## 2026-12-11: atmosphere for made-up ground surveys (issue #55, PR #56)
+
+- `elynx.atmosphere`: Rubin `atmos_10.dat` (optical, T**airmass) + Gemini ATRAN Cerro Pachon (2.3/4.3/7.6/10 mm,
+  airmass 1/1.5/2; log T linear in airmass, linear in water), blended 9500-10500 A, 0 beyond 5.6 um. Files from
+  `scripts/fetch_atmosphere.py` (Gemini rebinned to 5 A; 1.8 MB) in `data/passbands/atmosphere/` on the main machine;
+  babybunny needs the script run once.
+- Survey key `atmosphere: {airmass, pwv_mm}`; no key / none = no atmosphere (sets A and B). Recipes: `atmosphere:
+  default` or ranges; drawn from SeedSequence([seed, index, attempt, 55]) so nothing else changes.
+- Curves that already include an atmosphere: `lsst:` and SVO families with "Atmosphere" in their SVO components
+  (checked 2026-12-11: DECam, SDSS, SkyMapper, HSC, VISTA, 2MASS); Bessell, Gaia, HST, WISE, Spitzer, GALEX, Swift
+  don't. sncosmo: ztf "No atmospheric correction", ps1 "at airmass 1.2".
+- Cards: `curves.includes_atmosphere` + `notes`. Rewrote built-in and set A/B cards: only these fields, `made` and
+  `made_by` changed; all curves.csv identical.
+- Depth lost (4 m telescope, sky-limited top-hats): u 3650 A 0.28/0.33/0.45 mag at airmass 1.0/1.2/1.6 (water
+  2.3/4.3/10 mm), g-like 4750 A 0.09/0.11/0.15, r-like 6250 A Gaussian 0.05/0.06/0.08, z-like 8800 A 0.02/0.02/0.03.

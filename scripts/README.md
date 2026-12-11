@@ -3,6 +3,8 @@
 - `fetch_ztf_obslog.py`: ZTF per-exposure log from IRSA TAP (weekly chunks).
 - `convert_possis.py`: converts the POSSIS kilonova grid to SNANA SIMSED format (KN_B19).
 - `fetch_cosmos2020_hosts.py`: COSMOS2020 host library from IRSA TAP.
+- `fetch_atmosphere.py`: the Rubin standard atmosphere and Gemini's ATRAN near-infrared curves (Cerro Pachón) for
+  made-up ground surveys with an atmosphere, into `data/passbands/atmosphere/` (about 2 MB).
 - `to_seldon_parquet.py DATASET... -o FILE [--surveys LSST|all] [--band-names plain|survey]`: one Parquet file that
   SELDON's `FlexibleLightCurveDataLoader(mode="parquet")` reads (see the docs page "Training data for PyTorch").
 - `drop_nan_rows.py DATASET REMOVED.csv [--apply BACKUP_DIR]`: removes PHOT rows with NaN flux (used once on TRAIN_03); dry run by default.

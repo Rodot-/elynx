@@ -144,6 +144,20 @@ class SurveyCard:
             b for b, d in info["bands"].items() if isinstance(d, dict) and d.get("approx_curve")
         }
 
+    @property
+    def includes_atmosphere(self) -> bool | dict | None:
+        """Whether the curves include the atmosphere.
+
+        ``True`` or ``False`` for the whole survey, a dict band -> bool when bands differ, and
+        ``None`` for space surveys or cards made before this was recorded (elynx 0.4, issue #55).
+        """
+        return (self.info.get("curves") or {}).get("includes_atmosphere")
+
+    @property
+    def notes(self) -> list[str]:
+        """The card's plain-language notes (empty for cards made before they were added)."""
+        return list(self.info.get("notes") or [])
+
     # ------------------------------------------------------------------ loading
     @classmethod
     def load(cls, spec: str | Path) -> SurveyCard:

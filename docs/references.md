@@ -201,6 +201,21 @@ Service: [svo2.cab.inta-csic.es/theory/fps](http://svo2.cab.inta-csic.es/theory/
 Background at the North Ecliptic Pole*, LBNL report LBNL-51157.
 *Used in:* sky brightness of made-up surveys (`elynx.surveys.custom`).
 
+### Atmosphere
+
+(ref-rubin-throughputs)=
+**Rubin Observatory, `lsst/throughputs`**, the standard atmosphere `atmos/atmos_10.dat` (MODTRAN, D. Burke 2010),
+[github.com/lsst/throughputs](https://github.com/lsst/throughputs).
+*Used in:* the optical atmosphere of made-up ground surveys ({doc}`madeup_surveys`, `elynx.atmosphere`).
+
+(ref-lord1992)=
+**Lord, S. D. 1992**, *A New Software Tool for Computing Earth's Atmospheric Transmission of Near- and Far-Infrared
+Radiation*, NASA Technical Memorandum 103957,
+[ADS 1992nstc.rept.....L](https://ui.adsabs.harvard.edu/abs/1992nstc.rept.....L/abstract); the ATRAN curves for Cerro
+Pachón published by the
+[Gemini Observatory](https://www.gemini.edu/observing/telescopes-and-sites/sites#Transmission).
+*Used in:* the near-infrared atmosphere of made-up ground surveys ({doc}`madeup_surveys`, `elynx.atmosphere`).
+
 ## Transient models
 
 ### Type Ia supernovae

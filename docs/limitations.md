@@ -35,6 +35,10 @@ Bugs are listed separately in {doc}`known_bugs`.
   the pictures, and look-alike pictures for the 69% of objects whose host isn't in the HST sample (see
   {doc}`host_images`). Real survey stamps show the host at its catalogue redshift (only its brightness is matched to
   the object's), include real neighbours, and agree with the catalogue to about ±0.15 mag.
+* **Atmosphere of made-up ground surveys** is fixed for the whole survey (one airmass and water vapour; per visit is
+  [#57](https://github.com/Rodot-/elynx/issues/57)), uses one site (Cerro Pachón) and keeps the optical water vapour
+  fixed. Sets A and B have no atmosphere at all. Among the real surveys, the ZTF curves have no atmosphere while the
+  LSST, Pan-STARRS1 and DECam curves do.
 * **Saturation** uses LightCurveLynx defaults (LSST, ZTF) and 13.5 mag for PS1.
 * **SALT3 late times** use a 0.025 mag/day linear decline instead of SNANA's 2-exponential model.
 * **WV07 host extinction** is approximated (exponential tau=0.334 + Gaussian core).

@@ -75,9 +75,32 @@ Each entry under `bands` is one filter. `shape` sets the curve:
 | `file` | `path` to a two-column text file (wavelength in Angstrom, throughput), relative to the data folder |
 | `real` | an existing filter: `svo: CTIO/DECam.r`, `sncosmo: ztfr` or `lsst: r`; optional `shift` [Angstrom], `stretch` (about the band's mean wavelength) and `normalize: true` (scale the curve to a highest point of 1 before `peak`) |
 
-`peak` multiplies the curve (default 0.5 for `tophat`, `tilted` and `gaussian`, 1 for `file` and `real`). The curve is the
-**whole system's** throughput (mirror, camera, detector and, on the ground, the atmosphere), like the LSST and Roman
-curves.
+`peak` multiplies the curve (default 0.5 for `tophat`, `tilted` and `gaussian`, 1 for `file` and `real`). The curve is
+the telescope, camera and detector's throughput. On the ground, the atmosphere is added separately (see below).
+
+### Atmosphere (ground surveys)
+
+A ground survey can have an atmosphere: one airmass and one water vapour column, fixed for the whole survey.
+
+```yaml
+atmosphere: {airmass: 1.2, pwv_mm: 4.3}   # or leave it out (or "none"): no atmosphere
+```
+
+Each band's curve is then multiplied by the atmosphere's transmission, so the depth, zero point and saturation include
+it. The transmission comes from two published models (download them once with `python scripts/fetch_atmosphere.py`):
+
+- **Optical** (below 9500 Å): the Rubin standard atmosphere ([Rubin throughputs](#ref-rubin-throughputs)), scaled to
+  the airmass. Its water vapour is fixed.
+- **Near infrared** (above 10500 Å, to 5.6 µm): Gemini's ATRAN curves for Cerro Pachón ([Lord 1992](#ref-lord1992)),
+  for 2.3–10 mm of water and airmass 1.0–2.0. Between 9500 and 10500 Å the two are blended.
+
+A band whose curve already includes an atmosphere is not multiplied again: real LSST curves (`lsst:`) and SVO filters
+measured on the sky (DECam, SDSS, SkyMapper, HSC, VISTA, 2MASS, Pan-STARRS). Set `includes_atmosphere: true` or `false`
+on a band to say so yourself. Space surveys never have an atmosphere.
+
+Surveys without the key, such as sets A and B (made before the atmosphere was added), have none: their curves are used
+as they are. The atmosphere is the same for every visit; a per-visit atmosphere is
+[issue #57](https://github.com/Rodot-/elynx/issues/57).
 
 Per band (or for all bands at the top of the file):
 
@@ -148,6 +171,10 @@ How the default recipe draws a survey:
   that value (20%).
 - **Schedule:** coverage 0.05–0.3 and cadence 0.5–20 days, with seasons and weather losses on the ground. 30% of
   surveys also get a deep tier.
+- **Atmosphere:** off in the default and set B recipes (`atmosphere: none`), so they still draw sets A and B exactly.
+  `atmosphere: default` gives each ground survey an airmass of 1.0–1.6 and 2.3–10 mm of water; or give your own ranges,
+  `atmosphere: {airmass: [1.0, 1.6], pwv_mm: [2.3, 10.0]}`. The atmosphere is drawn with its own random numbers, so
+  turning it on changes nothing else about a survey except its depth and saturation.
 
 **Impossible surveys** are drawn again, and the reasons go to `rejected.txt`:
 

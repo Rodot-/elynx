@@ -1,7 +1,7 @@
 card_format: 1
 survey: MUB011
 made_by: elynx 0.4.0 (elynx survey-cards)
-made: '2026-12-10'
+made: '2026-12-11'
 config: madeup/B/MUB011
 telescope: 'made-up survey (elynx builder: custom)'
 site: ground
@@ -36,6 +36,10 @@ curves:
   file: MUB011.curves.csv
   kind: photon-counting system throughput, as used by the simulator
   units: 'wavelength_A: Angstrom; throughput: 0-1'
+  includes_atmosphere:
+    b1: true
+    b2: false
+    b3: false
 units:
   depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
   psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
@@ -118,3 +122,7 @@ bands:
     saturation_mag: 15.15
     pixel_scale_arcsec: 0.1905
     n_visits: 13421
+notes:
+- 'Atmosphere: none added (this survey was made before atmospheres were added to made-up surveys, issue #55); the curves are
+  used as they are.'
+- Bands b1 use real filter curves that include an atmosphere.
