@@ -193,8 +193,9 @@ Each class YAML gets a `rate:` block (copied from ELAsTiCC2 `DNDZ`/`DNDZ_ALLSCAL
 9. **Validation against ELAsTiCC**: download a few ELAsTiCC2 training FITS (public) and compare
    peak-mag, duration, colour and redshift distributions per class (automated report).
 10. **Performance**: DONE in part (#41, PR #64): templates are built straight from their grid in
-    seconds (was 6-15 min for KN_K17/SNIax), so no disk cache is needed. Still open:
-    optional JAX/GPU evaluation (LightCurveLynx SALT2-JAX) within the 8 GB VRAM budget.
+    seconds (was 6-15 min for KN_K17/SNIax), so no disk cache is needed; text columns and dust
+    curves made faster too. JAX/GPU: not added (SED evaluation is under 10% of run time; only
+    LightCurveLynx's SALT2 has a JAX version). Reminder to report the slow loop upstream: #65.
 
 ---------------------------------------------------------------------------------------------------
 ## E. Implementation order (revised after the user's decisions)

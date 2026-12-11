@@ -299,3 +299,12 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - Main machine: SNIax sed_templates 344.1 s -> 3.1 s (1,001 templates, 113 M cells); KN_K17 -> 8.6 s (329, 257 M
   cells; old > 10 min). Seeded 20-object runs (SNIax, SNIb-Templates, KN_K17, 2 jobs): identical values; SNIax
   6.8 -> 1.3 min, KN_K17 16.5 -> 3.1 min. KN_K17 still peaks near 7 GB RSS.
+- Profile after the template fix (SNII-Templates, 100 objects, 1 job, cProfile): 461 s total; 31% dust extinction
+  (astropy model call overhead, not the curve), 31% LightCurveLynx compute_saturation (filter column to_numpy:
+  pandas 3 category with Arrow `str` categories, 16 ms per call on Rubin's 1.8 M rows vs 0.003 ms as object),
+  8% field_groups (to_numpy(dtype=str) every call), SED evaluation itself 5%. Fixes: SurveySetup.plain_text_columns()
+  in build_survey, cached field_groups, ClippedExtinctionEffect caches A(lambda)/A(V) per wavelength grid (exact).
+  After: 268 s with extinction then 52%; after the dust cache, 40-object runs (2 jobs): SNIa-SALT3 0.3 -> 0.2 min,
+  SNII-Templates 1.7 -> 0.5, TDE 1.3 -> 0.2. Identical values (same.py) and Parquet schemas vs master.
+- JAX: not installed; LightCurveLynx 0.8.3 has only SALT2JaxModel. Not added (user: only if clearly faster without
+  environment conflicts or GPU-less breakage).

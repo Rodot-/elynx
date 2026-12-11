@@ -41,3 +41,20 @@ def test_unsorted_axes_fall_back_to_from_components():
 def test_wrong_shape_is_refused():
     with pytest.raises(ValueError, match="shape"):
         grid_sed_template(np.arange(3.0), np.arange(4.0), np.zeros((4, 3)))
+
+
+@pytest.mark.parametrize("law,rv", [("F99", 3.1), ("CCM89", 2.7)])
+def test_cached_dust_curve_gives_the_same_extinction(law, rv):
+    from elynx.models.factory import ClippedExtinctionEffect
+
+    rng = np.random.default_rng(1)
+    eff = ClippedExtinctionEffect(law, ebv=0.0, frame="rest", r_v=rv, backend="dust_extinction")
+    w = np.linspace(500, 40000, 2000)
+    wc = np.clip(w, eff.wave_min, eff.wave_max)
+    for ebv in (0.01, 0.37, np.float64(1.2)):
+        flux = rng.lognormal(size=(4, len(w)))
+        ones = np.ones((1, len(wc)))
+        want = flux * eff._extinction_wrapper.apply(ones, wavelengths=wc, ebv=ebv)
+        for _ in range(2):  # computed, then from the cache
+            assert np.array_equal(eff.apply(flux, wavelengths=w, ebv=ebv), want)
+    assert eff.apply(flux, wavelengths=w, ebv=0.0) is flux
