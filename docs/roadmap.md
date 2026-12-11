@@ -34,7 +34,7 @@ Each planned feature has a GitHub issue, where the work is discussed:
 | [#36](https://github.com/Rodot-/elynx/issues/36) | More surveys: ATLAS, Argus, SkyMapper, LS4, BlackGEM, ULTRASAT/UVEX |
 | [#37](https://github.com/Rodot-/elynx/issues/37) | Spectra and a realistic spec-z selection |
 | [#38](https://github.com/Rodot-/elynx/issues/38) | Detection efficiency curves and bogus detections |
-| [#39](https://github.com/Rodot-/elynx/issues/39) | HATS/LSDB export and Zenodo packaging |
+| [#39](https://github.com/Rodot-/elynx/issues/39) | HATS/LSDB export and Zenodo packaging (in review: PR #53) |
 | [#40](https://github.com/Rodot-/elynx/issues/40) | Automated comparison with ELAsTiCC |
 | [#41](https://github.com/Rodot-/elynx/issues/41) | Faster model building: cached interpolators and GPU evaluation |
 | [#42](https://github.com/Rodot-/elynx/issues/42) | SELDON compatibility: later steps |

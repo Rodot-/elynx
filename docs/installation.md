@@ -11,6 +11,9 @@ pip install -e . --no-deps                         # installs the `elynx` comman
 The data module for PyTorch is a second package in the same environment:
 `pip install -e packages/elynx_data --no-deps`.
 
+Optional: `conda install -c conda-forge lsdb hats-import` (or `pip install -e ".[hats]"`) adds the
+HATS export for LSDB (`elynx export-hats`, see {doc}`sharing`). Nothing else needs it.
+
 ## Computers with and without a GPU
 
 The same `environment.yml` works on Linux and on Macs (Apple silicon and Intel), with or without a GPU. conda-forge

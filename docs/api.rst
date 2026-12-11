@@ -70,6 +70,15 @@ API reference
 .. automodule:: elynx.plotting
    :members:
 
+.. automodule:: elynx.sharing
+   :members:
+
+.. automodule:: elynx.hats_export
+   :members:
+
+.. automodule:: elynx.zenodo
+   :members:
+
 Training data (``elynx_data``)
 ------------------------------
 

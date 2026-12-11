@@ -18,6 +18,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - Type checking (issue #43): `mypy` now checks the command-line module, `elynx add-survey`, plotting, rates
   and the survey builders too, and requires type hints on every function in them. Rates, plotting and the
   survey builders are on the API page. No results or command help text changed.
+- Sharing datasets (issue #39): `elynx checksums` writes `SHA256SUMS` and `A_FILES.json` for a dataset and
+  checks copies with `--verify`; `elynx export-hats` writes `objects` and `sources` HATS catalogs for LSDB
+  (optional extra `[hats]`: `lsdb`, `hats-import`); `elynx package-zenodo` builds the files for a Zenodo
+  record (archives, Parquet only unless `--fits`, README, `.zenodo.json` with CC-BY-4.0, checksums) without
+  uploading. New docs page "Sharing datasets and large-scale use".
 - Docs (issue #49): new References page listing the papers, data sets and software that the docs and the code use,
   each with where it is used, and a "How to cite" section. Short citations in the docs link to it. Corrected
   "Dhawan et al. 2019" to 2020 (ApJ 888, 67).
