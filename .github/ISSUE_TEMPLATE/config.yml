@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contributing guide
+    url: http://jackobrien.info/elynx/contributing.html
+    about: How to report problems and propose changes.
