@@ -151,7 +151,7 @@ def test_subset_keeps_rows_unchanged(dataset: Path, tmp_path: Path) -> None:
         # pointers match the new PHOT order (1-based, one-row gap as in FITS)
         phot = _read(out, "ELYNX_T_dev", model, "PHOT")
         pos = 1
-        for s, n, lo, hi in zip(
+        for _, n, lo, hi in zip(
             head.SNID, head.NOBS, head.PTROBS_MIN, head.PTROBS_MAX, strict=True
         ):
             assert (lo, hi) == (pos, pos + n - 1)
