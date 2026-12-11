@@ -237,6 +237,9 @@ values, present, names = ExportReader("output/exports/with_cards", "train").band
   arcsec) and `njy_per_e` (nJy per electron).
 - **Exposure times:** datasets made before elynx 0.3.0 have no `EXPTIME`. For them, `exptime` takes the card's typical
   value for the band, and `exptime_mask` is False to show it was not measured.
+- **Atmosphere:** `card.includes_atmosphere` says whether the curves include the atmosphere: True (LSST, PS1, DECam,
+  made-up ground surveys with an atmosphere), False (ZTF, older made-up ground surveys), None (space), or one value
+  per band when bands differ. `card.notes` explains it in words. Cards made before elynx 0.4 have neither.
 - **New surveys:** to add one, or replace a built-in card, see `src/elynx_data/cards/README.md`.
 - **SELDON:** `elynx_data.seldon.SeldonDataModule` gives batches in SELDON's format from an export (a drop-in for its
   `FlexibleLightCurveDataLoader`); `scripts/to_seldon_parquet.py` writes a Parquet file SELDON reads unchanged. See the

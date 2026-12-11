@@ -185,8 +185,9 @@ alone or on sets A and B, scored on the same test objects:
 Set B doubles the score on made-up surveys the model never saw, and helps most on the real surveys it was built
 to cover (DECam, Euclid, JWST). Real surveys still score well below unseen made-up ones (0.23 against 0.61), so the
 gap is smaller but not closed. One seed each; the A+B model made fewer passes over the data in the same time (103
-against 148). Atmospheric absorption for made-up ground surveys ([#55](https://github.com/Rodot-/elynx/issues/55))
-is the next step towards real-looking filters.
+against 148). Made-up ground surveys can now have an atmosphere ([#55](https://github.com/Rodot-/elynx/issues/55)); it
+is off in sets A and B and will be turned on for the TRAIN_04 surveys. A per-visit atmosphere is
+[#57](https://github.com/Rodot-/elynx/issues/57).
 
 (seldon)=
 ## SELDON compatibility

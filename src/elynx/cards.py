@@ -90,6 +90,79 @@ SURVEY_FACTS = {
 }
 
 
+# Whether each real survey's curves include the atmosphere (issue #55): (included, explanation).
+# None: a space survey, where there is none.
+CURVE_ATMOSPHERE = {
+    "LSST": (
+        True,
+        "the Rubin total-throughput curves include the standard atmosphere at airmass 1.2",
+    ),
+    "ZTF": (
+        False,
+        "the ZTF curves (sncosmo ztfg/ztfr/ztfi) are the filter and camera only, "
+        "with no atmosphere",
+    ),
+    "PS1": (
+        True,
+        "the Pan-STARRS1 curves (Tonry et al. 2012) include the atmosphere at airmass 1.2",
+    ),
+    "DECAM": (
+        True,
+        "the DECam curves (SVO CTIO/DECam) are the total transmission: "
+        "filter, instrument and atmosphere",
+    ),
+    "ROMAN": (None, "space telescope: no atmosphere"),
+    "EUCLID": (None, "space telescope: no atmosphere"),
+    "JWST": (None, "space telescope: no atmosphere"),
+    "SWIFT": (None, "space telescope: no atmosphere"),
+}
+
+
+def _atmosphere_info(label: str, s) -> tuple[bool | dict | None, list[str]]:
+    """``curves.includes_atmosphere`` and the card's notes about the atmosphere."""
+    if not s.meta.get("made_up"):
+        inc, why = CURVE_ATMOSPHERE.get(label, (None, "not recorded"))
+        notes = [f"Atmosphere: {why}."]
+        if inc is False:
+            notes.append(
+                "So its curves are higher than the light that reaches the camera, most of all "
+                "in the blue (below 4000 A) and at the oxygen band near 7600 A; keep this in mind "
+                "when comparing its curves with other ground surveys."
+            )
+        return inc, notes
+    cfg = s.meta.get("config", {})
+    setup = s.meta.get("band_setup", {})
+    if cfg.get("site", "ground") != "ground":
+        return None, ["Atmosphere: space telescope: no atmosphere."]
+    per_band = {b: v.get("atmosphere", "none") for b, v in setup.items()}
+    atm = cfg.get("atmosphere")
+    if isinstance(atm, dict):
+        added = [b for b, v in per_band.items() if v == "added"]
+        notes = [
+            f"Atmosphere: the curves include an atmosphere at airmass {atm.get('airmass')} with "
+            f"{atm.get('pwv_mm')} mm of water vapour (Rubin standard atmosphere in the optical, "
+            "Gemini ATRAN for Cerro Pachon in the infrared), fixed for the whole survey."
+        ]
+        kept = [b for b, v in per_band.items() if v == "in the curve"]
+        if kept:
+            notes.append(
+                f"Bands {', '.join(kept)} use real filter curves that already include an "
+                "atmosphere, so it was not added again."
+            )
+        if kept:
+            return {b: v != "none" for b, v in per_band.items()}, notes
+        return bool(added), notes
+    kept = [b for b, v in per_band.items() if v == "in the curve"]
+    notes = [
+        "Atmosphere: none added (this survey was made before atmospheres were added to made-up "
+        "surveys, issue #55); the curves are used as they are."
+    ]
+    if kept:
+        notes.append(f"Bands {', '.join(kept)} use real filter curves that include an atmosphere.")
+        return {b: b in kept for b in per_band}, notes
+    return False, notes
+
+
 # Curves stored as something other than a 0-1 throughput: (divide by, note for the card).
 CURVE_SCALE = {
     "ROMAN": (
@@ -246,6 +319,9 @@ def build_card(
         if not fu:
             band_cards[b]["n_visits"] = int(len(rows))
     dec = s.obstable["dec"].to_numpy(float) if not s.location_free else None
+    includes_atm, notes = _atmosphere_info(label, s)
+    if label in CURVE_SCALE:
+        notes.append(f"Curves: {CURVE_SCALE[label][1]}.")
     card = {
         "card_format": CARD_FORMAT,
         "survey": label,
@@ -286,6 +362,7 @@ def build_card(
             "kind": "photon-counting system throughput, as used by the simulator",
             "units": "wavelength_A: Angstrom; throughput: 0-1",
             **({"conversion": CURVE_SCALE[label][1]} if label in CURVE_SCALE else {}),
+            "includes_atmosphere": includes_atm,
         },
         "units": {
             "depth_5sigma_mag": (
@@ -304,6 +381,7 @@ def build_card(
             "percentiles": "p10, p50, p90 over the survey's visits in that band",
         },
         "bands": band_cards,
+        "notes": notes,
     }
     return card, curves
 

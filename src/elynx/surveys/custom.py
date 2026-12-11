@@ -11,8 +11,11 @@ PSF, the read noise and the dark current. Never both: a band with ``depth`` and 
 ``sky_mag`` is computed from the properties and a warning is logged if the two depths disagree
 by more than ``depth_tolerance`` (0.2 mag).
 
-The filter curves are the *whole system* throughput (mirror, camera, detector and, for ground
-surveys, the atmosphere), like the LSST and Roman curves.
+The filter curves are the telescope, camera and detector throughput. A ground survey with an
+``atmosphere`` (airmass and water vapour; issue #55) has its curves multiplied by the atmosphere's
+transmission (:mod:`elynx.atmosphere`), unless a band's curve already includes it. Surveys without
+the key (all surveys made before #55, such as sets A and B) have none: their curves are used as
+they are, so they behave as whole-system curves.
 
 See ``docs/madeup_surveys.md`` for every option, and ``elynx make-surveys`` for random surveys.
 """
@@ -532,16 +535,20 @@ def band_setup(cfg: dict) -> dict:
     Returns
     -------
     dict of str to dict
-        Band -> ``curve``, ``zp_per_sec``, ``sky_mag``, ``pixel_scale``, ``saturation``,
-        ``depth_given`` (bool) and ``depth_computed`` (median-conditions depth from the
-        properties, or None when no sky is known).
+        Band -> ``curve`` (times the atmosphere, if any), ``zp_per_sec``, ``sky_mag``,
+        ``pixel_scale``, ``saturation``, ``depth_given`` (bool), ``depth_computed``
+        (median-conditions depth from the properties, or None when no sky is known) and
+        ``atmosphere`` (``"added"``, ``"in the curve"`` or ``"none"``).
     """
+    from elynx.atmosphere import apply, curve_includes_atmosphere, survey_atmosphere
+
     site = cfg.get("site", "ground")
     ap = float(cfg.get("aperture_m", 1.0))
     obst = float(cfg.get("obstruction", 0.0))
+    atm = survey_atmosphere(cfg)
     out = {}
     for b, spec in cfg["bands"].items():
-        curve = filter_curve(spec or {})
+        curve = apply(filter_curve(spec or {}), atm, spec or {})
         zp = _band_value(cfg, b, "zp_per_sec")
         zp = float(zp) if zp is not None else zp_per_sec(curve, ap, obst)
         sky_given = _band_value(cfg, b, "sky_mag")
@@ -580,6 +587,13 @@ def band_setup(cfg: dict) -> dict:
             "depth_given": bool(use_given),
             "sky_explicit": sky_given is not None,
             "depth_computed": computed,
+            "atmosphere": (
+                "added"
+                if atm is not None and not curve_includes_atmosphere(spec or {})
+                else "in the curve"
+                if site == "ground" and curve_includes_atmosphere(spec or {})
+                else "none"
+            ),
         }
     return out
 

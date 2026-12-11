@@ -206,6 +206,9 @@ def _draw(recipe: dict, index: int, seed: int, attempt: int) -> dict:
         tiers["deep"] = deep
         main["share"] = round(1.0 - deep["share"], 3)
     cfg["tiers"] = tiers
+    atm = _atmosphere(recipe, site, seed, index, attempt)
+    if atm is not None:
+        cfg["atmosphere"] = atm
     cfg = _plain(cfg)
 
     # depth: computed from the telescope, or given near the computed value
@@ -219,6 +222,30 @@ def _draw(recipe: dict, index: int, seed: int, attempt: int) -> dict:
             )
         cfg["bands"][b]["saturation"] = round(v["depth_computed"] - sat_below, 2)
     return _plain(cfg)
+
+
+# Ground surveys get an atmosphere by default (issue #55), drawn from these ranges when the recipe
+# gives none. The recipes of sets A and B (made before #55) say ``atmosphere: none``, so they still
+# draw exactly the same surveys.
+DEFAULT_ATMOSPHERE = {"airmass": [1.0, 1.6], "pwv_mm": [2.3, 10.0]}
+
+
+def _atmosphere(recipe: dict, site: str, seed: int, index: int, attempt: int) -> dict | None:
+    """One airmass and water vapour column for a ground survey, or None.
+
+    Drawn from its own random stream, so turning the atmosphere on or off changes nothing else
+    about the survey.
+    """
+    spec = recipe.get("atmosphere", "default")
+    if site != "ground" or spec in (None, "none", False):
+        return None
+    if spec in (True, "default"):
+        spec = DEFAULT_ATMOSPHERE
+    rng = np.random.default_rng(np.random.SeedSequence([seed, index, attempt, 55]))
+    return {
+        "airmass": round(float(_pick(rng, spec.get("airmass", DEFAULT_ATMOSPHERE["airmass"]))), 3),
+        "pwv_mm": round(float(_pick(rng, spec.get("pwv_mm", DEFAULT_ATMOSPHERE["pwv_mm"]))), 2),
+    }
 
 
 def _plain(x: Any) -> Any:
@@ -437,8 +464,8 @@ def make_surveys(
         p.write_text(head + yaml.safe_dump(cfg, sort_keys=False, width=110))
         files.append(p)
     (out / "rejected.txt").write_text("\n".join(rejected) + ("\n" if rejected else ""))
-    (out / "recipe.yaml").write_text(
-        yaml.safe_dump({k: v for k, v in r.items() if k != "_name"}, sort_keys=False)
-    )
+    kept = {k: v for k, v in r.items() if k != "_name"}
+    kept.setdefault("atmosphere", "default")  # record the default explicitly
+    (out / "recipe.yaml").write_text(yaml.safe_dump(kept, sort_keys=False))
     log(f"  {len(files)} surveys in {out} ({len(rejected)} draws rejected, see rejected.txt)")
     return files
