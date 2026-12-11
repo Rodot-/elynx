@@ -1,0 +1,27 @@
+name: Limitation
+description: A simplification in the simulation that matters for your work.
+labels: ["limitation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Known limitations are listed on the [Limitations](http://jackobrien.info/elynx/limitations.html) page.
+        A note that one of them matters to you is still useful.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is missing or not realistic enough?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: What you are trying to do, and how this limitation affects it.
+    validations:
+      required: true
+  - type: textarea
+    id: help
+    attributes:
+      label: What would help
+      description: A change, an option, or data or papers that could be used.

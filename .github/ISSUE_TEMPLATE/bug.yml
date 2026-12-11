@@ -1,0 +1,41 @@
+name: Bug report
+description: Something the code or a dataset does wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check the [known bugs](http://jackobrien.info/elynx/known_bugs.html) first.
+        Don't paste passwords, tokens or private paths.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong?
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to see it
+      description: The command or code you ran, and the run file if there is one.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error message or output
+      description: The error (traceback) or a description of the wrong result. A plot helps too.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `elynx --version`, or the `ELYNXGIT` value stored in the dataset.
+    validations:
+      required: true
+  - type: input
+    id: dataset
+    attributes:
+      label: Dataset and class (if a dataset is affected)
+      placeholder: e.g. ELYNX_TRAIN_03, SNIa-SALT3

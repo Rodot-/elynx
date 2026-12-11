@@ -27,6 +27,7 @@ elynx inspect output/ELYNX_TEST_100
 ```
 
 Bug reports, notes on limitations and feature requests are welcome as GitHub issues; see `CONTRIBUTING.md`.
+elynx is released under the MIT license (`LICENSE`).
 
 Input data must be downloaded first (see `data/README.md` and `docs/data.md`).
 Tutorials with diagrams and plots are Jupyter notebooks in `docs/tutorials/` (start with `01_first_dataset.ipynb`).

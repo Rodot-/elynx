@@ -94,56 +94,146 @@ def light_curve(ds: Path, out: Path, cls: str = "SNIa-Hsiao") -> str:
     return snid
 
 
-def filters(ds: Path, out: Path) -> None:
-    """Filter curves of the real surveys and of a few made-up surveys (sets A and B)."""
-    from elynx_data.surveycard import SurveyCard
+def _pivot_um(curve: np.ndarray) -> float:
+    w, t = curve[:, 0], curve[:, 1]
+    return float(np.sqrt(np.trapezoid(w * t, w) / np.trapezoid(t / w, w)) / 1e4)
 
-    fig = Figure(figsize=(9, 5.2))
-    ax1, ax2 = fig.subplots(2, 1, sharex=True)
-    for k, s in enumerate(REAL):
-        card = SurveyCard.load(s)
-        for b in card.bands:
-            c = card.curves.get(b)
-            if c is None or not len(c):
-                continue
-            w, t = np.asarray(c)[:, 0], np.asarray(c)[:, 1]
-            ax1.plot(
-                w / 1e4,
-                t / t.max(),
-                color=f"C{k}",
-                lw=0.9,
-                label=s if b == card.bands[0] else None,
-            )
-    ax1.set_ylabel("throughput\n(each band scaled to 1)")
-    ax1.set_title("Real surveys", fontsize=9)
-    ax1.legend(fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1.0))
-    for k, s in enumerate(["MUA001", "MUA002", "MUB001", "MUB002", "MUB003"]):
-        card = SurveyCard.load(ds / "A_CARDS" / f"{s}.yaml")
-        for b in card.bands:
-            c = np.asarray(card.curves[b])
-            ax2.plot(
-                c[:, 0] / 1e4,
-                c[:, 1] / c[:, 1].max(),
-                color=f"C{k}",
-                lw=0.9,
-                label=s if b == card.bands[0] else None,
-            )
-    ax2.set_title(
-        "Five of the 80 made-up surveys (MUA: set A, smooth shapes; MUB: set B, lopsided "
-        "and real-like)",
-        fontsize=9,
-    )
-    ax2.set_ylabel("throughput\n(each band scaled to 1)")
-    ax2.set_xlabel("wavelength [micron]")
-    ax2.set_xscale("log")
+
+def _wave_color(um: float, lo: float, hi: float) -> tuple:
+    """A colour for a wavelength: blue (``lo`` micron) to red (``hi``), on a log scale."""
+    from matplotlib import colormaps
+
+    x = 0.5 if hi <= lo else (np.log10(um) - np.log10(lo)) / (np.log10(hi) - np.log10(lo))
+    return colormaps["turbo"](0.08 + 0.84 * float(np.clip(x, 0, 1)))
+
+
+def _filter_grid(cards: list, title: str, path: Path) -> None:
     from matplotlib.ticker import FixedLocator, NullFormatter, ScalarFormatter
 
-    ax2.xaxis.set_major_locator(FixedLocator([0.2, 0.3, 0.5, 1, 2, 3, 5]))
-    ax2.xaxis.set_major_formatter(ScalarFormatter())
-    ax2.xaxis.set_minor_formatter(NullFormatter())
-    ax2.legend(fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1.0))
+    ncol = 2
+    nrow = (len(cards) + ncol - 1) // ncol
+    fig = Figure(figsize=(9, 1.55 * nrow + 0.6))
+    axes = fig.subplots(nrow, ncol, sharex=True, sharey=True, squeeze=False)
+    for ax, (name, card) in zip(axes.flat, cards, strict=False):
+        curves = [
+            np.asarray(card.curves[b], float) for b in card.bands if len(card.curves.get(b, []))
+        ]
+        piv = [_pivot_um(c) for c in curves]
+        for c, pv in zip(curves, piv, strict=True):
+            col = _wave_color(pv, min(piv), max(piv))
+            ax.plot(c[:, 0] / 1e4, c[:, 1] / c[:, 1].max(), color=col, lw=1)
+        ax.text(
+            0.01,
+            0.92,
+            f"{name}  ({len(card.bands)} bands)",
+            transform=ax.transAxes,
+            fontsize=8,
+            va="top",
+        )
+        ax.set_xscale("log")
+        ax.set_ylim(0, 1.4)
+    for ax in axes.flat[len(cards) :]:
+        ax.set_visible(False)
+    for ax in axes[-1]:
+        ax.xaxis.set_major_locator(FixedLocator([0.2, 0.3, 0.5, 1, 2, 3, 5]))
+        ax.xaxis.set_major_formatter(ScalarFormatter())
+        ax.xaxis.set_minor_formatter(NullFormatter())
+        ax.set_xlabel("wavelength [micron]")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("throughput", fontsize=8)
+    fig.suptitle(title, fontsize=9)
     fig.tight_layout()
-    fig.savefig(out / "filters.png", dpi=110)
+    fig.savefig(path, dpi=110)
+
+
+def filters(ds: Path, out: Path) -> None:
+    """Filter curves, one panel per survey: the real surveys, and eight made-up ones."""
+    from elynx_data.surveycard import SurveyCard
+
+    real = [(s, SurveyCard.load(s)) for s in REAL]
+    _filter_grid(
+        real,
+        "Filter curves of the real surveys (each band scaled to a peak of 1)",
+        out / "filters_real.png",
+    )
+    mu = ["MUA001", "MUA002", "MUA003", "MUA004", "MUB001", "MUB002", "MUB003", "MUB004"]
+    made_up = [(s, SurveyCard.load(ds / "A_CARDS" / f"{s}.yaml")) for s in mu]
+    _filter_grid(
+        made_up,
+        "Filter curves of eight of the 80 made-up surveys (MUA: set A, smooth shapes; "
+        "MUB: set B, lopsided and real-like)",
+        out / "filters_madeup.png",
+    )
+
+
+def joint(
+    ds: Path, out: Path, cls: str, snid: str, surveys: list[str], name: str, days: float = 400
+) -> None:
+    """One object's photometry from two surveys on one time axis (joint photometry)."""
+    from elynx_data.surveycard import SurveyCard
+
+    pdir = ds / f"{ds.name}_{cls}" / "parquet"
+    for hf in sorted(pdir.glob("*_HEAD.parquet")):
+        head = pd.read_parquet(hf)
+        if (head["SNID"].astype(str) == snid).any():
+            break
+    h = head[head["SNID"].astype(str) == snid].iloc[0]
+    stem = hf.name.replace("_HEAD.parquet", "")
+    phot = pd.read_parquet(pdir / f"{stem}_PHOT.parquet", filters=[("SNID", "==", snid)])
+    grid = expand_grid(
+        pd.read_parquet(pdir / f"{stem}_TRUEGRID.parquet", filters=[("SNID", "==", snid)])
+    )
+    phot = phot[phot["SURVEY"].isin(surveys) & ((phot["PHOTFLAG"] & 1024) == 0)]
+    det = phot[(phot["PHOTFLAG"] & 4096) > 0]
+    t0 = float(h["SIM_PEAKMJD"])
+    lo = min(det["MJD"].min() - 30, t0 - 30)
+    hi = min(max(det["MJD"].max() + 30, t0 + 60), t0 + days)
+    phot = phot[phot["MJD"].between(lo, hi)]
+    markers = ["o", "s", "^", "D"]
+    piv = {
+        (s, b): _pivot_um(np.asarray(SurveyCard.load(s).curves[b], float))
+        for s in surveys
+        for b in set(phot.loc[phot["SURVEY"] == s, "BAND"])
+    }
+    plo, phi = min(piv.values()), max(piv.values())
+    fig = Figure(figsize=(9, 4))
+    ax = fig.subplots()
+    for m, s in zip(markers, surveys, strict=False):
+        p = phot[phot["SURVEY"] == s]
+        for b in sorted(set(p["BAND"]), key=lambda b: piv[(s, b)]):
+            col = _wave_color(piv[(s, b)], plo, phi)
+            g = grid[(grid["SURVEY"] == s) & (grid["BAND"] == b) & grid["MJD"].between(lo, hi)]
+            ax.plot(g["MJD"] - t0, g["SIM_FLUXCAL_TRUE"], "-", color=col, lw=0.8, alpha=0.5)
+            pb = p[p["BAND"] == b]
+            ax.errorbar(
+                pb["MJD"] - t0,
+                pb["FLUXCAL"],
+                pb["FLUXCALERR"],
+                fmt=m,
+                ms=3.5,
+                color=col,
+                mfc="none" if m != "o" else col,
+                elinewidth=0.7,
+                label=f"{s} {b}",
+            )
+    ax.axhline(0, color="k", lw=0.5)
+    ax.set_xlabel("days from peak (observer frame)")
+    ax.set_ylabel("flux (FLUXCAL, same zero point for every survey)")
+    ax.legend(
+        fontsize=7,
+        frameon=False,
+        loc="upper left",
+        bbox_to_anchor=(1.01, 1.0),
+        ncol=1 if len(ax.get_legend_handles_labels()[1]) <= 14 else 2,
+    )
+    ax.set_title(
+        f"One simulated {cls} at z = {h['SIM_REDSHIFT_CMB']:.2f}, seen by "
+        f"{' and '.join(surveys)} together (marker = survey, colour = wavelength; "
+        "lines = noiseless flux)",
+        fontsize=8,
+    )
+    fig.tight_layout()
+    fig.savefig(out / f"joint_{name}.png", dpi=110)
 
 
 def hosts(ds: Path, out: Path, n: int = 4) -> None:
@@ -218,6 +308,8 @@ def main() -> None:
     a.out.mkdir(parents=True, exist_ok=True)
     print("light curve: SNID", light_curve(a.dataset, a.out))
     filters(a.dataset, a.out)
+    joint(a.dataset, a.out, "SNIa-SALT3", "270010340", ["LSST", "ZTF"], "lsst_ztf", days=150)
+    joint(a.dataset, a.out, "SLSN-I", "80001134", ["ROMAN", "JWST"], "roman_jwst")
     hosts(a.dataset, a.out)
     classes(a.dataset, a.out)
     print("written to", a.out)

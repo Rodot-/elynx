@@ -41,6 +41,25 @@ One simulated Type Ia supernova as LSST, ZTF, Pan-STARRS1 and one made-up survey
 lines are the noiseless flux the simulation stores.
 ```
 
+**Joint photometry from several surveys.** Because every survey observes the same simulated object, their points can
+be put on one time axis. All fluxes share one zero point, so they can be compared directly.
+
+```{figure} _static/intro/joint_lsst_ztf.png
+:width: 100%
+:alt: A nearby Type Ia supernova observed by LSST and ZTF on one time axis
+
+A nearby Type Ia supernova (z = 0.05) seen by LSST (filled circles) and ZTF (open squares) together. ZTF fills the
+gaps in LSST's schedule around the peak.
+```
+
+```{figure} _static/intro/joint_roman_jwst.png
+:width: 100%
+:alt: A superluminous supernova at redshift 1.96 observed by Roman and JWST on one time axis
+
+A superluminous supernova at z = 1.96, far too faint for the ground, seen by Roman (filled circles) and by JWST's
+follow-up after the LSST trigger (open squares). The colour shows each band's wavelength.
+```
+
 **40 classes of transients**, from the 21 ELAsTiCC2 models plus template and model variants and 8 redback classes
 (see {doc}`classes`). Redshifts follow each class's volumetric rate, and class sizes follow the expected observed
 rates, or both can be set by hand (see {doc}`rates`). Objects are kept when LSST detects them, as in ELAsTiCC.
@@ -58,11 +77,19 @@ image sharpness and pixel sizes, so a model can be told which survey it is looki
 number of physically possible made-up surveys, with their own filters, schedules and telescopes, and
 `elynx add-survey` adds them to an existing dataset without changing it (see {doc}`madeup_surveys`).
 
-```{figure} _static/intro/filters.png
+```{figure} _static/intro/filters_real.png
 :width: 100%
-:alt: Filter curves of the real surveys and of five made-up surveys
+:alt: Filter curves of the eight real surveys, one panel per survey
 
-Filter curves of the eight real surveys (top) and of five of the 80 made-up surveys in ELYNX_TRAIN_03 (bottom).
+Filter curves of the eight real surveys, one panel each. Colour runs from blue to red within each survey.
+```
+
+```{figure} _static/intro/filters_madeup.png
+:width: 100%
+:alt: Filter curves of eight made-up surveys, one panel per survey
+
+Filter curves of eight of the 80 made-up surveys in ELYNX_TRAIN_03: set A (MUA) uses smooth box and bell shapes,
+set B (MUB) adds lopsided and real-like filters and reaches 5 micron.
 ```
 
 **Host galaxies.** Every object has a host galaxy from the COSMOS2020 catalogue, with its brightness, colours and

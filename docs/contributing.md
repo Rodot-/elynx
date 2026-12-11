@@ -5,7 +5,8 @@ to the code or the docs. Both go through the project's [GitHub repository](https
 
 ## Reporting bugs, limitations and ideas
 
-Please [open an issue](https://github.com/Rodot-/elynx/issues/new) for any of these:
+Please [open an issue](https://github.com/Rodot-/elynx/issues/new/choose) for any of these. There is a form for each
+kind, asking for the details below:
 
 - **A bug:** something the code or a dataset does wrong. Say what you ran (the command or code, and the run file),
   what you expected, what happened (the error message or a plot), and which version (`elynx --version`, or the
@@ -83,6 +84,11 @@ Input data and datasets stay out of the repository: add a download step to `scri
 
 **Dependencies.** New packages come from conda-forge where possible. Add them to `environment.yml` and to the
 `pyproject.toml` of the package that needs them; optional features go in an optional extra (such as `[hats]`).
+
+## License
+
+elynx is released under the [MIT license](https://github.com/Rodot-/elynx/blob/master/LICENSE). By opening a pull
+request you agree that your contribution is released under the same license.
 
 ## Long runs
 
