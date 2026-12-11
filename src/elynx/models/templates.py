@@ -23,6 +23,7 @@ import sncosmo
 from astropy import units as u
 from lightcurvelynx.astro_utils.unit_utils import flam_to_fnu
 from lightcurvelynx.models.sed_template_model import MultiSEDTemplateModel, SEDTemplate
+from scipy.interpolate import RectBivariateSpline
 
 from elynx import DATA_DIR
 
@@ -82,14 +83,10 @@ class TemplateLibrary:
         -------
         list of SEDTemplate
         """
-        out = []
-        for ph, wv, fl in zip(self.phases, self.waves, self.fluxes, strict=True):
-            out.append(
-                SEDTemplate.from_components(
-                    ph, wv, fl, interpolation_type="linear", periodic=False
-                )
-            )
-        return out
+        return [
+            grid_sed_template(ph, wv, fl)
+            for ph, wv, fl in zip(self.phases, self.waves, self.fluxes, strict=True)
+        ]
 
     def compute_peak_absmag(self, band: str = "bessellb") -> None:
         """Peak rest-frame AB magnitude of each template, at 10 pc after ``flux_scale``.
@@ -115,6 +112,51 @@ class TemplateLibrary:
             phs.append(ph[k])
         self.peak_absmag_b = np.array(mags)
         self.peak_phase_b = np.array(phs)
+
+
+def grid_sed_template(phases: np.ndarray, waves: np.ndarray, flux: np.ndarray) -> SEDTemplate:
+    """A LightCurveLynx ``SEDTemplate`` (linear, not periodic) built straight from a grid.
+
+    Gives exactly the template ``SEDTemplate.from_components(phases, waves, flux,
+    interpolation_type="linear")`` gives, without its round trip through a three-column table.
+    In LightCurveLynx 0.8.3 that round trip looks up every grid cell's row and column one at a
+    time, which took 6-15 minutes for the largest libraries (KN_K17, SNIax; issue #41).
+
+    Parameters
+    ----------
+    phases, waves : numpy.ndarray
+        Strictly increasing rest-frame days and wavelengths [Angstrom].
+    flux : numpy.ndarray
+        [phase, wave] values.
+
+    Axes that are not strictly increasing go through ``from_components`` instead.
+
+    Returns
+    -------
+    SEDTemplate
+
+    Raises
+    ------
+    ValueError
+        If the grid has the wrong shape.
+    """
+    phases, waves = np.asarray(phases, float), np.asarray(waves, float)
+    flux = np.asarray(flux, float)
+    if flux.shape != (len(phases), len(waves)):
+        raise ValueError(f"flux shape {flux.shape} does not match ({len(phases)}, {len(waves)})")
+    if np.any(np.diff(phases) <= 0) or np.any(np.diff(waves) <= 0):
+        return SEDTemplate.from_components(
+            phases, waves, flux, interpolation_type="linear", periodic=False
+        )
+    tpl = SEDTemplate.__new__(SEDTemplate)
+    # the attributes SEDTemplate.__init__ sets (sed_data_t0 = 0, no baseline, not periodic)
+    tpl.phases, tpl.wavelengths = phases, waves
+    tpl.times = phases - 0.0
+    tpl.baseline = None
+    tpl.period = None
+    tpl._interpolation_type = "linear"
+    tpl.interp = RectBivariateSpline(phases, waves, flux, kx=1, ky=1)
+    return tpl
 
 
 def _read_table(path: Path) -> np.ndarray:
