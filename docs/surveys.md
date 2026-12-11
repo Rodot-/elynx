@@ -151,7 +151,10 @@ that pass the LSST trigger** (`configs/surveys/swift.yaml`; not in TRAIN_01-03; 
   flagged as saturated (coincidence loss).
 * **Models without UV light:** a band is left out for an object when the model covers less than 95% of the filter
   in the object's rest frame, as for every survey. Models that stop at 200-300 nm get U, B and V points but no UV
-  points.
+  points. At z = 0.02 that is (checked with each model's first template): **SNIa-SALT2, SNIa-SALT3, SNIa-Lensed**
+  (SALT, from 200 nm), **SNIa-BayeSN** (from 300 nm), **SNIb-Templates, SNIc-Templates** and **SNII-Templates**
+  (from 240-280 nm). All other classes cover UVW2, UVM2 and UVW1 (KN_K17 not checked). For Type Ia supernovae with
+  UV points, use SNIa-Hsiao or the Nugent templates.
 
 ## Survey cards
 
