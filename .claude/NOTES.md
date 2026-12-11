@@ -308,3 +308,9 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   SNII-Templates 1.7 -> 0.5, TDE 1.3 -> 0.2. Identical values (same.py) and Parquet schemas vs master.
 - JAX: not installed; LightCurveLynx 0.8.3 has only SALT2JaxModel. Not added (user: only if clearly faster without
   environment conflicts or GPU-less breakage).
+- TRAIN_03_dev (2026-12-11, babybunny, branch dataset-subset / PR #66): `elynx subset .../ELYNX_TRAIN_03
+  .../ELYNX_TRAIN_03_dev --per-class 1000 --seed 0`: 28,554 objects in 40 classes (17 classes < 1000 kept whole),
+  17,533 hosts (5,189 exact), 17 GB Parquet only, 34.5 min on 1 core, 3.7 GB peak. Checks: HEAD/PHOT/TRUEGRID rows
+  of 25 random objects per class equal to TRAIN_03 (PTROBS excepted); drawn LSST/ZTF host images and all four real
+  stamp sources identical (ZTF differs only in NaN for hosts without a ZTF image); elynx_data Catalog (80 cards),
+  export and make_loader work. Then babybunny's TRAIN_03 copy (167 GB) was deleted (user decision); NVMe copy kept.
