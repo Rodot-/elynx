@@ -40,9 +40,15 @@
 | `--no-truegrid`, `--grid-step` | half-day truth grid controls |
 | `--genversion`, `--format fits/parquet/both` | outputs |
 | `--jobs` (<=16), `--batch-size`, `--seed` | execution |
+| `--niceness N` | CPU priority, 0 (normal) to 19 (lowest); default: the `niceness` setting, 10 |
 | `--time-shift random/fixed`, `--ps1-mode 3pi/mds` | survey options |
 | `--set key.sub=value` | any other configuration value |
 | `-v` | verbose logging |
+
+The commands that make data (`generate`, `yields`, `add-survey`, `add-host-images`, `add-real-host-images`) lower
+their CPU priority to niceness 10 unless told otherwise (`--niceness N` or the `niceness` setting), so other work on
+the machine stays responsive; worker processes inherit it. Niceness only goes up: a command started with `nice -n 15`
+keeps 15.
 
 Other commands:
 

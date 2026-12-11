@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import os
 from pathlib import Path
 
 import yaml
@@ -163,3 +164,38 @@ def load_survey_config(name: str) -> dict:
     cfg = load_yaml(path)
     cfg.setdefault("name", name)
     return cfg
+
+
+DEFAULT_NICENESS = 10
+"""Niceness used when neither the settings nor the command line give one."""
+
+
+def apply_niceness(value: int | None = None) -> int:
+    """Lower the CPU priority of this process and of the worker processes it starts later.
+
+    The niceness of a process goes from 0 (normal) to 19 (lowest priority). Worker processes
+    started afterwards inherit it. Niceness only ever goes up here: if the process is already
+    nicer than ``value`` it is left alone, because lowering it needs administrator rights.
+
+    Parameters
+    ----------
+    value : int, optional
+        Target niceness, 0 to 19. ``None`` means :data:`DEFAULT_NICENESS` (10).
+
+    Returns
+    -------
+    int
+        The niceness of the process afterwards.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` is outside 0 to 19.
+    """
+    target = DEFAULT_NICENESS if value is None else int(value)
+    if not 0 <= target <= 19:
+        raise ValueError(f"niceness must be between 0 and 19, got {value}")
+    current = os.nice(0)
+    if target > current:
+        current = os.nice(target - current)
+    return current

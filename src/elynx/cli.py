@@ -130,6 +130,9 @@ def generate(
     fmt: str | None = typer.Option(None, "--format", help="fits | parquet | both"),
     jobs: int | None = typer.Option(None, help="Worker processes (max 16)."),
     batch_size: int | None = typer.Option(None, help="Objects per worker batch."),
+    niceness: int | None = typer.Option(
+        None, help="Process niceness 0-19 (default: the `niceness` setting, 10)."
+    ),
     seed: int | None = typer.Option(None, help="Random seed."),
     time_shift: str | None = typer.Option(None, help="random | fixed"),
     ps1_mode: str | None = typer.Option(None, help="PS1 cadence: 3pi | mds"),
@@ -146,7 +149,7 @@ def generate(
     """Generate light curves."""
     import yaml
 
-    from elynx.config import load_config
+    from elynx.config import apply_niceness, load_config
     from elynx.pipeline import generate as run
 
     logging.basicConfig(
@@ -192,6 +195,7 @@ def generate(
         "format": fmt,
         "jobs": jobs,
         "batch_size": batch_size,
+        "niceness": niceness,
         "seed": seed,
         "time_shift": time_shift,
         "survey_overrides.ps1.mode": ps1_mode,
@@ -203,6 +207,7 @@ def generate(
     if per_class:
         cfg.setdefault("class_sizes", {}).setdefault("per_class", {}).update(per_class)
     try:
+        apply_niceness(cfg.get("niceness"))
         run(cfg, log=typer.echo)
     except (FileExistsError, FileNotFoundError, ValueError) as e:
         typer.echo(f"ERROR: {e}", err=True)
@@ -306,11 +311,14 @@ def yields(
     classes: list[str] | None = typer.Option(None, "--class"),
     n_total: int | None = typer.Option(None, "--n-total"),
     jobs: int | None = typer.Option(None, help="Worker processes (max 16)."),
+    niceness: int | None = typer.Option(
+        None, help="Process niceness 0-19 (default: the `niceness` setting, 10)."
+    ),
 ) -> None:
     """Expected observed yields per class (pilot runs, cached) and the rate-based class sizes."""
     from astropy.cosmology import FlatLambdaCDM
 
-    from elynx.config import load_config
+    from elynx.config import apply_niceness, load_config
     from elynx.hosts import HostLibrary, MWDust
     from elynx.pipeline import (
         MAX_JOBS,
@@ -330,6 +338,7 @@ def yields(
             "jobs": jobs,
         },
     )
+    apply_niceness(niceness if niceness is not None else cfg.get("niceness"))
     cosmo = FlatLambdaCDM(H0=cfg["cosmology"]["H0"], Om0=cfg["cosmology"]["Om0"])
     surveys = build_surveys(cfg)
     trig = trigger_surveys(cfg, surveys)
@@ -398,12 +407,15 @@ def add_survey(
     overwrite_survey: bool = typer.Option(
         False, "--overwrite-survey", help="Redo a survey added earlier by add-survey."
     ),
+    niceness: int | None = typer.Option(
+        None, help="Process niceness 0-19 (default: the `niceness` setting, 10)."
+    ),
 ) -> None:
     """Add surveys to an existing dataset: new observations of the same objects, same selection."""
     import json
 
     from elynx.augment import add_surveys
-    from elynx.config import load_config
+    from elynx.config import apply_niceness, load_config
 
     warnings.filterwarnings("ignore")
     meta_file = dataset / "A_DATASET.json"
@@ -418,6 +430,7 @@ def add_survey(
     else:
         cfg = load_config(config, {})
     try:
+        apply_niceness(niceness if niceness is not None else cfg.get("niceness"))
         out = add_surveys(
             cfg,
             dataset,
@@ -464,12 +477,15 @@ def add_host_images_cmd(
     jobs: int = typer.Option(1, help="Worker processes for drawing the pictures (max 16)."),
     seed: int = typer.Option(1, help="Seed for the rotation tie-breaks and plain-disk shapes."),
     overwrite: bool = typer.Option(False, "--overwrite", help="Replace an existing HOSTIMG."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
 ) -> None:
     """Add host-galaxy pictures (HST and smooth models) to a dataset; no stored value changes."""
+    from elynx.config import apply_niceness
     from elynx.host_images import add_host_images
 
     warnings.filterwarnings("ignore")
     try:
+        apply_niceness(niceness)
         out = add_host_images(
             dataset,
             classes=list(classes) if classes else None,
@@ -500,12 +516,15 @@ def add_real_host_images_cmd(
     ),
     jobs: int = typer.Option(1, help="Worker processes, one tile each (max 16)."),
     overwrite: bool = typer.Option(False, "--overwrite", help="Replace this source's stamps."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
 ) -> None:
     """Cut real survey stamps of every host galaxy (needs add-host-images first)."""
+    from elynx.config import apply_niceness
     from elynx.real_host_images import add_real_host_images
 
     warnings.filterwarnings("ignore")
     try:
+        apply_niceness(niceness)
         out = add_real_host_images(
             dataset,
             source,
