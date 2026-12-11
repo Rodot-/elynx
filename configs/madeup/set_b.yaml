@@ -90,8 +90,8 @@ deep_exptime_scale: [2.0, 8.0]
 deep_cadence_scale: [0.3, 1.0]
 
 # atmosphere for ground surveys (issue #55): airmass and water vapour [mm], fixed per survey.
-# none (or no key): curves used as they are, as when this set was made. To turn it on:
-#   atmosphere: default                                  (airmass 1.0-1.6, water 2.3-10 mm)
+# none: curves used as they are, as when this set was made. Recipes without the key get the default
+# (airmass 1.0-1.6, water 2.3-10 mm); or give your own ranges:
 #   atmosphere: {airmass: [1.0, 1.6], pwv_mm: [2.3, 10.0]}
 atmosphere: none
 

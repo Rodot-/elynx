@@ -14,8 +14,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - Atmosphere for made-up ground surveys (issue #55): a survey file's `atmosphere: {airmass, pwv_mm}` multiplies its
   curves by the atmosphere's transmission (Rubin standard atmosphere in the optical, Gemini ATRAN for Cerro Pachón in
   the near infrared; `python scripts/fetch_atmosphere.py` downloads them), fixed per survey. Curves that already
-  include an atmosphere (LSST, SVO filters measured on the sky) are not multiplied again. Recipes turn it on with
-  `atmosphere: default` or ranges; the default and set B recipes say `atmosphere: none`, so sets A and B are unchanged.
+  include an atmosphere (LSST, SVO filters measured on the sky) are not multiplied again. Recipes give every ground survey
+  an atmosphere by default (airmass 1.0-1.6, water 2.3-10 mm; or your own ranges); the `default` and `set_b` recipes
+  and the recipe copies saved with sets A and B say `atmosphere: none`, so sets A and B are unchanged.
   Survey cards now say whether their curves include the atmosphere (`curves.includes_atmosphere`; LSST, PS1 and DECam
   do, ZTF doesn't) and have a plain-language `notes` section; `SurveyCard.includes_atmosphere` and `.notes` read them.
   The built-in cards and the set A and B cards were rewritten with these fields; their values and curves are

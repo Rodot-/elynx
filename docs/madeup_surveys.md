@@ -171,10 +171,11 @@ How the default recipe draws a survey:
   that value (20%).
 - **Schedule:** coverage 0.05–0.3 and cadence 0.5–20 days, with seasons and weather losses on the ground. 30% of
   surveys also get a deep tier.
-- **Atmosphere:** off in the default and set B recipes (`atmosphere: none`), so they still draw sets A and B exactly.
-  `atmosphere: default` gives each ground survey an airmass of 1.0–1.6 and 2.3–10 mm of water; or give your own ranges,
-  `atmosphere: {airmass: [1.0, 1.6], pwv_mm: [2.3, 10.0]}`. The atmosphere is drawn with its own random numbers, so
-  turning it on changes nothing else about a survey except its depth and saturation.
+- **Atmosphere:** every ground survey gets one by default: an airmass of 1.0–1.6 and 2.3–10 mm of water. Give your own
+  ranges with `atmosphere: {airmass: [1.0, 1.6], pwv_mm: [2.3, 10.0]}`, or turn it off with `atmosphere: none`. The
+  `default` and `set_b` recipes (and the copies saved with sets A and B) say `none`, so they still draw sets A and B
+  exactly; copy one and remove that line for new sets. The atmosphere is drawn with its own random numbers, so turning
+  it on changes nothing about a survey except its depth and saturation.
 
 **Impossible surveys** are drawn again, and the reasons go to `rejected.txt`:
 

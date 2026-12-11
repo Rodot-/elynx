@@ -147,3 +147,22 @@ def test_real_cards_say_whether_curves_include_the_atmosphere():
         card = SurveyCard.load(label)
         assert card.includes_atmosphere is inc
         assert card.notes and card.notes[0].startswith("Atmosphere:")
+
+
+def test_new_recipes_give_ground_surveys_an_atmosphere():
+    from elynx import CONFIG_DIR
+
+    recipe = yaml.safe_load((CONFIG_DIR / "madeup" / "default.yaml").read_text())
+    assert recipe["atmosphere"] == "none"  # set A's recipe keeps drawing set A
+    new = {k: v for k, v in recipe.items() if k != "atmosphere"}
+    sites = {_draw(new, k, 9, 0)["site"]: _draw(new, k, 9, 0) for k in range(1, 9)}
+    assert "atmosphere" in sites["ground"]
+    assert "atmosphere" not in sites.get("space", {})
+
+
+def test_saved_recipe_copies_keep_sets_a_and_b_without_atmosphere():
+    from elynx import CONFIG_DIR
+
+    for s in ("A", "B"):
+        r = yaml.safe_load((CONFIG_DIR / "surveys" / "madeup" / s / "recipe.yaml").read_text())
+        assert r["atmosphere"] == "none"
