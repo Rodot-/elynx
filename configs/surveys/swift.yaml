@@ -3,7 +3,7 @@ label: SWIFT
 trigger_survey: LSST          # the survey whose trigger starts the follow-up
 filters: [UVW2, UVM2, UVW1, U, B, V]
 select:                       # which triggered objects get Swift data
-  mode: brightness            # brightness | redshift | fraction
+  mode: brightness            # brightness | redshift | fraction | all (no selection)
   peak_mag: 18.5              # brightness: noiseless peak (AB) in any of `bands` of the trigger survey
   bands: [g, r]
   zmax: 0.05                  # redshift: z below this

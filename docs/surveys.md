@@ -133,7 +133,9 @@ that pass the LSST trigger** (`configs/surveys/swift.yaml`; not in TRAIN_01-03; 
     as for objects bright enough for real Swift requests;
   * `redshift`: redshift below `zmax` (default 0.05; most Swift supernovae are within z = 0.02,
     {ref}`Brown et al. 2014 <ref-brown2014>`);
-  * `fraction`: a random share `fraction` of the triggered objects.
+  * `fraction`: a random share `fraction` of the triggered objects;
+  * `all`: no selection: every object gets Swift data (for example with `schedule: full`, to train on full
+    Swift light curves of every class).
 * **When** (`schedule`):
   * `trigger` (default), like the Swift supernova programmes ({ref}`Brown et al. 2014 <ref-brown2014>`): a first
     visit 1-3 days after `MJD_TRIGGER`, then every 2 days until day 30, then every 5 days until day 60, each visit

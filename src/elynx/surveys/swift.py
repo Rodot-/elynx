@@ -9,7 +9,8 @@ Which objects (``select.mode``):
 * ``brightness`` (default): the noiseless light curve of the trigger survey in any of
   ``select.bands`` gets brighter than ``select.peak_mag`` (AB);
 * ``redshift``: redshift below ``select.zmax``;
-* ``fraction``: a random ``select.fraction`` of the triggered objects.
+* ``fraction``: a random ``select.fraction`` of the triggered objects;
+* ``all``: no selection, every object (useful with ``schedule: full``).
 
 When (``schedule``):
 
@@ -180,8 +181,8 @@ def build_swift(cfg: dict) -> SurveySetup:
         delta_wave=cfg.get("delta_wave", 10.0),
     )
     select = {**SELECT, **(cfg.get("select") or {})}
-    if select["mode"] not in ("brightness", "redshift", "fraction"):
-        raise ValueError(f"select.mode must be brightness, redshift or fraction: {select}")
+    if select["mode"] not in ("brightness", "redshift", "fraction", "all"):
+        raise ValueError(f"select.mode must be brightness, redshift, fraction or all: {select}")
     sched = {k: cfg.get(k, v) for k, v in SCHEDULE.items()}
     if sched["schedule"] not in ("trigger", "full"):
         raise ValueError(f"schedule must be 'trigger' or 'full', got {sched['schedule']!r}")

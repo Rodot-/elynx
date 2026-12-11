@@ -59,6 +59,8 @@ def test_selection_modes(ctx):
     assert all((r["phot"]["SURVEY"] != "SWIFT").all() for r in none)
     every = _run(ctx, select={"mode": "brightness", "peak_mag": 99.0, "bands": ["g", "r"]})
     assert all(r["head"]["FOLLOWUP_SWIFT"] == 1 for r in every)
+    everyone = _run(ctx, select={"mode": "all"}, schedule="full")
+    assert all(r["head"]["FOLLOWUP_SWIFT"] == 1 for r in everyone)
     zcut = _run(ctx, n=40, select={"mode": "redshift", "zmax": 0.05})
     for r in zcut:
         assert r["head"]["FOLLOWUP_SWIFT"] == int(r["head"]["SIM_REDSHIFT_CMB"] < 0.05)
