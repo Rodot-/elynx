@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
+from astropy import units as u
 from lightcurvelynx.effects.extinction import ExtinctionEffect
 
 if TYPE_CHECKING:
@@ -192,6 +193,7 @@ class ClippedExtinctionEffect(ExtinctionEffect):
     ):
         super().__init__(*args, **kwargs)
         self.wave_min, self.wave_max = wave_min, wave_max
+        self._curve_cache: dict[bytes, np.ndarray] = {}
 
     def apply(
         self,
@@ -230,7 +232,22 @@ class ClippedExtinctionEffect(ExtinctionEffect):
         if ebv == 0:
             return flux_density
         w = np.clip(np.asarray(wavelengths, float), self.wave_min, self.wave_max)
-        factor = self._extinction_wrapper.apply(np.ones((1, len(w))), wavelengths=w, ebv=ebv)
+        ext = getattr(self._extinction_wrapper, "ext_obj", None)
+        if ext is None:  # another backend: no cache
+            factor = self._extinction_wrapper.apply(np.ones((1, len(w))), wavelengths=w, ebv=ebv)
+            return flux_density * factor
+        # The dust curve A(lambda)/A(V) depends only on the wavelengths (R_V is fixed), and the
+        # same wavelength grid comes back for every object (Milky Way) or every call on one
+        # object (host). Building the astropy model call each time took half the run time
+        # (issue #41). The factor is dust_extinction's extinguish() formula, unchanged.
+        key = w.tobytes()
+        axav = self._curve_cache.get(key)
+        if axav is None:
+            axav = ext(w * u.angstrom)
+            if len(self._curve_cache) >= 16:
+                self._curve_cache.pop(next(iter(self._curve_cache)))
+            self._curve_cache[key] = axav
+        factor = np.power(10.0, -0.4 * axav * (ext.Rv * ebv))
         return flux_density * factor
 
 
