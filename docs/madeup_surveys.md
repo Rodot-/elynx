@@ -207,6 +207,8 @@ SNIa-91T-Nugent, 9,250 objects), on a 2-core machine with one job:
   default) 1.6 million.
 - **All of TRAIN_03** (December 2026): 466 million new rows (2,330 per object, as in the pilot), 59 GB. With 6 jobs
   on 16 cores it took about 4.7 hours (8 hours of CPU time).
+- **Set B on all of TRAIN_03** (December 2026): 365 million new rows (1,825 per object), about 48 GB. With 5 jobs
+  on 16 cores it took 4.4 hours; one class (SLSN-I) needs more than 7 GB per job.
 - **A few surveys make most of the rows:** surveys that visit almost every night in every band. The four largest of
   set A make half of its rows.
 

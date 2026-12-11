@@ -20,6 +20,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   classes were refused; the run now stays open until every class has the surveys.
   New band feature `skew_robust` (lopsidedness from the 10/50/90% light wavelengths; LSST u: −0.16, where `skew`
   gives 10.8 because of a faint red tail).
+  Set B added to ELYNX_TRAIN_03 (365 M rows, about 48 GB). With sets A and B, the tiny test model scores 0.61 on
+  unseen made-up surveys (set A alone: 0.31) and 0.23 on the real surveys (0.21); details on the roadmap page.
 - Type checking (issue #43): `mypy` now checks the command-line module, `elynx add-survey`, plotting, rates
   and the survey builders too, and requires type hints on every function in them. Rates, plotting and the
   survey builders are on the API page. No results or command help text changed.

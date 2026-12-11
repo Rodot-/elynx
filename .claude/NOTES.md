@@ -238,3 +238,11 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   dataset (fixed in fd7cfa4: run stays "partial" until every class is done). babybunny's A_DATASET.json was repaired
   by hand (backup A_DATASET.json.before_setB_repair; run 3 reopened with classes_done [CART]; MUB removed from
   fingerprint/added_surveys). The main machine's NVMe copy runs all classes at night (30 GB); then copy to babybunny.
+
+- Set B finished and scored (2026-12-11, issue #26, PR #46). NVMe TRAIN_03: all 40 classes in one night run
+  (5 jobs, 30 GB, 22:33-02:57), every class's TRUEGRID rebuild exact; 365,074,404 new rows, TRAIN_03 now 178.5 GB.
+  Main vs babybunny: CART compared value for value (identical); hashes of the other finished babybunny classes
+  being compared. Export output/exports/TRAIN_03_AB (sets A+B, cards incl. skew_robust): 12 min, 6.3 GB, 3.4 GB.
+  Score (scratchpad xsurvey_ab.py, TinyModel width 96, 10 min, survey split 0.6/0.2/0.2 seed 0 of the made-up
+  surveys; A-only = only MUA surveys split): unseen made-up 0.311 -> 0.610, real 0.206 -> 0.233 (table in
+  docs/roadmap.md). The user allowed daytime use of the main machine on 2026-12-11 until 17:00.
