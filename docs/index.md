@@ -2,7 +2,7 @@
 
 **elynx** generates an [ELAsTiCC](https://portal.nersc.gov/cfs/lsst/DESC_TD_PUBLIC/ELASTICC/)-like
 dataset of simulated transient light curves with
-[LightCurveLynx](https://lightcurvelynx.readthedocs.io/), extended to seven surveys and with
+[LightCurveLynx](https://lightcurvelynx.readthedocs.io/), extended to eight surveys and with
 full truth information:
 
 * every object is observed by **Rubin (LSST)**, **ZTF**, **Pan-STARRS1**, **Roman**,

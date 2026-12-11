@@ -142,6 +142,29 @@ Survey Data Release 2*, ApJS 255, 20, [arXiv:2101.05765](https://arxiv.org/abs/2
 [arXiv:2304.04869](https://arxiv.org/abs/2304.04869).
 *Used in:* the JWST survey card. NIRCam depths come from the JWST user documentation (JDox) sensitivity table.
 
+### Neil Gehrels Swift Observatory (UVOT)
+
+(ref-roming2005)=
+**Roming, P. W. A., et al. 2005**, *The Swift Ultra-Violet/Optical Telescope*, Space Sci. Rev. 120, 95,
+[arXiv:astro-ph/0507413](https://arxiv.org/abs/astro-ph/0507413).
+*Used in:* the Swift survey card (30 cm telescope).
+
+(ref-breeveld2010)=
+**Breeveld, A. A., et al. 2010**, *Further calibration of the Swift ultraviolet/optical telescope*, MNRAS 406,
+1687, [arXiv:1004.2448](https://arxiv.org/abs/1004.2448).
+*Used in:* `elynx/surveys/swift.py`: median sky background per filter (Table 4) and PSF widths (Table 1).
+
+(ref-breeveld2011)=
+**Breeveld, A. A., et al. 2011**, *An updated ultraviolet calibration for the Swift/UVOT*, AIP Conf. Proc. 1358,
+373, [arXiv:1102.4717](https://arxiv.org/abs/1102.4717).
+*Used in:* `elynx/surveys/swift.py`: AB zero points; the UVOT filter curves (via the SVO filter service).
+
+(ref-brown2014)=
+**Brown, P. J., et al. 2014**, *SOUSA: the Swift Optical/Ultraviolet Supernova Archive*, Ap&SS 354, 89,
+[arXiv:1407.3808](https://arxiv.org/abs/1407.3808).
+*Used in:* `elynx/surveys/swift.py`: the supernova filter mode's exposure split, the visit schedule, the
+saturation limit and the redshift option.
+
 ### Imaging surveys used for host images
 
 (ref-dey2019)=

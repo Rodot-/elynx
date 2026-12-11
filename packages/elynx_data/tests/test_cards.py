@@ -11,7 +11,7 @@ from elynx_data.surveycard import SurveyCard, builtin_cards
 
 
 def test_builtin_cards_are_valid():
-    assert builtin_cards() == ["DECAM", "EUCLID", "JWST", "LSST", "PS1", "ROMAN", "ZTF"]
+    assert builtin_cards() == ["DECAM", "EUCLID", "JWST", "LSST", "PS1", "ROMAN", "SWIFT", "ZTF"]
     for s in builtin_cards():
         c = SurveyCard.load(s)
         assert c.validate() == []
