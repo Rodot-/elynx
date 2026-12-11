@@ -67,6 +67,9 @@ def test_export_and_read_with_lsdb(dataset: Path, tmp_path: Path) -> None:
     assert not (out / "_staging").exists()
     objects = lsdb.open_catalog(paths["objects"])
     sources = lsdb.open_catalog(paths["sources"])
+    # every column is loaded by default, so the light curves carry their fluxes
+    assert {"FLUXCAL", "MJD", "BAND", "SURVEY"} <= set(sources.columns)
+    assert {"SIM_x1", "SIM_Mejecta", "CLASS"} <= set(objects.columns)
     lc = objects.join_nested(
         sources, left_on="SNID", right_on="SNID", nested_column_name="lc"
     ).compute()

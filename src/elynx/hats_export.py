@@ -22,7 +22,6 @@ from __future__ import annotations
 import shutil
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -198,7 +197,6 @@ def export_hats(
         log(f"staging tables from {root.name}")
     files = stage_tables(root, staging, classes=classes, surveys=surveys, log=log)
     result: dict[str, Path] = {}
-    extra: dict[str, Any] = {"hats_cols_default": "SNID,RA,DEC,CLASS"}
     with Client(
         n_workers=max(1, jobs),
         threads_per_worker=1,
@@ -222,7 +220,6 @@ def export_hats(
                 tmp_dir=staging / "tmp",
                 resume=False,
                 progress_bar=False,
-                addl_hats_properties=extra,
                 create_skymap_png=pictures,
                 create_partition_info_png=pictures,
                 create_summary_html=pictures,
