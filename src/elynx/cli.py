@@ -608,5 +608,93 @@ def make_surveys_cmd(
     )
 
 
+@app.command()
+def checksums(
+    dataset: Path = typer.Argument(
+        ..., help="Dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03)."
+    ),
+    verify: bool = typer.Option(
+        False, "--verify", help="Check the folder against its A_FILES.json instead of writing it."
+    ),
+    jobs: int = typer.Option(2, "--jobs", "-j", help="Files checked at the same time."),
+) -> None:
+    """Write SHA256SUMS and A_FILES.json for a dataset, or check a copy against them."""
+    from elynx.sharing import verify_checksums, write_checksums
+
+    if verify:
+        problems = verify_checksums(dataset, jobs=jobs, log=typer.echo)
+        if problems:
+            typer.echo(f"{len(problems)} problems found")
+            raise typer.Exit(1)
+        typer.echo("all files match")
+    else:
+        write_checksums(dataset, jobs=jobs, log=typer.echo)
+
+
+@app.command("export-hats")
+def export_hats_cmd(
+    dataset: Path = typer.Argument(
+        ..., help="Dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03)."
+    ),
+    out: Path = typer.Argument(..., help="Output folder for the objects and sources catalogs."),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="Class to include (repeat; default: all)."
+    ),
+    surveys: list[str] | None = typer.Option(
+        None, "--survey", "-s", help="Survey whose observations to include (repeat; default: all)."
+    ),
+    jobs: int = typer.Option(2, "--jobs", "-j", help="Worker processes."),
+    memory_per_job: str = typer.Option("3GB", "--memory-per-job", help="Memory limit per worker."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace existing catalogs."),
+    pictures: bool = typer.Option(
+        True, "--pictures/--no-pictures", help="Write sky-coverage pictures and summary pages."
+    ),
+) -> None:
+    """Export a dataset as HATS catalogs (objects and sources) for LSDB.
+
+    Needs the optional packages lsdb and hats-import.
+    """
+    from elynx.hats_export import export_hats
+
+    export_hats(
+        dataset,
+        out,
+        classes=list(classes) if classes else None,
+        surveys=list(surveys) if surveys else None,
+        jobs=jobs,
+        memory_per_job=memory_per_job,
+        overwrite=overwrite,
+        pictures=pictures,
+        log=typer.echo,
+    )
+
+
+@app.command("package-zenodo")
+def package_zenodo_cmd(
+    dataset: Path = typer.Argument(..., help="Dataset folder (only read)."),
+    out: Path = typer.Argument(..., help="Empty output folder for the record's files."),
+    fits: bool = typer.Option(False, "--fits", help="Also pack the FITS copies (about 2x size)."),
+    version: str | None = typer.Option(None, "--version", help="Version for .zenodo.json."),
+    jobs: int = typer.Option(2, "--jobs", "-j", help="Archives written at the same time."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Only report what would be packed."),
+) -> None:
+    """Build the files for uploading a dataset to Zenodo by hand (nothing is uploaded).
+
+    Writes one archive per class and extra folder, README.md, .zenodo.json (fill in the
+    authors), A_FILES.json and SHA256SUMS.
+    """
+    from elynx.zenodo import package_zenodo
+
+    package_zenodo(
+        dataset,
+        out,
+        include_fits=fits,
+        version=version,
+        jobs=jobs,
+        dry_run=dry_run,
+        log=typer.echo,
+    )
+
+
 if __name__ == "__main__":
     app()

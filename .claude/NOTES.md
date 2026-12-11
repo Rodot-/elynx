@@ -2,6 +2,21 @@
 
 See PLAN.md for the approved plan.  This file records decisions, substitutions and status.
 
+## 2026-12-11: HATS export and Zenodo packaging trial on TRAIN_01 (issue #39, PR #53)
+
+Main machine, night window, TRAIN_01 only read (outputs in `output/exports/`).
+- `elynx export-hats` (4 workers, 5 GB each): 6.6 min, 2.4 GB peak in the main process;
+  `objects` 73 MB (12 partitions), `sources` 4.6 GB (277 partitions). All 210,000 objects; a
+  3-degree cone search with `join_nested` takes 3 s and returns 531 objects of all 21 classes;
+  one light curve per class is identical to the Parquet original.
+- Found and fixed: `hats_cols_default` made `open_catalog` load only SNID, RA, DEC and CLASS,
+  so light curves had no fluxes. Removed; every column loads by default (test added).
+- Found and fixed: the Zenodo README read a whole `parquet/` folder with one `read_parquet`,
+  which mixes HEAD, PHOT and TRUEGRID files; it now reads one kind at a time.
+- `elynx package-zenodo` (Parquet only, 4 jobs): 3.1 min, 120 MB memory, 20.4 GB, 30 files
+  (21 class archives); `sha256sum -c SHA256SUMS` passes. Dry run of TRAIN_03 with sets A and B:
+  100.5 GB in 49 files, over Zenodo's 50 GB (warned), so ask Zenodo for more space first.
+
 ## Environment
 - conda env at `./env` (python 3.12, lightcurvelynx 0.8.3 from conda-forge, since 2026-12-09; was 0.8.1). `environment.yml` in repo.
 - Library caches redirected into `data/cache` (set in `src/elynx/__init__.py` + conda env vars).

@@ -9,6 +9,10 @@ description = "ELAsTiCC-like multi-survey (Rubin/ZTF/PS1/Roman/Euclid/DECam/JWST
 requires-python = ">=3.11"
 dependencies = ["lightcurvelynx>=0.8.3", "sncosmo", "astropy", "numpy", "pandas", "pyarrow", "pyyaml", "typer"]
 
+[project.optional-dependencies]
+# HATS export for LSDB (elynx export-hats); conda: conda install -c conda-forge lsdb hats-import
+hats = ["lsdb>=0.12", "hats-import>=0.12"]
+
 [project.scripts]
 elynx = "elynx.cli:app"
 
@@ -67,7 +71,8 @@ warn_redundant_casts = true
 [[tool.mypy.overrides]]
 module = ["lightcurvelynx.*", "sncosmo.*", "redback.*", "afterglowpy.*", "dustmaps.*",
           "safetensors.*", "pyarrow.*", "astropy.*", "scipy.*", "matplotlib.*", "healpy.*",
-          "typer.*", "yaml", "astroquery.*", "galsim.*"]
+          "typer.*", "yaml", "astroquery.*", "galsim.*", "lsdb.*", "hats.*",
+          "hats_import.*", "dask.*", "distributed.*"]
 ignore_missing_imports = true
 
 # Fully typed modules: every function, private ones too, has type hints (issue #43). The

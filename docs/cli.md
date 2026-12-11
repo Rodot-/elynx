@@ -77,3 +77,10 @@ Other commands:
   [--window-days D]` draws `N` made-up surveys from a recipe in `configs/madeup` (default:
   `configs/surveys/madeup/<set>/`), checks that each is possible, writes their cards and prints a rough size estimate
   (see {doc}`madeup_surveys`).
+* `elynx checksums DIR [--verify] [--jobs N]` writes `SHA256SUMS` and `A_FILES.json` (size, SHA-256 checksum,
+  class and kind of every file) at the top of a dataset, or with `--verify` checks a copy against them.
+* `elynx export-hats DIR OUT [--class NAME] [--survey S] [--jobs N] [--memory-per-job 3GB] [--overwrite]
+  [--no-pictures]` writes the dataset as two HATS catalogs, `objects` and `sources`, for LSDB (needs the
+  optional packages `lsdb` and `hats-import`).
+* `elynx package-zenodo DIR OUT [--fits] [--version V] [--jobs N] [--dry-run]` builds the files for a Zenodo
+  record (archives, README, `.zenodo.json`, checksums) without uploading anything. All three: {doc}`sharing`.
