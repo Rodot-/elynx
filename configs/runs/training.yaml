@@ -9,7 +9,7 @@ window: {baseline_days: [-365, 365], random_offset_days: 60}
 hosts: {safe_columns: true, specz: {scatter: 1.0e-4}}
 truth: {template_key: true}
 trigger: {surveys: [LSST, ZTF]}
-surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst]
+surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst, swift]
 jobs: 16
 batch_size: 50
 max_attempt_factor: 1000

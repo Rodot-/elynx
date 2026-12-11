@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from elynx.surveys.base import SurveySetup
 
 CARD_FORMAT = 1
-SURVEYS = ["rubin", "ztf", "ps1", "roman", "euclid", "decam", "jwst"]
+SURVEYS = ["rubin", "ztf", "ps1", "roman", "euclid", "decam", "jwst", "swift"]
 FLUXCAL_ZP = 31.4  # flux [nJy] = 10 ** (-0.4 * (AB mag - 31.4))
 GAUSS_SIGMA_TO_FWHM = 2.0 * np.sqrt(2.0 * np.log(2.0))
 
@@ -81,6 +81,12 @@ SURVEY_FACTS = {
         "aperture_m": 6.5,
         "source": "Gardner et al. 2023 (PASP 135, 068001)",
     },
+    "SWIFT": {
+        "telescope": "Neil Gehrels Swift Observatory, UVOT",
+        "site": "space",
+        "aperture_m": 0.30,
+        "source": "Roming et al. 2005 (SSRv 120, 95); Breeveld et al. 2010, 2011",
+    },
 }
 
 
@@ -89,6 +95,10 @@ CURVE_SCALE = {
     "ROMAN": (
         np.pi * (2.36 / 2) ** 2,
         "file gives effective area [m^2]; divided by the full 2.36 m mirror area (4.37 m^2)",
+    ),
+    "SWIFT": (
+        np.pi * (30.0 / 2) ** 2,
+        "file gives effective area [cm^2]; divided by the full 30 cm mirror area (707 cm^2)",
     ),
 }
 
@@ -254,6 +264,11 @@ def build_card(
                 "days_after_trigger": fu["delays_days"],
                 "jitter_days": fu["jitter_days"],
                 "fraction_followed": fu["fraction"],
+                **(
+                    {"selection": fu["select"], "schedule": fu["schedule"]}
+                    if "select" in fu
+                    else {}
+                ),
             }
             if fu
             else {

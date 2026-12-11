@@ -17,6 +17,18 @@ Main machine, night window, TRAIN_01 only read (outputs in `output/exports/`).
   (21 class archives); `sha256sum -c SHA256SUMS` passes. Dry run of TRAIN_03 with sets A and B:
   100.5 GB in 49 files, over Zenodo's 50 GB (warned), so ask Zenodo for more space first.
 
+## 2026-12-11: Swift UVOT follow-up checks (issue #22, PR #54)
+
+Main machine (daytime use allowed by the user until 17:00), separate worktrees, outputs in the scratchpad.
+- Seeded run (SNIa-SALT3 + TDE, 30 each, rubin + ztf + jwst, seed 7) on master and on this branch:
+  all values identical in 12 files (only the ELYNXGIT header differs). JWST follow-up unchanged.
+- Trial (rubin + swift, z < 0.1, 60 per class, seed 11): followed up 6/60 TDE (median z 0.037),
+  2/60 SNIIP-Nugent (0.023), 26/60 SNIa-SALT3 (0.063); about 20.5 visits each. TDE: S/N > 5 in
+  85-96% of UV points; SNIIP: UV points all non-detections (faint in the UV); SNIa-SALT3: U, B and
+  V only (SALT has no UV). No saturated points.
+- UV coverage at z = 0.02 (first template): no UVW2/UVM2/UVW1 for SNIa-SALT2, SNIa-SALT3,
+  SNIa-Lensed, SNIa-BayeSN, SNIb-/SNIc-/SNII-Templates; KN_K17 not checked (over 3 GB to build).
+
 ## Environment
 - conda env at `./env` (python 3.12, lightcurvelynx 0.8.3 from conda-forge, since 2026-12-09; was 0.8.1). `environment.yml` in repo.
 - Library caches redirected into `data/cache` (set in `src/elynx/__init__.py` + conda env vars).

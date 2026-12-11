@@ -374,7 +374,18 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                     if int(h.get(f"TRIGGER_{trig_label}", 0) or 0) == 1
                     else None
                 )
-                ph = followup_observations(s, spec, state, p_i, t_tr, z, valid, rng)
+                ph = followup_observations(
+                    s,
+                    spec,
+                    state,
+                    p_i,
+                    t_tr,
+                    z,
+                    valid,
+                    rng,
+                    window=(w_lo, w_hi),
+                    trigger_survey=ctx["old_by_label"].get(trig_label),
+                )
                 cols.setdefault(f"FOLLOWUP_{s.name}", []).append(int(ph is not None))
             if s.kind != "truth":
                 if ph is not None and (pre is not None or post is not None):
@@ -670,6 +681,7 @@ def add_surveys(
             "cosmo": cosmo,
             "class": cname,
             "new_surveys": new_surveys,
+            "old_by_label": {s.name: s for s in old_surveys},
             "ref": ref,
             "run_id": run_id,
             "run_date": run["date"],

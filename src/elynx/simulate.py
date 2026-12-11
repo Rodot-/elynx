@@ -359,10 +359,13 @@ def followup_observations(
     z: float,
     valid: dict,
     rng: np.random.Generator,
+    window: tuple[float, float] | None = None,
+    trigger_survey: SurveySetup | None = None,
 ) -> pd.DataFrame | None:
     """Triggered follow-up photometry (survey kind ``followup``) after the trigger.
 
     Random draws come in this order: the fraction test, then the epoch jitter, then the noise.
+    Surveys with a ``select`` section (Swift) are handled by :func:`_selected_followup`.
 
     Parameters
     ----------
@@ -381,14 +384,22 @@ def followup_observations(
     valid : dict of str to bool
         Which filters the model covers at this redshift.
     rng : numpy.random.Generator
+    window : tuple of float, optional
+        The object's time window [MJD] (needed for ``schedule: full``).
+    trigger_survey : SurveySetup, optional
+        The trigger survey (needed for ``select.mode: brightness``).
 
     Returns
     -------
     pandas.DataFrame or None
         As :func:`observe`; None if the object is not followed up (no trigger, ``fraction``,
-        redshift limits, or no valid filter).
+        redshift limits, selection, or no valid filter).
     """
     fu = s.meta["followup"]
+    if "select" in fu:
+        return _selected_followup(
+            s, spec, state, params_i, t_tr, z, valid, rng, window, trigger_survey
+        )
     if t_tr is None or rng.uniform() >= fu.get("fraction", 1.0):
         return None
     if not (fu.get("zmin", 0.0) <= z <= fu.get("zmax", np.inf)):
@@ -401,6 +412,118 @@ def followup_observations(
     )
     tt = np.concatenate([t_tr + d + 0.02 * np.arange(len(fl)) for d in delays])
     ff = np.tile(np.array(fl), len(delays))
+    idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
+    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng)
+
+
+def peak_mag(
+    s: SurveySetup,
+    spec: ModelSpec,
+    state: Any,
+    params_i: dict,
+    bands: list[str],
+    t_lo: float,
+    t_hi: float,
+    step: float = 1.0,
+) -> float:
+    """Brightest noiseless AB magnitude of an object in some bands of a survey.
+
+    Parameters
+    ----------
+    s : SurveySetup
+        The survey whose passbands are used.
+    spec : ModelSpec
+        The class's model.
+    state : object
+        The model's sampled state.
+    params_i : dict
+        This object's parameters.
+    bands : list of str
+        Band names of ``s``.
+    t_lo, t_hi : float
+        Time range searched [MJD].
+    step : float, optional
+        Days between the times searched.
+
+    Returns
+    -------
+    float
+        The peak magnitude; ``inf`` if no band gives a positive flux.
+    """
+    fl = [b for b in bands if b in s.passbands.filters]
+    tg = np.arange(t_lo, t_hi + step, step)
+    if not fl or len(tg) == 0:
+        return float("inf")
+    tt = np.tile(tg, len(fl))
+    ff = np.repeat(np.array(fl), len(tg))
+    f = np.asarray(spec.flux(s.passbands, tt, ff, state, params_i), float)
+    top = np.nanmax(f) if np.isfinite(f).any() else 0.0
+    return float(31.4 - 2.5 * np.log10(top)) if top > 0 else float("inf")
+
+
+def _selected_followup(
+    s: SurveySetup,
+    spec: ModelSpec,
+    state: Any,
+    params_i: dict,
+    t_tr: float | None,
+    z: float,
+    valid: dict,
+    rng: np.random.Generator,
+    window: tuple[float, float] | None,
+    trigger_survey: SurveySetup | None,
+) -> pd.DataFrame | None:
+    """Follow-up with a selection and a visit schedule (Swift; see ``elynx.surveys.swift``).
+
+    Random draws come in this order: the selection (``fraction`` mode only), the first-visit
+    delay or schedule start, the visit jitter, then the noise.
+    """
+    fu = s.meta["followup"]
+    sel = fu["select"]
+    full = fu.get("schedule") == "full"
+    if t_tr is None and not full:
+        return None
+    if full and window is None:
+        raise ValueError(f"{s.name}: schedule 'full' needs the object's time window")
+    mode = sel["mode"]
+    if mode == "fraction" and rng.uniform() >= float(sel["fraction"]):
+        return None
+    if mode == "redshift" and not z < float(sel["zmax"]):
+        return None
+    if mode == "brightness":
+        if trigger_survey is None:
+            raise ValueError(f"{s.name}: brightness selection needs the trigger survey")
+        if window is not None:
+            lo, hi = window
+        else:
+            assert t_tr is not None
+            lo, hi = t_tr - 50.0, t_tr + 150.0
+        if peak_mag(trigger_survey, spec, state, params_i, list(sel["bands"]), lo, hi) > float(
+            sel["peak_mag"]
+        ):
+            return None
+    fl = [f for f in fu["filters"] if valid.get(f)]
+    if not fl:
+        return None
+    if full:
+        assert window is not None
+        cad = float(fu["full_cadence_days"])
+        visits = np.arange(window[0] + rng.uniform(0.0, cad), window[1], cad)
+    else:
+        assert t_tr is not None
+        a, b = fu["first_visit_days"]
+        d = float(rng.uniform(a, b))
+        days = []
+        while d <= fu["end_days"]:
+            days.append(d)
+            d += fu["cadence_days"] if d < fu["early_days"] else fu["late_cadence_days"]
+        visits = t_tr + np.asarray(days, float)
+    if len(visits) == 0:
+        return None
+    j = float(fu.get("jitter_days", 0.0))
+    visits = visits + rng.uniform(-j, j, len(visits))
+    tt = np.concatenate([v + 0.02 * np.arange(len(fl)) for v in visits])
+    ff = np.tile(np.array(fl), len(visits))
     idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
     return observe(s, spec, state, params_i, tt, tt, ff, idx, rng)
 
@@ -489,6 +612,7 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     min_cov = cfg.get("min_band_coverage", 0.95)
     obs_surveys = [s for s in surveys if s.kind == "survey"]
     followups = [s for s in surveys if s.kind == "followup"]
+    by_label = {s.name: s for s in obs_surveys}
     ref = obs_surveys[0]
 
     # ---- per-object global parameters
@@ -619,7 +743,16 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         for s in followups:
             t_tr = trig_times.get(s.meta["followup"].get("trigger_survey", "LSST"))
             fphot = followup_observations(
-                s, spec, state, params_i, t_tr, z[i], band_valid[s.name], rng
+                s,
+                spec,
+                state,
+                params_i,
+                t_tr,
+                z[i],
+                band_valid[s.name],
+                rng,
+                window=(float(w_lo[i]), float(w_hi[i])),
+                trigger_survey=by_label.get(s.meta["followup"].get("trigger_survey", "LSST")),
             )
             fu_flags[s.name] = int(fphot is not None)
             if fphot is not None:

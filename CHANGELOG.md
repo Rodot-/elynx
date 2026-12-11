@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Swift UVOT (issue #22): new follow-up survey `swift` (UVW2, UVM2, UVW1, U, B, V). Objects are chosen by brightness
+  (default: noiseless LSST *g* or *r* brighter than 18.5 mag), redshift, a random fraction, or every object; visits follow the Swift
+  supernova programmes after the LSST trigger, or (`schedule: full`) cover the object's whole time window. Depths from
+  UVOT zero points and sky backgrounds; exposure split as UVOT mode 0x223f or equal. Survey card `SWIFT`; in the
+  TRAIN_04 run file (`configs/runs/training.yaml`), not in TRAIN_01-03. JWST follow-up is unchanged.
 - Docs (issue #47): GitHub Pages shows the built documentation. A GitHub Actions workflow
   (`.github/workflows/docs.yml`) builds the docs on every pull request and publishes them on every push to `master`;
   docs tools listed in `docs/requirements.txt`.

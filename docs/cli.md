@@ -70,7 +70,7 @@ Other commands:
 * `elynx plot MODEL_DIR [--snid ID] [--out FILE]` writes a PNG with one panel per survey.
 * `elynx zmax [--class NAME] [--config FILE]` computes and caches the detectability limits.
 * `elynx survey-cards [-s SURVEY ...] [-o DIR]` writes one card per survey: two files with the filter curves, depth,
-  PSF width, pixel size, exposure times and telescope size (see {doc}`surveys`). By default it writes all 7 surveys
+  PSF width, pixel size, exposure times and telescope size (see {doc}`surveys`). By default it writes all 8 surveys
   into the `elynx_data` package (`packages/elynx_data/src/elynx_data/cards/`). Run it after changing a survey.
   Made-up surveys work too (`-s madeup/A/MUA001`).
 * `elynx make-surveys [--recipe NAME] --n N --seed S [-o DIR] [--overwrite] [--no-cards] [--n-objects N]

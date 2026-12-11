@@ -119,6 +119,45 @@ estimated from published survey statistics ([Chambers et al. 2016](#ref-chambers
   10 ks) scaled to 1 ks: 27.5-28.5 mag.  All eight wide filters (F070W-F444W) are on the TRUEGRID.
 * Follow-up observations never affect the trigger; they count for `MJD_DETECT_LAST`.
 
+## Swift UVOT (follow-up)
+
+Swift's UV/optical telescope adds the **ultraviolet** (about 160-610 nm), which no other survey here covers. Swift
+doesn't run a survey: it observes targets someone asks for. So, like JWST, it is simulated as **follow-up of objects
+that pass the LSST trigger** (`configs/surveys/swift.yaml`; not in TRAIN_01-03; in the TRAIN_04 run file
+`configs/runs/training.yaml`). `FOLLOWUP_SWIFT` in HEAD flags the objects it observed.
+
+* **Filters:** UVW2, UVM2, UVW1, U, B and V, all six in every visit. Curves from the SVO filter service (the
+  {ref}`Breeveld et al. 2011 <ref-breeveld2011>` effective areas, which include the UVW2 and UVW1 red leaks).
+* **Which objects** (`select.mode`):
+  * `brightness` (default): the noiseless LSST *g* or *r* light curve gets brighter than `peak_mag` = 18.5 (AB),
+    as for objects bright enough for real Swift requests;
+  * `redshift`: redshift below `zmax` (default 0.05; most Swift supernovae are within z = 0.02,
+    {ref}`Brown et al. 2014 <ref-brown2014>`);
+  * `fraction`: a random share `fraction` of the triggered objects;
+  * `all`: no selection: every object gets Swift data (for example with `schedule: full`, to train on full
+    Swift light curves of every class).
+* **When** (`schedule`):
+  * `trigger` (default), like the Swift supernova programmes ({ref}`Brown et al. 2014 <ref-brown2014>`): a first
+    visit 1-3 days after `MJD_TRIGGER`, then every 2 days until day 30, then every 5 days until day 60, each visit
+    moved by up to 0.3 days;
+  * `full`: a visit every 2 days across the object's whole time window, from before the explosion to the end, with
+    a random start. It doesn't depend on when any survey detected the object, so a model can learn full Swift light
+    curves without learning when each survey first saw the object.
+* **Exposure:** `visit_exptime` = 2000 s per visit, split as UVOT's supernova mode 0x223f does
+  (`exposure_split: mode`: UVM2 33%, UVW2 25%, UVW1 17%, U, B and V 8% each), or `equal` time per filter.
+* **Depth and noise:** each filter's 5-sigma depth follows from its AB zero point in a 5" aperture
+  ({ref}`Breeveld et al. 2011 <ref-breeveld2011>`), its median sky background in that aperture
+  ({ref}`Breeveld et al. 2010 <ref-breeveld2010>`, Table 4) and its exposure, with Poisson noise only (UVOT counts
+  photons; no read noise). With the default split: UVW2 21.6, UVM2 21.4, UVW1 20.9, U 19.9, B 19.2, V 18.3 (AB).
+  PSF widths are from Breeveld et al. 2010 (Table 1); pixels are 0.502". Sources brighter than about 13 mag are
+  flagged as saturated (coincidence loss).
+* **Models without UV light:** a band is left out for an object when the model covers less than 95% of the filter
+  in the object's rest frame, as for every survey. Models that stop at 200-300 nm get U, B and V points but no UV
+  points. At z = 0.02 that is (checked with each model's first template): **SNIa-SALT2, SNIa-SALT3, SNIa-Lensed**
+  (SALT, from 200 nm), **SNIa-BayeSN** (from 300 nm), **SNIb-Templates, SNIc-Templates** and **SNII-Templates**
+  (from 240-280 nm). All other classes cover UVW2, UVM2 and UVW1 (KN_K17 not checked). For Type Ia supernovae with
+  UV points, use SNIa-Hsiao or the Nugent templates.
+
 ## Survey cards
 
 `elynx survey-cards` writes a *survey card* for each survey: facts that any real survey publishes, so a model can read
@@ -135,6 +174,7 @@ simulated, with the same formulas as the PHOT columns. They are stored in the `e
 | Roman | F062-F184 | 26.3-27.1 | 0.14-0.29" | 0.11" |
 | Euclid | VIS, Y, J, H | 24.3-25.9 | 0.17-0.49" | 0.1" / 0.3" |
 | JWST | F115W-F444W | 27.5-28.5 | 0.05-0.14" | 0.031" |
+| Swift | UVW2-V | 18.3-21.6 | 2.2-2.9" | 0.502" |
 
 The PHOT columns `PSF_SIG1` and `SKY_SIG` are per pixel, and pixel sizes differ between surveys. The cards give each
 band's pixel size, so `elynx_data` can convert them to the same units for every survey: PSF width in arcseconds, and
