@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Faster model building (issue #41): SED template models (SIMSED and NON1A libraries, redback grids) are now built
+  straight from their grid instead of through LightCurveLynx's `SEDTemplate.from_components`, whose unpacking loop took
+  6-15 minutes for the largest libraries. SNIax's templates now build in 3 s instead of 344 s, KN_K17's in 9 s; a
+  20-object run of KN_K17 takes 3.1 instead of 16.5 minutes. Simulated values are identical.
+
 - Atmosphere for made-up ground surveys (issue #55): a survey file's `atmosphere: {airmass, pwv_mm}` multiplies its
   curves by the atmosphere's transmission (Rubin standard atmosphere in the optical, Gemini ATRAN for Cerro Pachón in
   the near infrared; `python scripts/fetch_atmosphere.py` downloads them), fixed per survey. Curves that already

@@ -32,8 +32,10 @@ def test_unsorted_axes_fall_back_to_from_components():
     ph[3] = ph[2]  # a repeated phase
     t = np.linspace(-30, 90, 50)
     w = np.linspace(800, 26000, 70)
-    slow = SEDTemplate.from_components(ph, wv, fl, interpolation_type="linear", periodic=False)
-    assert np.array_equal(slow.evaluate_sed(t, w), grid_sed_template(ph, wv, fl).evaluate_sed(t, w))
+    slow = SEDTemplate.from_components(ph, wv, fl, interpolation_type="linear")
+    assert np.array_equal(
+        slow.evaluate_sed(t, w), grid_sed_template(ph, wv, fl).evaluate_sed(t, w)
+    )
 
 
 def test_wrong_shape_is_refused():

@@ -289,3 +289,13 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   `made_by` changed; all curves.csv identical.
 - Depth lost (4 m telescope, sky-limited top-hats): u 3650 A 0.28/0.33/0.45 mag at airmass 1.0/1.2/1.6 (water
   2.3/4.3/10 mm), g-like 4750 A 0.09/0.11/0.15, r-like 6250 A Gaussian 0.05/0.06/0.08, z-like 8800 A 0.02/0.02/0.03.
+
+## 2026-12-11: faster SED template building (issue #41, PR #64)
+
+- Cause: LightCurveLynx 0.8.3 `SEDTemplate.from_components` packs the grid into 3 columns and `_three_column_to_matrix`
+  unpacks it with a Python loop doing `np.where` on the unique phases and wavelengths for every cell.
+- Fix: `elynx.models.templates.grid_sed_template` sets the attributes `SEDTemplate.__init__` sets and builds the same
+  `RectBivariateSpline(kx=ky=1)`; falls back to `from_components` for axes that aren't strictly increasing.
+- Main machine: SNIax sed_templates 344.1 s -> 3.1 s (1,001 templates, 113 M cells); KN_K17 -> 8.6 s (329, 257 M
+  cells; old > 10 min). Seeded 20-object runs (SNIax, SNIb-Templates, KN_K17, 2 jobs): identical values; SNIax
+  6.8 -> 1.3 min, KN_K17 16.5 -> 3.1 min. KN_K17 still peaks near 7 GB RSS.
