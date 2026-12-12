@@ -51,6 +51,7 @@ def _layout(meta: bool) -> dict:
     if meta:
         out["detection_flag"] = ((B, L), torch.float32)
         out["redshift"] = ((B,), torch.float32)
+        out["redshift_error"] = ((B,), torch.float32)  # SELDON 575c4d6
     return out
 
 
@@ -350,3 +351,68 @@ def test_seldon_own_loader_reads_our_config(datasets, tmp_path):
     assert len(dm.full_light_curves) > 0
     assert set(dm.full_light_curves["class"]) <= set(cfg["dataset"]["config"]["class_filter"])
     assert batch is not None
+
+
+def test_views_match_seldon_layout(ex):
+    """num_views > 1: SELDON 575c4d6's enhanced_collate_fn_n_views keys (_g0, _v0, ...)."""
+    n_views = 3
+    dm = _dm(ex, include_meta_data=True, num_views=n_views)
+    b = next(iter(dm.train_dataloader()))
+    lists = ["flux_norm_info", "time_norm_info", "raw_idx", "class_name"]
+    base = set(_layout(True)) | set(lists) | {"time_sorted", "sequence_batch_mask"}
+    suffixes = ["_g0"] + [f"_v{i}" for i in range(n_views)]
+    assert set(b) == base | {k + s for k in base for s in suffixes}
+    for s in [""] + suffixes:
+        for k, (shape, dtype) in _layout(True).items():
+            assert tuple(b[k + s].shape) == shape and b[k + s].dtype == dtype, k + s
+    for s in suffixes:
+        # every view starts at the main view's time zero: its first point has time t_offset
+        first = b["x_input" + s][:, 0, 0]
+        assert torch.allclose(first, torch.full_like(first, dm.t_offset), atol=1e-6), s
+        # labels and redshifts are the main view's
+        assert b["class_name" + s] == b["class_name"]
+        assert torch.equal(b["redshift" + s], b["redshift"])
+        # a view only shows points of its own full curve
+        assert (b["in_sample_mask" + s] <= b["pad_mask_full" + s]).all()
+    # the global view shows every point from t0 on (up to max_points); local views show fewer
+    n_g = b["pad_mask_part_g0"].sum(1)
+    assert (n_g == b["pad_mask_full_g0"].sum(1).clamp(max=P)).all()
+    n_v = torch.stack([b[f"pad_mask_part_v{i}"].sum(1) for i in range(n_views)])
+    assert (n_v <= n_g).all() and (n_v < n_g).any()
+    with pytest.raises(ValueError):
+        SeldonDataModule(ex, num_views=0)
+
+
+@pytest.mark.parametrize("views", [1, 4])
+def test_module_batches_match_seldon_own_loader(datasets, tmp_path, ex, views):
+    """Same keys, dtypes and shapes as a batch of SELDON's own loader (needs SELDON)."""
+    loader_mod = pytest.importorskip("TAE.datasets.lightcurve_dataloader2")
+    import TAE
+    import yaml
+    from TAE.datasets.bandpasses import BandIndexMap
+
+    gen = _script("make_seldon_config")
+    data = _seldon_file(datasets, tmp_path)
+    d = pd.read_parquet(data)
+    d["REDSHIFT_FINAL"], d["REDSHIFT_FINAL_ERR"] = 0.1, 0.01
+    d.to_parquet(data)
+    base = Path(TAE.__file__).parent / "configs" / "ModularSELDON.yaml"
+    out = tmp_path / "run"
+    gen.main(["--base", str(base), "--data", str(data), "--preset", "jepa", "--out", str(out),
+              "--min-points", "3", "--num-workers", "0", "--batch-size", str(B),
+              "--num-views", str(views)])  # fmt: skip
+    ds = dict(yaml.safe_load((out / "config.yaml").read_text())["dataset"]["config"])
+    ds["band_index_map"] = BandIndexMap(**ds["band_index_map"]["config"])
+    ds["pin_memory"] = False
+    theirs = loader_mod.FlexibleLightCurveDataLoader(**ds)
+    theirs.setup()
+    ref = next(iter(theirs.train_dataloader()))
+    dm = _dm(ex, include_meta_data=True, num_views=views, max_points=ds["max_points"],
+             max_length=ds["max_length"])  # fmt: skip
+    ours = next(iter(dm.train_dataloader()))
+    assert set(ours) == set(ref)
+    for k, v in ref.items():
+        if isinstance(v, torch.Tensor):
+            assert tuple(ours[k].shape) == tuple(v.shape) and ours[k].dtype == v.dtype, k
+        else:
+            assert type(ours[k]) is type(v), k
