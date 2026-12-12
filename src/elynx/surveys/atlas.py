@@ -11,6 +11,9 @@ survey numbers (Tonry et al. 2018, PASP 130, 064505; Smith et al. 2020, PASP 132
   of the month; Mauna Loa stays in o.
 * Depth per exposure: c about 19.5 on dark nights, o about 19.0 when the Moon is up
   (Smith et al. 2020), with a spread from weather and seeing.
+* Option ``nightly_stack``: combine each field's exposures from one night into one point (a
+  quarter of the rows, 0.75 mag deeper). Off by default: every exposure is kept, as ATLAS's own
+  forced photometry reports them.
 * Seeing: about 2 pixels (3.7 arcsec) in o and 2.4 pixels in c on Haleakala, 2.8 pixels on
   Mauna Loa (Tonry et al. 2018).
 
@@ -136,6 +139,35 @@ def make_atlas_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
     return table
 
 
+def stack_nightly(table: pd.DataFrame) -> pd.DataFrame:
+    """Combine each field's exposures from one night into one point (option ``nightly_stack``).
+
+    The combined depth adds the exposures' noise in inverse variance (four equal exposures:
+    0.75 mag deeper); time and seeing are the averages, exposure times add up.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        The per-exposure schedule (from :func:`make_atlas_table`).
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per unit, night, field and filter, in time order.
+    """
+    t = table.assign(inv_var=10.0 ** (0.8 * table["maglim"]))  # 1 / (5-sigma flux)^2
+    g = t.groupby(["unit", "night", "ra", "dec", "filter"], sort=False)
+    out = g.agg(
+        time=("time", "mean"),
+        seeing=("seeing", "mean"),
+        exptime=("exptime", "sum"),
+        inv_var=("inv_var", "sum"),
+    ).reset_index()
+    out["maglim"] = 1.25 * np.log10(out.pop("inv_var"))
+    cols = ["time", "ra", "dec", "filter", "maglim", "seeing", "unit", "night", "exptime"]
+    return out[cols].sort_values("time", kind="stable").reset_index(drop=True)
+
+
 class ATLASMaglimObsTable(MaglimObsTable):
     """Maglim ObsTable with the ATLAS camera values."""
 
@@ -175,6 +207,8 @@ def build_atlas(cfg: dict) -> SurveySetup:
         if not cfg.get("units"):
             cache.parent.mkdir(parents=True, exist_ok=True)
             table.to_parquet(cache)
+    if cfg.get("nightly_stack", False):
+        table = stack_nightly(table)
     bands = [b for b in ("c", "o") if b in set(table["filter"])]
     obstable = ATLASMaglimObsTable(
         table, saturation_mags={b: float(_get(cfg, "saturation")) for b in bands}
@@ -191,5 +225,8 @@ def build_atlas(cfg: dict) -> SurveySetup:
         noise_model=PoissonFluxNoiseModel(),
         snr_detect=cfg.get("snr_detect", 5.0),
         min_visits=cfg.get("min_visits", 4),
-        meta={"source": f"made-up ATLAS schedule from published numbers (seed {seed})"},
+        meta={
+            "source": f"made-up ATLAS schedule from published numbers (seed {seed})"
+            + (", each night's exposures of a field combined" if cfg.get("nightly_stack") else "")
+        },
     )

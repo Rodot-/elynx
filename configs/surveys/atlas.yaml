@@ -10,6 +10,8 @@ depth_max: 19.8               # best nights (Tonry et al. 2018)
 weather_loss: 0.3             # share of unit-nights lost
 cyan_days: 7.0                # Haleakala uses c within this many days of new moon, else o
 saturation: 12.5
+nightly_stack: false        # true: combine each night's 4 exposures of a field into one point
+                              # (a quarter of the rows, 0.75 mag deeper); false keeps every exposure
 snr_detect: 5.0
 min_visits: 4
 delta_wave: 10.0

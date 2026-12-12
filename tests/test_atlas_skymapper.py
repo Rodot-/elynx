@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from elynx import DATA_DIR
-from elynx.surveys.atlas import make_atlas_table
+from elynx.surveys.atlas import make_atlas_table, stack_nightly
 from elynx.surveys.skymapper import GAIN_ADU_PER_E, READ_NOISE, exposure_depth, skymapper_table
 
 SHORT = {"units": {"HKO": (58000.0, 58060.0), "MLO": (58000.0, 58060.0)}}
@@ -46,6 +46,20 @@ def test_atlas_same_seed_same_schedule():
     a = make_atlas_table(SHORT, np.random.default_rng(5))
     b = make_atlas_table(SHORT, np.random.default_rng(5))
     pd.testing.assert_frame_equal(a, b)
+
+
+def test_atlas_nightly_stack(atlas):
+    st = stack_nightly(atlas)
+    assert len(st) * 4 == len(atlas)  # four exposures per field per night
+    assert (st["exptime"] == 120.0).all()
+    assert st["time"].is_monotonic_increasing
+    # inverse-variance depth: four equal exposures are 2.5 log10(2) = 0.753 mag deeper
+    one = atlas.groupby(["unit", "night", "ra", "dec", "filter"]).maglim.mean()
+    both = st.set_index(["unit", "night", "ra", "dec", "filter"]).maglim
+    gain = (both - one.reindex(both.index)).to_numpy()
+    assert np.allclose(np.median(gain), 2.5 * np.log10(2), atol=0.005)
+    # times stay inside each night's 45-minute block
+    assert (st["time"] - st["night"]).between(-0.5, 1.5).all()
 
 
 def test_skymapper_depth_formula():

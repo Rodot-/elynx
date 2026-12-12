@@ -173,6 +173,9 @@ and `Misc/Atlas.orange`, total throughput including the atmosphere).
   Mauna Loa stays in o.
 - **Depth:** median 5-sigma 19.5 in c and 19.0 in o per exposure (Smith et al. 2020), spread 0.35 mag, at most 19.8.
 - **Camera:** 1.86 arcsec pixels, read noise 11 e-, seeing about 3.7-5 arcsec.
+- **Every exposure is kept** by default (about 600 points per object over a 2-year window), as ATLAS's own forced
+  photometry reports them. `nightly_stack: true` combines each night's 4 exposures of a field into one point: a
+  quarter of the rows (about 40 GB less per million objects) and 0.75 mag deeper.
 
 It never decides which objects are kept (not a trigger). The schedule is cached in `$ELYNX_DATA_DIR/atlas`.
 

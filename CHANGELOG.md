@@ -13,7 +13,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 - New surveys (issue #36, step 1): **ATLAS** (made-up schedule from published numbers, real SVO filter curves) and
   **SkyMapper** (the real DR4 exposures, downloaded once with `scripts/fetch_skymapper_visits.py`). Both have survey
-  cards and are in the TRAIN_04 run file; neither is a trigger. Survey cards now note curves that are normalized to a
+  cards and are in the TRAIN_04 run file; neither is a trigger. ATLAS keeps every exposure; the option
+  `nightly_stack: true` combines each night's exposures of a field into one point. Survey cards now note curves that are normalized to a
   peak of 1 (SkyMapper).
 
 - Data folder on another disk: `elynx paths` also lists the library cache folders and warns when one points outside
