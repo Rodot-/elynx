@@ -669,6 +669,56 @@ def export_hats_cmd(
     )
 
 
+@app.command("export-dozynki")
+def export_dozynki_cmd(
+    dataset: Path = typer.Argument(
+        ..., help="Dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev)."
+    ),
+    out: Path = typer.Argument(
+        ..., help="Folder for dozynki.sqlite (dozynki's DOZYNKI_DATA_DIR)."
+    ),
+    n: int = typer.Option(5, "--n", "-n", help="Objects per class (LSST-detected ones)."),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="Class to include (repeat; default: all)."
+    ),
+    seed: int = typer.Option(0, "--seed", help="Seed for choosing the objects."),
+    min_lsst: int = typer.Option(
+        1, "--min-lsst-detections", help="Leave out objects with fewer LSST detections."
+    ),
+    cutouts: bool = typer.Option(
+        True, "--cutouts/--no-cutouts", help="Cutouts from the simulated LSST host images."
+    ),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace an existing file."),
+    niceness: int | None = typer.Option(
+        None, "--niceness", help="CPU priority, 0 (normal) to 19 (lowest); default 10."
+    ),
+) -> None:
+    """Write simulated objects to a database the dozynki vetting tool can open.
+
+    LSST and ZTF points, the true class as classifier scores, the true host as the host
+    candidate and LSST cutouts; dozynki then shows them without asking any broker.
+    """
+    from elynx.config import apply_niceness
+    from elynx.dozynki import export_dozynki
+
+    apply_niceness(niceness)
+    try:
+        export_dozynki(
+            dataset,
+            out,
+            n_per_class=n,
+            classes=list(classes) if classes else None,
+            seed=seed,
+            min_lsst_detections=min_lsst,
+            cutouts=cutouts,
+            overwrite=overwrite,
+            log=typer.echo,
+        )
+    except (FileExistsError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+
+
 @app.command("package-zenodo")
 def package_zenodo_cmd(
     dataset: Path = typer.Argument(..., help="Dataset folder (only read)."),
