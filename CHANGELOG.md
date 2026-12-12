@@ -16,7 +16,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   with new `GRB` and `FBOT`), a filter curve per survey and band from the survey cards (`BandIndexMap(mode="files")`,
   so made-up surveys work), and two presets, `jepa` (4 views) and `autoencoder` (1 view). Both trained with
   SELDON's own `train.py` and loader on TRAIN_03_dev within 4 GB of GPU memory. `to_seldon_parquet.py` band maps
-  now also hold lower-case names, as SELDON `575c4d6` looks them up. Checked against SELDON `575c4d6`.
+  now also hold lower-case names, as SELDON `575c4d6` looks them up. `SeldonDataModule` makes SELDON `575c4d6`
+  batches: `redshift_error`, and SELDON's views with `num_views` (a global view `_g0` and local views `_v0`, ...).
+  Checked against SELDON `575c4d6`.
 
 - `elynx export-dozynki DIR OUT`: writes some simulated objects (LSST and ZTF points, LSST cutouts made from the
   simulated host images, the true class as classifier scores, the true host) to a database the

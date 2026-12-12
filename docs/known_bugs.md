@@ -8,10 +8,8 @@ fixes are in the {doc}`changelog`. Counts were measured on 2026-12-03.
 
 The SELDON tools (`scripts/to_seldon_parquet.py`, `scripts/make_seldon_config.py` and `elynx_data.seldon`, not yet
 released) have no known bugs. Where they differ from SELDON's own loader on purpose (what `min_points` counts) is under
-"Using the data with SELDON" in {doc}`training_data`. The two scripts were checked against SELDON's code at commit
-`575c4d6`. The data module `elynx_data.seldon` follows SELDON's batch format at commit `4d4b907`: SELDON `575c4d6`
-batches also have `redshift_error`, and with several views a copy of every key per view (`_g0`, `_v0`, ...), which the
-module doesn't make yet (issue #42).
+"Using the data with SELDON" in {doc}`training_data`. All three were checked against SELDON's code at commit
+`575c4d6`; a later SELDON version may change its batch format again.
 
 ## At a glance
 

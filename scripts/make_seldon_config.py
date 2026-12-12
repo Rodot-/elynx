@@ -26,7 +26,7 @@ depends on our data:
     in SELDON's own comments); I2SB and JEPA 0; ``preprocess_reconstruction_loss`` on (the
     reconstruction loss is taken on the approximate log of the flux); batch size 16.
 
-  Both fit in 4 GB of GPU memory with ModularSELDON (3.7 and 2.8 GB on an RTX 2080; the
+  Both fit in 4 GB of GPU memory with ModularSELDON (3.7 and 3.3 GB on an RTX 2080; the
   autoencoder needs 5.3 GB at batch size 32).
 
 - **Training:** batch size, number of steps, learning rate and warm-up, number of workers and the
@@ -86,7 +86,7 @@ PRESETS: dict[str, dict] = {
     },
     "autoencoder": {
         "num_views": 1,
-        "batch_size": 16,  # 2.8 GB of GPU memory (5.3 GB at 32)
+        "batch_size": 16,  # 3.3 GB of GPU memory (5.3 GB at 32)
         "weights": {
             "lejepa_weight": 0.0, "reconstruction_weight": 1.0, "elbo_weight": 0.005,
             "energy_weight": 0.005, "redshift_weight": 1.0, "i2sb_weight": 0.0,

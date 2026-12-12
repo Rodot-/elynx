@@ -355,5 +355,11 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   28,554 kept. GPU incl. 0.3 GB desktop: jepa bs32 4.06 GB (3.7 own), bs16 2.5; AE bs16 3.5 (3.2 own), bs32 5.7.
   RAM 5.1-5.5 GB. jepa 2000 steps 14 min (2.6 it/s): LeJEPA 0.64 -> 0.20, val 0.29 -> 0.23. AE 2000 steps 8 min
   (4.6 it/s): total 3990 -> 2137, recon 3512 -> 2107, redshift 472 -> 27, ELBO 5.2 -> 4.1, val total 2501.
+- User 2026-12-12: SeldonDataModule updated to 575c4d6 in this PR (redshift_error = HOSTGAL_PHOTOZ_ERR, or
+  SPECZ_ERR where the spec-z is used; num_views: _g0 = all points from t0 = main view's first visible point, window
+  starts there; _v{i} = one of cut-at-time / band subset / random fraction / erase a stretch, t0 point forced).
+  Tests compare keys/shapes/dtypes with SELDON's own loader for 1 and 4 views (18 pass in seldon_env).
+  AE preset: preprocess_reconstruction_loss True. Rerun (2000 steps, bs16, 3.3 GB GPU own, 8 min): total 769 -> 181,
+  recon 630 -> 161 (was 3512 -> 2107 without), redshift 135 -> 16, val total 334.
 - torch.compile (train.py calls model.compile()) failed on babybunny: first missing cuda.h (fixed with
   cuda-driver-dev), then an Inductor TypeError (None path). Runs used TORCH_COMPILE_DISABLE=1.

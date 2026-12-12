@@ -199,8 +199,8 @@ Later steps ([#42](https://github.com/Rodot-/elynx/issues/42)):
 - done: `scripts/make_seldon_config.py` writes a SELDON training config (classes through SELDON's `class_mapping`,
   a filter curve per band, JEPA and autoencoder presets), and a test runs SELDON's own loader on it (when SELDON is
   installed);
-- still to do: the drop-in data module follows SELDON's batch format of commit `4d4b907`; SELDON `575c4d6` adds a
-  `redshift_error` key and extra keys for several views.
+- done: the drop-in data module follows SELDON's batch format of commit `575c4d6` (`redshift_error`, views with
+  `num_views`).
 
 ## Host-galaxy images
 

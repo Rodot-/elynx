@@ -194,8 +194,7 @@ With 8 views per object, TRAIN_03 loads at about 13,000 objects per second on th
 
 [SELDON](https://github.com/skai-institute/seldon) is a light-curve model with its own data loader
 (`FlexibleLightCurveDataLoader`). There are two ways to give it our data, and a script that writes a whole training
-config for the first. The Parquet file and the config were checked with SELDON's own code at commit `575c4d6`
-(`seldon_core` 1.3.0); the drop-in data module (way 2) at commit `4d4b907`.
+config for the first. All were checked with SELDON's own code at commit `575c4d6` (`seldon_core` 1.3.0).
 
 **1. A Parquet file that SELDON reads unchanged.** `scripts/to_seldon_parquet.py` turns dataset folders into one file
 with a row per object and the points as lists, in the columns SELDON reads (`MJD`, `FLUXCAL`, `FLUXCALERR`, `BAND`,
@@ -240,7 +239,8 @@ cd ~/seldon && OMP_NUM_THREADS=2 python train.py --config-path $PWD/runs/jepa --
   made-up surveys work too (`--cards-from` points to the dataset folders that hold their cards).
 - **Presets:** `jepa` has 4 views, JEPA weight 1 and every other loss weight 0, batch size 32. `autoencoder` has 1
   view; reconstruction 1, ELBO 0.005, energy 0.005 and redshift 1 (the values in SELDON's own comments); I2SB and JEPA
-  0; batch size 16.
+  0; `preprocess_reconstruction_loss` on (the reconstruction loss is taken on the approximate log of the flux); batch
+  size 16.
 - **Training:** `--max-steps` (default 2,000), `--lr` (3e-4), `--warmup-steps` (a tenth of the steps),
   `--num-workers` (2) and `--batch-size`. Everything else is SELDON's; any value can still be changed on `train.py`'s
   command line (for example `trainer_params.max_steps=50`).
@@ -250,10 +250,11 @@ cd ~/seldon && OMP_NUM_THREADS=2 python train.py --config-path $PWD/runs/jepa --
   | Preset | Batch size | GPU memory | Time | Loss, first 10% → last 10% of steps |
   |---|---|---|---|---|
   | `jepa` | 32 | 3.7 GB | 14 min | JEPA loss 0.64 → 0.20 (validation 0.29 → 0.23) |
-  | `autoencoder` | 16 | 3.2 GB | 8 min | total 3,990 → 2,137; redshift 472 → 27; ELBO 5.2 → 4.1 |
+  | `autoencoder` | 16 | 3.3 GB | 8 min | total 769 → 181: reconstruction 630 → 161, redshift 135 → 16 |
 
-  The autoencoder needs 5.3 GB at batch size 32. With these weights the reconstruction loss (about 2,000) makes up
-  almost all of the autoencoder's total. Both runs had `torch.compile` switched off (`TORCH_COMPILE_DISABLE=1`):
+  The autoencoder needs 5.3 GB at batch size 32. Its reconstruction loss is taken on the approximate log of the flux
+  (`preprocess_reconstruction_loss`); without it the reconstruction loss ended near 2,100 and made up almost all of
+  the total. Both runs had `torch.compile` switched off (`TORCH_COMPILE_DISABLE=1`):
   SELDON's `train.py` compiles the model, which failed in Triton on that machine.
 
 **2. A drop-in data module.** `elynx_data.seldon.SeldonDataModule` has the methods of `FlexibleLightCurveDataLoader`
@@ -281,8 +282,14 @@ for batch in data.train_dataloader():
   flux); `log_flux=False, flux_normalization=None` keeps FLUXCAL. Time is days since the first visible point divided by
   `t_max`.
 - **Not reimplemented:** SELDON's own augmentations; use ours instead. `min_points` counts points, not detections.
-- **Batch format:** SELDON's at commit `4d4b907`. SELDON `575c4d6` batches also have `redshift_error`, and with
-  several views a copy of every key per view (`_g0`, `_v0`, ...); the module doesn't make those yet (issue #42).
+- **Batch format:** SELDON's at commit `575c4d6`, including `redshift_error` (with `include_meta_data=True`; the host
+  photo-z error, or the spec-z error where the spec-z is used). A test compares the keys, shapes and dtypes with a
+  batch from SELDON's own loader when SELDON is installed.
+- **Views** (`num_views`, as in SELDON's config): with more than 1, each batch also has a global view of the whole
+  light curve (keys ending in `_g0`) and `num_views` local views (`_v0`, `_v1`, ...), all starting at the main view's
+  first visible point with the same time zero, as SELDON does. Each local view keeps a random part of the points (up to
+  a random time, a random set of bands, a random fraction of the points, or all but a random stretch of time). These
+  stand in for SELDON's own augmentations, which aren't reimplemented.
 - **Speed:** about 7,500 objects per second from disk and 12,500 with `in_memory=True` (TRAIN_03, LSST, 256 per
   batch, one CPU process).
 - **Needs:** an export with the `time`, `flux`, `flux_err` and `band` point columns; `include_meta_data=True` also needs
