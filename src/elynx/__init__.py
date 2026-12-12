@@ -42,6 +42,14 @@ _ENV_DEFAULTS = {
     "OPENBLAS_NUM_THREADS": 1,
     "XLA_PYTHON_CLIENT_MEM_FRACTION": 0.45,
 }
+# library cache folders; `elynx paths` warns when one points outside DATA_DIR / "cache"
+CACHE_VARIABLES = (
+    "LIGHTCURVELYNX_DATA_DIR",
+    "SNCOSMO_DATA_DIR",
+    "XDG_CACHE_HOME",
+    "XDG_CONFIG_HOME",
+    "DUSTMAPS_CONFIG_FNAME",
+)
 for _key, _val in _ENV_DEFAULTS.items():
     os.environ.setdefault(_key, str(_val))
 for _key in ("LIGHTCURVELYNX_DATA_DIR", "SNCOSMO_DATA_DIR", "XDG_CONFIG_HOME"):

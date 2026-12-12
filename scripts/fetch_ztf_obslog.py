@@ -14,6 +14,7 @@ Usage
 
 import argparse
 import io
+import os
 import time
 import urllib.parse
 import urllib.request
@@ -31,6 +32,11 @@ QUERY = (
     "GROUP BY expid, field, fid"
 )
 FILTER_MAP = {1: "g", 2: "r", 3: "i"}
+
+
+def data_dir() -> Path:
+    """elynx's data folder: $ELYNX_DATA_DIR, else the project's data/ (as elynx itself does)."""
+    return Path(os.environ.get("ELYNX_DATA_DIR", Path(__file__).resolve().parents[1] / "data"))
 
 
 def fetch_chunk(jd0, jd1, retries=4):
@@ -60,7 +66,7 @@ def main():
     parser.add_argument("--chunk-days", type=float, default=7.0)
     parser.add_argument("--pause", type=float, default=10.0, help="seconds between requests")
     parser.add_argument(
-        "--outdir", default=str(Path(__file__).resolve().parents[1] / "data" / "ztf")
+        "--outdir", default=str(data_dir() / "ztf"), help="default: $ELYNX_DATA_DIR/ztf"
     )
     args = parser.parse_args()
 

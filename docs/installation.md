@@ -49,7 +49,7 @@ elynx uses four folders. Each has a default inside the project, and each can be 
 
 | Variable | What it holds | Default |
 |---|---|---|
-| `ELYNX_DATA_DIR` | downloaded input data and caches (about 13 GB) | `data/` |
+| `ELYNX_DATA_DIR` | downloaded input data and caches (about 19 GB) | `data/` |
 | `ELYNX_CONFIG_DIR` | settings files for classes, surveys and runs | `configs/` |
 | `ELYNX_OUTPUT_DIR` | your datasets (a full one is about 55 GB) | `output/` |
 | `ELYNX_HOST_IMAGE_SOURCES` | downloaded survey tiles for real host images (about 20 GB, only for `elynx add-real-host-images`) | `data/host_image_sources/` |
@@ -61,9 +61,27 @@ export ELYNX_OUTPUT_DIR=/path/to/big/disk
 conda env config vars set -p ./env ELYNX_OUTPUT_DIR=/path/to/big/disk   # or keep it in the environment
 ```
 
-`elynx paths` shows the folders in use. `elynx generate` still writes exactly where `-o` says; use
+`elynx paths` shows the folders in use, and the library cache folders (LightCurveLynx, sncosmo, dust maps, ...). The
+download scripts in `scripts/` save into `ELYNX_DATA_DIR` too. `elynx generate` still writes exactly where `-o` says; use
 `-o $ELYNX_OUTPUT_DIR/NAME` to write into that folder. `elynx_data` can open datasets in that folder by name
 (`Catalog.open(["ELYNX_TRAIN_03"])`), and its slow tests look for TRAIN_01-03 there.
+
+### Moving the data folder to a big disk
+
+1. Copy it, then check the copy:
+
+   ```bash
+   rsync -a data/ /path/to/big/disk/elynx_data/
+   rsync -a -c -n -i data/ /path/to/big/disk/elynx_data/   # prints nothing when the copy is complete
+   ```
+
+2. Point elynx at it: `conda env config vars set -p ./env ELYNX_DATA_DIR=/path/to/big/disk/elynx_data`.
+3. If the environment also sets the library cache folders (`LIGHTCURVELYNX_DATA_DIR`, `SNCOSMO_DATA_DIR`,
+   `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `DUSTMAPS_CONFIG_FNAME`; see `conda env config vars list -p ./env`), set them
+   to the same places under the new folder's `cache/`, or unset them: elynx then puts them there itself, as long as
+   it is imported before sncosmo. `elynx paths` warns about any that still point to the old folder.
+4. Activate the environment again (`conda activate ./env`), check with `elynx paths` and a short seeded run, then
+   delete the old `data/`.
 
 ## Moving to another machine
 
@@ -76,7 +94,7 @@ Only the code is in git. To work on a second machine:
    PyTorch: to move to a computer without a GPU or to a Mac, use `environment.yml` instead (versions may then
    differ slightly; check with step 4). Add the pip-only packages with
    `pip install --no-deps redback==1.21.0 afterglowpy==0.8.1`, then `pip install --no-deps -e . -e packages/elynx_data`.
-2. Copy `data/` (about 13 GB; copying is faster than downloading again). Then fix the one file that stores a full path,
+2. Copy `data/` (about 19 GB; copying is faster than downloading again). Then fix the one file that stores a full path,
    `data/cache/dustmaps/dustmapsrc`, and delete `data/cache/matplotlib/fontlist-*.json` (it is rebuilt).
 3. Set the folder variables in the environment (`conda env config vars set -p ./env ...`), as in
    [Your folders](#your-folders), plus `DUSTMAPS_CONFIG_FNAME`, `SNCOSMO_DATA_DIR`, `LIGHTCURVELYNX_DATA_DIR`,

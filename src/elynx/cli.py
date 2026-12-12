@@ -458,7 +458,7 @@ def paths() -> None:
     """Show the folders elynx uses, and the environment variable that changes each one."""
     import os
 
-    from elynx import PATH_SETTINGS
+    from elynx import CACHE_DIR, CACHE_VARIABLES, PATH_SETTINGS
 
     for var, folder in PATH_SETTINGS.items():
         how = "set" if var in os.environ else "default"
@@ -466,6 +466,20 @@ def paths() -> None:
             f"{var:<17} {folder}  ({how}{', missing' if not Path(folder).exists() else ''})"
         )
     typer.echo("Change one with, for example:  export ELYNX_OUTPUT_DIR=/path/to/big/disk")
+    typer.echo(f"Library caches (inside {CACHE_DIR} unless set otherwise):")
+    outside = []
+    for var in CACHE_VARIABLES:
+        value = Path(os.environ[var])
+        inside = value.resolve().is_relative_to(Path(CACHE_DIR).resolve())
+        if not inside:
+            outside.append(var)
+        typer.echo(f"  {var:<23} {value}{'' if inside else '  (outside the data folder)'}")
+    if outside:
+        typer.echo(
+            "Warning: these point outside ELYNX_DATA_DIR/cache, for example after moving the data "
+            f"folder: {', '.join(outside)}. Unset them (elynx then puts them in the data folder) "
+            "or set them to the new place."
+        )
 
 
 @app.command("add-host-images")
