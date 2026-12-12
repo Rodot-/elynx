@@ -176,7 +176,7 @@ def test_every_class_has_a_valid_host_model():
 
 
 def test_class_hash_ignores_host_model():
-    # existing datasets' stored class hashes (add-survey) and cached redshift limits must still match
+    # stored class hashes (add-survey) and cached redshift limits must still match
     from elynx.pipeline import _class_hash
 
     cfg = {"name": "X", "model": {"type": "salt3"}, "host_weighting": "mass"}
