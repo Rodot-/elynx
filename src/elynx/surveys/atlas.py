@@ -21,6 +21,8 @@ not found in the papers above. Filter curves: SVO ``Misc/Atlas.cyan`` and ``Misc
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 from lightcurvelynx.noise_models.base_noise_models import PoissonFluxNoiseModel
@@ -64,7 +66,7 @@ DEFAULTS = {
 }
 
 
-def _get(cfg: dict, key: str):
+def _get(cfg: dict, key: str) -> Any:
     return cfg.get(key, DEFAULTS[key])
 
 

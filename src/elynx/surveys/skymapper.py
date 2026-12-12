@@ -21,6 +21,7 @@ import pandas as pd
 from lightcurvelynx.astro_utils.mag_flux import mag2flux
 from lightcurvelynx.consts import GAUSS_EFF_AREA2FWHM_SQ
 from lightcurvelynx.noise_models.base_noise_models import PoissonFluxNoiseModel
+from numpy.typing import ArrayLike
 
 from elynx import DATA_DIR
 from elynx.surveys.base import MaglimObsTable, SurveySetup, svo_passbands
@@ -35,7 +36,7 @@ SATURATION = {"u": 10.0, "v": 10.5, "g": 13.0, "r": 13.0, "i": 11.0, "z": 10.5}
 
 
 def exposure_depth(
-    zpapprox: np.ndarray, background: np.ndarray, fwhm: np.ndarray
+    zpapprox: ArrayLike, background: ArrayLike, fwhm: ArrayLike
 ) -> tuple[np.ndarray, np.ndarray]:
     """5-sigma point-source depth of SkyMapper exposures from their measured values.
 
