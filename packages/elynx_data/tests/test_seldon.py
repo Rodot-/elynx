@@ -330,6 +330,10 @@ def test_seldon_own_loader_reads_our_config(datasets, tmp_path):
 
     gen = _script("make_seldon_config")
     data = _seldon_file(datasets, tmp_path)
+    # the test datasets have no redshifts; SELDON drops objects with a missing value
+    d = pd.read_parquet(data)
+    d["REDSHIFT_FINAL"], d["REDSHIFT_FINAL_ERR"] = 0.1, 0.01
+    d.to_parquet(data)
     base = Path(TAE.__file__).parent / "configs" / "ModularSELDON.yaml"
     out = tmp_path / "run"
     gen.main(["--base", str(base), "--data", str(data), "--preset", "jepa", "--out", str(out),
