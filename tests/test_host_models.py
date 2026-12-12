@@ -173,6 +173,10 @@ def test_every_class_has_a_valid_host_model():
         host_model_weights(np.array([10.0]), np.array([0.0]), np.array([8.8]), hm, np.ones(1), 0.0)
         if hm.get("mass_step"):
             assert "x1" in yaml.safe_load(f.read_text())["model"], f.name
+        if hm.get("dust_mass"):  # needs host dust drawn as a parameter (SIMSED/NON1A libraries)
+            cfg = yaml.safe_load(f.read_text())
+            assert cfg.get("host_dust"), f.name
+            assert cfg["model"].get("kind") in ("simsed", "non1a"), f.name
 
 
 def test_class_hash_ignores_host_model():

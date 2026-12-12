@@ -94,10 +94,11 @@ These change the light curve, so for these classes the host is chosen before the
 - **`mass_step: {gamma, split}`** (SALT SNe Ia): objects in hosts above `split` (log stellar mass, default 10)
   are `gamma`/2 mag brighter, the others `gamma`/2 fainter (default `gamma` 0.06;
   {ref}`Kelly et al. 2010 <ref-kelly2010>`, {ref}`Sullivan et al. 2010 <ref-sullivan2010>`). Stored as
-  `SIM_PAR_dM_host`.
-- **`dust_mass: true`** (core-collapse classes with host dust): host E(B−V) is scaled by the dust
+  `SIM_dM_host`.
+- **`dust_mass: true`** (SN Iax, SLSN-I and SNIIn-MOSFIT, whose host dust is drawn separately; the
+  HostXT classes already have host dust in their templates): host E(B−V) is scaled by the dust
   attenuation of a star-forming galaxy of that mass relative to one of 10^10 solar masses
-  ({ref}`Garn & Best 2010 <ref-garn2010>`), between 0.1 and 3 times. Stored as `SIM_PAR_host_dust_scale`.
+  ({ref}`Garn & Best 2010 <ref-garn2010>`), between 0.1 and 3 times. Stored as `SIM_host_dust_scale`.
 
 Objects that end up hostless keep these effects: their host exists, it just isn't matched.
 

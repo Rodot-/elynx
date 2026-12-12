@@ -16,7 +16,7 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   cuts and fades in specific star formation, a metallicity term (Mannucci et al. 2010, 2011), SCOTCH's SLSN and
   TDE formulas, and the SN Ia stretch-mass link. Offsets are drawn with Hubble galaxy sizes (a fit from
   ground-based sizes); TDEs stay in the inner 30% of the light, kilonovae out of the inner 20%; objects beyond 4
-  host radii are reported without a host. SALT SNe Ia get a 0.06 mag host mass step, and core-collapse classes'
+  host radii are reported without a host. SALT SNe Ia get a 0.06 mag host mass step, and three classes'
   host dust grows with host mass (Garn & Best 2010). New columns: `SIM_HOSTLESS`, `SIM_HOST_TRUE_OBJID`,
   `SIM_HOST_LOGMASS`, `SIM_HOST_LOGSSFR`, `SIM_HOST_LOGOH`, `SIM_HOST_RE_PLACE`. Off by default, so existing run
   files give identical results; on in `configs/runs/training.yaml` (TRAIN_04). See `docs/hosts.md`;
