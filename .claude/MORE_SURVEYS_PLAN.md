@@ -1,0 +1,45 @@
+# Plan: more real surveys (issue #36)
+
+Status: plan only (2026-12-12). Code waits for the user's answers in the PR.
+
+## What exists
+- Built-in surveys: LSST (trigger), ZTF, PS1, DECam, Roman, Euclid, JWST (follow-up), Swift (follow-up), each a
+  builder in `src/elynx/surveys/` plus `configs/surveys/<name>.yaml` and a survey card
+  (`packages/elynx_data/src/elynx_data/cards/`). Non-trigger surveys never decide which objects are kept, so any of
+  them can be added to an existing dataset with `elynx add-survey` (exact noiseless fluxes from the stored settings).
+- LightCurveLynx 0.8.3 already has `SkyMapperObsTable` (visit table, SVO filters `SkyMapper/SkyMapper.{u,v,g,r,i,z}`)
+  and `ArgusHealpixObsTable` (Argus's own simulated schedule, in HEALPix pixels).
+- SVO filter service (checked 2026-12-12): has ATLAS (`Misc/Atlas.cyan`, `Misc/Atlas.orange`) and SkyMapper; has
+  nothing for BlackGEM, LS4, Argus, ULTRASAT or UVEX.
+
+## Per survey: filters and schedule
+
+| Survey | Filters | Schedule | Data to download |
+|---|---|---|---|
+| SkyMapper (2014-2021, south) | SVO uvgriz | **real visits**: the public DR4 image table (TAP, one query per sky stripe, cached) | ~0.5 GB? (DR4 images table) |
+| ATLAS (2015-, 4 units, both hemispheres) | SVO cyan, orange | no public visit log: a made-up schedule from published numbers (Tonry+2018, Smith+2020): whole visible sky every ~2 nights (later ~1 night with 4 units), 4 x 30 s per night in one filter (orange most of the year, cyan near new moon), depth ~19.5-19.7 | SVO curves (kB) |
+| BlackGEM (2023-, La Silla) | u, g, q, r, i, z (Groot+2024); curves from the paper/consortium if public, else approximate shapes marked `approx_curve` on the card | made-up from the published survey modes (Local Transient Survey: ~3 visits/night, q band, depth ~21-22) | small |
+| LS4 (2025-, La Silla Schmidt) | g, r, i, z (ESO Schmidt + LSST-like filters?) — curves if published, else approximate | made-up from the survey paper (wide-fast public survey, ~2-day cadence, depth ~20.5-21) | small |
+| Argus (planned) | g, r (Sloan-like); approximate | LightCurveLynx's Argus reader if Argus's simulated schedule is public; otherwise made-up (whole northern sky every night, 1-s/30-s/... co-adds, depth ~16-19.6 per stack) | Argus simulation file, if public |
+| ULTRASAT (launch ~2027) | NUV 230-290 nm (Shvartzvald+2024); curve from the paper's data if public, else approximate | made-up: high-cadence fields (200 deg2, 300-s exposures, depth ~22.5 in 900 s) and an all-sky survey | small |
+| UVEX (launch ~2030) | FUV, NUV (Kulkarni+2021); approximate | made-up: survey depth/cadence from the mission paper; follow-up mode like Swift | small |
+| Roman HLTDS APT | already built | waits until the real APT file is published | — |
+
+Made-up schedules reuse the code from the made-up surveys (`src/elynx/madeup.py`, `src/elynx/surveys/custom.py`):
+cadence, seasons, weather losses, depth from telescope properties. They are labelled as made-up schedules on the
+survey cards (filters are real where we have them).
+
+## Wiring
+- Each survey: a builder (`src/elynx/surveys/<name>.py`) or a survey file for the `custom` builder, a config file,
+  a survey card, tests (depth matches what was asked; card valid; a seeded run unchanged for old surveys), docs.
+- None of them is a trigger. Added to the TRAIN_04 run file (#28) only if you say so; TRAIN_01-03 unchanged
+  (they can get them later with `elynx add-survey`).
+- Downloads: to `$ELYNX_DATA_DIR` (now on the NVMe drive), one request at a time with pauses, cached, with a
+  `scripts/fetch_*.py` for each that can be re-run; licences checked (SkyMapper DR4 and SVO are public).
+
+## Order (proposal)
+1. ATLAS and SkyMapper (real filters; SkyMapper with real visits).
+2. BlackGEM and LS4 (ground, made-up schedules).
+3. ULTRASAT and UVEX (ultraviolet, for shock cooling).
+4. Argus (depends on whether its simulated schedule is public).
+One PR per step, so each can be reviewed on its own.
