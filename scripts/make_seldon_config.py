@@ -17,6 +17,8 @@ depends on our data:
   survey cards (built-in cards, plus the made-up surveys' cards in the dataset folders given with
   ``--cards-from``). The curves are written to ``<out>/bands/`` and both the data loader and the
   model's band embedding use them (``BandIndexMap(mode="files")``). So made-up surveys work too.
+  The map's names are lower case (``lsst_g``), because SELDON's loader lower-cases every band name
+  before looking it up.
 - **Loss weights** (``--preset``):
 
   - ``jepa``: ``lejepa_weight`` 1, every other weight 0, 4 views.
@@ -126,6 +128,9 @@ def write_band_files(bands: list[str], out: Path, card_dirs: list[Path]) -> dict
     folder = out / "bands"
     folder.mkdir(parents=True, exist_ok=True)
     files: dict[str, str] = {}
+    lower = [b.lower() for b in bands]
+    if len(set(lower)) != len(lower):
+        raise SystemExit("two band names differ only in case; SELDON lower-cases band names")
     for name in bands:
         survey, band = name.split("_", 1)
         card = cards[survey]
@@ -136,7 +141,7 @@ def write_band_files(bands: list[str], out: Path, card_dirs: list[Path]) -> dict
         if "jwst" in str(f) or "total" in str(f):  # SELDON would rescale the wavelengths
             raise SystemExit(f"output path {f} contains 'jwst' or 'total'; choose another --out")
         np.savetxt(f, curve, fmt="%.6g", header="wavelength_A throughput")
-        files[name] = str(f.resolve())
+        files[name.lower()] = str(f.resolve())  # SELDON looks bands up lower-cased
     return files
 
 
