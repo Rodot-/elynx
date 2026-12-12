@@ -24,7 +24,6 @@ Each planned feature has a GitHub issue, where the work is discussed:
 | [#26](https://github.com/Rodot-/elynx/issues/26) | Made-up surveys: close the gap on real surveys |
 | [#27](https://github.com/Rodot-/elynx/issues/27) | Made-up surveys: a different random survey for each object |
 | [#28](https://github.com/Rodot-/elynx/issues/28) | Full balanced training dataset (TRAIN_04) |
-| [#29](https://github.com/Rodot-/elynx/issues/29) | Host galaxies: place transients by class in new datasets |
 | [#30](https://github.com/Rodot-/elynx/issues/30) | Host-galaxy images: colour gradients and a stamp per observation |
 | [#31](https://github.com/Rodot-/elynx/issues/31) | Host light in the photometry and other host effects |
 | [#32](https://github.com/Rodot-/elynx/issues/32) | More transient models and classes |
@@ -212,10 +211,9 @@ Done (not yet released; issue #20, see {doc}`host_images`):
 
 Still to do:
 - real JWST stamps from COSMOS-Web (about a quarter of the hosts; [issue #25](https://github.com/Rodot-/elynx/issues/25));
-- more realistic places for transients in their hosts, by class: tidal disruption events at the centre,
-  kilonovae far out, long GRBs and superluminous supernovae on the brightest regions; hostless objects
-  and dwarf hosts where they belong (new datasets only; today every class has the same spread of host
-  offsets, see {doc}`limitations`; [#29](https://github.com/Rodot-/elynx/issues/29));
+- long GRBs and superluminous supernovae on the brightest regions of their hosts (per-class hosts,
+  central TDEs, outlying kilonovae, hostless objects and dwarf hosts are done for new datasets:
+  {doc}`hosts`);
 - colour gradients (bulges redder than disks), and a stamp at each observation (host plus transient; [#30](https://github.com/Rodot-/elynx/issues/30)).
 
 (other-ideas)=

@@ -21,12 +21,13 @@ Bugs are listed separately in {doc}`known_bugs`.
   for the supernova-like ones (no spectral lines).
 * **Non-transient classes** are planned but not yet included.
 * **Host light** is not added to the photometry (difference imaging, as in ELAsTiCC).
-* **Where transients sit in their hosts** is the same for every class: the offset follows an
+* **Where transients sit in their hosts (TRAIN_01–03)** is the same for every class: the offset follows an
   exponential disk in a random direction (median offset of 1 host half-light radius for all 40 classes on
   TRAIN_03). Real tidal disruption events sit at the centre, kilonovae are often far out, long GRBs and
   superluminous supernovae sit on the brightest regions. No object is hostless, and superluminous
   supernovae, long GRBs and FBOTs get ordinary hosts (median log stellar mass about 10) instead of the
-  dwarf galaxies they prefer. A fix is planned (see {doc}`roadmap`).
+  dwarf galaxies they prefer. New datasets can use per-class host models instead ({doc}`hosts`); placing
+  long GRBs and SLSNe on their hosts' brightest regions is still to do.
 * **Host offsets use ground-based sizes.** The offsets in TRAIN_01–03 were drawn with COSMOS2020's ground-based
   galaxy sizes, which include the atmosphere's blur and are about twice the Hubble sizes. Objects therefore sit
   relatively far out on their galaxies (on TRAIN_03's host images, the median light at the object is 11% of the

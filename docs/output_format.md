@@ -86,6 +86,10 @@ describes every column.
 | `HOSTGAL_LOGMASS`, `HOSTGAL_LOGSFR` | host log stellar mass [Msun] and log SFR [Msun/yr] |
 | `HOSTGAL_NMATCH`, `HOSTGAL_NMATCH2` | number of matched hosts (1, or 0 if hostless) |
 | `HOSTGAL_ZTRUE_LIB` | redshift of the library galaxy used as host |
+| `SIM_HOSTLESS` | 1 if reported without a host (only with `hosts.class_models`; {doc}`hosts`) |
+| `SIM_HOST_TRUE_OBJID` | true host's COSMOS2020 id, also for hostless objects (`class_models` only) |
+| `SIM_HOST_LOGMASS`, `SIM_HOST_LOGSSFR`, `SIM_HOST_LOGOH` | true host's log stellar mass, log sSFR [1/yr] and 12 + log(O/H) (`class_models` only) |
+| `SIM_HOST_RE_PLACE` | half-light radius [arcsec] the host offset was drawn with (`class_models` only) |
 | `SIM_TYPE_INDEX` | ELAsTiCC2 GENTYPE (e.g. 10 = SNIa-SALT3) |
 | `SIM_CLASSID` | ELAsTiCC2 taxonomy class id (e.g. 2222 = Ia) |
 | `SIM_TYPE_NAME` | model name |

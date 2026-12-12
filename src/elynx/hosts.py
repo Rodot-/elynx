@@ -149,7 +149,7 @@ def host_model_weights(
         The class's ``host_model`` section. Keys (all optional):
         ``base`` ("mass", "sfr", "mass+sfr", "uniform"); ``mass_power`` (multiply by
         M^p); ``ssfr_cut`` (zero below this log sSFR); ``ssfr_taper`` ({threshold, side}:
-        exp(-|x_s - threshold|) on the "below" or "above" side); ``metallicity``
+        exp(-distance in log sSFR) on the "below" or "above" side); ``metallicity``
         ({center, width}: a Gaussian in 12 + log(O/H)); ``preset`` ("slsn" or "tde");
         ``x1_mass`` (the Vincenzi et al. 2021 stretch-mass link).
     base : numpy.ndarray
