@@ -71,9 +71,43 @@ def _bands(recipe: dict, site: str, rng: np.random.Generator) -> dict:
         spec: dict = {"shape": shape, "center": round(center, 1), "width": round(w, 1)}
         if shape == "tophat":
             spec["edge"] = round(w * _pick(rng, recipe.get("edge_fraction", [0.02, 0.15])), 1)
+        elif shape == "tilted":
+            ef = recipe.get("edge_fraction", [0.02, 0.15])
+            spec["edge"] = round(w * _pick(rng, ef), 1)
+            spec["edge_hi"] = round(w * _pick(rng, ef), 1)
+            spec["tilt"] = round(_pick(rng, recipe.get("tilt", [-0.8, 0.8])), 3)
+        elif shape == "real":
+            spec = _real_band(recipe, center, w, rng)
         spec["peak"] = round(_pick(rng, recipe.get("peak", [0.2, 0.7])), 3)
         out[f"b{k + 1}"] = spec
     return out
+
+
+def _real_band(recipe: dict, center: float, width: float, rng: np.random.Generator) -> dict:
+    """A real filter from ``real_filters``, moved and stretched to fill one piece.
+
+    The filter whose mean wavelength is closest (in log) to the piece's centre is picked among
+    the ``real_pick`` closest ones, stretched towards the piece's width (within
+    ``real_stretch``) and moved so its mean wavelength is the centre.
+    """
+    from elynx.surveys.custom import curve_stats, filter_curve
+
+    pool = recipe.get("real_filters") or []
+    if not pool:
+        raise ValueError("the recipe has 'real' filter shapes but no real_filters")
+    stats = [curve_stats(filter_curve({"shape": "real", "normalize": True, **f})) for f in pool]
+    dist = np.array([abs(np.log(st["mean_A"] / center)) for st in stats])
+    near = np.argsort(dist, kind="stable")[: int(recipe.get("real_pick", 3))]
+    j = int(near[rng.integers(len(near))])
+    lo, hi = recipe.get("real_stretch", [0.5, 2.0])
+    stretch = float(np.clip(width / stats[j]["width_A"], lo, hi))
+    return {
+        "shape": "real",
+        **pool[j],
+        "normalize": True,
+        "stretch": round(stretch, 4),
+        "shift": round(center - stats[j]["mean_A"], 1),
+    }
 
 
 def draw_survey(recipe: dict, index: int, seed: int) -> dict:
@@ -172,6 +206,9 @@ def _draw(recipe: dict, index: int, seed: int, attempt: int) -> dict:
         tiers["deep"] = deep
         main["share"] = round(1.0 - deep["share"], 3)
     cfg["tiers"] = tiers
+    atm = _atmosphere(recipe, site, seed, index, attempt)
+    if atm is not None:
+        cfg["atmosphere"] = atm
     cfg = _plain(cfg)
 
     # depth: computed from the telescope, or given near the computed value
@@ -185,6 +222,30 @@ def _draw(recipe: dict, index: int, seed: int, attempt: int) -> dict:
             )
         cfg["bands"][b]["saturation"] = round(v["depth_computed"] - sat_below, 2)
     return _plain(cfg)
+
+
+# Ground surveys get an atmosphere by default (issue #55), drawn from these ranges when the recipe
+# gives none. The recipes of sets A and B (made before #55) say ``atmosphere: none``, so they still
+# draw exactly the same surveys.
+DEFAULT_ATMOSPHERE = {"airmass": [1.0, 1.6], "pwv_mm": [2.3, 10.0]}
+
+
+def _atmosphere(recipe: dict, site: str, seed: int, index: int, attempt: int) -> dict | None:
+    """One airmass and water vapour column for a ground survey, or None.
+
+    Drawn from its own random stream, so turning the atmosphere on or off changes nothing else
+    about the survey.
+    """
+    spec = recipe.get("atmosphere", "default")
+    if site != "ground" or spec in (None, "none", False):
+        return None
+    if spec in (True, "default"):
+        spec = DEFAULT_ATMOSPHERE
+    rng = np.random.default_rng(np.random.SeedSequence([seed, index, attempt, 55]))
+    return {
+        "airmass": round(float(_pick(rng, spec.get("airmass", DEFAULT_ATMOSPHERE["airmass"]))), 3),
+        "pwv_mm": round(float(_pick(rng, spec.get("pwv_mm", DEFAULT_ATMOSPHERE["pwv_mm"]))), 2),
+    }
 
 
 def _plain(x: Any) -> Any:
@@ -403,8 +464,8 @@ def make_surveys(
         p.write_text(head + yaml.safe_dump(cfg, sort_keys=False, width=110))
         files.append(p)
     (out / "rejected.txt").write_text("\n".join(rejected) + ("\n" if rejected else ""))
-    (out / "recipe.yaml").write_text(
-        yaml.safe_dump({k: v for k, v in r.items() if k != "_name"}, sort_keys=False)
-    )
+    kept = {k: v for k, v in r.items() if k != "_name"}
+    kept.setdefault("atmosphere", "default")  # record the default explicitly
+    (out / "recipe.yaml").write_text(yaml.safe_dump(kept, sort_keys=False))
     log(f"  {len(files)} surveys in {out} ({len(rejected)} draws rejected, see rejected.txt)")
     return files

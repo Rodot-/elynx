@@ -12,6 +12,9 @@ of::
     curve          the response curve on a fixed wavelength grid (log-spaced),
                    scaled so its peak is 1
     curve_summary  log10 pivot wavelength [Angstrom], width / pivot, skewness
+    skew_robust    lopsidedness from the wavelengths that hold 10%, 50% and 90% of the
+                   curve's area: (q90 + q10 - 2 q50) / (q90 - q10), from -1 to 1; unlike
+                   ``skewness`` it hardly changes with a faint tail far from the band
     throughput     peak throughput (0-1)
     depth          5-sigma depth [AB mag], median over visits
     psf            log10 PSF FWHM [arcsec], median
@@ -43,6 +46,7 @@ if TYPE_CHECKING:
 BAND_FEATURES = [
     "curve",
     "curve_summary",
+    "skew_robust",
     "throughput",
     "depth",
     "psf",
@@ -139,6 +143,20 @@ class SurveyCard:
         self.approximate = {
             b for b, d in info["bands"].items() if isinstance(d, dict) and d.get("approx_curve")
         }
+
+    @property
+    def includes_atmosphere(self) -> bool | dict | None:
+        """Whether the curves include the atmosphere.
+
+        ``True`` or ``False`` for the whole survey, a dict band -> bool when bands differ, and
+        ``None`` for space surveys or cards made before this was recorded (elynx 0.4, issue #55).
+        """
+        return (self.info.get("curves") or {}).get("includes_atmosphere")
+
+    @property
+    def notes(self) -> list[str]:
+        """The card's plain-language notes (empty for cards made before they were added)."""
+        return list(self.info.get("notes") or [])
 
     # ------------------------------------------------------------------ loading
     @classmethod
@@ -262,8 +280,8 @@ class SurveyCard:
         Returns
         -------
         dict
-            Pivot wavelength [Angstrom] (photon-counting), mean, width (standard deviation) and
-            skewness.
+            Pivot wavelength [Angstrom] (photon-counting), mean, width (standard deviation),
+            skewness, robust skewness (``skew_robust``, see the module description) and peak.
         """
         c = self.curves[band]
         w, t = c[:, 0], np.clip(c[:, 1], 0, None)
@@ -272,11 +290,14 @@ class SurveyCard:
         sd = np.sqrt(np.trapezoid(t * (w - mean) ** 2, w) / a)
         skew = np.trapezoid(t * (w - mean) ** 3, w) / a / sd**3
         pivot = np.sqrt(np.trapezoid(t * w, w) / np.trapezoid(t / w, w))
+        cum = np.concatenate([[0.0], np.cumsum(0.5 * (t[1:] + t[:-1]) * np.diff(w))])
+        q10, q50, q90 = np.interp([0.1, 0.5, 0.9], cum / cum[-1], w)
         return {
             "pivot_A": float(pivot),
             "mean_A": float(mean),
             "width_A": float(sd),
             "skew": float(skew),
+            "skew_robust": float((q90 + q10 - 2.0 * q50) / (q90 - q10)),
             "peak": float(t.max()),
         }
 
@@ -376,6 +397,8 @@ class SurveyCard:
                 add("log10_pivot_A", log10(s.get("pivot_A")))
                 add("width_over_pivot", s["width_A"] / s["pivot_A"] if have else None)
                 add("skew", s.get("skew"))
+            elif f == "skew_robust":
+                add("skew_robust", self.curve_summary(band)["skew_robust"] if have else None)
             elif f == "throughput":
                 add("peak_throughput", self.curve_summary(band)["peak"] if have else None)
             elif f == "depth":

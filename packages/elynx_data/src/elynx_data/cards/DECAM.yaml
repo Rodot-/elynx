@@ -1,7 +1,7 @@
 card_format: 1
 survey: DECAM
-made_by: elynx 0.3.0 (elynx survey-cards)
-made: '2026-12-04'
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-11'
 config: decam
 telescope: Victor M. Blanco 4-m (CTIO), Dark Energy Camera
 site: ground
@@ -23,6 +23,7 @@ curves:
   file: DECAM.curves.csv
   kind: photon-counting system throughput, as used by the simulator
   units: 'wavelength_A: Angstrom; throughput: 0-1'
+  includes_atmosphere: true
 units:
   depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
   psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
@@ -153,3 +154,5 @@ bands:
     saturation_mag: 14.0
     pixel_scale_arcsec: 0.263
     n_visits: 10000
+notes:
+- 'Atmosphere: the DECam curves (SVO CTIO/DECam) are the total transmission: filter, instrument and atmosphere.'

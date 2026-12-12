@@ -1,0 +1,183 @@
+set: B
+site:
+  ground: 0.7
+  space: 0.3
+aperture_m:
+  ground:
+  - 0.5
+  - 8.0
+  space:
+  - 0.3
+  - 3.0
+obstruction:
+- 0.0
+- 0.2
+n_bands:
+- 2
+- 6
+wavelength_A:
+  ground:
+  - 3300
+  - 10500
+  space:
+  - 2000
+  - 50000
+span_fraction:
+- 0.5
+- 1.0
+band_fill:
+- 0.75
+- 1.0
+shapes:
+  tophat: 0.2
+  gaussian: 0.1
+  tilted: 0.4
+  real: 0.3
+edge_fraction:
+- 0.02
+- 0.15
+tilt:
+- -0.8
+- 0.8
+real_pick: 3
+real_stretch:
+- 0.5
+- 2.0
+real_filters:
+- svo: GALEX/GALEX.NUV
+- svo: Swift/UVOT.UVW1
+- svo: Swift/UVOT.U
+- svo: Swift/UVOT.B
+- svo: Swift/UVOT.V
+- svo: Generic/Bessell.U
+- svo: Generic/Bessell.B
+- svo: Generic/Bessell.V
+- svo: Generic/Bessell.R
+- svo: Generic/Bessell.I
+- svo: SLOAN/SDSS.u
+- svo: SLOAN/SDSS.g
+- svo: SLOAN/SDSS.r
+- svo: SLOAN/SDSS.i
+- svo: SLOAN/SDSS.z
+- svo: SkyMapper/SkyMapper.v
+- svo: Subaru/HSC.g
+- svo: Subaru/HSC.r
+- svo: Subaru/HSC.i
+- svo: Subaru/HSC.z
+- svo: Subaru/HSC.Y
+- svo: GAIA/GAIA3.Gbp
+- svo: GAIA/GAIA3.G
+- svo: GAIA/GAIA3.Grp
+- svo: Paranal/VISTA.Z
+- svo: Paranal/VISTA.Y
+- svo: 2MASS/2MASS.J
+- svo: 2MASS/2MASS.H
+- svo: 2MASS/2MASS.Ks
+- svo: HST/WFC3_IR.F110W
+- svo: HST/WFC3_IR.F160W
+- svo: WISE/WISE.W1
+- svo: Spitzer/IRAC.I1
+- svo: WISE/WISE.W2
+- svo: Spitzer/IRAC.I2
+peak:
+- 0.2
+- 0.7
+pixel_scale:
+- 0.1
+- 1.2
+seeing:
+  ground:
+  - 0.6
+  - 2.5
+psf_over_diffraction:
+- 1.0
+- 2.0
+read_noise:
+- 2.0
+- 15.0
+dark_current:
+  ground: 0.0
+  space:
+  - 0.001
+  - 0.05
+exptime:
+- 15.0
+- 600.0
+depth_mode:
+  computed: 0.8
+  given: 0.2
+given_depth_offset:
+- -0.3
+- 0.3
+saturation_below_depth:
+- 7.0
+- 10.0
+seeing_scatter:
+  ground:
+  - 0.05
+  - 0.25
+  space:
+  - 0.01
+  - 0.05
+sky_scatter:
+  ground:
+  - 0.1
+  - 0.5
+  space:
+  - 0.02
+  - 0.1
+depth_scatter:
+- 0.05
+- 0.3
+coverage:
+- 0.05
+- 0.3
+start_mjd:
+- 58000.0
+- 62000.0
+duration_days:
+- 365.0
+- 3650.0
+season_days:
+  ground:
+  - 120.0
+  - 300.0
+  space: null
+n_groups: 20
+cadence_days:
+- 0.5
+- 20.0
+cadence_scatter:
+- 0.0
+- 0.5
+weather_loss:
+  ground:
+  - 0.0
+  - 0.4
+  space:
+  - 0.0
+  - 0.05
+bands_per_visit:
+  all: 0.5
+  1: 0.25
+  2: 0.25
+band_gap_minutes:
+- 2.0
+- 30.0
+deep_tier_probability: 0.3
+deep_share:
+- 0.05
+- 0.3
+deep_exptime_scale:
+- 2.0
+- 8.0
+deep_cadence_scale:
+- 0.3
+- 1.0
+limits:
+  atmosphere_min: 0.9
+  depth_range:
+  - 15.0
+  - 30.0
+  night_hours: 10.0
+atmosphere: none  # added 2026-12-11 (issue #55): this set was drawn without an atmosphere

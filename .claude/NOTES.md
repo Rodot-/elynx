@@ -258,3 +258,53 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   HOSTIMG + A_DATASET.json + A_HISTORY.TXT rsynced to babybunny (checksums match). Only 27% of hosts are in the HST
   sample (random subsample) -> look-alikes for the rest (details in .claude/HOST_IMAGES_PLAN.md "Progress").
   Rule from the issue/PR: only read/respond to Rodot- content.
+
+- Set B on TRAIN_03 (2026-12-10, issue #26, PR #46): 40 surveys from recipe set_b, seed 2 (configs/surveys/madeup/B;
+  estimate 64 GB). babybunny run (--jobs 1, 7 GB) was OOM-killed at SLSN-I (one chunk, 7G peak); restarted one class
+  at a time, SLSN-I skipped there. That exposed a bug: add-survey --class marked the surveys as added to the whole
+  dataset (fixed in fd7cfa4: run stays "partial" until every class is done). babybunny's A_DATASET.json was repaired
+  by hand (backup A_DATASET.json.before_setB_repair; run 3 reopened with classes_done [CART]; MUB removed from
+  fingerprint/added_surveys). The main machine's NVMe copy runs all classes at night (30 GB); then copy to babybunny.
+
+- Set B finished and scored (2026-12-11, issue #26, PR #46). NVMe TRAIN_03: all 40 classes in one night run
+  (5 jobs, 30 GB, 22:33-02:57), every class's TRUEGRID rebuild exact; 365,074,404 new rows, TRAIN_03 now 178.5 GB.
+  Main vs babybunny: CART compared value for value (identical); hashes of the other finished babybunny classes
+  being compared. Export output/exports/TRAIN_03_AB (sets A+B, cards incl. skew_robust): 12 min, 6.3 GB, 3.4 GB.
+  Score (scratchpad xsurvey_ab.py, TinyModel width 96, 10 min, survey split 0.6/0.2/0.2 seed 0 of the made-up
+  surveys; A-only = only MUA surveys split): unseen made-up 0.311 -> 0.610, real 0.206 -> 0.233 (table in
+  docs/roadmap.md). The user allowed daytime use of the main machine on 2026-12-11 until 17:00.
+
+## 2026-12-11: atmosphere for made-up ground surveys (issue #55, PR #56)
+
+- `elynx.atmosphere`: Rubin `atmos_10.dat` (optical, T**airmass) + Gemini ATRAN Cerro Pachon (2.3/4.3/7.6/10 mm,
+  airmass 1/1.5/2; log T linear in airmass, linear in water), blended 9500-10500 A, 0 beyond 5.6 um. Files from
+  `scripts/fetch_atmosphere.py` (Gemini rebinned to 5 A; 1.8 MB) in `data/passbands/atmosphere/` on the main machine;
+  babybunny needs the script run once.
+- Survey key `atmosphere: {airmass, pwv_mm}`; no key / none = no atmosphere (sets A and B). Recipes: `atmosphere:
+  default` or ranges; drawn from SeedSequence([seed, index, attempt, 55]) so nothing else changes.
+- Curves that already include an atmosphere: `lsst:` and SVO families with "Atmosphere" in their SVO components
+  (checked 2026-12-11: DECam, SDSS, SkyMapper, HSC, VISTA, 2MASS); Bessell, Gaia, HST, WISE, Spitzer, GALEX, Swift
+  don't. sncosmo: ztf "No atmospheric correction", ps1 "at airmass 1.2".
+- Cards: `curves.includes_atmosphere` + `notes`. Rewrote built-in and set A/B cards: only these fields, `made` and
+  `made_by` changed; all curves.csv identical.
+- Depth lost (4 m telescope, sky-limited top-hats): u 3650 A 0.28/0.33/0.45 mag at airmass 1.0/1.2/1.6 (water
+  2.3/4.3/10 mm), g-like 4750 A 0.09/0.11/0.15, r-like 6250 A Gaussian 0.05/0.06/0.08, z-like 8800 A 0.02/0.02/0.03.
+
+## 2026-12-11: faster SED template building (issue #41, PR #64)
+
+- Cause: LightCurveLynx 0.8.3 `SEDTemplate.from_components` packs the grid into 3 columns and `_three_column_to_matrix`
+  unpacks it with a Python loop doing `np.where` on the unique phases and wavelengths for every cell.
+- Fix: `elynx.models.templates.grid_sed_template` sets the attributes `SEDTemplate.__init__` sets and builds the same
+  `RectBivariateSpline(kx=ky=1)`; falls back to `from_components` for axes that aren't strictly increasing.
+- Main machine: SNIax sed_templates 344.1 s -> 3.1 s (1,001 templates, 113 M cells); KN_K17 -> 8.6 s (329, 257 M
+  cells; old > 10 min). Seeded 20-object runs (SNIax, SNIb-Templates, KN_K17, 2 jobs): identical values; SNIax
+  6.8 -> 1.3 min, KN_K17 16.5 -> 3.1 min. KN_K17 still peaks near 7 GB RSS.
+- Profile after the template fix (SNII-Templates, 100 objects, 1 job, cProfile): 461 s total; 31% dust extinction
+  (astropy model call overhead, not the curve), 31% LightCurveLynx compute_saturation (filter column to_numpy:
+  pandas 3 category with Arrow `str` categories, 16 ms per call on Rubin's 1.8 M rows vs 0.003 ms as object),
+  8% field_groups (to_numpy(dtype=str) every call), SED evaluation itself 5%. Fixes: SurveySetup.plain_text_columns()
+  in build_survey, cached field_groups, ClippedExtinctionEffect caches A(lambda)/A(V) per wavelength grid (exact).
+  After: 268 s with extinction then 52%; after the dust cache, 40-object runs (2 jobs): SNIa-SALT3 0.3 -> 0.2 min,
+  SNII-Templates 1.7 -> 0.5, TDE 1.3 -> 0.2. Identical values (same.py) and Parquet schemas vs master.
+- JAX: not installed; LightCurveLynx 0.8.3 has only SALT2JaxModel. Not added (user: only if clearly faster without
+  environment conflicts or GPU-less breakage).

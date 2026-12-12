@@ -135,3 +135,4 @@ limits:
   - 15.0
   - 30.0
   night_hours: 10.0
+atmosphere: none  # added 2026-12-11 (issue #55): this set was drawn without an atmosphere

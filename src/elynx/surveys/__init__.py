@@ -60,6 +60,7 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
     cfg = deep_merge(base, cfg or {})
     builder = _BUILDERS[cfg.get("builder", name)]
     setup = builder(cfg)
+    setup.plain_text_columns()
     return wrap_noise_model(setup, cfg)
 
 

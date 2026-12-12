@@ -11,6 +11,27 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Faster model building (issue #41): SED template models (SIMSED and NON1A libraries, redback grids) are now built
+  straight from their grid instead of through LightCurveLynx's `SEDTemplate.from_components`, whose unpacking loop took
+  6-15 minutes for the largest libraries. SNIax's templates now build in 3 s instead of 344 s, KN_K17's in 9 s; a
+  20-object run of KN_K17 takes 3.1 instead of 16.5 minutes. Two more savings in every run: the visit tables'
+  `filter` and `field_group` columns are stored as plain NumPy object columns (with pandas 3 they were Arrow-backed,
+  and LightCurveLynx converted the whole column for each object), and the dust curves (Milky Way F99, host CCM89) are
+  cached per wavelength grid instead of rebuilding an astropy model call each time. A 40-object SNII-Templates run
+  now takes 0.5 instead of 1.7 minutes, TDE 0.2 instead of 1.3. Simulated values and Parquet schemas are identical.
+  GPU/JAX evaluation was not added: evaluating the SEDs is now under 10% of the run time.
+
+- Atmosphere for made-up ground surveys (issue #55): a survey file's `atmosphere: {airmass, pwv_mm}` multiplies its
+  curves by the atmosphere's transmission (Rubin standard atmosphere in the optical, Gemini ATRAN for Cerro Pachón in
+  the near infrared; `python scripts/fetch_atmosphere.py` downloads them), fixed per survey. Curves that already
+  include an atmosphere (LSST, SVO filters measured on the sky) are not multiplied again. Recipes give every ground survey
+  an atmosphere by default (airmass 1.0-1.6, water 2.3-10 mm; or your own ranges); the `default` and `set_b` recipes
+  and the recipe copies saved with sets A and B say `atmosphere: none`, so sets A and B are unchanged.
+  Survey cards now say whether their curves include the atmosphere (`curves.includes_atmosphere`; LSST, PS1 and DECam
+  do, ZTF doesn't) and have a plain-language `notes` section; `SurveyCard.includes_atmosphere` and `.notes` read them.
+  The built-in cards and the set A and B cards were rewritten with these fields; their values and curves are
+  unchanged.
+
 - Docs (issue #58): the front page is now an Introduction: what elynx is for, a "Getting Started" table of the
   user guide, an "About" section with example figures (a light curve in four surveys, joint LSST + ZTF and
   Roman + JWST photometry, the classes, real and made-up filter curves, host images) and a short "Limitations" section. New "Contributing" page and a short
@@ -26,6 +47,16 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   (`.github/workflows/docs.yml`) builds the docs on every pull request and publishes them on every push to `master`;
   docs tools listed in `docs/requirements.txt`.
 - Docs: the planned features page links each feature to its GitHub issue (#22, #25-#43).
+- Made-up surveys (issue #26): `elynx_data.checks.card_coverage` lists the survey-card features of test surveys
+  that lie outside the training surveys' range, and `cross_survey` warns about them. New filter shape `tilted`
+  (lopsided top-hat) and `normalize` for `real` filters; recipes can draw `tilted` and `real` bands (a pool of real
+  filters, moved and stretched). New recipe `configs/madeup/set_b.yaml`. Set A is drawn exactly as before.
+  Fix: `elynx add-survey --class X` marked the surveys as added to the whole dataset, so later calls for other
+  classes were refused; the run now stays open until every class has the surveys.
+  New band feature `skew_robust` (lopsidedness from the 10/50/90% light wavelengths; LSST u: −0.16, where `skew`
+  gives 10.8 because of a faint red tail).
+  Set B added to ELYNX_TRAIN_03 (365 M rows, about 48 GB). With sets A and B, the tiny test model scores 0.61 on
+  unseen made-up surveys (set A alone: 0.31) and 0.23 on the real surveys (0.21); details on the roadmap page.
 - Type checking (issue #43): `mypy` now checks the command-line module, `elynx add-survey`, plotting, rates
   and the survey builders too, and requires type hints on every function in them. Rates, plotting and the
   survey builders are on the API page. No results or command help text changed.

@@ -1,0 +1,174 @@
+card_format: 1
+survey: MUB020
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-11'
+config: madeup/B/MUB020
+telescope: 'made-up survey (elynx builder: custom)'
+site: ground
+aperture_m: 7.987
+source: made up; see the made_up section
+made_up: true
+made_up_info:
+  set: B
+  recipe: set_b
+  recipe_seed: 2
+  index: 20
+  obstruction: 0.108
+  coverage: 0.1529
+  cadence_seed: 1407720037
+  depth:
+    b1: given
+    b2: given
+    b3: given
+    b4: given
+    b5: given
+kind: survey
+detector:
+  read_noise: 5.41
+  dark_current: 0.0
+  gain: null
+cadence:
+  time_span_days: 1726.9
+  n_visits: 2598
+  location_free: true
+footprint:
+  dec_min: null
+  dec_max: null
+curves:
+  file: MUB020.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+  includes_atmosphere: false
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  b1:
+    depth_5sigma_mag:
+      p10: 23.806
+      p50: 23.8902
+      p90: 23.9703
+    psf_fwhm_arcsec:
+      p10: 1.5684
+      p50: 1.754
+      p90: 2.0028
+    sky_noise_njy_per_arcsec:
+      p10: 58.6208
+      p50: 69.7316
+      p90: 81.268
+    zeropoint_mag_per_electron:
+      p10: 31.1868
+      p50: 31.1868
+      p90: 31.1868
+    exposure_s:
+      p10: 16.2
+      p50: 16.2
+      p90: 16.2
+    saturation_mag: 14.96
+    pixel_scale_arcsec: 0.2349
+    n_visits: 526
+  b2:
+    depth_5sigma_mag:
+      p10: 23.7573
+      p50: 23.8365
+      p90: 23.9257
+    psf_fwhm_arcsec:
+      p10: 1.5063
+      p50: 1.6982
+      p90: 1.9049
+    sky_noise_njy_per_arcsec:
+      p10: 70.0883
+      p50: 81.6057
+      p90: 93.8258
+    zeropoint_mag_per_electron:
+      p10: 32.0155
+      p50: 32.0155
+      p90: 32.0155
+    exposure_s:
+      p10: 16.2
+      p50: 16.2
+      p90: 16.2
+    saturation_mag: 15.06
+    pixel_scale_arcsec: 0.2349
+    n_visits: 522
+  b3:
+    depth_5sigma_mag:
+      p10: 23.0751
+      p50: 23.1596
+      p90: 23.2449
+    psf_fwhm_arcsec:
+      p10: 1.4792
+      p50: 1.668
+      p90: 1.8854
+    sky_noise_njy_per_arcsec:
+      p10: 129.1144
+      p50: 151.3654
+      p90: 177.1632
+    zeropoint_mag_per_electron:
+      p10: 30.8717
+      p50: 30.8717
+      p90: 30.8717
+    exposure_s:
+      p10: 16.2
+      p50: 16.2
+      p90: 16.2
+    saturation_mag: 14.29
+    pixel_scale_arcsec: 0.2349
+    n_visits: 520
+  b4:
+    depth_5sigma_mag:
+      p10: 22.5576
+      p50: 22.6555
+      p90: 22.7372
+    psf_fwhm_arcsec:
+      p10: 1.4408
+      p50: 1.6017
+      p90: 1.8067
+    sky_noise_njy_per_arcsec:
+      p10: 212.6527
+      p50: 248.7257
+      p90: 290.5942
+    zeropoint_mag_per_electron:
+      p10: 30.2299
+      p50: 30.2299
+      p90: 30.2299
+    exposure_s:
+      p10: 16.2
+      p50: 16.2
+      p90: 16.2
+    saturation_mag: 13.66
+    pixel_scale_arcsec: 0.2349
+    n_visits: 518
+  b5:
+    depth_5sigma_mag:
+      p10: 21.6399
+      p50: 21.7306
+      p90: 21.8171
+    psf_fwhm_arcsec:
+      p10: 1.3854
+      p50: 1.5702
+      p90: 1.7891
+    sky_noise_njy_per_arcsec:
+      p10: 527.7492
+      p50: 615.0222
+      p90: 717.607
+    zeropoint_mag_per_electron:
+      p10: 29.9472
+      p50: 29.9472
+      p90: 29.9472
+    exposure_s:
+      p10: 16.2
+      p50: 16.2
+      p90: 16.2
+    saturation_mag: 13.05
+    pixel_scale_arcsec: 0.2349
+    n_visits: 512
+notes:
+- 'Atmosphere: none added (this survey was made before atmospheres were added to made-up surveys, issue #55); the curves are
+  used as they are.'

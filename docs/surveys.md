@@ -176,6 +176,11 @@ simulated, with the same formulas as the PHOT columns. They are stored in the `e
 | JWST | F115W-F444W | 27.5-28.5 | 0.05-0.14" | 0.031" |
 | Swift | UVW2-V | 18.3-21.6 | 2.2-2.9" | 0.502" |
 
+**Atmosphere in the curves:** the LSST, Pan-STARRS1 and DECam curves include the atmosphere (LSST and Pan-STARRS1 at
+airmass 1.2; SVO doesn't give DECam's airmass), while the ZTF curves are the filter and camera only. Each card records this as `curves.includes_atmosphere`
+(`null` for space surveys) and explains it in its `notes` section, so compare curve heights across ground surveys
+with care.
+
 The PHOT columns `PSF_SIG1` and `SKY_SIG` are per pixel, and pixel sizes differ between surveys. The cards give each
 band's pixel size, so `elynx_data` can convert them to the same units for every survey: PSF width in arcseconds, and
 sky noise in nJy in 1 square arcsecond.

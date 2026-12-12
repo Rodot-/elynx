@@ -135,6 +135,11 @@ With many surveys:
   `val`, `test_seen` and `test_unseen` loaders, like `leave_out` but for many surveys. The ready-made
   `recipes.cross_survey(export)` splits the made-up surveys, trains on some, and tests on unseen made-up surveys and
   on the real surveys (`test_real`).
+- **Card coverage:** `checks.card_coverage(export, train_surveys, test_surveys)` compares every band feature of
+  the test surveys with the range of the training surveys. It gives one row per feature and survey, with the number
+  of bands outside the range and how far outside they are (in units of the training range). `cross_survey` warns
+  when a test or validation survey has bands outside it. For example, made-up set A has only symmetric filters, so
+  all 7 real surveys' `skew` values, and JWST's wavelengths, are outside its range.
 
 ```python
 from elynx_data import recipes

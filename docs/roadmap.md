@@ -166,9 +166,28 @@ Three causes:
 3. **Shallow surveys.** ZTF and PS1 are much shallower than LSST; their errors agree with their card depths, so their
    low scores look like a real limit of the data, not a mistake.
 
-**Next (to decide, [#26](https://github.com/Rodot-/elynx/issues/26)):** a warning in `elynx_data` when a card feature never changes in training but does at test time; a
-second set of made-up surveys (set B) with lopsided and real-like filters and a wider wavelength and depth range; or
-leaving the skew feature out for now.
+**What was done ([#26](https://github.com/Rodot-/elynx/issues/26), December 2026):** `elynx_data` warns when test
+surveys have card features outside what training saw (`card_coverage`); a new card feature `skew_robust` measures
+lopsidedness without being thrown by faint filter tails; and a second set of 40 made-up surveys, **set B**, with
+lopsided and real-like filters reaching 5 micron, was added to TRAIN_03.
+
+**Set B result.** The same tiny model, 10 minutes on the GPU, all 40 classes (chance about 0.025), trained on set A
+alone or on sets A and B, scored on the same test objects:
+
+| Balanced accuracy | Set A only | Sets A + B |
+|---|---|---|
+| made-up surveys used in training | 0.76 | 0.76 |
+| made-up surveys never seen | 0.31 | **0.61** |
+| all 7 real surveys | 0.21 | **0.23** |
+| DECam / Euclid / JWST | 0.16 / 0.21 / 0.12 | 0.19 / 0.25 / 0.17 |
+| LSST / PS1 / Roman / ZTF | 0.14 / 0.16 / 0.40 / 0.16 | 0.14 / 0.12 / 0.39 / 0.15 |
+
+Set B doubles the score on made-up surveys the model never saw, and helps most on the real surveys it was built
+to cover (DECam, Euclid, JWST). Real surveys still score well below unseen made-up ones (0.23 against 0.61), so the
+gap is smaller but not closed. One seed each; the A+B model made fewer passes over the data in the same time (103
+against 148). Made-up ground surveys can now have an atmosphere ([#55](https://github.com/Rodot-/elynx/issues/55)); it
+is off in sets A and B and will be turned on for the TRAIN_04 surveys. A per-visit atmosphere is
+[#57](https://github.com/Rodot-/elynx/issues/57).
 
 (seldon)=
 ## SELDON compatibility

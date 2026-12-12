@@ -484,6 +484,17 @@ def _chunk_done(model_dir: Path, stem: str, labels: list[str], run_id: int) -> b
     return all(f"{lab}@{run_id}" in have for lab in labels)
 
 
+def _record_classes(run: dict, classes: list[str], present: list[str], summary: dict) -> list[str]:
+    """Add this call's classes to an add-survey run record; return the classes still missing.
+
+    ``present`` is every class of the dataset. The run counts as complete once
+    ``run["classes_done"]`` covers all of them.
+    """
+    run["classes_done"] = sorted(set(run.get("classes_done", [])) | set(classes))
+    run["summary"] = {**run.get("summary", {}), **summary}
+    return [c for c in present if c not in run["classes_done"]]
+
+
 def _worker(args: tuple[str | Path, str]) -> dict:
     model_dir, stem = args
     assert _CTX is not None  # set by add_surveys before the workers start
@@ -529,7 +540,8 @@ def add_surveys(
     Returns
     -------
     dict
-        Summary of the run.
+        ``run_id``, ``labels``, ``classes`` (summary per class of this call) and ``missing``
+        (classes that do not have the surveys yet; empty once every class has them).
     """
     global _CTX
     ddir = Path(dataset)
@@ -635,6 +647,7 @@ def add_surveys(
     run_id = run["run_id"]
 
     all_classes = sorted(meta.get("snid_blocks", {}))
+    present = [c for c in all_classes if (ddir / f"{genversion}_{c}").is_dir()]
     classes = [c for c in (classes or all_classes) if (ddir / f"{genversion}_{c}").is_dir()]
     jobs = max(1, min(int(jobs), MAX_JOBS))
     summary = {}
@@ -746,7 +759,25 @@ def add_surveys(
     if meta is None:
         raise FileNotFoundError(f"{ddir}: A_DATASET.json disappeared during add-survey")
     run = next(r for r in meta["runs"] if r["run_id"] == run_id)
-    run.update(status="done", finished=_now(), classes=classes, summary=summary)
+    # a run with --class covers only some classes: the surveys count as added (and the run as
+    # done) once every class of the dataset has them; until then the run is "partial" and the
+    # next add-survey call with the same surveys continues it
+    missing = _record_classes(run, classes, present, summary)
+    done = run["classes_done"]
+    if missing:
+        run.update(status="partial", last_call=_now())
+        _save_meta(ddir, meta)
+        _history(
+            ddir,
+            f"RUN {run_id:03d} PART  {_now()} add_survey {','.join(labels)} "
+            f"classes={len(done)}/{len(present)}",
+        )
+        log(
+            f"  {len(done)} of {len(present)} classes have {','.join(labels)}; run add-survey "
+            "again with the same surveys for the rest"
+        )
+        return {"run_id": run_id, "labels": labels, "classes": summary, "missing": missing}
+    run.update(status="done", finished=_now(), classes=done)
     for name, s in zip(survey_names, new_surveys, strict=True):
         if name not in meta["fingerprint"]["surveys"]:
             meta["fingerprint"]["surveys"].append(name)
@@ -786,4 +817,4 @@ def add_surveys(
         ddir,
         f"RUN {run_id:03d} END   {_now()} add_survey {','.join(labels)} classes={len(classes)}",
     )
-    return {"run_id": run_id, "labels": labels, "classes": summary}
+    return {"run_id": run_id, "labels": labels, "classes": summary, "missing": []}

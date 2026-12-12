@@ -70,13 +70,37 @@ Each entry under `bands` is one filter. `shape` sets the curve:
 | Shape | Keys |
 |---|---|
 | `tophat` | `center`, `width` (at half height), `edge` (width of each soft edge; default 5% of `width`) [Angstrom] |
+| `tilted` | like `tophat`, plus `edge_hi` (width of the red edge; `edge` is then the blue one) and `tilt` (throughput changes by `tilt` times the peak across the band; negative: falling towards the red) |
 | `gaussian` | `center`, `width` (full width at half maximum) |
 | `file` | `path` to a two-column text file (wavelength in Angstrom, throughput), relative to the data folder |
-| `real` | an existing filter: `svo: CTIO/DECam.r`, `sncosmo: ztfr` or `lsst: r`; optional `shift` [Angstrom] and `stretch` (about the band's mean wavelength) |
+| `real` | an existing filter: `svo: CTIO/DECam.r`, `sncosmo: ztfr` or `lsst: r`; optional `shift` [Angstrom], `stretch` (about the band's mean wavelength) and `normalize: true` (scale the curve to a highest point of 1 before `peak`) |
 
-`peak` multiplies the curve (default 0.5 for `tophat` and `gaussian`, 1 for `file` and `real`). The curve is the
-**whole system's** throughput (mirror, camera, detector and, on the ground, the atmosphere), like the LSST and Roman
-curves.
+`peak` multiplies the curve (default 0.5 for `tophat`, `tilted` and `gaussian`, 1 for `file` and `real`). The curve is
+the telescope, camera and detector's throughput. On the ground, the atmosphere is added separately (see below).
+
+### Atmosphere (ground surveys)
+
+A ground survey can have an atmosphere: one airmass and one water vapour column, fixed for the whole survey.
+
+```yaml
+atmosphere: {airmass: 1.2, pwv_mm: 4.3}   # or leave it out (or "none"): no atmosphere
+```
+
+Each band's curve is then multiplied by the atmosphere's transmission, so the depth, zero point and saturation include
+it. The transmission comes from two published models (download them once with `python scripts/fetch_atmosphere.py`):
+
+- **Optical** (below 9500 Å): the Rubin standard atmosphere ([Rubin throughputs](#ref-rubin-throughputs)), scaled to
+  the airmass. Its water vapour is fixed.
+- **Near infrared** (above 10500 Å, to 5.6 µm): Gemini's ATRAN curves for Cerro Pachón ([Lord 1992](#ref-lord1992)),
+  for 2.3–10 mm of water and airmass 1.0–2.0. Between 9500 and 10500 Å the two are blended.
+
+A band whose curve already includes an atmosphere is not multiplied again: real LSST curves (`lsst:`) and SVO filters
+measured on the sky (DECam, SDSS, SkyMapper, HSC, VISTA, 2MASS, Pan-STARRS). Set `includes_atmosphere: true` or `false`
+on a band to say so yourself. Space surveys never have an atmosphere.
+
+Surveys without the key, such as sets A and B (made before the atmosphere was added), have none: their curves are used
+as they are. The atmosphere is the same for every visit; a per-visit atmosphere is
+[issue #57](https://github.com/Rodot-/elynx/issues/57).
 
 Per band (or for all bands at the top of the file):
 
@@ -147,6 +171,11 @@ How the default recipe draws a survey:
   that value (20%).
 - **Schedule:** coverage 0.05–0.3 and cadence 0.5–20 days, with seasons and weather losses on the ground. 30% of
   surveys also get a deep tier.
+- **Atmosphere:** every ground survey gets one by default: an airmass of 1.0–1.6 and 2.3–10 mm of water. Give your own
+  ranges with `atmosphere: {airmass: [1.0, 1.6], pwv_mm: [2.3, 10.0]}`, or turn it off with `atmosphere: none`. The
+  `default` and `set_b` recipes (and the copies saved with sets A and B) say `none`, so they still draw sets A and B
+  exactly; copy one and remove that line for new sets. The atmosphere is drawn with its own random numbers, so turning
+  it on changes nothing about a survey except its depth and saturation.
 
 **Impossible surveys** are drawn again, and the reasons go to `rejected.txt`:
 
@@ -157,6 +186,19 @@ How the default recipe draws a survey:
 - a depth outside 15–30 mag.
 
 `elynx.madeup.check_survey` runs the same checks on any survey file.
+
+**Set B recipe** (`configs/madeup/set_b.yaml`, issue #26): the default recipe with filters closer to real ones and a
+wider wavelength range, to close the gap on real surveys (see {doc}`roadmap`):
+
+- **Shapes:** `tilted` 40%, `real` 30%, `tophat` 20%, `gaussian` 10%. Tilted bands have uneven edges and a tilt of
+  up to ±0.8.
+- **Real bands:** a filter from a pool of 35 real filters of *other* instruments (GALEX, Swift UVOT, Bessell, SDSS,
+  SkyMapper, HSC, Gaia, VISTA, 2MASS, HST WFC3, WISE, Spitzer IRAC). None of the 7 test surveys' filters is in the
+  pool, so their exact shapes stay unseen. The filter is picked among the 3 closest in wavelength, stretched towards
+  the band's width (0.5–2 times) and moved to the band's centre. The curves are downloaded from SVO once.
+- **Wavelengths:** space surveys reach 2000–50000 Å (set A: 22000).
+- In a trial of 40 surveys, filter skew ranges from −0.48 to +0.81 (set A: ±0.0001). The real surveys' bands lie
+  between −0.67 and +0.83, except LSST u (10.8, from a faint red tail).
 
 The command writes the survey files, `recipe.yaml`, `rejected.txt` and the cards (`cards/`). It then prints a rough
 size estimate, in rows per object and GB for a dataset of `--n-objects` objects. A pilot run on a few classes gives the
@@ -193,6 +235,8 @@ SNIa-91T-Nugent, 9,250 objects), on a 2-core machine with one job:
   default) 1.6 million.
 - **All of TRAIN_03** (December 2026): 466 million new rows (2,330 per object, as in the pilot), 59 GB. With 6 jobs
   on 16 cores it took about 4.7 hours (8 hours of CPU time).
+- **Set B on all of TRAIN_03** (December 2026): 365 million new rows (1,825 per object), about 48 GB. With 5 jobs
+  on 16 cores it took 4.4 hours; one class (SLSN-I) needs more than 7 GB per job.
 - **A few surveys make most of the rows:** surveys that visit almost every night in every band. The four largest of
   set A make half of its rows.
 
@@ -205,4 +249,5 @@ SNIa-91T-Nugent, 9,250 objects), on a 2-core machine with one job:
   possible later step.
 - All set A filters are symmetric, and all are bluer than 1.9 micron. A model trained only on set A meets lopsided
   real filters and JWST's infrared bands as something new; this explains much of the lower score on real surveys
-  (see {doc}`roadmap`).
+  (see {doc}`roadmap`). The set B recipe adds lopsided and real-like filters and reaches 5 micron.
+  `elynx_data.checks.card_coverage` shows which card features of a survey lie outside what training saw.
