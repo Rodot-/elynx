@@ -19,9 +19,11 @@ It wants one row per object, with the points as lists:
 Extra columns that SELDON ignores: ``class`` (an ``elynx_data`` class map label), ``MODEL``,
 ``DATASET`` and ``SURVEY`` (list, one survey per point).
 
-Bands. SELDON turns band names into numbers with a band index map; one-letter names are
-lower-cased first. Its default map knows ``ugrizy``, Roman (``F062`` ... ``F213``) and JWST
-NIRCam names. Two choices:
+Bands. SELDON turns band names into numbers with a band index map. It lower-cases the names
+first: only one-letter names up to commit ``4d4b907``, every name from ``575c4d6`` on. Its
+default ("legacy") map knows ``ugrizy``, Roman (``F062`` ... ``F213``) and JWST NIRCam names in
+upper case, so with SELDON ``575c4d6`` plain Roman and JWST names only work with a map in lower
+case, such as the ``sncosmo`` map of ``ModularSELDON.yaml``. Two choices:
 
 - ``--band-names plain`` (default): the names as they are (``g``, ``F062``, ...). Works with
   SELDON's default map, but two surveys with the same band letter would share one number, so
@@ -29,7 +31,9 @@ NIRCam names. Two choices:
 - ``--band-names survey``: ``SURVEY_band`` (``LSST_g``, ``ZTF_g``, ``MUA001_b1``, ...). A band
   index map is written next to the file (``<output>.bands.json``); give it to SELDON as
   ``band_index_map``. The numbers follow sorted name order, as SELDON's
-  ``BandIndexMap(mode="strings", strings=[...])`` does.
+  ``BandIndexMap(mode="strings", strings=[...])`` does; the map also holds every name in lower
+  case, with the same number, for SELDON versions that lower-case all names. For a full
+  training config with a filter curve per band, use ``scripts/make_seldon_config.py``.
 
 Examples::
 
@@ -288,12 +292,10 @@ def main(argv: list[str] | None = None) -> int:
     if a.band_names == "survey":
         names = sorted({band_name(s, b, "survey") for s, b in all_pairs})
         bmap = out.with_name(out.name + ".bands.json")
-        bmap.write_text(
-            json.dumps(
-                {"band_index_map": {n: k for k, n in enumerate(names)}, "strings": names}, indent=1
-            )
-            + "\n"
-        )
+        index = {n: k for k, n in enumerate(names)}
+        # newer SELDON (575c4d6) looks every band name up lower-cased: add lower-case names
+        index.update({n.lower(): k for n, k in list(index.items()) if n.lower() not in index})
+        bmap.write_text(json.dumps({"band_index_map": index, "strings": names}, indent=1) + "\n")
         print(f"band index map: {bmap} ({len(names)} bands)", file=sys.stderr)
     print(f"wrote {out}: {n_obj} objects, {n_pts} points", file=sys.stderr)
     return 0

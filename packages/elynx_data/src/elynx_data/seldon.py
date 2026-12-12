@@ -6,7 +6,8 @@
 ``enhanced_collate_fn`` (``TAE/datasets/lightcurve_dataset.py``). :class:`SeldonDataModule` has the
 same methods and the attributes SELDON's training code reads, and its batches have the same keys,
 shapes and dtypes, but the light curves come from an ``elynx_data`` export and its loaders: splits,
-balancing, augmentations and point hiding are ours. Written against SELDON commit ``4d4b907``.
+balancing, augmentations and point hiding are ours. Written against SELDON commit ``4d4b907`` and
+updated to commit ``575c4d6`` (``redshift_error``, and views with ``num_views``).
 
 How a batch is built (SELDON's names in quotes):
 
@@ -314,7 +315,8 @@ class SeldonDataModule(_Base):
     log_flux : bool, default True
     flux_normalization : {"minmax", None}, default "minmax"
     include_meta_data : bool, default False
-        Adds the detection flag (a 4th column and "detection_flag") and "redshift".
+        Adds the detection flag (a 4th column and "detection_flag"), "redshift" and
+        "redshift_error".
     redshift : {"photoz", "best", "true"}, default "photoz"
         The redshift in batches: the host photo-z (export with ``objects=["photoz"]``), the spec-z
         when the export has one and the photo-z otherwise ("best", like ``REDSHIFT_FINAL``), or the
@@ -330,6 +332,13 @@ class SeldonDataModule(_Base):
     balance, transforms
         Passed to the training loader (``elynx_data`` balancing and augmentations); hiding
         transforms are also used for validation and test, like ``make_loader`` does.
+    num_views : int, default 1
+        With more than 1, every batch also has SELDON's views (``num_views`` in its config): a
+        global view of the whole light curve (keys ending in ``_g0``) and ``num_views`` local views
+        (``_v0``, ``_v1``, ...). All views start at the first visible point of the main view and
+        share its time zero, as in SELDON. Each local view keeps a random part of the points: up
+        to a random time, a random set of bands, a random fraction of the points, or all but a
+        random stretch of time (one of the four, chosen at random for each object and view).
     seed : int, default 0
     drop_last : bool, default True
         For training and validation (SELDON drops the last short batch there; never for test).
@@ -362,6 +371,7 @@ class SeldonDataModule(_Base):
         surveys: list[str] | None = None,
         balance: Any = None,
         transforms: list | None = None,
+        num_views: int = 1,
         seed: int = 0,
         drop_last: bool = True,
         **loader_kwargs: Any,
@@ -383,6 +393,9 @@ class SeldonDataModule(_Base):
         self.band_names, self.surveys = band_names, surveys
         self.user_band_map = band_index_map
         self.balance, self.transforms = balance, transforms
+        if int(num_views) < 1:
+            raise ValueError("num_views must be at least 1")
+        self.num_views = int(num_views)
         self.seed, self.drop_last, self.loader_kwargs = seed, drop_last, loader_kwargs
         self.is_set_up = False
 
@@ -519,7 +532,7 @@ class SeldonDataModule(_Base):
 
     def _init_redshift(self, man: dict) -> None:
         cols = list(man.get("object_columns") or [])
-        self._z_col = self._zs_col = None
+        self._z_col = self._zs_col = self._ze_col = self._zse_col = None
         if not self.include_meta_data or self.redshift == "true":
             return
         if "HOSTGAL_PHOTOZ" not in cols:
@@ -528,8 +541,12 @@ class SeldonDataModule(_Base):
                 "Prepare(objects=['photoz', ...]) or use redshift='true'"
             )
         self._z_col = cols.index("HOSTGAL_PHOTOZ")
+        if "HOSTGAL_PHOTOZ_ERR" in cols:
+            self._ze_col = cols.index("HOSTGAL_PHOTOZ_ERR")
         if self.redshift == "best" and "HOSTGAL_SPECZ" in cols:
             self._zs_col = cols.index("HOSTGAL_SPECZ")
+            if "HOSTGAL_SPECZ_ERR" in cols:
+                self._zse_col = cols.index("HOSTGAL_SPECZ_ERR")
 
     def _init_flux_stats(self, st: Any) -> None:
         flux = np.asarray(np.concatenate([p["flux"] for p in st._points]), dtype=np.float64)
@@ -579,9 +596,10 @@ class SeldonDataModule(_Base):
         Returns
         -------
         dict
-            The keys, shapes and dtypes of SELDON's ``enhanced_collate_fn``.
+            The keys, shapes and dtypes of SELDON's ``enhanced_collate_fn`` (and, with
+            ``num_views`` above 1, ``enhanced_collate_fn_n_views``).
         """
-        n_len, n_pts = self.max_length, self.max_points
+        n_len = self.max_length
         meta = self.include_meta_data
         keys = ["time", "flux", "flux_err", "band"] + (["detected"] if meta else [])
         cols = {k: b[k] for k in keys}
@@ -607,7 +625,57 @@ class SeldonDataModule(_Base):
             if train
             else torch.zeros(n_obj, dtype=torch.long, device=dev)
         )
-        w = n_full.clamp(max=n_len)
+        out, t0, i0 = self._assemble(cols, visible, n_full, start)
+
+        labels = [self._label_names[int(c)] for c in b["class"]]
+        scale = self.dataset.flux_normalizer.max_value
+        common: dict[str, Any] = {
+            "flux_norm_info": [["log", "log", "minmax", scale] for _ in range(n_obj)],
+            "time_norm_info": [None] * n_obj,
+            "raw_idx": [int(i) for i in b["index"]],
+            "class_name": labels,
+            "class_weight": torch.tensor([self.class_weights[n] for n in labels]),
+            "time_sorted": None,
+            "sequence_batch_mask": None,
+        }
+        if meta:
+            common["redshift"] = self._redshift(b)
+            common["redshift_error"] = self._redshift_error(b)
+        out.update(common)
+        if self.num_views > 1:
+            # SELDON: every view starts at the main view's first visible point (t0)
+            have = torch.arange(n_col, device=dev)[None, :] < n_full[:, None]
+            views = [("_g0", have)] + [
+                (f"_v{i}", self._view_mask(cols, have, i0, rng)) for i in range(self.num_views)
+            ]
+            rows = torch.arange(n_obj, device=dev)
+            for suffix, vis in views:
+                vis = vis.clone()
+                vis[rows, i0] = have[rows, i0]  # the t0 point is always in the view
+                o, _, _ = self._assemble(cols, vis, n_full, i0, t0=t0)
+                o.update(common)
+                out.update({k + suffix: v for k, v in o.items()})
+        return out
+
+    def _assemble(
+        self,
+        cols: dict,
+        visible: torch.Tensor,
+        n_full: torch.Tensor,
+        start: torch.Tensor,
+        t0: torch.Tensor | None = None,
+    ) -> tuple[dict, torch.Tensor, torch.Tensor]:
+        """Light-curve tensors of one view: a window from ``start`` and its visible points.
+
+        ``cols`` are sorted by time with padding last; ``visible`` marks the points the view
+        may show. Returns the tensors, the view's time zero and the position (in ``cols``) of its
+        first visible point.
+        """
+        n_len, n_pts = self.max_length, self.max_points
+        meta = self.include_meta_data
+        n_obj, n_col = visible.shape
+        dev = visible.device
+        w = (n_full - start).clamp(min=0, max=n_len)
         pos = torch.arange(n_len, device=dev)
         valid = pos[None, :] < w[:, None]
         idx = (start[:, None] + pos[None, :]).clamp(max=max(n_col - 1, 0))
@@ -618,9 +686,11 @@ class SeldonDataModule(_Base):
         none = part.sum(1) == 0
         part[none, 0] = valid[none, 0]
         n_part = part.sum(1)
-        # time: since the first visible point, scaled
+        first = start + torch.argmax(part.long(), 1)
+        # time: since the first visible point (or the given t0), scaled
         t = win["time"].double()
-        t0 = torch.where(part, t, torch.full_like(t, np.inf)).min(1).values
+        if t0 is None:
+            t0 = torch.where(part, t, torch.full_like(t, np.inf)).min(1).values
         t = t - t0[:, None]
         if self.time_normalization == "std":
             t = t / float(self.t_max)
@@ -652,9 +722,6 @@ class SeldonDataModule(_Base):
         porder = torch.where(pvalid, porder, plast)
         x_input = torch.gather(lc, 1, porder[..., None].expand(-1, -1, lc.shape[-1]))
         band_part = torch.where(pvalid, torch.gather(band_full, 1, porder), 0)
-
-        labels = [self._label_names[int(c)] for c in b["class"]]
-        scale = self.dataset.flux_normalizer.max_value
         out = {
             "x_input": x_input,
             "x_input_full": lc_full,
@@ -667,19 +734,56 @@ class SeldonDataModule(_Base):
             "pad_mask_part": pvalid,
             "pad_mask_full": valid,
             "lengths": w.long(),
-            "flux_norm_info": [["log", "log", "minmax", scale] for _ in range(n_obj)],
-            "time_norm_info": [None] * n_obj,
-            "raw_idx": [int(i) for i in b["index"]],
-            "class_name": labels,
-            "class_weight": torch.tensor([self.class_weights[n] for n in labels]),
-            "time_sorted": None,
-            "sequence_batch_mask": None,
             "band_weight": bw,
         }
         if meta:
             out["detection_flag"] = torch.where(valid, win["detected"].float(), 0.0)
-            out["redshift"] = self._redshift(b)
-        return out
+        return out, t0, first
+
+    def _view_mask(
+        self, cols: dict, have: torch.Tensor, i0: torch.Tensor, rng: np.random.Generator
+    ) -> torch.Tensor:
+        """Points one local view keeps (one of four random choices per object)."""
+        n_obj, n_col = have.shape
+        dev = have.device
+        t = cols["time"].double()
+        rows = torch.arange(n_obj, device=dev)
+        tmin = t[rows, i0]
+        tmax = torch.where(have, t, torch.full_like(t, -np.inf)).max(1).values
+        span = (tmax - tmin).clamp(min=0)
+
+        def u(lo: float, hi: float) -> torch.Tensor:
+            return torch.as_tensor(rng.uniform(lo, hi, n_obj), device=dev, dtype=torch.float64)
+
+        # 0: up to a random time; 1: a random set of bands; 2: a random fraction of the points;
+        # 3: all but a random stretch of time
+        cut = t <= (tmin + u(0.2, 1.0) * span)[:, None]
+        band = cols["band"].long()
+        n_band = int(band.max().item()) + 1 if band.numel() else 1
+        keep_band = torch.as_tensor(rng.random((n_obj, n_band)) < 0.5, device=dev)
+        bands = torch.gather(keep_band, 1, band.clamp(min=0))
+        frac = torch.as_tensor(rng.random((n_obj, n_col)), device=dev) < u(0.3, 0.9)[:, None]
+        length = u(0.1, 0.5) * span
+        a = tmin + u(0.0, 1.0) * (span - length)
+        erase = (t < a[:, None]) | (t > (a + length)[:, None])
+        kind = torch.as_tensor(rng.integers(0, 4, n_obj), device=dev)[:, None]
+        pick = torch.where(
+            kind == 0, cut, torch.where(kind == 1, bands, torch.where(kind == 2, frac, erase))
+        )
+        return pick & have
+
+    def _redshift_error(self, b: dict) -> torch.Tensor:
+        n = len(b["class"])
+        if self.redshift == "true" or self._ze_col is None:
+            return torch.zeros(n, dtype=torch.float32)
+        f = b["features"]
+        e = f[:, self._ze_col].float()
+        if self._zs_col is not None and self._zse_col is not None:
+            zs = f[:, self._zs_col].float()
+            fm = b.get("features_mask")
+            ok = zs > 0 if fm is None else (zs > 0) & fm[:, self._zs_col]
+            e = torch.where(ok, f[:, self._zse_col].float(), e)
+        return e
 
     def _redshift(self, b: dict) -> torch.Tensor:
         if self.redshift == "true":

@@ -195,10 +195,12 @@ Built (not yet released; issue #10): a script that writes a Parquet file SELDON'
 `elynx_data.seldon.SeldonDataModule`, a drop-in for SELDON's data module whose batches come from our exports, loaders
 and augmentations (see {doc}`training_data`). Both were checked against SELDON's own code.
 
-Possible later steps ([#42](https://github.com/Rodot-/elynx/issues/42)):
-- a test that runs SELDON's own loader, when SELDON can be installed as a package;
-- class names: a ready-made SELDON `column_map` for our broad classes;
-- keeping up with changes to SELDON's batch format.
+Later steps ([#42](https://github.com/Rodot-/elynx/issues/42)):
+- done: `scripts/make_seldon_config.py` writes a SELDON training config (classes through SELDON's `class_mapping`,
+  a filter curve per band, JEPA and autoencoder presets), and a test runs SELDON's own loader on it (when SELDON is
+  installed);
+- done: the drop-in data module follows SELDON's batch format of commit `575c4d6` (`redshift_error`, views with
+  `num_views`).
 
 ## Host-galaxy images
 
