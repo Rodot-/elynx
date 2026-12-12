@@ -106,7 +106,7 @@ def data_models_and_bands(paths: list[Path]) -> tuple[list[str], list[str]]:
             raise SystemExit(
                 f"{bj} not found: write the data with to_seldon_parquet.py --band-names survey"
             )
-        bands |= set(json.loads(bj.read_text())["band_index_map"])
+        bands |= set(json.loads(bj.read_text())["strings"])
     return sorted(models), sorted(bands)
 
 

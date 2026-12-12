@@ -215,6 +215,8 @@ def test_converter_band_choices(datasets, tmp_path):
                "--models", "TDE"])  # fmt: skip
     bmap = json.loads(Path(str(out) + ".bands.json").read_text())
     assert bmap["strings"] == ["LSST_g", "LSST_r", "ZTF_r"]
+    assert bmap["band_index_map"] == {"LSST_g": 0, "LSST_r": 1, "ZTF_r": 2,
+                                      "lsst_g": 0, "lsst_r": 1, "ztf_r": 2}  # fmt: skip
     d = pd.read_parquet(out)
     assert set(d["ELASTICC_class"]) == {"TDE"}
     assert set(np.concatenate(d["BAND"].to_numpy())) == set(bmap["strings"])

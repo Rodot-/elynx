@@ -193,8 +193,9 @@ With 8 views per object, TRAIN_03 loads at about 13,000 objects per second on th
 ## Using the data with SELDON
 
 [SELDON](https://github.com/skai-institute/seldon) is a light-curve model with its own data loader
-(`FlexibleLightCurveDataLoader`). There are two ways to give it our data; both were checked against SELDON's own code
-(commit `4d4b907`).
+(`FlexibleLightCurveDataLoader`). There are two ways to give it our data, and a script that writes a whole training
+config for the first. The Parquet file and the config were checked with SELDON's own code at commit `575c4d6`
+(`seldon_core` 1.3.0); the drop-in data module (way 2) at commit `4d4b907`.
 
 **1. A Parquet file that SELDON reads unchanged.** `scripts/to_seldon_parquet.py` turns dataset folders into one file
 with a row per object and the points as lists, in the columns SELDON reads (`MJD`, `FLUXCAL`, `FLUXCALERR`, `BAND`,
@@ -205,18 +206,44 @@ python scripts/to_seldon_parquet.py ELYNX_TRAIN_03 -o train_03_lsst.parquet     
 python scripts/to_seldon_parquet.py ELYNX_TRAIN_03 -o train_03_all.parquet --surveys all --band-names survey
 ```
 
-- **Bands:** SELDON numbers bands with a band map. Its default map knows `ugrizy`, Roman and JWST names, so plain names
-  work for LSST, Roman and JWST. Several surveys share letters (LSST `g` and ZTF `g`), and Euclid and made-up bands are
-  not in the map: for those use `--band-names survey`, which names bands `SURVEY_band` and writes the band map to give
-  SELDON (`<output>.bands.json`, key `band_index_map`).
-- **Classes:** `ELASTICC_class` is the model name. SELDON turns ELAsTiCC model names into its class names, but keeps
-  other names as they are, so newer models (for example `SNIIL-Nugent` in TRAIN_03) become classes of their own. To use
-  our broad classes instead, read the `class` column: give SELDON a `column_map` with `"class": "class"` in place of
-  `"ELASTICC_class": "class"` (`--class-map` picks another `elynx_data` class map).
+- **Bands:** SELDON numbers bands with a band map. Several surveys share letters (LSST `g` and ZTF `g`), and Euclid
+  and made-up bands are in none of SELDON's maps, so use `--band-names survey`: it names bands `SURVEY_band` and writes
+  a band map (`<output>.bands.json`). SELDON's latest loader looks every band name up in lower case, so the map holds
+  both `LSST_g` and `lsst_g`. Plain names (the default) are for LSST alone.
+- **Classes:** `ELASTICC_class` is the model name (`SNIa-SALT3`, ...). SELDON's `column_map` only renames file columns;
+  the grouping into classes is its `class_mapping` (model name to class name), set in the training config. Names
+  missing from it stay classes of their own. `make_seldon_config.py` (below) fills it in for all 40 models.
+- **Redshift:** SELDON drops objects with a missing `REDSHIFT_FINAL` or `REDSHIFT_FINAL_ERR`. Our datasets have both
+  for every object.
 - **Size:** all of TRAIN_03, LSST only: 200,002 objects, 28.7 million points, 0.8 GB, 85 s and 1.8 GB of memory to
   write. SELDON reads it in about 30 s (5.5 GB) and keeps the 117,923 objects with at least 5 LSST detections (its
   `min_points`).
 - The file is written one chunk at a time, so memory stays low.
+
+**A training config.** `scripts/make_seldon_config.py` starts from one of SELDON's own configs (by default
+`TAE/configs/ModularSELDON.yaml`) and fills in everything that depends on our data:
+
+```bash
+python scripts/to_seldon_parquet.py ELYNX_TRAIN_03_dev -o dev.parquet \
+    --surveys LSST,ZTF,PS1,DECAM,ROMAN,JWST,EUCLID --band-names survey
+python scripts/make_seldon_config.py --seldon ~/seldon --data dev.parquet --preset jepa --out runs/jepa \
+    --cards-from $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev
+cd ~/seldon && OMP_NUM_THREADS=2 python train.py --config-path $PWD/runs/jepa --config-name config
+```
+
+- **Classes:** our 40 models are added to SELDON's `class_mapping`, onto SELDON's class names (`SNIa`, `SNII`,
+  `SNIIb`, `SNIIn`, `SNIb/c`, `SNIax`, `SLSN`, `PISN`, `KN`, `TDE`, `ILOT`, `CART`), plus `GRB` (GRB afterglows) and
+  `FBOT` (the two FBOT models). `class_filter` and the model's `num_classes` follow the classes in the data (14 for
+  TRAIN_03). `--classes model` keeps one class per model.
+- **Bands:** each survey and band gets its own number and its own filter curve from our survey cards, written to
+  `<out>/bands/`. Both the loader and the model's band embedding use them (SELDON's `BandIndexMap(mode="files")`), so
+  made-up surveys work too (`--cards-from` points to the dataset folders that hold their cards).
+- **Presets:** `jepa` has 4 views, JEPA weight 1 and every other loss weight 0, batch size 32. `autoencoder` has 1
+  view; reconstruction 1, ELBO 0.005, energy 0.005 and redshift 1 (the values in SELDON's own comments); I2SB and JEPA
+  0; batch size 16.
+- **Training:** `--max-steps` (default 2,000), `--lr` (3e-4), `--warmup-steps` (a tenth of the steps),
+  `--num-workers` (2) and `--batch-size`. Everything else is SELDON's; any value can still be changed on `train.py`'s
+  command line (for example `trainer_params.max_steps=50`).
 
 **2. A drop-in data module.** `elynx_data.seldon.SeldonDataModule` has the methods of `FlexibleLightCurveDataLoader`
 (`setup`, `train_dataloader`, `val_dataloader`, `test_dataloader`), the attributes SELDON's training code reads
@@ -243,6 +270,8 @@ for batch in data.train_dataloader():
   flux); `log_flux=False, flux_normalization=None` keeps FLUXCAL. Time is days since the first visible point divided by
   `t_max`.
 - **Not reimplemented:** SELDON's own augmentations; use ours instead. `min_points` counts points, not detections.
+- **Batch format:** SELDON's at commit `4d4b907`. SELDON `575c4d6` batches also have `redshift_error`, and with
+  several views a copy of every key per view (`_g0`, `_v0`, ...); the module doesn't make those yet (issue #42).
 - **Speed:** about 7,500 objects per second from disk and 12,500 with `in_memory=True` (TRAIN_03, LSST, 256 per
   batch, one CPU process).
 - **Needs:** an export with the `time`, `flux`, `flux_err` and `band` point columns; `include_meta_data=True` also needs
