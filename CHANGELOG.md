@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- `elynx export-dozynki DIR OUT`: writes some simulated objects (LSST and ZTF points, LSST cutouts made from the
+  simulated host images, the true class as classifier scores, the true host) to a database the
+  [dozynki](https://github.com/jkarcheski/dozynki) vetting tool opens without asking any broker (#60).
 - `elynx subset SRC OUT --per-class N`: a smaller dataset of the same objects, with all their rows and host images,
   Parquet only; no value changes (only the PHOT row pointers are renumbered). Used to make **ELYNX_TRAIN_03_dev**
   (28,554 objects, 17 GB), after which babybunny's copy of TRAIN_03 was deleted (the main machine's copy is kept).

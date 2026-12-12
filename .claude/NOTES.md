@@ -308,6 +308,14 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   SNII-Templates 1.7 -> 0.5, TDE 1.3 -> 0.2. Identical values (same.py) and Parquet schemas vs master.
 - JAX: not installed; LightCurveLynx 0.8.3 has only SALT2JaxModel. Not added (user: only if clearly faster without
   environment conflicts or GPU-less breakage).
+- dozynki export (2026-12-11, PR #62, issue #60): `elynx export-dozynki` writes queue + cache rows for dozynki
+  commit f36c449 (cache kinds antares, alerce, fink, xmatch, archival, babamul, antares_catalogs, skybot), so
+  dozynki's assemble.load() finds every entry and asks no broker. Checked with dozynki's own code and the network
+  blocked (tests/dozynki_check.py; runs in tests when DOZYNKI_REPO is set; stand-ins for dotenv and alerce).
+  Trial on babybunny: TRAIN_03_dev, --n 1 (40 objects, all classes): 28 s, 0.96 GB peak, 9.4 MB file.
+  Points: LSST detections only (no LSST non-detection alerts), ZTF detections + upper limits, MJD on the common axis,
+  flux nJy = FLUXCAL x 36.31. Cutouts: noiseless LSST host image + noise (template), + Gaussian PSF with the
+  detection's flux + new noise (science), difference. ZTF alert ids get {} so dozynki doesn't ask ANTARES.
 - TRAIN_03_dev (2026-12-11, babybunny, branch dataset-subset / PR #66): `elynx subset .../ELYNX_TRAIN_03
   .../ELYNX_TRAIN_03_dev --per-class 1000 --seed 0`: 28,554 objects in 40 classes (17 classes < 1000 kept whole),
   17,533 hosts (5,189 exact), 17 GB Parquet only, 34.5 min on 1 core, 3.7 GB peak. Checks: HEAD/PHOT/TRUEGRID rows
