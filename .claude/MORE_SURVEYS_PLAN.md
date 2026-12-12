@@ -46,3 +46,13 @@ survey cards (filters are real where we have them).
 3. ULTRASAT and UVEX (ultraviolet, for shock cooling).
 4. Argus (depends on whether its simulated schedule is public).
 One PR per step, so each can be reviewed on its own.
+
+## TRAIN_03_dev progress (2026-12-12)
+- babybunny: add-survey atlas + skymapper done for the 8 classes with 100 objects (CART ... PISN), all exact on
+  rebuild. Every 1000-object class is OOM-killed at 7 GB (also with 1 job).
+- Measured on one 1000-object SNII+HostXT_V19 chunk (jobs 1, verify 0): peak 5.5 GB = old surveys 1.6 GB + model
+  0.4 + read 4.4 M-row PHOT chunk (sets A+B) +1.4 + merge/sort +0.8 + write +1.2. ATLAS alone 5.5 GB, SkyMapper
+  alone 4.9 GB, so it is the chunk size, not ATLAS. Possible saving later: build only the old surveys add-survey
+  needs (reference time axis, follow-up triggers), about 1 GB.
+- Plan: main machine after 2026-12-13 00:00 (away window): copy TRAIN_03_dev from babybunny to the NVMe drive, run
+  add-survey there for the remaining classes (resumes), check, copy back to babybunny with checksums.
