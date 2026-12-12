@@ -1,7 +1,7 @@
 card_format: 1
 survey: MUA015
 made_by: elynx 0.4.0 (elynx survey-cards)
-made: '2026-12-06'
+made: '2026-12-11'
 config: madeup/A/MUA015
 telescope: 'made-up survey (elynx builder: custom)'
 site: space
@@ -38,6 +38,7 @@ curves:
   file: MUA015.curves.csv
   kind: photon-counting system throughput, as used by the simulator
   units: 'wavelength_A: Angstrom; throughput: 0-1'
+  includes_atmosphere: null
 units:
   depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
   psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
@@ -168,3 +169,5 @@ bands:
     saturation_mag: 16.7
     pixel_scale_arcsec: 0.4345
     n_visits: 1552
+notes:
+- 'Atmosphere: space telescope: no atmosphere.'

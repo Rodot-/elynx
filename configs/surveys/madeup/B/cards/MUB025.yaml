@@ -1,0 +1,123 @@
+card_format: 1
+survey: MUB025
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-11'
+config: madeup/B/MUB025
+telescope: 'made-up survey (elynx builder: custom)'
+site: space
+aperture_m: 1.657
+source: made up; see the made_up section
+made_up: true
+made_up_info:
+  set: B
+  recipe: set_b
+  recipe_seed: 2
+  index: 25
+  obstruction: 0.152
+  coverage: 0.0597
+  cadence_seed: 632214339
+  depth:
+    b1: given
+    b2: given
+    b3: given
+kind: survey
+detector:
+  read_noise: 2.33
+  dark_current: 0.0351
+  gain: null
+cadence:
+  time_span_days: 866.9
+  n_visits: 29661
+  location_free: true
+footprint:
+  dec_min: null
+  dec_max: null
+curves:
+  file: MUB025.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+  includes_atmosphere: null
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  b1:
+    depth_5sigma_mag:
+      p10: 25.0657
+      p50: 25.3073
+      p90: 25.5544
+    psf_fwhm_arcsec:
+      p10: 0.0889
+      p50: 0.0944
+      p90: 0.1001
+    sky_noise_njy_per_arcsec:
+      p10: 103.5069
+      p50: 209.7049
+      p90: 322.454
+    zeropoint_mag_per_electron:
+      p10: 29.2086
+      p50: 29.2086
+      p90: 29.2086
+    exposure_s:
+      p10: 70.1
+      p50: 70.1
+      p90: 70.1
+    saturation_mag: 17.16
+    pixel_scale_arcsec: 0.4748
+    n_visits: 9893
+  b2:
+    depth_5sigma_mag:
+      p10: 25.0383
+      p50: 25.2912
+      p90: 25.5426
+    psf_fwhm_arcsec:
+      p10: 0.2391
+      p50: 0.2535
+      p90: 0.2688
+    sky_noise_njy_per_arcsec:
+      p10: 96.1828
+      p50: 127.9505
+      p90: 167.2122
+    zeropoint_mag_per_electron:
+      p10: 30.4324
+      p50: 30.4324
+      p90: 30.4324
+    exposure_s:
+      p10: 70.1
+      p50: 70.1
+      p90: 70.1
+    saturation_mag: 17.08
+    pixel_scale_arcsec: 0.4748
+    n_visits: 9889
+  b3:
+    depth_5sigma_mag:
+      p10: 24.9949
+      p50: 25.2424
+      p90: 25.4973
+    psf_fwhm_arcsec:
+      p10: 0.4203
+      p50: 0.4453
+      p90: 0.4727
+    sky_noise_njy_per_arcsec:
+      p10: 51.6274
+      p50: 71.4197
+      p90: 94.9162
+    zeropoint_mag_per_electron:
+      p10: 30.144
+      p50: 30.144
+      p90: 30.144
+    exposure_s:
+      p10: 70.1
+      p50: 70.1
+      p90: 70.1
+    saturation_mag: 16.52
+    pixel_scale_arcsec: 0.4748
+    n_visits: 9879
+notes:
+- 'Atmosphere: space telescope: no atmosphere.'

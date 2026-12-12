@@ -1,0 +1,99 @@
+# Set B: made-up surveys closer to real ones (issue #26): lopsided and real-like filters and a
+# wider wavelength range for space surveys (to 5 micron). Same as default.yaml otherwise.
+# elynx make-surveys --recipe set_b --n 40 --seed 2
+# [lo, hi] = uniform range (log-uniform for aperture, exposure, pixel scale and cadence);
+# {a: w1, b: w2} = choices with weights; {ground: ..., space: ...} = depends on the site.
+set: B                      # survey files go to configs/surveys/madeup/<set>; labels MU<set>001, ...
+site: {ground: 0.7, space: 0.3}
+aperture_m: {ground: [0.5, 8.0], space: [0.3, 3.0]}
+obstruction: [0.0, 0.2]
+
+# bands: a wavelength range cut into n contiguous pieces
+n_bands: [2, 6]
+wavelength_A: {ground: [3300, 10500], space: [2000, 50000]}
+span_fraction: [0.5, 1.0]    # share of the (log) wavelength range the bands cover
+band_fill: [0.75, 1.0]       # band width / piece width
+shapes: {tophat: 0.2, gaussian: 0.1, tilted: 0.4, real: 0.3}
+edge_fraction: [0.02, 0.15]  # soft edge width / band width (top-hats; each edge of tilted bands)
+tilt: [-0.8, 0.8]            # tilted bands: throughput change across the band, as a share of the peak
+# real bands: a real filter (SVO ID) near the piece's wavelength, stretched towards the piece's
+# width (within real_stretch) and moved to its centre. None of the 7 test surveys' filters.
+real_pick: 3                 # choose among this many filters closest in wavelength
+real_stretch: [0.5, 2.0]
+real_filters:
+  - {svo: GALEX/GALEX.NUV}
+  - {svo: Swift/UVOT.UVW1}
+  - {svo: Swift/UVOT.U}
+  - {svo: Swift/UVOT.B}
+  - {svo: Swift/UVOT.V}
+  - {svo: Generic/Bessell.U}
+  - {svo: Generic/Bessell.B}
+  - {svo: Generic/Bessell.V}
+  - {svo: Generic/Bessell.R}
+  - {svo: Generic/Bessell.I}
+  - {svo: SLOAN/SDSS.u}
+  - {svo: SLOAN/SDSS.g}
+  - {svo: SLOAN/SDSS.r}
+  - {svo: SLOAN/SDSS.i}
+  - {svo: SLOAN/SDSS.z}
+  - {svo: SkyMapper/SkyMapper.v}
+  - {svo: Subaru/HSC.g}
+  - {svo: Subaru/HSC.r}
+  - {svo: Subaru/HSC.i}
+  - {svo: Subaru/HSC.z}
+  - {svo: Subaru/HSC.Y}
+  - {svo: GAIA/GAIA3.Gbp}
+  - {svo: GAIA/GAIA3.G}
+  - {svo: GAIA/GAIA3.Grp}
+  - {svo: Paranal/VISTA.Z}
+  - {svo: Paranal/VISTA.Y}
+  - {svo: 2MASS/2MASS.J}
+  - {svo: 2MASS/2MASS.H}
+  - {svo: 2MASS/2MASS.Ks}
+  - {svo: HST/WFC3_IR.F110W}
+  - {svo: HST/WFC3_IR.F160W}
+  - {svo: WISE/WISE.W1}
+  - {svo: Spitzer/IRAC.I1}
+  - {svo: WISE/WISE.W2}
+  - {svo: Spitzer/IRAC.I2}
+peak: [0.2, 0.7]             # whole-system efficiency at the top of the band
+
+# camera and images
+pixel_scale: [0.1, 1.2]      # arcsec
+seeing: {ground: [0.6, 2.5]} # PSF FWHM at 6000 A [arcsec]; scales as wavelength^-0.2
+psf_over_diffraction: [1.0, 2.0]   # space: PSF FWHM / diffraction limit
+read_noise: [2.0, 15.0]
+dark_current: {ground: 0.0, space: [0.001, 0.05]}
+exptime: [15.0, 600.0]       # s, same for every band of a survey
+depth_mode: {computed: 0.8, given: 0.2}
+given_depth_offset: [-0.3, 0.3]     # given depth = computed depth + this
+saturation_below_depth: [7.0, 10.0] # saturation = depth - this
+seeing_scatter: {ground: [0.05, 0.25], space: [0.01, 0.05]}
+sky_scatter: {ground: [0.1, 0.5], space: [0.02, 0.1]}
+depth_scatter: [0.05, 0.3]
+
+# schedule
+coverage: [0.05, 0.3]        # share of objects the survey observes
+start_mjd: [58000.0, 62000.0]
+duration_days: [365.0, 3650.0]
+season_days: {ground: [120.0, 300.0], space: null}
+n_groups: 20                 # independent copies of the schedule (memory grows with it; each object also
+                             # gets a random time shift, so few copies are enough)
+cadence_days: [0.5, 20.0]
+cadence_scatter: [0.0, 0.5]
+weather_loss: {ground: [0.0, 0.4], space: [0.0, 0.05]}
+bands_per_visit: {all: 0.5, 1: 0.25, 2: 0.25}
+band_gap_minutes: [2.0, 30.0]
+deep_tier_probability: 0.3
+deep_share: [0.05, 0.3]
+deep_exptime_scale: [2.0, 8.0]
+deep_cadence_scale: [0.3, 1.0]
+
+# atmosphere for ground surveys (issue #55): airmass and water vapour [mm], fixed per survey.
+# none: curves used as they are, as when this set was made. Recipes without the key get the default
+# (airmass 1.0-1.6, water 2.3-10 mm); or give your own ranges:
+#   atmosphere: {airmass: [1.0, 1.6], pwv_mm: [2.3, 10.0]}
+atmosphere: none
+
+# what counts as impossible (see elynx.madeup.check_survey)
+limits: {atmosphere_min: 0.9, depth_range: [15.0, 30.0], night_hours: 10.0}

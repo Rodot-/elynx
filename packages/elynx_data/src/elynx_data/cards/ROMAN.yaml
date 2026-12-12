@@ -1,7 +1,7 @@
 card_format: 1
 survey: ROMAN
-made_by: elynx 0.3.0 (elynx survey-cards)
-made: '2026-12-04'
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-11'
 config: roman
 telescope: Nancy Grace Roman Space Telescope, Wide Field Instrument
 site: space
@@ -24,6 +24,7 @@ curves:
   kind: photon-counting system throughput, as used by the simulator
   units: 'wavelength_A: Angstrom; throughput: 0-1'
   conversion: file gives effective area [m^2]; divided by the full 2.36 m mirror area (4.37 m^2)
+  includes_atmosphere: null
 units:
   depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
   psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
@@ -178,3 +179,6 @@ bands:
     saturation_mag: null
     pixel_scale_arcsec: 0.11
     n_visits: 139
+notes:
+- 'Atmosphere: space telescope: no atmosphere.'
+- 'Curves: file gives effective area [m^2]; divided by the full 2.36 m mirror area (4.37 m^2).'

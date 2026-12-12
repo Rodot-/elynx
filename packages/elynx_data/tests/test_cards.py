@@ -197,3 +197,24 @@ def test_own_card_replaces_builtin_and_missing_cards_are_masked(datasets, tmp_pa
 def test_unknown_band_feature_is_refused():
     with pytest.raises(ValueError, match="unknown band features"):
         Prepare(band_features=["colour"])
+
+
+def test_robust_skew_ignores_a_faint_tail():
+    from elynx_data.surveycard import SurveyCard
+
+    w = np.arange(4000.0, 12000.0, 5.0)
+    box = ((w > 5000) & (w < 6000)).astype(float)
+    leak = box + 1e-3 * ((w > 9000) & (w < 11000))  # a faint red leak, like LSST u's
+    ramp = box * np.clip((w - 5000) / 1000, 0, 1)  # rising across the band
+    curves = {
+        b: np.column_stack([w, t]) for b, t in (("box", box), ("leak", leak), ("ramp", ramp))
+    }
+    card = SurveyCard({"survey": "T", "bands": {b: {} for b in curves}}, curves)
+    s = {b: card.curve_summary(b) for b in curves}
+    assert abs(s["box"]["skew_robust"]) < 1e-3 and abs(s["box"]["skew"]) < 1e-3
+    assert s["leak"]["skew"] > 1.0  # the third moment is dominated by the tail
+    assert abs(s["leak"]["skew_robust"]) < 0.01
+    assert -1 < s["ramp"]["skew_robust"] < -0.1  # more light on the red side: tail to the blue
+    v, m, names = card.band_features("leak", ["curve_summary", "skew_robust"])
+    assert names == ["log10_pivot_A", "width_over_pivot", "skew", "skew_robust"] and m.all()
+    assert v[3] == pytest.approx(s["leak"]["skew_robust"])

@@ -1,0 +1,149 @@
+card_format: 1
+survey: MUB026
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-11'
+config: madeup/B/MUB026
+telescope: 'made-up survey (elynx builder: custom)'
+site: ground
+aperture_m: 1.717
+source: made up; see the made_up section
+made_up: true
+made_up_info:
+  set: B
+  recipe: set_b
+  recipe_seed: 2
+  index: 26
+  obstruction: 0.072
+  coverage: 0.0755
+  cadence_seed: 1630835658
+  depth:
+    b1: computed from the telescope
+    b2: computed from the telescope
+    b3: computed from the telescope
+    b4: computed from the telescope
+kind: survey
+detector:
+  read_noise: 13.24
+  dark_current: 0.0
+  gain: null
+cadence:
+  time_span_days: 907.0
+  n_visits: 1783
+  location_free: true
+footprint:
+  dec_min: null
+  dec_max: null
+curves:
+  file: MUB026.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+  includes_atmosphere: false
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  b1:
+    depth_5sigma_mag:
+      p10: 20.835
+      p50: 20.9999
+      p90: 21.1702
+    psf_fwhm_arcsec:
+      p10: 2.0843
+      p50: 2.4496
+      p90: 2.8594
+    sky_noise_njy_per_arcsec:
+      p10: 123.9268
+      p50: 151.9083
+      p90: 185.6465
+    zeropoint_mag_per_electron:
+      p10: 28.8972
+      p50: 28.8972
+      p90: 28.8972
+    exposure_s:
+      p10: 55.1
+      p50: 55.1
+      p90: 55.1
+    saturation_mag: 11.19
+    pixel_scale_arcsec: 0.1741
+    n_visits: 452
+  b2:
+    depth_5sigma_mag:
+      p10: 21.1127
+      p50: 21.2656
+      p90: 21.4419
+    psf_fwhm_arcsec:
+      p10: 2.0328
+      p50: 2.3886
+      p90: 2.7688
+    sky_noise_njy_per_arcsec:
+      p10: 131.0224
+      p50: 161.2953
+      p90: 200.0538
+    zeropoint_mag_per_electron:
+      p10: 29.1557
+      p50: 29.1557
+      p90: 29.1557
+    exposure_s:
+      p10: 55.1
+      p50: 55.1
+      p90: 55.1
+    saturation_mag: 11.47
+    pixel_scale_arcsec: 0.1741
+    n_visits: 450
+  b3:
+    depth_5sigma_mag:
+      p10: 21.6461
+      p50: 21.8035
+      p90: 21.9764
+    psf_fwhm_arcsec:
+      p10: 1.963
+      p50: 2.2649
+      p90: 2.6388
+    sky_noise_njy_per_arcsec:
+      p10: 139.4767
+      p50: 175.7002
+      p90: 217.7256
+    zeropoint_mag_per_electron:
+      p10: 29.7247
+      p50: 29.7247
+      p90: 29.7247
+    exposure_s:
+      p10: 55.1
+      p50: 55.1
+      p90: 55.1
+    saturation_mag: 12.0
+    pixel_scale_arcsec: 0.1741
+    n_visits: 446
+  b4:
+    depth_5sigma_mag:
+      p10: 21.782
+      p50: 21.9998
+      p90: 22.2067
+    psf_fwhm_arcsec:
+      p10: 1.828
+      p50: 2.1193
+      p90: 2.4739
+    sky_noise_njy_per_arcsec:
+      p10: 214.4622
+      p50: 269.7775
+      p90: 328.8354
+    zeropoint_mag_per_electron:
+      p10: 30.1713
+      p50: 30.1713
+      p90: 30.1713
+    exposure_s:
+      p10: 55.1
+      p50: 55.1
+      p90: 55.1
+    saturation_mag: 12.19
+    pixel_scale_arcsec: 0.1741
+    n_visits: 435
+notes:
+- 'Atmosphere: none added (this survey was made before atmospheres were added to made-up surveys, issue #55); the curves are
+  used as they are.'

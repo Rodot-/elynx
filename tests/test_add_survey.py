@@ -170,3 +170,15 @@ def test_add_survey_follows_the_chunk_exptime(ctx, tmp_path, has_exptime):
         assert (phot["EXPTIME"] > 0).all()
     else:
         assert "EXPTIME" not in phot
+
+
+def test_runs_with_some_classes_stay_open_until_every_class_is_done():
+    """add-survey --class A, then --class B: the surveys count as added only after both."""
+    from elynx.augment import _record_classes
+
+    run = {"run_id": 3}
+    assert _record_classes(run, ["A"], ["A", "B", "C"], {"A": 1}) == ["B", "C"]
+    assert _record_classes(run, ["C", "A"], ["A", "B", "C"], {"C": 3}) == ["B"]
+    assert _record_classes(run, ["B"], ["A", "B", "C"], {"B": 2}) == []
+    assert run["classes_done"] == ["A", "B", "C"]
+    assert run["summary"] == {"A": 1, "B": 2, "C": 3}

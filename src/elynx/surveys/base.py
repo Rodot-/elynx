@@ -72,6 +72,22 @@ class SurveySetup:
     truegrid: bool = True
 
     # ------------------------------------------------------------------ helpers
+    def plain_text_columns(self) -> None:
+        """Store the visit table's text columns as plain NumPy object arrays (issue #41).
+
+        With pandas 3, category and string columns are backed by Arrow, so every
+        ``to_numpy()`` rebuilds the whole column. LightCurveLynx does that for each object
+        (``compute_saturation``, ``get_value_per_row``), which took a third of the run time.
+        Object columns hold the same strings and convert at no cost.
+        """
+        table = getattr(self.obstable, "_table", None)
+        if table is None:
+            return
+        for col in ("filter", "field_group"):
+            if col in table.columns and table[col].dtype != object:
+                values = np.asarray(table[col].to_numpy(), dtype=object)
+                table[col] = pd.Series(values, index=table.index, dtype=object)
+
     @property
     def times(self) -> np.ndarray:
         """Native survey MJD of every observation."""
@@ -123,7 +139,9 @@ class SurveySetup:
 
     def field_groups(self) -> np.ndarray:
         """The ``field_group`` of every observation (location-free surveys)."""
-        return self.obstable["field_group"].to_numpy(dtype=str)
+        if "_field_groups" not in self.meta:
+            self.meta["_field_groups"] = self.obstable["field_group"].to_numpy(dtype=str)
+        return self.meta["_field_groups"]
 
     def coverage_counts(self, ra: np.ndarray, dec: np.ndarray) -> np.ndarray:
         """Number of pointings (whole survey) whose field of view covers each position.

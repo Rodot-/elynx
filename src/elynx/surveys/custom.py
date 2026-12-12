@@ -11,8 +11,11 @@ PSF, the read noise and the dark current. Never both: a band with ``depth`` and 
 ``sky_mag`` is computed from the properties and a warning is logged if the two depths disagree
 by more than ``depth_tolerance`` (0.2 mag).
 
-The filter curves are the *whole system* throughput (mirror, camera, detector and, for ground
-surveys, the atmosphere), like the LSST and Roman curves.
+The filter curves are the telescope, camera and detector throughput. A ground survey with an
+``atmosphere`` (airmass and water vapour; issue #55) has its curves multiplied by the atmosphere's
+transmission (:mod:`elynx.atmosphere`), unless a band's curve already includes it. Surveys without
+the key (all surveys made before #55, such as sets A and B) have none: their curves are used as
+they are, so they behave as whole-system curves.
 
 See ``docs/madeup_surveys.md`` for every option, and ``elynx make-surveys`` for random surveys.
 """
@@ -99,6 +102,25 @@ def _tophat(center: float, width: float, edge: float, peak: float) -> np.ndarray
     return np.column_stack([w, peak * t])
 
 
+def _tilted(
+    center: float, width: float, edge_lo: float, edge_hi: float, tilt: float, peak: float
+) -> np.ndarray:
+    """A lopsided top-hat with soft edges of different widths.
+
+    The throughput rises (``tilt`` > 0) or falls (``tilt`` < 0) across the band; the highest
+    point is ``peak``.
+    """
+    lo_e, hi_e = max(float(edge_lo), 1.0), max(float(edge_hi), 1.0)
+    lo, hi = center - width / 2.0, center + width / 2.0
+    w = np.arange(lo - lo_e, hi + hi_e + 1.0, min(min(lo_e, hi_e) / 4.0, 10.0))
+    t = np.ones_like(w)
+    for side, x0, edge in ((-1, lo, lo_e), (1, hi, hi_e)):
+        d = side * (w - x0) / edge
+        t = np.minimum(t, 0.5 - 0.5 * np.sin(np.pi * np.clip(d, -0.5, 0.5)))
+    t = t * np.clip(1.0 + tilt * (w - center) / width, 0.05, None)
+    return np.column_stack([w, peak * t / t.max()])
+
+
 def _gaussian(center: float, width: float, peak: float) -> np.ndarray:
     """A Gaussian with full width at half maximum ``width``."""
     sig = width / (2.0 * np.sqrt(2.0 * np.log(2.0)))
@@ -136,11 +158,15 @@ def filter_curve(spec: dict) -> np.ndarray:
 
         * ``tophat``: ``center``, ``width`` (at half height) and ``edge`` (width of each soft
           edge, default 5% of ``width``) [Angstrom];
+        * ``tilted``: like ``tophat``, with a separate ``edge_hi`` for the red edge and a
+          ``tilt`` (throughput changes by ``tilt`` times the peak across ``width``; negative:
+          falling towards the red);
         * ``gaussian``: ``center`` and ``width`` (full width at half maximum);
         * ``file``: ``path`` to a two-column text file (wavelength [Angstrom], throughput),
           relative to the data folder unless absolute;
         * ``real``: an existing filter (``svo``, ``sncosmo`` or ``lsst`` key), optionally moved by
-          ``shift`` [Angstrom] and stretched by ``stretch`` about its mean wavelength.
+          ``shift`` [Angstrom] and stretched by ``stretch`` about its mean wavelength; with
+          ``normalize: true`` the curve is first scaled so its highest point is 1.
 
         ``peak`` (default 0.5 for the made shapes, 1 for ``file`` and ``real``) multiplies the
         curve: it is the whole system's efficiency at the top of the band.
@@ -161,6 +187,17 @@ def filter_curve(spec: dict) -> np.ndarray:
         tab = _tophat(c, w, float(spec.get("edge", 0.05 * w)), float(spec.get("peak", 0.5)))
     elif shape == "gaussian":
         tab = _gaussian(float(spec["center"]), float(spec["width"]), float(spec.get("peak", 0.5)))
+    elif shape == "tilted":
+        c, w = float(spec["center"]), float(spec["width"])
+        e = float(spec.get("edge", 0.05 * w))
+        tab = _tilted(
+            c,
+            w,
+            e,
+            float(spec.get("edge_hi", e)),
+            float(spec.get("tilt", 0.0)),
+            float(spec.get("peak", 0.5)),
+        )
     elif shape in ("file", "real"):
         if shape == "file":
             p = Path(spec["path"])
@@ -169,6 +206,8 @@ def filter_curve(spec: dict) -> np.ndarray:
         else:
             tab = _real_curve(spec)
         tab = tab.copy()
+        if spec.get("normalize"):
+            tab[:, 1] /= np.max(tab[:, 1])
         mean = np.trapezoid(tab[:, 0] * tab[:, 1], tab[:, 0]) / np.trapezoid(tab[:, 1], tab[:, 0])
         tab[:, 0] = mean + (tab[:, 0] - mean) * float(spec.get("stretch", 1.0))
         tab[:, 0] += float(spec.get("shift", 0.0))
@@ -496,16 +535,20 @@ def band_setup(cfg: dict) -> dict:
     Returns
     -------
     dict of str to dict
-        Band -> ``curve``, ``zp_per_sec``, ``sky_mag``, ``pixel_scale``, ``saturation``,
-        ``depth_given`` (bool) and ``depth_computed`` (median-conditions depth from the
-        properties, or None when no sky is known).
+        Band -> ``curve`` (times the atmosphere, if any), ``zp_per_sec``, ``sky_mag``,
+        ``pixel_scale``, ``saturation``, ``depth_given`` (bool), ``depth_computed``
+        (median-conditions depth from the properties, or None when no sky is known) and
+        ``atmosphere`` (``"added"``, ``"in the curve"`` or ``"none"``).
     """
+    from elynx.atmosphere import apply, curve_includes_atmosphere, survey_atmosphere
+
     site = cfg.get("site", "ground")
     ap = float(cfg.get("aperture_m", 1.0))
     obst = float(cfg.get("obstruction", 0.0))
+    atm = survey_atmosphere(cfg)
     out = {}
     for b, spec in cfg["bands"].items():
-        curve = filter_curve(spec or {})
+        curve = apply(filter_curve(spec or {}), atm, spec or {})
         zp = _band_value(cfg, b, "zp_per_sec")
         zp = float(zp) if zp is not None else zp_per_sec(curve, ap, obst)
         sky_given = _band_value(cfg, b, "sky_mag")
@@ -544,6 +587,13 @@ def band_setup(cfg: dict) -> dict:
             "depth_given": bool(use_given),
             "sky_explicit": sky_given is not None,
             "depth_computed": computed,
+            "atmosphere": (
+                "added"
+                if atm is not None and not curve_includes_atmosphere(spec or {})
+                else "in the curve"
+                if site == "ground" and curve_includes_atmosphere(spec or {})
+                else "none"
+            ),
         }
     return out
 
