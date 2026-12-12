@@ -1,6 +1,9 @@
 # Plan: more real surveys (issue #36)
 
-Status: plan only (2026-12-12). Code waits for the user's answers in the PR.
+Status: user decisions 2026-12-12 (PR #71): order as proposed, one PR per step, parallel OK; made-up schedules
+from published cadence/depth OK; NO approximate filter curves (leave a survey out until measured curves are found);
+add new surveys to the TRAIN_04 run file and to TRAIN_03_dev with add-survey (TRAIN_03 is legacy, unchanged);
+ULTRASAT/UVEX as follow-up by default with an option to run them independently. PR #71 = step 1 (ATLAS, SkyMapper).
 
 ## What exists
 - Built-in surveys: LSST (trigger), ZTF, PS1, DECam, Roman, Euclid, JWST (follow-up), Swift (follow-up), each a
