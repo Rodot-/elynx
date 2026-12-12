@@ -1,0 +1,120 @@
+# Host galaxies by class
+
+Every simulated object gets a real galaxy from COSMOS2020 as its host, at its real sky position (see
+{doc}`simulation`). By default, all classes pick hosts with one of three simple rules (stellar mass, star
+formation, or the Sullivan et al. 2006 mix for SNe Ia) and sit in them the same way. With
+`hosts.class_models: true` in a run file, each class instead uses its own **host model**, following SCOTCH
+({ref}`Lokken et al. 2023 <ref-lokken2023>`):
+
+- **which galaxy** hosts it (its mass, star formation and metallicity);
+- **where in the galaxy** it sits, and whether it is too far out to be matched to its host;
+- **how the transient depends on its host** (SN Ia stretch and brightness, dust).
+
+The training run file (`configs/runs/training.yaml`, used for TRAIN_04) turns this on. TRAIN_01–03 were
+made without it, and existing run files still give exactly the same results.
+
+## Turning it on
+
+```yaml
+hosts: {class_models: true}
+```
+
+Each class file has a `host_model` section, which is used only when this is on.
+
+## Which galaxy
+
+The candidates are the galaxies within ±0.02(1 + z) of the object's redshift, as before. Each candidate's
+weight is the product of these optional pieces:
+
+| Key | What it does |
+|---|---|
+| `base` | the starting weight: `mass`, `sfr`, `mass+sfr` (Sullivan et al. 2006) or `uniform` |
+| `mass_power: p` | multiply by (stellar mass)^p |
+| `ssfr_cut: x` | no hosts with log sSFR below x (sSFR = SFR / mass, per year) |
+| `ssfr_taper: {threshold, side}` | fade out hosts below (`side: below`) or above (`side: above`) the threshold, as exp(−distance in log sSFR) |
+| `metallicity: {center, width}` | a Gaussian in gas metallicity 12 + log(O/H) |
+| `preset: slsn` or `tde` | SCOTCH's formulas for superluminous supernovae and tidal disruption events |
+| `x1_mass: true` | SNe Ia with negative stretch (x1 < 0) avoid hosts below 10^10 solar masses, by exp(−x1²) |
+
+Metallicity isn't in COSMOS2020, so it comes from each galaxy's mass and star formation with the
+fundamental metallicity relation of {ref}`Mannucci et al. 2010 <ref-mannucci2010>`, with the low-mass form
+of {ref}`Mannucci et al. 2011 <ref-mannucci2011>` below log M − 0.32 log SFR = 9.5 (their Eq. 2 combines
+the two).
+
+### What each class uses
+
+| Classes | Host model | Source |
+|---|---|---|
+| SN Ia (SALT2, SALT3, lensed) | Sullivan mix, stretch–mass link, mass step | SCOTCH Sec. 6.1, Vincenzi et al. 2021 |
+| SN Ia (BayeSN, Hsiao, 91T) | Sullivan mix | SCOTCH Sec. 6.1 |
+| SN Iax | Sullivan mix, fading below log sSFR = −11.5 | SCOTCH Eq. 3 |
+| SN 1991bg-like | Sullivan mix, fading above log sSFR = −11.5 | SCOTCH Eq. 4 |
+| SN II, IIb, IIn, IIP, IIL | mass^0.16, none below log sSFR = −11.5 | SCOTCH Eq. 5 |
+| SN Ib, Ibn, Icn, Ib/c | mass^0.36, none below log sSFR = −11.5 | SCOTCH Eq. 6 |
+| SN Ic | as Ib, and metallicity near 8.9 (width 0.11) | SCOTCH Eq. 7–8 |
+| SN Ic-BL, long-GRB afterglows | as Ib, and metallicity near 8.5 (width 0.1) | SCOTCH Eq. 7–8 |
+| SLSN-I, PISN | SCOTCH's SLSN formula | SCOTCH Eq. 9 |
+| FBOT, LFBOT | SCOTCH's SLSN formula (star-forming dwarfs) | stand-in |
+| TDE | SCOTCH's TDE formula | SCOTCH Eq. 10 |
+| Kilonovae | stellar mass | as before |
+| CART, ILOT | as before | |
+
+Where SCOTCH used a fit to observed hosts (a smooth fit to DES SN Ia hosts, and short-GRB hosts for
+kilonovae), elynx uses the simpler rule in the table; those observed samples aren't public in a form
+elynx can use.
+
+Two of SCOTCH's formulas needed a reading:
+- **SLSN:** the published second case, exp(−(log M − 3)), would drop by e^−7 at the boundary, which the
+  paper says it avoids; elynx uses exp(−(log M − 10)), which joins smoothly.
+- **SN Ic and Ic-BL metallicity:** the paper calls the terms both "logistic" and "Gaussian"; elynx uses
+  Gaussians with widths 1/9 and 1/10, as the paper's own formulas imply.
+
+## Where in the galaxy
+
+```yaml
+host_model:
+  placement: {light_fraction: [0.2, 1.0], hostless_ddlr: 4.0, sizes: hubble}
+```
+
+- **`sizes`:** the galaxy size the offset is drawn with. By default it is the galaxy's **Hubble size**
+  (`hubble`), converted from COSMOS2020's ground-based size with a fit to 65,154 galaxies that are in both
+  catalogues (Hubble sizes are about 0.43 times the ground-based ones). `ground` uses the ground-based size,
+  as TRAIN_01–03 did.
+- **`light_fraction`:** which part of the galaxy's light the transient is drawn from, for an exponential
+  disk. `[0, 1]` follows the light. TDEs use `[0, 0.3]` (the inner 30% of the light) and kilonovae use
+  `[0.2, 1]` (never in the inner 20%, for their natal kicks), as in SCOTCH.
+- **`hostless_ddlr`:** beyond this many host radii (the ground-based half-light radius a survey would
+  measure), the object is reported **without a host**: its `HOSTGAL_*` columns are empty (−999, photo-z −9),
+  as in SCOTCH (4 radii). The true host is still kept in the `SIM_HOST_*` columns.
+
+## How the transient depends on its host
+
+These change the light curve, so for these classes the host is chosen before the light curve is made.
+
+- **`mass_step: {gamma, split}`** (SALT SNe Ia): objects in hosts above `split` (log stellar mass, default 10)
+  are `gamma`/2 mag brighter, the others `gamma`/2 fainter (default `gamma` 0.06;
+  {ref}`Kelly et al. 2010 <ref-kelly2010>`, {ref}`Sullivan et al. 2010 <ref-sullivan2010>`). Stored as
+  `SIM_PAR_dM_host`.
+- **`dust_mass: true`** (core-collapse classes with host dust): host E(B−V) is scaled by the dust
+  attenuation of a star-forming galaxy of that mass relative to one of 10^10 solar masses
+  ({ref}`Garn & Best 2010 <ref-garn2010>`), between 0.1 and 3 times. Stored as `SIM_PAR_host_dust_scale`.
+
+Objects that end up hostless keep these effects: their host exists, it just isn't matched.
+
+## New columns
+
+With `class_models` on, every object also has:
+
+| Column | Meaning |
+|---|---|
+| `SIM_HOSTLESS` | 1 if reported without a host |
+| `SIM_HOST_TRUE_OBJID` | the true host's COSMOS2020 id, also for hostless objects |
+| `SIM_HOST_LOGMASS`, `SIM_HOST_LOGSSFR`, `SIM_HOST_LOGOH` | the true host's log stellar mass, log sSFR [per year] and 12 + log(O/H) |
+| `SIM_HOST_RE_PLACE` | the half-light radius [arcsec] the offset was drawn with |
+
+## Not done yet
+
+- **Brightest regions:** long GRBs and SLSNe sit on the brightest parts of their hosts. That needs each
+  galaxy's light pixel by pixel; it is planned with the host images.
+- **SNe Ia following the old stars:** COSMOS2020 has no bulge–disk split, so all classes use one disk.
+- **AGN** aren't simulated yet ({doc}`roadmap`).

@@ -137,7 +137,10 @@ def test_draw_with_host_model(lib):
         },
     )
     kept = k[k["SIM_HOSTLESS"] == 0]
-    assert (kept["HOSTGAL_DDLR"] > light_fraction_radius(np.array([0.2]))[0] / 1.678 - 1e-9).all()
+    x_in = kept["HOSTGAL_SNSEP"] / kept["SIM_HOST_RE_PLACE"] * 1.678  # in scale lengths
+    assert (x_in > light_fraction_radius(np.array([0.2]))[0] - 1e-9).all()
+    # offsets use Hubble sizes, smaller than the ground-based ones in HOSTGAL_DDLR
+    assert (kept["SIM_HOST_RE_PLACE"] < kept["HOSTGAL_SNSEP"] / kept["HOSTGAL_DDLR"]).all()
     lost = k[k["SIM_HOSTLESS"] == 1]
     assert 0 < len(lost) < n / 2
     assert (lost["HOSTGAL_OBJID"] == -999).all() and (lost["HOSTGAL_PHOTOZ"] == -9).all()

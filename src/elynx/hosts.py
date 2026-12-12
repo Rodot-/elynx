@@ -3,7 +3,7 @@
 With ``hosts.class_models: true`` in the run file, each class's ``host_model`` section picks
 hosts and places the transient as in SCOTCH (Lokken et al. 2023): powers of stellar mass,
 cuts and tapers in specific star-formation rate (sSFR), a metallicity term (from the
-Mannucci et al. 2010 relation), a link between SN Ia stretch and host mass, where in the
+Mannucci et al. 2010, 2011 relation), a link between SN Ia stretch and host mass, where in the
 host the transient sits, and hostless events. See ``docs/hosts.md``.
 
 Host galaxies are drawn from the public COSMOS2020 Classic catalogue (fetched with
@@ -42,14 +42,19 @@ HOST_MAG_COLS = {
     "Y": "hsc_y_mag_auto",
 }
 COSMOS_PIXEL_SCALE = 0.15  # arcsec / pixel for FLUX_RADIUS
+# log10(HST FLUX_RADIUS) as a quadratic in log10(ground FLUX_RADIUS) [arcsec], fitted on the
+# 65,154 COSMOS2020 galaxies matched (< 0.5") to the GalSim COSMOS 25.2 HST sample (2026-12-12);
+# valid for ground sizes of about 0.15-5 arcsec (median HST/ground ratio 0.43)
+HST_SIZE_COEF = (-0.5711, 0.9478, -0.3612)
 SSFR_PASSIVE = -11.5  # log10(sSFR / yr^-1) between passive and active galaxies (Sullivan+06)
 
 
 def mannucci_metallicity(logm: ArrayLike, logsfr: ArrayLike) -> np.ndarray:
-    """Gas-phase metallicity 12 + log(O/H) from stellar mass and SFR (Mannucci et al. 2010).
+    """Gas-phase metallicity 12 + log(O/H) from stellar mass and SFR.
 
-    Uses their Eq. 2 for log M* - 0.32 log SFR >= 9.5 and their low-mass extension (Eq. 5),
-    12 + log(O/H) = 8.93 + 0.51 (mu_0.32 - 10), below it.
+    The fundamental metallicity relation of Mannucci et al. 2010 (their Eq. 2) for
+    mu_0.32 = log M* - 0.32 log SFR >= 9.5, and 8.93 + 0.51 (mu_0.32 - 10) below it, as
+    combined by Mannucci et al. 2011 (their Eq. 2).
 
     Parameters
     ----------
@@ -84,6 +89,25 @@ def garn_best_attenuation(logm: ArrayLike) -> np.ndarray:
     """
     x = np.clip(np.asarray(logm, float), 8.5, 11.5) - 10.0
     return 0.91 + 0.77 * x + 0.11 * x**2 - 0.09 * x**3
+
+
+def hst_half_light_radius(r_ground: ArrayLike) -> np.ndarray:
+    """Hubble (HST) half-light radius from COSMOS2020's ground-based one [arcsec].
+
+    Ground-based sizes include the atmosphere's blur and are about twice the Hubble sizes;
+    see ``HST_SIZE_COEF``.
+
+    Parameters
+    ----------
+    r_ground : array-like
+        Ground-based FLUX_RADIUS [arcsec]; clipped to 0.15-5 arcsec, the range of the fit.
+
+    Returns
+    -------
+    numpy.ndarray
+    """
+    x = np.log10(np.clip(np.asarray(r_ground, float), 0.15, 5.0))
+    return np.asarray(10 ** np.polyval(HST_SIZE_COEF, x))
 
 
 def light_fraction_radius(frac: ArrayLike) -> np.ndarray:
@@ -154,11 +178,11 @@ def host_model_weights(
     if mz:
         w = w * np.exp(-0.5 * ((metal - float(mz["center"])) / float(mz["width"])) ** 2)
     preset = hm.get("preset")
-    if preset == "slsn":  # Lokken+23 Eq. 11 (second case made continuous at log M = 10)
+    if preset == "slsn":  # Lokken+23 Eq. 9 (second case made continuous at log M = 10)
         lo = (xs < -10.0) & (logm < 10.0) & (logsfr < -0.5)
         hi = (logm > 10.0) & (logsfr > -0.5)
         w = w * np.where(lo, np.exp(xs + 10.0), np.where(hi, np.exp(-(logm - 10.0)), 1.0))
-    elif preset == "tde":  # Lokken+23 Eq. 12, SFR in Msun/yr and M in Msun
+    elif preset == "tde":  # Lokken+23 Eq. 10, SFR in Msun/yr and M in Msun
         a = (logsfr >= -9.0) & (logm < 11.0)
         b = (logsfr < -9.0) & (logm >= 11.0)
         w = w * np.where(a, np.exp(-logsfr), np.where(b, np.exp(-logm), np.exp(-(logsfr + logm))))
@@ -266,10 +290,11 @@ class HostLibrary:
             See :meth:`rate_weights`.
         host_model : dict, optional
             The class's ``host_model`` section (see :func:`host_model_weights`), plus
-            ``placement``: ``light_fraction`` ([lo, hi], the part of the host's light the
+            ``placement``: ``sizes`` ("hubble", the default, or "ground": the galaxy size the
+            offset is drawn with), ``light_fraction`` ([lo, hi], the part of the host's light the
             transient is drawn from; [0, 0.3] keeps it central, [0.2, 1] keeps it out of the
-            middle) and ``hostless_ddlr`` (no host is reported beyond this many half-light
-            radii). Without it, the original rules are used and results are unchanged.
+            middle) and ``hostless_ddlr`` (no host is reported beyond this many ground-based
+            half-light radii). Without it, the original rules are used and results are unchanged.
         x1 : numpy.ndarray, optional
             SALT stretch of each object, for ``host_model.x1_mass``.
 
@@ -300,6 +325,8 @@ class HostLibrary:
             out["SIM_HOST_LOGMASS"] = np.full(n, -999.0)
             place = hm.get("placement") or {}
             flo, fhi = (float(v) for v in place.get("light_fraction", [0.0, 1.0]))
+            hubble = place.get("sizes", "hubble") == "hubble"
+            out["SIM_HOST_RE_PLACE"] = np.full(n, -999.0)
             max_ddlr = place.get("hostless_ddlr")
         snra, sndec = np.array(ra, float), np.array(dec, float)
         dist_now = self.cosmo.luminosity_distance(np.clip(z, 1e-4, None)).value
@@ -346,8 +373,10 @@ class HostLibrary:
             h = r_e / 1.678
             if hm is None:
                 r = rng.gamma(2.0, h)
-            else:
-                r = h * float(light_fraction_radius(rng.uniform(flo, fhi)))
+            else:  # Hubble size by default; HOSTGAL_DDLR stays in ground-based radii
+                r_place = float(hst_half_light_radius(r_e)) if hubble else r_e
+                out["SIM_HOST_RE_PLACE"][i] = r_place
+                r = r_place / 1.678 * float(light_fraction_radius(rng.uniform(flo, fhi)))
             ang = rng.uniform(0, 2 * np.pi)
             if hm is not None:
                 out["SIM_HOST_TRUE_OBJID"][i] = int(row["id"])
