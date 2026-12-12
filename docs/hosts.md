@@ -49,19 +49,31 @@ the two).
 | SN Ia (BayeSN, Hsiao, 91T) | Sullivan mix | SCOTCH Sec. 6.1 |
 | SN Iax | Sullivan mix, fading below log sSFR = −11.5 | SCOTCH Eq. 3 |
 | SN 1991bg-like | Sullivan mix, fading above log sSFR = −11.5 | SCOTCH Eq. 4 |
-| SN II, IIb, IIn, IIP, IIL | mass^0.16, none below log sSFR = −11.5 | SCOTCH Eq. 5 |
-| SN Ib, Ibn, Icn, Ib/c | mass^0.36, none below log sSFR = −11.5 | SCOTCH Eq. 6 |
+| SN II, IIb, IIn, IIP, IIL | SFR × mass^0.16, none below log sSFR = −11.5 | SCOTCH Eq. 5, on an SFR base |
+| SN Ib, Ibn, Icn, Ib/c | SFR × mass^0.36, none below log sSFR = −11.5 | SCOTCH Eq. 6, on an SFR base |
 | SN Ic | as Ib, and metallicity near 8.9 (width 0.11) | SCOTCH Eq. 7–8 |
 | SN Ic-BL, long-GRB afterglows | as Ib, and metallicity near 8.5 (width 0.1) | SCOTCH Eq. 7–8 |
 | SLSN-I, PISN | SCOTCH's SLSN formula | SCOTCH Eq. 9 |
 | FBOT, LFBOT | SCOTCH's SLSN formula (star-forming dwarfs) | stand-in |
-| TDE | SCOTCH's TDE formula | SCOTCH Eq. 10 |
+| TDE | stellar mass (and central placement) | as before; see below |
 | Kilonovae | stellar mass | as before |
 | CART, ILOT | as before | |
 
 Where SCOTCH used a fit to observed hosts (a smooth fit to DES SN Ia hosts, and short-GRB hosts for
 kilonovae), elynx uses the simpler rule in the table; those observed samples aren't public in a form
 elynx can use.
+
+**Changes from SCOTCH, measured on COSMOS2020.** SCOTCH applied its weights to galaxy libraries already
+matched to observed supernova hosts; elynx applies them to the whole COSMOS2020 catalogue, which is mostly
+dwarf galaxies. Used as published, they give hosts that are too small:
+- **Core-collapse supernovae:** with the mass powers alone, SN II hosts had a median log stellar mass of 8.1
+  in a 100-object trial (9.7 before). elynx keeps star formation as the starting weight (core-collapse rates
+  follow star formation) and multiplies SCOTCH's mass power and cut on top: median log mass 9.9 (SN II) and
+  10.1 (SN Ib/c) for galaxies at z = 0.1–0.5.
+- **TDEs:** SCOTCH's formula, exp(−log SFR), picked galaxies with almost no star formation, which COSMOS2020
+  lists in large numbers: median log mass 8.8, 72% passive. Real TDE hosts are mostly around 10^10 solar
+  masses, between star-forming and passive ({ref}`French et al. 2020 <ref-french2020>`). elynx keeps stellar-mass weighting for TDEs
+  (median log mass 10.7) and their central placement; the formula is still available as `preset: tde`.
 
 Two of SCOTCH's formulas needed a reading:
 - **SLSN:** the published second case, exp(−(log M − 3)), would drop by e^−7 at the boundary, which the
@@ -83,8 +95,8 @@ host_model:
 - **`light_fraction`:** which part of the galaxy's light the transient is drawn from, for an exponential
   disk. `[0, 1]` follows the light. TDEs use `[0, 0.3]` (the inner 30% of the light) and kilonovae use
   `[0.2, 1]` (never in the inner 20%, for their natal kicks), as in SCOTCH.
-- **`hostless_ddlr`:** beyond this many host radii (the ground-based half-light radius a survey would
-  measure), the object is reported **without a host**: its `HOSTGAL_*` columns are empty (−999, photo-z −9),
+- **`hostless_ddlr`:** beyond this many host radii (in the size the offset was drawn with, as in SCOTCH),
+  the object is reported **without a host**: its `HOSTGAL_*` columns are empty (−999, photo-z −9),
   as in SCOTCH (4 radii). The true host is still kept in the `SIM_HOST_*` columns.
 
 ## How the transient depends on its host

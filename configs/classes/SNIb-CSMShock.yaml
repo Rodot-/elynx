@@ -28,4 +28,4 @@ host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
 rate: {model: cc_s15, scale: 0.005}   # approximate
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.
-host_model: {base: uniform, mass_power: 0.36, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}
+host_model: {base: sfr, mass_power: 0.36, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

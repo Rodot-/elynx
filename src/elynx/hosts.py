@@ -293,8 +293,9 @@ class HostLibrary:
             ``placement``: ``sizes`` ("hubble", the default, or "ground": the galaxy size the
             offset is drawn with), ``light_fraction`` ([lo, hi], the part of the host's light the
             transient is drawn from; [0, 0.3] keeps it central, [0.2, 1] keeps it out of the
-            middle) and ``hostless_ddlr`` (no host is reported beyond this many ground-based
-            half-light radii). Without it, the original rules are used and results are unchanged.
+            middle) and ``hostless_ddlr`` (no host is reported beyond this many half-light
+            radii, in the size the offset was drawn with). Without it, the original rules are
+            used and results are unchanged.
         x1 : numpy.ndarray, optional
             SALT stretch of each object, for ``host_model.x1_mass``.
 
@@ -383,7 +384,8 @@ class HostLibrary:
                 out["SIM_HOST_LOGOH"][i] = self.metal[k]
                 out["SIM_HOST_LOGSSFR"][i] = self.logsfr[k] - self.logm[k]
                 out["SIM_HOST_LOGMASS"][i] = self.logm[k]
-                if max_ddlr is not None and r / max(r_e, 1e-3) > float(max_ddlr):
+                # measured in the radius the offset was drawn with, as in SCOTCH
+                if max_ddlr is not None and r / max(r_place, 1e-3) > float(max_ddlr):
                     # too far out to be matched to its host: reported as hostless
                     out["SIM_HOSTLESS"][i] = 1
                     for b in HOST_MAG_COLS:

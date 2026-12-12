@@ -394,6 +394,11 @@ observed core collapse supernova contamination*, MNRAS 505, 2819,
 [arXiv:2012.07180](https://arxiv.org/abs/2012.07180).
 *Used in:* the SN Ia stretch–host mass link and the core-collapse host weights, through SCOTCH ({doc}`hosts`).
 
+(ref-french2020)=
+**French, K. D., Wevers, T., Law-Smith, J., Graur, O., & Zabludoff, A. I. 2020**, *The Host Galaxies of Tidal
+Disruption Events*, Space Science Reviews 216, 32, [arXiv:2003.02863](https://arxiv.org/abs/2003.02863).
+*Used in:* checking TDE host weights ({doc}`hosts`).
+
 (ref-mannucci2010)=
 **Mannucci, F., et al. 2010**, *A fundamental relation between mass, star formation rate and metallicity in
 local and high-redshift galaxies*, MNRAS 408, 2115, [arXiv:1005.0006](https://arxiv.org/abs/1005.0006).
