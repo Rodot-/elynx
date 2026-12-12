@@ -11,3 +11,6 @@ host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
 # ELAsTiCC2: DNDZ 0.33*PISN_PLK12 (Pan, Loeb & Kasen 2012). Approximated here by the MD14 shape
 # with R0 = 0.33 x 2e-9 /yr/Mpc^3; replace with {model: table, file: ...} for the exact PLK12 curve.
 rate: {model: md14, r0: 6.6e-10}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: uniform, preset: slsn, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

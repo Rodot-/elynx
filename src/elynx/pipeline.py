@@ -285,8 +285,15 @@ def zmax_cache_key(cfg: dict) -> str:
 
 
 def _class_hash(ccfg) -> str:
-    """Short hash of a class config (cache keys must change when the model changes)."""
-    return hashlib.md5(json.dumps(ccfg, sort_keys=True, default=str).encode()).hexdigest()[:8]
+    """Short hash of a class config (cache keys must change when the model changes).
+
+    ``host_model`` is left out: it doesn't change the light-curve model, and leaving it out keeps
+    the keys (and the cached redshift limits) of datasets made before it existed.
+    """
+    model_only = {k: v for k, v in ccfg.items() if k != "host_model"}
+    return hashlib.md5(json.dumps(model_only, sort_keys=True, default=str).encode()).hexdigest()[
+        :8
+    ]
 
 
 def write_madeup_files(ddir: Path, surveys: list, log: Callable[[str], object] = print) -> None:

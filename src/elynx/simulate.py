@@ -586,6 +586,73 @@ def truth_grid_rows(
 
 
 # ----------------------------------------------------------------------------- batch simulation
+def host_model_for(ctx: SimContext) -> dict | None:
+    """The class's ``host_model`` section, if the run turns per-class host models on.
+
+    Parameters
+    ----------
+    ctx : SimContext
+
+    Returns
+    -------
+    dict or None
+        None unless ``hosts.class_models`` is true, hosts are enabled and the class has a
+        ``host_model`` section.
+    """
+    if ctx.hosts is None or not ctx.cfg.get("hosts", {}).get("class_models"):
+        return None
+    hm = ctx.class_cfg.get("host_model")
+    return dict(hm) if hm else None
+
+
+def apply_host_effects(class_par: dict, hosts: pd.DataFrame, hm: dict) -> None:
+    """Change the transient's parameters to follow its host, in place.
+
+    - ``mass_step`` ({gamma, split}): SNe Ia in hosts above ``split`` (log M*, default 10)
+      are ``gamma/2`` mag brighter and those below ``gamma/2`` fainter (default gamma 0.06;
+      Kelly et al. 2010, Sullivan et al. 2010). Needs a SALT model (``x0``); the change is
+      stored as ``dM_host``.
+    - ``dust_mass``: host E(B-V) is scaled by the H-alpha attenuation of a galaxy of that
+      mass relative to a 10^10 Msun galaxy (Garn & Best 2010); needs ``host_dust``.
+      The factor is stored as ``host_dust_scale``.
+
+    Hostless objects keep their host's effect: the host still exists, it is only not matched.
+
+    Parameters
+    ----------
+    class_par : dict
+        Output of the class's ``sample``.
+    hosts : pandas.DataFrame
+        One host per object, from :meth:`elynx.hosts.HostLibrary.draw`.
+    hm : dict
+        The class's ``host_model`` section.
+    """
+    from elynx.hosts import garn_best_attenuation
+
+    logm = hosts["SIM_HOST_LOGMASS"].to_numpy(float)
+    true_m = np.where(logm > -100, logm, np.nan)
+    ms = hm.get("mass_step")
+    if ms:
+        if "x0" not in class_par:
+            raise ValueError("host_model.mass_step needs a SALT model (an x0 parameter)")
+        cfg = ms if isinstance(ms, dict) else {}
+        gamma, split = float(cfg.get("gamma", 0.06)), float(cfg.get("split", 10.0))
+        dm = np.where(np.isnan(true_m), 0.0, np.where(true_m >= split, -gamma / 2, gamma / 2))
+        class_par["x0"] = np.asarray(class_par["x0"]) * 10 ** (-0.4 * dm)
+        if "mB" in class_par:
+            class_par["mB"] = np.asarray(class_par["mB"]) + dm
+        class_par["dM_host"] = dm
+    if hm.get("dust_mass"):
+        if "host_ebv" not in class_par:
+            raise ValueError("host_model.dust_mass needs host dust (a host_dust section)")
+        f = np.where(
+            np.isnan(true_m), 1.0, garn_best_attenuation(true_m) / garn_best_attenuation(10.0)
+        )
+        f = np.clip(f, 0.1, 3.0)
+        class_par["host_ebv"] = np.asarray(class_par["host_ebv"]) * f
+        class_par["host_dust_scale"] = f
+
+
 def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     """Simulate a batch of objects of one class.
 
@@ -630,6 +697,23 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     t0 = rng.uniform(t_lo, t_hi, n)
     mwebv = ctx.dust.ebv(ra, dec) if ctx.dust is not None else np.zeros(n)
     class_par = spec.sample(n, z, rng, distmod)
+
+    # per-class host models (hosts.class_models); hosts are drawn first when the transient
+    # depends on its host (SN Ia mass step, host dust that grows with host mass)
+    host_model = host_model_for(ctx)
+    hosts_first = None
+    if host_model is not None and (host_model.get("mass_step") or host_model.get("dust_mass")):
+        assert ctx.hosts is not None
+        hosts_first = ctx.hosts.draw(
+            z,
+            ra,
+            dec,
+            rng,
+            weighting=ctx.class_cfg.get("host_weighting", "mass"),
+            host_model=host_model,
+            x1=np.asarray(class_par["x1"]) if "x1" in class_par else None,
+        )
+        apply_host_effects(class_par, hosts_first, host_model)
 
     # time shifts and location-free field groups
     tshift = {}
@@ -846,6 +930,7 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                 "phot": phot.drop(columns=["DETECT", "SATURATED"]),
                 "grid": grid,
                 "z": z[i],
+                "i": i,
             }
         )
 
@@ -854,9 +939,26 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         zz = np.array([r["head"]["REDSHIFT_HELIO"] for r in records])
         rr = np.array([r["head"]["RA"] for r in records])
         dd = np.array([r["head"]["DEC"] for r in records])
-        hosts = ctx.hosts.draw(
-            zz, rr, dd, rng, weighting=ctx.class_cfg.get("host_weighting", "mass")
-        )
+        if hosts_first is not None:
+            hosts = hosts_first.iloc[[r["i"] for r in records]].reset_index(drop=True)
+        elif host_model is not None:
+            hosts = ctx.hosts.draw(
+                zz,
+                rr,
+                dd,
+                rng,
+                weighting=ctx.class_cfg.get("host_weighting", "mass"),
+                host_model=host_model,
+                x1=(
+                    np.asarray(class_par["x1"])[[r["i"] for r in records]]
+                    if "x1" in class_par
+                    else None
+                ),
+            )
+        else:
+            hosts = ctx.hosts.draw(
+                zz, rr, dd, rng, weighting=ctx.class_cfg.get("host_weighting", "mass")
+            )
         specz_cfg = cfg.get("hosts", {}).get("specz", {})
         for j, r in enumerate(records):
             h = hosts.iloc[j].to_dict()

@@ -77,3 +77,4 @@ hosts:
   dz: 0.02
   specz: {mag_limit: 22.5, efficiency: 0.5}   # scatter: 1.0e-4 -> error of scatter*(1+z); outlier_fraction: wrong redshifts
                                  # safe_columns: true -> SIM_HOST_ZLIB / SIM_HOST_OBJID, REDSHIFT_FINAL_SOURCE
+                                 # class_models: true -> each class's host_model section (SCOTCH-style hosts, placement, hostless; docs/hosts.md)

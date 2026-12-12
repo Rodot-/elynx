@@ -11,3 +11,6 @@ model:
   normalize: {mean: -19.6, sigma: 0.2}
 host_dust: {tau: 0.25, av_max: 2.0, rv: 2.0}
 rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], scale: 0.09}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: mass+sfr, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

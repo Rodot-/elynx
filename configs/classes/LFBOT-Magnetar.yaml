@@ -24,3 +24,6 @@ model:
     temperature_floor: {uniform: [10000, 20000]}
 host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}
 rate: {model: cc_s15, scale: 0.00005}   # ZTF: 0.001-0.01% of CC SNe (95%)
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: uniform, preset: slsn, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}   # stand-in: star-forming dwarfs, as for SLSNe

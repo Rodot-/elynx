@@ -16,3 +16,6 @@ model:
   x1: {peak: 0.973, sigma_minus: 1.472, sigma_plus: 0.222, range: [-3.0, 3.0]}
   c:  {peak: -0.054, sigma_minus: 0.043, sigma_plus: 0.101, range: [-0.3, 0.5]}
 rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], group: SNIa-normal}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: mass+sfr, x1_mass: true, mass_step: {gamma: 0.06, split: 10.0}, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

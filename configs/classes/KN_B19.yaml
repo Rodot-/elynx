@@ -14,3 +14,6 @@ host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
 time_extrapolation: {after_mag_per_day: 0.3}   # grid ends at 15 d; kilonovae fade ~0.3-0.5 mag/day
 # expected-rate model (ELAsTiCC2 DNDZ / DNDZ_ALLSCALE); used for rate-based z and class sizes
 rate: {model: powerlaw, r0: 3.2e-7, alpha: 0.0}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: mass, placement: {light_fraction: [0.2, 1.0], hostless_ddlr: 4.0}}

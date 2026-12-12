@@ -19,3 +19,6 @@ time_extrapolation:
   before_mag_per_day: 0.3 # pre-(-10 d) rise: ~2.5 mag over the last ~8 rest-frame days before -10 d
   after_mag_per_day: 0.025  # post-(+40 d) decline (Ia radioactive tail ~0.015-0.03 mag/day)
 rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], group: SNIa-normal}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: mass+sfr, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}
