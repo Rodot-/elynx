@@ -383,6 +383,48 @@ catalogs*, ApJS 258, 11, [arXiv:2110.13923](https://arxiv.org/abs/2110.13923).
 Formation in Their Host Galaxies*, ApJ 648, 868, [arXiv:astro-ph/0605455](https://arxiv.org/abs/astro-ph/0605455).
 *Used in:* the `mass+sfr` host weighting ({doc}`simulation`, `elynx.hosts`).
 
+(ref-lokken2023)=
+**Lokken, M., et al. 2023**, *The Simulated Catalogue of Optical Transients and Correlated Hosts (SCOTCH)*,
+MNRAS 520, 2887, [arXiv:2206.02815](https://arxiv.org/abs/2206.02815).
+*Used in:* the per-class host models: weights, placement and hostless events ({doc}`hosts`, `elynx.hosts`).
+
+(ref-vincenzi2021)=
+**Vincenzi, M., et al. 2021**, *The Dark Energy Survey Supernova Program: Modelling selection efficiency and
+observed core collapse supernova contamination*, MNRAS 505, 2819,
+[arXiv:2012.07180](https://arxiv.org/abs/2012.07180).
+*Used in:* the SN Ia stretch–host mass link and the core-collapse host weights, through SCOTCH ({doc}`hosts`).
+
+(ref-french2020)=
+**French, K. D., Wevers, T., Law-Smith, J., Graur, O., & Zabludoff, A. I. 2020**, *The Host Galaxies of Tidal
+Disruption Events*, Space Science Reviews 216, 32, [arXiv:2003.02863](https://arxiv.org/abs/2003.02863).
+*Used in:* checking TDE host weights ({doc}`hosts`).
+
+(ref-mannucci2010)=
+**Mannucci, F., et al. 2010**, *A fundamental relation between mass, star formation rate and metallicity in
+local and high-redshift galaxies*, MNRAS 408, 2115, [arXiv:1005.0006](https://arxiv.org/abs/1005.0006).
+*Used in:* host metallicities ({doc}`hosts`, `elynx.hosts`).
+
+(ref-mannucci2011)=
+**Mannucci, F., Salvaterra, R., & Campisi, M. A. 2011**, *The metallicity of the long GRB hosts and the
+Fundamental Metallicity Relation of low-mass galaxies*, MNRAS 414, 1263,
+[arXiv:1011.4506](https://arxiv.org/abs/1011.4506).
+*Used in:* host metallicities of low-mass galaxies ({doc}`hosts`, `elynx.hosts`).
+
+(ref-kelly2010)=
+**Kelly, P. L., et al. 2010**, *Hubble Residuals of Nearby Type Ia Supernovae Are Correlated with Host Galaxy
+Masses*, ApJ 715, 743, [arXiv:0912.0929](https://arxiv.org/abs/0912.0929).
+*Used in:* the SN Ia host mass step ({doc}`hosts`).
+
+(ref-sullivan2010)=
+**Sullivan, M., et al. 2010**, *The dependence of Type Ia Supernovae luminosities on their host galaxies*,
+MNRAS 406, 782, [arXiv:1003.5119](https://arxiv.org/abs/1003.5119).
+*Used in:* the SN Ia host mass step ({doc}`hosts`).
+
+(ref-garn2010)=
+**Garn, T., & Best, P. N. 2010**, *Predicting dust extinction from the stellar mass of a galaxy*, MNRAS 409,
+421, [arXiv:1007.1145](https://arxiv.org/abs/1007.1145).
+*Used in:* host dust that grows with host mass ({doc}`hosts`, `elynx.hosts`).
+
 (ref-graham2018)=
 **Graham, M. L., et al. 2018**, *Photometric Redshifts with the LSST: Evaluating Survey Observing Strategies*,
 AJ 155, 1, [arXiv:1706.09507](https://arxiv.org/abs/1706.09507).

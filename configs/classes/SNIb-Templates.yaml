@@ -13,3 +13,6 @@ model:
     by_index: {103: [-0.099, 0.41], 104: [0.950, 0.41], 105: [-0.628, 0.41], 202: [0.346, 0.41], 203: [0.281, 0.41], 212: [0.770, 0.41], 234: [2.670, 0.41]}
 # expected-rate model (ELAsTiCC2 DNDZ / DNDZ_ALLSCALE); used for rate-based z and class sizes
 rate: {model: cc_s15, scale: 0.054}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: sfr, mass_power: 0.36, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

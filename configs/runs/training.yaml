@@ -6,7 +6,7 @@ class_sizes: {mode: tempered, power: 0.5, group_by: classid, n_total: 200000, mi
               rate_factors: {SLSN-I: 0.5, SLSN-I-Magnetar: 0.5}}
 redshift: {distribution: mixture, uniform_fraction: 0.5}
 window: {baseline_days: [-365, 365], random_offset_days: 60}
-hosts: {safe_columns: true, specz: {scatter: 1.0e-4}}
+hosts: {safe_columns: true, specz: {scatter: 1.0e-4}, class_models: true}   # class_models: per-class host_model sections (docs/hosts.md)
 truth: {template_key: true}
 trigger: {surveys: [LSST, ZTF]}
 surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst, swift]

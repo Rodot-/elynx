@@ -274,6 +274,20 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   surveys; A-only = only MUA surveys split): unseen made-up 0.311 -> 0.610, real 0.206 -> 0.233 (table in
   docs/roadmap.md). The user allowed daytime use of the main machine on 2026-12-11 until 17:00.
 
+## 2026-12-12: per-class host models (issues #61, #29; PR #63)
+
+- Code: `elynx.hosts` (host_model_weights, mannucci_metallicity, garn_best_attenuation, hst_half_light_radius,
+  light_fraction_radius), `elynx.simulate` (host_model_for, apply_host_effects; hosts drawn first only with
+  mass_step / dust_mass). Off unless `hosts.class_models: true`; on in configs/runs/training.yaml.
+- `_class_hash` now ignores `host_model`: without that, adding the section changed every class hash, so the
+  cached zmax was recomputed (seeded runs differed from master) and add-survey would have refused TRAIN_01-03.
+  After the fix a seeded run (SNIa-SALT3, SNII-Templates, TDE, KN_B19; 30 each, seed 7) matched master in all 12 files.
+- SCOTCH's weights on raw COSMOS2020 (mostly dwarfs) gave too-small hosts: SN II median log M 8.1 with
+  M^0.16 alone, TDE 8.8 and 72% passive with exp(-log SFR). Fixed: core-collapse base = SFR (x SCOTCH's mass
+  power and cut), TDE base = mass. Trial (babybunny, 10 classes x 100, seed 12): see docs/hosts.md table.
+- HostXT_V19 classes have host dust inside the templates (no host_dust section) -> no dust_mass; a test checks.
+- Hostless: DDLR > 4 in the placement (Hubble) radius, as SCOTCH; 0-3% per class in the trial.
+
 ## 2026-12-11: atmosphere for made-up ground surveys (issue #55, PR #56)
 
 - `elynx.atmosphere`: Rubin `atmos_10.dat` (optical, T**airmass) + Gemini ATRAN Cerro Pachon (2.3/4.3/7.6/10 mm,

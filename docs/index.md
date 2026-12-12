@@ -138,6 +138,7 @@ configuration
 cli
 datasets
 madeup_surveys
+hosts
 host_images
 training_data
 sharing

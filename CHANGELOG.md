@@ -21,6 +21,18 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   now takes 0.5 instead of 1.7 minutes, TDE 0.2 instead of 1.3. Simulated values and Parquet schemas are identical.
   GPU/JAX evaluation was not added: evaluating the SEDs is now under 10% of the run time.
 
+- Host galaxies by class (issues #61 and #29): with `hosts.class_models: true`, each class's new `host_model`
+  section chooses hosts and places the transient as in SCOTCH (Lokken et al. 2023): powers of stellar mass,
+  cuts and fades in specific star formation, a metallicity term (Mannucci et al. 2010, 2011), SCOTCH's formula
+  for SLSNe, and the SN Ia stretch-mass link. Core-collapse weights keep star formation as their base, and TDEs
+  keep stellar-mass weighting (SCOTCH's versions give too-small hosts on COSMOS2020; see the docs). Offsets
+  are drawn with Hubble galaxy sizes (a fit from ground-based sizes); TDEs stay in the inner 30% of the light, kilonovae out of the inner 20%; objects beyond 4
+  host radii are reported without a host. SALT SNe Ia get a 0.06 mag host mass step, and three classes'
+  host dust grows with host mass (Garn & Best 2010). New columns: `SIM_HOSTLESS`, `SIM_HOST_TRUE_OBJID`,
+  `SIM_HOST_LOGMASS`, `SIM_HOST_LOGSSFR`, `SIM_HOST_LOGOH`, `SIM_HOST_RE_PLACE`. Off by default, so existing run
+  files give identical results; on in `configs/runs/training.yaml` (TRAIN_04). See `docs/hosts.md`;
+  `scripts/check_host_models.py` compares the hosts of two datasets.
+
 - Atmosphere for made-up ground surveys (issue #55): a survey file's `atmosphere: {airmass, pwv_mm}` multiplies its
   curves by the atmosphere's transmission (Rubin standard atmosphere in the optical, Gemini ATRAN for Cerro Pachón in
   the near infrared; `python scripts/fetch_atmosphere.py` downloads them), fixed per survey. Curves that already
