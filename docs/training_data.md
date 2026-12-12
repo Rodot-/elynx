@@ -244,6 +244,17 @@ cd ~/seldon && OMP_NUM_THREADS=2 python train.py --config-path $PWD/runs/jepa --
 - **Training:** `--max-steps` (default 2,000), `--lr` (3e-4), `--warmup-steps` (a tenth of the steps),
   `--num-workers` (2) and `--batch-size`. Everything else is SELDON's; any value can still be changed on `train.py`'s
   command line (for example `trainer_params.max_steps=50`).
+- **Test runs** (2,000 steps each with SELDON's own `train.py` and loader, TRAIN_03_dev with the 7 real surveys:
+  28,524 objects kept, 35 bands; babybunny, one RTX 2080):
+
+  | Preset | Batch size | GPU memory | Time | Loss, first 10% → last 10% of steps |
+  |---|---|---|---|---|
+  | `jepa` | 32 | 3.7 GB | 14 min | JEPA loss 0.64 → 0.20 (validation 0.29 → 0.23) |
+  | `autoencoder` | 16 | 3.2 GB | 8 min | total 3,990 → 2,137; redshift 472 → 27; ELBO 5.2 → 4.1 |
+
+  The autoencoder needs 5.3 GB at batch size 32. With these weights the reconstruction loss (about 2,000) makes up
+  almost all of the autoencoder's total. Both runs had `torch.compile` switched off (`TORCH_COMPILE_DISABLE=1`):
+  SELDON's `train.py` compiles the model, which failed in Triton on that machine.
 
 **2. A drop-in data module.** `elynx_data.seldon.SeldonDataModule` has the methods of `FlexibleLightCurveDataLoader`
 (`setup`, `train_dataloader`, `val_dataloader`, `test_dataloader`), the attributes SELDON's training code reads

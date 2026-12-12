@@ -336,3 +336,24 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   of 25 random objects per class equal to TRAIN_03 (PTROBS excepted); drawn LSST/ZTF host images and all four real
   stamp sources identical (ZTF differs only in NaN for hosts without a ZTF image); elynx_data Catalog (80 cards),
   export and make_loader work. Then babybunny's TRAIN_03 copy (167 GB) was deleted (user decision); NVMe copy kept.
+
+## 2026-12-12: SELDON training configs (issue #42, PR #69)
+
+- SELDON latest = skai-institute/seldon 575c4d6 (seldon_core 1.3.0, installable: `pip install --no-deps -e`; torch /
+  lightning stack from conda). Separate env on babybunny: `$W/seldon_env` (conda-forge python 3.12, pytorch-gpu 2.15
+  cuda 13.4 build, lightning 2.6.6, + cuda-driver-dev/cuda-cudart-dev; torchode from GitHub by pip, as SELDON's
+  environment.yaml does). elynx env unchanged. SELDON checkout: `$W/seldon`.
+- Changes in SELDON since 4d4b907 that matter: the parquet loader lower-cases EVERY band name (was one-letter only),
+  so the legacy map's "F062" no longer matches; `to_seldon_parquet.py` band maps now also hold lower-case names.
+  Batches gain `redshift_error`, and with num_views>1 a copy of every key per view (`_g0`, `_v0`..`_v3`);
+  `elynx_data.seldon.SeldonDataModule` doesn't make those yet (question in PR #69). SELDON drops rows with NaN
+  (`df.dropna()`), so objects need REDSHIFT_FINAL(_ERR).
+- `scripts/make_seldon_config.py`: base ModularSELDON.yaml; class_mapping (our 40 models -> 14 SELDON classes, new
+  GRB, FBOT); band files from survey cards (Angstrom; file names must not contain 'jwst'/'total', SELDON rescales
+  those); presets jepa (4 views, bs 32) and autoencoder (1 view, bs 16; recon 1, elbo .005, energy .005, z 1).
+- Runs on TRAIN_03_dev, 7 real surveys (`train03dev_real.parquet`, 432 MB, 2.5 min to write, 1 GB RAM): 28,524 of
+  28,554 kept. GPU incl. 0.3 GB desktop: jepa bs32 4.06 GB (3.7 own), bs16 2.5; AE bs16 3.5 (3.2 own), bs32 5.7.
+  RAM 5.1-5.5 GB. jepa 2000 steps 14 min (2.6 it/s): LeJEPA 0.64 -> 0.20, val 0.29 -> 0.23. AE 2000 steps 8 min
+  (4.6 it/s): total 3990 -> 2137, recon 3512 -> 2107, redshift 472 -> 27, ELBO 5.2 -> 4.1, val total 2501.
+- torch.compile (train.py calls model.compile()) failed on babybunny: first missing cuda.h (fixed with
+  cuda-driver-dev), then an Inductor TypeError (None path). Runs used TORCH_COMPILE_DISABLE=1.
