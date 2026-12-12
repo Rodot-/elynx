@@ -130,4 +130,5 @@ DOZYNKI_DATA_DIR=~/dozynki_sim python -m dozynki      # in a dozynki checkout
   (Aladin), the "refresh" button, TNS, and YSE PZ or Lasair with a login. They show the real sky there, which has
   nothing to do with the simulated object.
 - Written for dozynki's `master` of November 2026 (commit `f36c449`); a later dozynki may need an update here.
-- Size: about 0.3 MB per object with cutouts (most of it the cutouts), a few kB without.
+- Size and time: 40 objects (one per class of TRAIN_03_dev) took 28 seconds, 1 GB of memory and 9.4 MB, so about
+  0.25 MB per object, most of it cutouts.
