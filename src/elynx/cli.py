@@ -631,6 +631,48 @@ def checksums(
         write_checksums(dataset, jobs=jobs, log=typer.echo)
 
 
+@app.command()
+def subset(
+    dataset: Path = typer.Argument(
+        ..., help="Source dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03)."
+    ),
+    out: Path = typer.Argument(
+        ..., help="New dataset folder (must not exist), e.g. .../ELYNX_TRAIN_03_dev."
+    ),
+    per_class: int = typer.Option(1000, "--per-class", "-n", help="Most objects kept per class."),
+    seed: int = typer.Option(0, "--seed", help="Seed of the random choice of objects."),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="Class to keep (repeat; default: all)."
+    ),
+    genversion: str | None = typer.Option(
+        None, "--genversion", help="Name of the new dataset (default: the folder name)."
+    ),
+    host_images: bool = typer.Option(
+        True, "--host-images/--no-host-images", help="Also copy the kept objects' host images."
+    ),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """Make a smaller dataset of the same objects: up to N per class, all their rows (Parquet)."""
+    from elynx.config import apply_niceness
+    from elynx.subset import subset_dataset
+
+    try:
+        apply_niceness(niceness)
+        subset_dataset(
+            dataset,
+            out,
+            per_class=per_class,
+            seed=seed,
+            classes=list(classes) if classes else None,
+            genversion=genversion,
+            host_images=host_images,
+            log=typer.echo,
+        )
+    except (FileNotFoundError, FileExistsError, ValueError, RuntimeError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+
+
 @app.command("export-hats")
 def export_hats_cmd(
     dataset: Path = typer.Argument(

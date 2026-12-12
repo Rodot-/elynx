@@ -13,6 +13,7 @@
    elynx inspect DIR     Summarise a generated dataset
    elynx plot MODEL_DIR  Plot one object (data, true flux, half-day grid)
    elynx zmax            Compute/cache detectability limits
+   elynx subset SRC OUT  A smaller dataset with the same objects (up to N per class; Parquet only)
    elynx survey-cards    Write survey cards (facts about each survey) for elynx_data
    elynx make-surveys    Draw random made-up surveys from a recipe (one YAML file each)
    elynx paths           Show the folders in use and the variables that change them
@@ -86,3 +87,24 @@ Other commands:
   optional packages `lsdb` and `hats-import`).
 * `elynx package-zenodo DIR OUT [--fits] [--version V] [--jobs N] [--dry-run]` builds the files for a Zenodo
   record (archives, README, `.zenodo.json`, checksums) without uploading anything. All three: {doc}`sharing`.
+
+## `elynx subset`
+
+```bash
+elynx subset $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev --per-class 1000 --seed 0
+```
+
+Makes a smaller dataset of the **same objects**: up to `--per-class` objects of every class, chosen at random with
+`--seed` (the same seed always picks the same objects; classes with fewer objects keep all of them).
+
+- **Copied unchanged:** each object's HEAD, PHOT (every survey, real and made-up) and TRUEGRID rows, its host images
+  (`HOSTIMG/`, renumbered to the kept hosts), the survey cards and made-up survey files, and the summary files.
+- **Renumbered:** only the PHOT row pointers `PTROBS_MIN`/`PTROBS_MAX`, for the new row order.
+- **Parquet only:** one file per table and class. FITS files and the FITS-only checks are not written.
+- **Provenance:** `A_DATASET.json` (`subset_of`: source, seed, objects per class), `A_HISTORY.TXT`, each class README
+  and the Parquet metadata (`SUBSET_OF`).
+- Other options: `--class` (repeat; default all), `--genversion` (default: the folder name), `--no-host-images`,
+  `--niceness` (default 10).
+- **Memory and time:** it streams the rows in blocks, so memory stays small (3.7 GB at most for TRAIN_03_dev). TRAIN_03_dev took 35 minutes on one core.
+- `add-survey` writes new rows in the format a dataset already has, so it should work on a subset, but this has not
+  been tried yet.

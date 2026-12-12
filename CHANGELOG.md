@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- `elynx subset SRC OUT --per-class N`: a smaller dataset of the same objects, with all their rows and host images,
+  Parquet only; no value changes (only the PHOT row pointers are renumbered). Used to make **ELYNX_TRAIN_03_dev**
+  (28,554 objects, 17 GB), after which babybunny's copy of TRAIN_03 was deleted (the main machine's copy is kept).
 - Faster model building (issue #41): SED template models (SIMSED and NON1A libraries, redback grids) are now built
   straight from their grid instead of through LightCurveLynx's `SEDTemplate.from_components`, whose unpacking loop took
   6-15 minutes for the largest libraries. SNIax's templates now build in 3 s instead of 344 s, KN_K17's in 9 s; a
