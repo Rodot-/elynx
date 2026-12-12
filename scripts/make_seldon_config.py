@@ -23,7 +23,8 @@ depends on our data:
 
   - ``jepa``: ``lejepa_weight`` 1, every other weight 0, 4 views, batch size 32.
   - ``autoencoder``: 1 view; reconstruction 1, ELBO 0.005, energy 0.005, redshift 1 (the values
-    in SELDON's own comments); I2SB and JEPA 0; batch size 16.
+    in SELDON's own comments); I2SB and JEPA 0; ``preprocess_reconstruction_loss`` on (the
+    reconstruction loss is taken on the approximate log of the flux); batch size 16.
 
   Both fit in 4 GB of GPU memory with ModularSELDON (3.7 and 2.8 GB on an RTX 2080; the
   autoencoder needs 5.3 GB at batch size 32).
@@ -89,6 +90,8 @@ PRESETS: dict[str, dict] = {
         "weights": {
             "lejepa_weight": 0.0, "reconstruction_weight": 1.0, "elbo_weight": 0.005,
             "energy_weight": 0.005, "redshift_weight": 1.0, "i2sb_weight": 0.0,
+            # reconstruction loss on the approximate log of the flux, so it doesn't swamp the rest
+            "preprocess_reconstruction_loss": True,
         },
     },
 }  # fmt: skip
