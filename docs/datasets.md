@@ -29,6 +29,13 @@ exactly in every class.
 look-alike. No existing value changed. `elynx add-real-host-images` then added real stamps of every host from Legacy
 Surveys DR10, Pan-STARRS1, SDSS DR17 and ZTF (8.3 GB). See {doc}`host_images`.
 
+**ELYNX_TRAIN_03_dev** (December 2026) is a smaller copy of TRAIN_03 for development and tests, made with
+`elynx subset ... --per-class 1000 --seed 0` (see {doc}`cli`): up to 1,000 objects of each class, **28,554 objects** in
+all (17 of the 40 classes have fewer than 1,000 in TRAIN_03 and are kept whole), with all their rows (real surveys,
+made-up sets A and B, noiseless curves) and their host images (17,533 hosts). Values are the same as in TRAIN_03.
+Parquet only, 17 GB. Checks: the rows of 25 random objects per class equal TRAIN_03's; drawn and real host images
+are identical; `elynx_data` opens, exports and loads it.
+
 The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
 (see {doc}`installation`). See {doc}`known_bugs` before using them.
 

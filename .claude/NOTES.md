@@ -316,3 +316,9 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   Points: LSST detections only (no LSST non-detection alerts), ZTF detections + upper limits, MJD on the common axis,
   flux nJy = FLUXCAL x 36.31. Cutouts: noiseless LSST host image + noise (template), + Gaussian PSF with the
   detection's flux + new noise (science), difference. ZTF alert ids get {} so dozynki doesn't ask ANTARES.
+- TRAIN_03_dev (2026-12-11, babybunny, branch dataset-subset / PR #66): `elynx subset .../ELYNX_TRAIN_03
+  .../ELYNX_TRAIN_03_dev --per-class 1000 --seed 0`: 28,554 objects in 40 classes (17 classes < 1000 kept whole),
+  17,533 hosts (5,189 exact), 17 GB Parquet only, 34.5 min on 1 core, 3.7 GB peak. Checks: HEAD/PHOT/TRUEGRID rows
+  of 25 random objects per class equal to TRAIN_03 (PTROBS excepted); drawn LSST/ZTF host images and all four real
+  stamp sources identical (ZTF differs only in NaN for hosts without a ZTF image); elynx_data Catalog (80 cards),
+  export and make_loader work. Then babybunny's TRAIN_03 copy (167 GB) was deleted (user decision); NVMe copy kept.
