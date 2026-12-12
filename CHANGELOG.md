@@ -31,7 +31,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   host dust grows with host mass (Garn & Best 2010). New columns: `SIM_HOSTLESS`, `SIM_HOST_TRUE_OBJID`,
   `SIM_HOST_LOGMASS`, `SIM_HOST_LOGSSFR`, `SIM_HOST_LOGOH`, `SIM_HOST_RE_PLACE`. Off by default, so existing run
   files give identical results; on in `configs/runs/training.yaml` (TRAIN_04). See `docs/hosts.md`;
-  `scripts/check_host_models.py` compares the hosts of two datasets.
+  `scripts/check_host_models.py` compares the hosts of two datasets. Follow-ups: GHOST matching (#67),
+  green-valley TDE hosts (#68).
 
 - Atmosphere for made-up ground surveys (issue #55): a survey file's `atmosphere: {airmass, pwv_mm}` multiplies its
   curves by the atmosphere's transmission (Rubin standard atmosphere in the optical, Gemini ATRAN for Cerro Pachón in

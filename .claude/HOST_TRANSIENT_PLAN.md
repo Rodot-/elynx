@@ -17,6 +17,7 @@ transient properties included; off for old run files, on in TRAIN_04; start now.
   weights) -> the common classes use SCOTCH's formulas; DES SN Ia KDE and sGRB KDE -> Sullivan A+B and mass;
   brightest-region placement (needs pixel light; with host images); bulge/disk (COSMOS2020 has none);
   `elynx hosts prepare` not needed (derived columns take milliseconds at load).
+- User (2026-12-12, PR #63): GHOST matching -> separate issue #67; TDE: keep mass weighting, green valley -> issue #68.
 
 
 SCOTCH = Lokken et al. 2023, MNRAS 520, 2887 (arXiv:2206.02815), "Simulated Catalog of Optical Transients

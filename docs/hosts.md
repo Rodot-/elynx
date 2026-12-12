@@ -154,3 +154,8 @@ for TDEs and 1.23 for kilonovae, against about 1 for the others.
   galaxy's light pixel by pixel; it is planned with the host images.
 - **SNe Ia following the old stars:** COSMOS2020 has no bulge–disk split, so all classes use one disk.
 - **AGN** aren't simulated yet ({doc}`roadmap`).
+- **Matching observed host samples (GHOST):** the common classes use SCOTCH's formulas, not hosts matched to
+  the GHOST catalogue, because GHOST lists brightness and colours rather than masses and star formation
+  ([issue #67](https://github.com/Rodot-/elynx/issues/67)).
+- **Green-valley TDE hosts:** TDE hosts are weighted by mass only; favouring galaxies between star-forming and
+  passive, and post-starburst galaxies, is [issue #68](https://github.com/Rodot-/elynx/issues/68).
