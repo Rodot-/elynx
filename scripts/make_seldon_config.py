@@ -21,9 +21,12 @@ depends on our data:
   before looking it up.
 - **Loss weights** (``--preset``):
 
-  - ``jepa``: ``lejepa_weight`` 1, every other weight 0, 4 views.
+  - ``jepa``: ``lejepa_weight`` 1, every other weight 0, 4 views, batch size 32.
   - ``autoencoder``: 1 view; reconstruction 1, ELBO 0.005, energy 0.005, redshift 1 (the values
-    in SELDON's own comments); I2SB and JEPA 0.
+    in SELDON's own comments); I2SB and JEPA 0; batch size 16.
+
+  Both fit in 4 GB of GPU memory with ModularSELDON (3.7 and 2.8 GB on an RTX 2080; the
+  autoencoder needs 5.3 GB at batch size 32).
 
 - **Training:** batch size, number of steps, learning rate and warm-up, number of workers and the
   log folder. Everything else is SELDON's.
@@ -74,6 +77,7 @@ ELYNX_TO_SELDON: dict[str, str] = {
 PRESETS: dict[str, dict] = {
     "jepa": {
         "num_views": 4,
+        "batch_size": 32,  # 3.7 GB of GPU memory with ModularSELDON
         "weights": {
             "lejepa_weight": 1.0, "reconstruction_weight": 0.0, "elbo_weight": 0.0,
             "energy_weight": 0.0, "redshift_weight": 0.0, "i2sb_weight": 0.0,
@@ -81,6 +85,7 @@ PRESETS: dict[str, dict] = {
     },
     "autoencoder": {
         "num_views": 1,
+        "batch_size": 16,  # 2.8 GB of GPU memory (5.3 GB at 32)
         "weights": {
             "lejepa_weight": 0.0, "reconstruction_weight": 1.0, "elbo_weight": 0.005,
             "energy_weight": 0.005, "redshift_weight": 1.0, "i2sb_weight": 0.0,
@@ -152,7 +157,7 @@ def build_config(
     models: list[str],
     preset: str,
     classes: str = "broad",
-    batch_size: int = 32,
+    batch_size: int | None = None,
     max_steps: int = 2000,
     lr: float = 3e-4,
     warmup_steps: int | None = None,
@@ -179,7 +184,7 @@ def build_config(
     ds["class_mapping"] = mapping
     targets = sorted(set(ours.values()))
     ds["class_filter"] = targets
-    ds["batch_size"] = batch_size
+    ds["batch_size"] = batch_size if batch_size is not None else p["batch_size"]
     ds["num_workers"] = num_workers
     ds["num_views"] = num_views if num_views is not None else p["num_views"]
     for key, v in (("min_points", min_points), ("max_points", max_points),
@@ -240,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--preset", choices=sorted(PRESETS), required=True)
     ap.add_argument("--out", required=True, help="folder for config.yaml and bands/")
     ap.add_argument("--classes", choices=["broad", "model"], default="broad")
-    ap.add_argument("--batch-size", type=int, default=32)
+    ap.add_argument("--batch-size", type=int, help="default: 32 for jepa, 16 for autoencoder")
     ap.add_argument("--max-steps", type=int, default=2000)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--warmup-steps", type=int, help="default: a tenth of --max-steps")

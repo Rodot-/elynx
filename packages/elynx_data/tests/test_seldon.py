@@ -220,3 +220,127 @@ def test_converter_band_choices(datasets, tmp_path):
     assert set(np.concatenate(d["BAND"].to_numpy())) == set(bmap["strings"])
     with pytest.raises(SystemExit, match="exists"):
         conv.main([str(datasets[1]), "-o", str(out)])
+
+
+# ---------------------------------------------------------------------------- config generator
+def _script(name: str):
+    path = Path(__file__).resolve().parents[3] / "scripts" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# The parts of SELDON's TAE/configs/ModularSELDON.yaml that the generator changes.
+_BASE = {
+    "band_names": ["lsstg"],
+    "dataset": {
+        "name": "FlexibleLightCurveDataLoader",
+        "config": {
+            "lightcurve_path": ["/somewhere/complete.parquet"],
+            "fine_tune_data": None,
+            "class_mapping": {"SNIIP": "SNII", "snia": "SNIa"},
+            "class_filter": ["SNIa", "SNII"],
+            "min_points": 8, "max_points": 256, "max_length": 384,
+            "batch_size": 512, "num_workers": 16, "num_views": 4,
+            "band_index_map": {"name": "BandIndexMap", "config": {"mode": "sncosmo"}},
+        },
+    },
+    "model_params": {"config": {"num_classes": 17, "embedder": {"config": {"band_embedding": {
+        "config": {"bandpass": {"name": "BandIndexMap", "config": {"mode": "sncosmo"}}}}}}}},
+    "exp_params": {"config": {
+        "reconstruction_weight": 0.0, "elbo_weight": 0.0, "energy_weight": 0.0,
+        "lejepa_weight": 1.0, "i2sb_weight": 0.0, "redshift_weight": 0.0,
+        "params": {"optimizer": {"config": {
+            "optimizer_kwargs": {"lr": 1e-3}, "num_warmup_steps": 20000,
+            "scheduler": {"config": {"T_max": 200000}}}}},
+    }},
+    "trainer_params": {"max_epochs": -1, "max_steps": 220000, "log_every_n_steps": 25},
+    "logging_params": {"save_dir": "/somewhere/logs", "name": "x"},
+}  # fmt: skip
+
+
+def _seldon_file(datasets, tmp_path):
+    out = tmp_path / "s.parquet"
+    _converter().main(
+        [str(datasets[1]), "-o", str(out), "--surveys", "all", "--band-names", "survey"]
+    )
+    return out
+
+
+@pytest.mark.parametrize("preset", ["jepa", "autoencoder"])
+def test_make_seldon_config(datasets, tmp_path, preset):
+    import yaml
+
+    gen = _script("make_seldon_config")
+    data = _seldon_file(datasets, tmp_path)
+    base = tmp_path / "base.yaml"
+    base.write_text(yaml.safe_dump(_BASE))
+    out = tmp_path / "run"
+    assert gen.main(["--base", str(base), "--data", str(data), "--preset", preset,
+                     "--out", str(out), "--max-steps", "100"]) == 0  # fmt: skip
+    cfg = yaml.safe_load((out / "config.yaml").read_text())
+    ds = cfg["dataset"]["config"]
+    assert ds["lightcurve_path"] == [str(data.resolve())]
+    models = set(pd.read_parquet(data, columns=["ELASTICC_class"])["ELASTICC_class"])
+    for m in models:
+        assert ds["class_mapping"][m] == gen.ELYNX_TO_SELDON.get(m, m)
+    assert ds["class_mapping"]["SNIIP"] == "SNII"  # SELDON's own entries are kept
+    assert ds["class_filter"] == sorted({gen.ELYNX_TO_SELDON.get(m, m) for m in models})
+    assert cfg["model_params"]["config"]["num_classes"] == len(ds["class_filter"])
+    want = gen.PRESETS[preset]
+    assert ds["num_views"] == want["num_views"] and ds["batch_size"] == want["batch_size"]
+    for k, v in want["weights"].items():
+        assert cfg["exp_params"]["config"][k] == v
+    opt = cfg["exp_params"]["config"]["params"]["optimizer"]["config"]
+    assert opt["scheduler"]["config"]["T_max"] == 100 and opt["num_warmup_steps"] == 10
+    assert cfg["trainer_params"]["max_steps"] == 100
+    # one filter curve file per survey and band, lower-case names, used by loader and model
+    bmap = ds["band_index_map"]
+    assert bmap["config"]["mode"] == "files"
+    emb = cfg["model_params"]["config"]["embedder"]["config"]["band_embedding"]["config"]
+    assert emb["bandpass"] == bmap
+    files = bmap["config"]["filedict"]
+    assert sorted(files) == ["lsst_g", "lsst_r", "ztf_r"]
+    for f in files.values():
+        curve = np.loadtxt(f)
+        assert curve.shape[1] == 2 and 2900 < curve[:, 0].min() < curve[:, 0].max() < 12100
+        assert curve[:, 1].max() > 0
+
+
+def test_make_seldon_config_needs_band_map(datasets, tmp_path):
+    import yaml
+
+    gen = _script("make_seldon_config")
+    plain = tmp_path / "plain.parquet"
+    _converter().main([str(datasets[1]), "-o", str(plain)])
+    base = tmp_path / "base.yaml"
+    base.write_text(yaml.safe_dump(_BASE))
+    with pytest.raises(SystemExit, match="band-names survey"):
+        gen.main(["--base", str(base), "--data", str(plain), "--preset", "jepa",
+                  "--out", str(tmp_path / "r")])  # fmt: skip
+
+
+def test_seldon_own_loader_reads_our_config(datasets, tmp_path):
+    """SELDON's FlexibleLightCurveDataLoader, set up from the generated config (needs SELDON)."""
+    loader_mod = pytest.importorskip("TAE.datasets.lightcurve_dataloader2")
+    import TAE
+    import yaml
+    from TAE.datasets.bandpasses import BandIndexMap
+
+    gen = _script("make_seldon_config")
+    data = _seldon_file(datasets, tmp_path)
+    base = Path(TAE.__file__).parent / "configs" / "ModularSELDON.yaml"
+    out = tmp_path / "run"
+    gen.main(["--base", str(base), "--data", str(data), "--preset", "jepa", "--out", str(out),
+              "--min-points", "3", "--num-workers", "0", "--batch-size", "4"])  # fmt: skip
+    cfg = yaml.safe_load((out / "config.yaml").read_text())
+    ds = dict(cfg["dataset"]["config"])
+    ds["band_index_map"] = BandIndexMap(**ds["band_index_map"]["config"])
+    ds["pin_memory"] = False
+    dm = loader_mod.FlexibleLightCurveDataLoader(**ds)
+    dm.setup()
+    batch = next(iter(dm.train_dataloader()))
+    assert len(dm.full_light_curves) > 0
+    assert set(dm.full_light_curves["class"]) <= set(cfg["dataset"]["config"]["class_filter"])
+    assert batch is not None
