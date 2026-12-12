@@ -85,4 +85,6 @@ Other commands:
   [--no-pictures]` writes the dataset as two HATS catalogs, `objects` and `sources`, for LSDB (needs the
   optional packages `lsdb` and `hats-import`).
 * `elynx package-zenodo DIR OUT [--fits] [--version V] [--jobs N] [--dry-run]` builds the files for a Zenodo
-  record (archives, README, `.zenodo.json`, checksums) without uploading anything. All three: {doc}`sharing`.
+  record (archives, README, `.zenodo.json`, checksums) without uploading anything.
+* `elynx export-dozynki DIR OUT [--n 5] [--class NAME] [--seed 0] [--no-cutouts] [--overwrite]` writes some objects
+  as `OUT/dozynki.sqlite` for the dozynki vetting tool. All four: {doc}`sharing`.

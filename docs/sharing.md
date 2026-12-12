@@ -1,6 +1,6 @@
 # Sharing datasets and large-scale use
 
-Three commands help when a dataset leaves the machine it was made on. None of them changes
+Four commands help when a dataset leaves the machine it was made on. None of them changes
 the dataset folder unless it says so.
 
 | Command | What it does | Changes the dataset? |
@@ -8,6 +8,7 @@ the dataset folder unless it says so.
 | `elynx checksums` | a checksum for every file, to check copies | adds 2 files at the top |
 | `elynx export-hats` | HATS catalogs for LSDB, for very large runs | no |
 | `elynx package-zenodo` | the files for a Zenodo record, uploaded by hand | no |
+| `elynx export-dozynki` | some objects as a database for the dozynki vetting tool | no |
 
 ## Checking copies: `elynx checksums`
 
@@ -100,3 +101,33 @@ Zenodo normally allows **50 GB and 100 files per record**. The command warns whe
 larger. TRAIN_03 with made-up sets A and B is well over 50 GB even as Parquet only, so ask
 Zenodo for more space for that record first (their support form; larger records for research
 data are usually granted). Datasets aren't split across records.
+
+## Looking at objects like real ones: `elynx export-dozynki`
+
+[dozynki](https://github.com/jkarcheski/dozynki) is a web tool for vetting and labelling transients from the LSST and
+ZTF alert brokers. `elynx export-dozynki` writes some simulated objects into a database dozynki can open, so you can
+look at them the way you would look at real alerts:
+
+```bash
+elynx export-dozynki $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev ~/dozynki_sim --n 5 --seed 0
+DOZYNKI_DATA_DIR=~/dozynki_sim python -m dozynki      # in a dozynki checkout
+```
+
+- **Which objects:** `--n` objects of each class (or of each `--class`), chosen with `--seed` among those with at
+  least one LSST detection.
+- **Light curve:** LSST detections (S/N of 5 or more) as LSST alerts, and ZTF detections and non-detections. LSST
+  points below S/N 5 are left out, because the real LSST stream only sends alerts for detections. Other surveys are
+  left out: dozynki only knows LSST and ZTF.
+- **Cutouts:** for each LSST detection, a *template* (the simulated LSST host image with sky noise), a *science*
+  image (the template plus the transient, with its measured flux, as a point source) and their *difference*.
+  `--no-cutouts` leaves them out.
+- **Classifier panels show the true class**, as ALeRCE- and Fink-style scores of 1.0: the broad class (SN-like, Fast
+  or Long) and the elynx class name. They are hidden until a blind label is given, as in dozynki.
+- **Host:** the true host galaxy is the only host candidate, with its magnitudes, distance in DLR units and photo-z
+  or spec-z. Other catalogs (Gaia, SIMBAD, NED, ...) are empty.
+- **No broker is asked** when an object opens: every entry dozynki would fetch is already in the file. Some things
+  are fetched only on a click and still go to the real services, at the simulated position: the sky view
+  (Aladin), the "refresh" button, TNS, and YSE PZ or Lasair with a login. They show the real sky there, which has
+  nothing to do with the simulated object.
+- Written for dozynki's `master` of November 2026 (commit `f36c449`); a later dozynki may need an update here.
+- Size: about 0.3 MB per object with cutouts (most of it the cutouts), a few kB without.

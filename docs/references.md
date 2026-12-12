@@ -467,7 +467,8 @@ Software with no paper to cite: [Apache Arrow / pyarrow](https://arrow.apache.or
 [safetensors](https://github.com/huggingface/safetensors) (`elynx_data` exports),
 [PyYAML](https://pyyaml.org/) (settings), [Typer](https://typer.tiangolo.com/) (command line),
 [Sphinx](https://www.sphinx-doc.org/) and [MyST](https://myst-parser.readthedocs.io/) (these docs),
-[ruff](https://docs.astral.sh/ruff/) and [mypy](https://mypy-lang.org/) (code checks).
+[ruff](https://docs.astral.sh/ruff/) and [mypy](https://mypy-lang.org/) (code checks),
+[dozynki](https://github.com/jkarcheski/dozynki) (vetting tool that `elynx export-dozynki` writes for; {doc}`sharing`).
 
 (how-to-cite)=
 ## How to cite

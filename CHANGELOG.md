@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- `elynx export-dozynki DIR OUT`: writes some simulated objects (LSST and ZTF points, LSST cutouts made from the
+  simulated host images, the true class as classifier scores, the true host) to a database the
+  [dozynki](https://github.com/jkarcheski/dozynki) vetting tool opens without asking any broker (#60).
 - Faster model building (issue #41): SED template models (SIMSED and NON1A libraries, redback grids) are now built
   straight from their grid instead of through LightCurveLynx's `SEDTemplate.from_components`, whose unpacking loop took
   6-15 minutes for the largest libraries. SNIax's templates now build in 3 s instead of 344 s, KN_K17's in 9 s; a
