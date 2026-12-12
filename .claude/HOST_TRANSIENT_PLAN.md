@@ -1,6 +1,23 @@
 # Host galaxies and transients: comparison with SCOTCH and plan (issue #61)
 
-Status: plan, waiting for the user's answers in the draft PR. Started 2026-12-11.
+Status: built on branch host-transient-links (PR #63), 2026-12-12. User's decisions (2026-12-11): #29 folded
+in; SCOTCH fits where samples are small, GHOST grids for common classes; Mannucci metallicity; host-dependent
+transient properties included; off for old run files, on in TRAIN_04; start now.
+
+## What was built (2026-12-12)
+
+- `hosts.class_models: true` + `host_model` in every class file (docs/hosts.md). SCOTCH formulas checked against
+  the TeX source (arXiv 2206.02815v3): Eq. 2 (x1-mass), 3-4 (Iax/91bg tapers), 5-6 (II/Ibc), 7-8 (Ic/IcBL Z),
+  9 (SLSN; second case made continuous: exp(-(logM-10)) instead of exp(-(logM-3))), 10 (TDE).
+- Metallicity: Mannucci+2011 Eq. 2 (= Mannucci+2010 Eq. 2 for mu_0.32 >= 9.5, 8.93+0.51(mu-10) below); checked
+  in both TeX sources. Garn & Best 2010 attenuation (their Table, mass row 0.91/0.77/0.11/-0.09) for dust_mass.
+- Hubble sizes for offsets: quadratic log-log fit, 65,154 exact COSMOS2020-GalSim matches, coef
+  (-0.5711, 0.9478, -0.3612), median ratio 0.43.
+- Not done: GHOST grids (GHOST has photometry only, no mass/SFR; SCOTCH used it for HOSTLIB matching, not
+  weights) -> the common classes use SCOTCH's formulas; DES SN Ia KDE and sGRB KDE -> Sullivan A+B and mass;
+  brightest-region placement (needs pixel light; with host images); bulge/disk (COSMOS2020 has none);
+  `elynx hosts prepare` not needed (derived columns take milliseconds at load).
+
 
 SCOTCH = Lokken et al. 2023, MNRAS 520, 2887 (arXiv:2206.02815), "Simulated Catalog of Optical Transients
 and Correlated Hosts". Read from the arXiv HTML (v3). The exact equations in its Section 6 must be

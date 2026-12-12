@@ -173,3 +173,12 @@ def test_every_class_has_a_valid_host_model():
         host_model_weights(np.array([10.0]), np.array([0.0]), np.array([8.8]), hm, np.ones(1), 0.0)
         if hm.get("mass_step"):
             assert "x1" in yaml.safe_load(f.read_text())["model"], f.name
+
+
+def test_class_hash_ignores_host_model():
+    # existing datasets' stored class hashes (add-survey) and cached redshift limits must still match
+    from elynx.pipeline import _class_hash
+
+    cfg = {"name": "X", "model": {"type": "salt3"}, "host_weighting": "mass"}
+    assert _class_hash(cfg) == _class_hash({**cfg, "host_model": {"base": "uniform"}})
+    assert _class_hash(cfg) != _class_hash({**cfg, "host_weighting": "sfr"})
