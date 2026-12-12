@@ -125,6 +125,29 @@ With `class_models` on, every object also has:
 | `SIM_HOST_LOGMASS`, `SIM_HOST_LOGSSFR`, `SIM_HOST_LOGOH` | the true host's log stellar mass, log sSFR [per year] and 12 + log(O/H) |
 | `SIM_HOST_RE_PLACE` | the half-light radius [arcsec] the offset was drawn with |
 
+## A trial
+
+100 objects in each of 10 classes, with host models (blue) and from TRAIN_03_dev without them (grey),
+made with `scripts/check_host_models.py`:
+
+![Hosts in stellar mass and specific star formation, per class](_static/host_models_trial.png)
+
+| Class | Median log M*, before | With host models | Passive hosts, before | With | Hostless |
+|---|---|---|---|---|---|
+| SNIa-SALT3 | 10.11 | 10.14 | 12% | 16% | 1% |
+| SNIa-91bg | 10.45 | 10.71 | 33% | 57% | 0% |
+| SNIax | 9.59 | 9.58 | 0.1% | 1% | 1% |
+| SNII-Templates | 9.69 | 9.88 | 0.2% | 0% | 0% |
+| SNIc+HostXT_V19 | 9.71 | 10.47 | 0.1% | 0% | 1% |
+| SNIcBL+HostXT_V19 | 9.74 | 9.52 | 0.3% | 0% | 3% |
+| SLSN-I-Magnetar | 9.95 | 8.85 | 0% | 3% | 0% |
+| LFBOT-Magnetar | 10.01 | 8.65 | 0% | 4% | 0% |
+| TDE | 10.63 | 10.75 | 30% | 26% | 0% |
+| KN_B19 | 8.64 | 8.59 | 14% | 19% | 3% |
+
+Median metallicity is 8.57 for SN Ic-BL hosts against 8.86 for SN Ic. The median offset is 0.43 host radii
+for TDEs and 1.23 for kilonovae, against about 1 for the others.
+
 ## Not done yet
 
 - **Brightest regions:** long GRBs and SLSNe sit on the brightest parts of their hosts. That needs each
