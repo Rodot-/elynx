@@ -809,6 +809,8 @@ def build_snemo(cfg: dict) -> ModelSpec:
     random from the published table, so their correlations are kept. The colour term ``As`` is
     0 (the table does not give it); colour comes from the class's ``host_dust``. Brightness:
     peak rest-frame Bessell-B AB magnitude ``MB`` plus a Gaussian scatter ``sigma_int``.
+    ``model.extend: salt3-nir`` (the default) joins SALT3-NIR outside SNEMO's 3305-8586 A
+    (:class:`elynx.models.snemo_nir.SNEMONIRSource`); ``extend: none`` keeps it optical-only.
 
     Parameters
     ----------
@@ -827,8 +829,15 @@ def build_snemo(cfg: dict) -> ModelSpec:
     n_comp = int(source.replace("snemo", ""))
     coeffs = load_snemo_coeffs(n_comp)
     names = [f"c{i}" for i in range(1, n_comp)]
+    extend = str(mcfg.get("extend", "salt3-nir"))
+    if extend == "none":
+        src = sncosmo.get_source(source)
+    else:
+        from elynx.models.snemo_nir import SNEMONIRSource
+
+        src = SNEMONIRSource(source, extend)
     model = SncosmoWrapperModel(
-        source,
+        src,
         t0=0.0,
         c0=1.0,
         As=0.0,
@@ -843,7 +852,6 @@ def build_snemo(cfg: dict) -> ModelSpec:
     hd_draw, hd_cfg = _host_dust_sampler(cfg)
     _add_dust_effects(model, host_dust=hd_cfg)
     # rest-frame B AB magnitude at maximum (phase 0) with c0 = 1, for every published supernova
-    src = sncosmo.get_source(source)
     m_ref = np.empty(len(coeffs))
     for k, row in enumerate(coeffs):
         src.set(c0=1.0, As=0.0, **dict(zip(names, row, strict=True)))
@@ -872,7 +880,7 @@ def build_snemo(cfg: dict) -> ModelSpec:
         wave_range=lambda p: (wmin, wmax),
         window_rest=tuple(cfg.get("window_rest", [-20, 60])),
         param_names=["snemo_index", "MB_abs", "dM_int", "c0"] + names,
-        meta={"source": source, "n_published": int(len(coeffs))},
+        meta={"source": source, "extend": extend, "n_published": int(len(coeffs))},
     )
 
 

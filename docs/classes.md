@@ -50,7 +50,7 @@ Alternative models of populations already covered, for model-systematics studies
 | SNIa-Hsiao | 112 | 2222 | [Hsiao et al. 2007](#ref-hsiao2007) template (sncosmo `hsiao`) | M_B ~ N(-19.6, 0.15), A_V ~ Exp(0.25), R_V = 2 |
 | SNIa-91T-Nugent | 113 | 2222 | Nugent `nugent-sn91t` | M_B ~ N(-19.6, 0.2); rate 9% of SN Ia |
 | SNIa-91bg-Nugent | 114 | 2226 | Nugent `nugent-sn91bg` | M_B ~ N(-17.4, 0.4) |
-| SNIa-SNEMO | 115 | 2222 | SNEMO7 ([Saunders et al. 2018](#ref-saunders2018); sncosmo `snemo7`), each object with the published shape coefficients of one of 171 SNfactory supernovae | M_B ~ N(-19.365, 0.1), A_V ~ Exp(0.25), R_V = 2; rest frame 3305-8586 A only |
+| SNIa-SNEMO | 115 | 2222 | SNEMO7 ([Saunders et al. 2018](#ref-saunders2018); sncosmo `snemo7`), each object with the published shape coefficients of one of 171 SNfactory supernovae | M_B ~ N(-19.365, 0.1), A_V ~ Exp(0.25), R_V = 2; SNEMO covers 3305-8586 A, SALT3-NIR is joined on outside (`extend: none` for optical only) |
 | SNIbc-Nugent | 120 | 2223 | Nugent `nugent-sn1bc` | M_B ~ N(-17.5, 0.8), WV07 host dust |
 | SNIcBL-Nugent | 121 | 2223 | Nugent `nugent-hyper` | M_B ~ N(-18.3, 0.6) |
 | SNIbc-s11 | 125 | 2223 | [Sako et al. 2011](#ref-sako2011) SDSS templates (three Ib, one Ic; sncosmo `s11-*`) | as SNIbc-Nugent; 0.02 mag/day after +80 d |

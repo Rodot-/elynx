@@ -15,7 +15,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per
   object; brightness and rates as the Nugent classes.
 - Class SNIa-SNEMO and model kind `snemo`: SNEMO7, each object with the published shape coefficients of one of the
-  171 SNfactory supernovae (`scripts/fetch_snemo_coeffs.py`, 68 kB). Rest frame 3305-8586 A only.
+  171 SNfactory supernovae (`scripts/fetch_snemo_coeffs.py`, 68 kB). Outside SNEMO's 3305-8586 A, SALT3-NIR is
+  joined on, scaled to meet SNEMO at each edge (`model.extend: none` keeps it optical-only).
 
 - Data folder on another disk: `elynx paths` also lists the library cache folders and warns when one points outside
   `ELYNX_DATA_DIR/cache` (for example after moving the data folder); `scripts/fetch_ztf_obslog.py` and
