@@ -60,7 +60,7 @@ A superluminous supernova at z = 1.96, far too faint for the ground, seen by Rom
 follow-up after the LSST trigger (open squares). The colour shows each band's wavelength.
 ```
 
-**40 classes of transients**, from the 21 ELAsTiCC2 models plus template and model variants and 8 redback classes
+**43 classes of transients**, from the 21 ELAsTiCC2 models plus template and model variants and 8 redback classes
 (see {doc}`classes`). Redshifts follow each class's volumetric rate, and class sizes follow the expected observed
 rates, or both can be set by hand (see {doc}`rates`). Objects are kept when LSST detects them, as in ELAsTiCC.
 
