@@ -774,6 +774,108 @@ def _add_lensing(spec: ModelSpec, lcfg: dict) -> ModelSpec:
     return spec
 
 
+def load_snemo_coeffs(n_comp: int) -> np.ndarray:
+    """Published SNEMO shape coefficients c1..c(n-1) of the SNfactory supernovae.
+
+    Read from Saunders et al. (2018)'s machine-readable table
+    (``AllCoeffs_machinereadabletable.txt``, fetched by ``scripts/fetch_snemo_coeffs.py`` into
+    ``$ELYNX_DATA_DIR/snemo``). Its first column per model is the normalisation offset (c0 minus
+    its mean) and is not used: brightness is set by ``MB`` instead.
+
+    Parameters
+    ----------
+    n_comp : int
+        Number of SNEMO components (2, 7 or 15).
+
+    Returns
+    -------
+    numpy.ndarray
+        Shape (number of supernovae, n_comp - 1).
+    """
+    from elynx import DATA_DIR
+
+    path = DATA_DIR / "snemo" / "AllCoeffs_machinereadabletable.txt"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing: run scripts/fetch_snemo_coeffs.py")
+    first = {2: 1, 7: 3, 15: 10}[n_comp]  # column of SNEMO<n>c0 after the name
+    rows = [ln.split() for ln in path.read_text().splitlines() if ln.strip() and ln[0] != "#"]
+    return np.array([[float(x) for x in r[first + 1 : first + n_comp]] for r in rows])
+
+
+def build_snemo(cfg: dict) -> ModelSpec:
+    """SNEMO SN Ia model (Saunders et al. 2018) via sncosmo, with published shape coefficients.
+
+    Each object takes the shape coefficients c1..c(n-1) of one SNfactory supernova, drawn at
+    random from the published table, so their correlations are kept. The colour term ``As`` is
+    0 (the table does not give it); colour comes from the class's ``host_dust``. Brightness:
+    peak rest-frame Bessell-B AB magnitude ``MB`` plus a Gaussian scatter ``sigma_int``.
+
+    Parameters
+    ----------
+    cfg : dict
+        Class configuration; ``model.source`` is snemo2, snemo7 or snemo15.
+
+    Returns
+    -------
+    ModelSpec
+    """
+    import sncosmo
+    from lightcurvelynx.models.sncosmo_models import SncosmoWrapperModel
+
+    mcfg = cfg["model"]
+    source = mcfg.get("source", "snemo7")
+    n_comp = int(source.replace("snemo", ""))
+    coeffs = load_snemo_coeffs(n_comp)
+    names = [f"c{i}" for i in range(1, n_comp)]
+    model = SncosmoWrapperModel(
+        source,
+        t0=0.0,
+        c0=1.0,
+        As=0.0,
+        **{k: 0.0 for k in names},
+        ra=0.0,
+        dec=0.0,
+        redshift=0.1,
+        node_label=LABEL,
+        time_extrapolation=_time_extrapolation(cfg),
+        wave_extrapolation=_wave_extrapolation(),
+    )
+    hd_draw, hd_cfg = _host_dust_sampler(cfg)
+    _add_dust_effects(model, host_dust=hd_cfg)
+    # rest-frame B AB magnitude at maximum (phase 0) with c0 = 1, for every published supernova
+    src = sncosmo.get_source(source)
+    m_ref = np.empty(len(coeffs))
+    for k, row in enumerate(coeffs):
+        src.set(c0=1.0, As=0.0, **dict(zip(names, row, strict=True)))
+        m_ref[k] = src.bandmag("bessellb", "ab", 0.0)
+    ok = np.isfinite(m_ref)
+    coeffs, m_ref = coeffs[ok], m_ref[ok]
+    mb_abs, sig = float(mcfg.get("MB", -19.365)), float(mcfg.get("sigma_int", 0.1))
+    wmin, wmax = src.minwave(), src.maxwave()
+
+    def sample(n, z, rng, distmod):
+        idx = rng.integers(0, len(coeffs), n)
+        dm = rng.normal(0.0, sig, n)
+        mb = mb_abs + dm
+        out = {"snemo_index": idx, "MB_abs": mb, "dM_int": dm}
+        out["c0"] = 10 ** (-0.4 * (mb + distmod - m_ref[idx]))
+        for j, k in enumerate(names):
+            out[k] = coeffs[idx, j]
+        if hd_cfg is not None:
+            out["host_ebv"] = hd_draw(n, rng)
+        return out
+
+    return ModelSpec(
+        name=cfg["name"],
+        model=model,
+        sample=sample,
+        wave_range=lambda p: (wmin, wmax),
+        window_rest=tuple(cfg.get("window_rest", [-20, 60])),
+        param_names=["snemo_index", "MB_abs", "dM_int", "c0"] + names,
+        meta={"source": source, "n_published": int(len(coeffs))},
+    )
+
+
 _BUILDERS = {
     "salt3": build_salt3,
     # same SALT parameterisation; set model.source (salt2, salt2-extended, ...)
@@ -783,6 +885,7 @@ _BUILDERS = {
     "sncosmo_templates": build_sncosmo_templates,
     "redback": build_redback,
     "bayesn": build_bayesn,
+    "snemo": build_snemo,
 }
 
 
@@ -793,7 +896,7 @@ def build_model(class_cfg: dict) -> ModelSpec:
     ----------
     class_cfg : dict
         Class configuration; ``model.kind`` chooses the builder (salt3, salt2, simsed, non1a,
-        sncosmo_templates, redback, bayesn). Lensing is added if the class asks for it.
+        sncosmo_templates, redback, bayesn, snemo). Lensing is added if the class asks for it.
 
     Returns
     -------

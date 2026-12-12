@@ -1,0 +1,18 @@
+# SNEMO7 SN Ia model (Saunders et al. 2018; sncosmo "snemo7"). Each object takes the published shape coefficients
+# c1..c6 of one SNfactory supernova (171, scripts/fetch_snemo_coeffs.py). Colour term As = 0 (not in the table);
+# colour from host dust. Rest-frame 3305-8586 A only: bands outside are dropped (min_band_coverage). Data to +46 d;
+# sncosmo's file goes to zero flux by +60 d (the authors' choice). Model-variant class (issue #32).
+name: SNIa-SNEMO
+gentype: 115
+classid: 2222
+category: transient
+host_weighting: mass+sfr
+window_rest: [-20, 60]
+model:
+  kind: snemo
+  source: snemo7
+  MB: -19.365
+  sigma_int: 0.1     # SNEMO7 total dispersion 0.100 mag (Saunders et al. 2018)
+host_dust: {tau: 0.25, av_max: 2.0, rv: 2.0}   # as SNIa-Hsiao
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], group: SNIa-normal}
+host_model: {base: mass+sfr, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

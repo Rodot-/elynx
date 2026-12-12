@@ -23,3 +23,17 @@ Status: plan only (2026-12-12), waiting for the user's answers in the PR.
 4. Wrappers: MOSFiT (LightCurveLynx wrapper) to make models on the fly; microlensing (PyLIMA, BAGLE,
    VBMicrolensing). New packages, conda-forge where possible; Galactic microlensing also needs a Galactic stellar
    population for positions and rates.
+
+## Decisions (user, PR #72, 2026-12-12)
+1. Order as proposed; do all of them. 2. The skippable one may be skipped. 3. New classes (not variants of
+existing ones). 4. Draw parameters from published fits. 5. salt3-nir: use it where it covers the bands; otherwise
+splice templates to the union of wavelengths, or use the IR model only for IR bands when the optical model does not
+reach there. 6. OK, considering 5 where possible. 7. OK.
+
+## Progress
+- Step 1 done: SNII-s11 (gentype 134) and SNIbc-s11 (125) from the 8 Sako+2011 templates (s11 ends at +80 d;
+  Co-56 / 0.02 mag/day tails). SNIa-SNEMO (115), kind `snemo`: published c1..c6 of 171 SNfactory SNe
+  (snfactory.lbl.gov/snemo AllCoeffs table, md5 cebb3effb8089d51df52fd6b8d15d8ff, in $ELYNX_DATA_DIR/snemo).
+  The table has no A_s, so As = 0 and colour comes from host dust. 100-object trial: detection 11.8% (SALT3 12.5%).
+- SUGAR: VizieR J/A+A/636/A46 not reachable on 2026-12-12 (CDS FTP "page unavailable", VizieR closed the
+  connection); retry later, one request.
