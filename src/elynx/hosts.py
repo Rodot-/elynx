@@ -1,5 +1,11 @@
 """Host galaxies, Milky Way dust and photometric redshifts.
 
+With ``hosts.class_models: true`` in the run file, each class's ``host_model`` section picks
+hosts and places the transient as in SCOTCH (Lokken et al. 2023): powers of stellar mass,
+cuts and tapers in specific star-formation rate (sSFR), a metallicity term (from the
+Mannucci et al. 2010 relation), a link between SN Ia stretch and host mass, where in the
+host the transient sits, and hostless events. See ``docs/hosts.md``.
+
 Host galaxies are drawn from the public COSMOS2020 Classic catalogue (fetched with
 ``scripts/fetch_cosmos2020_hosts.py``) in a narrow redshift window around the transient,
 weighted by a class-dependent rate proxy (stellar mass and/or star-formation rate).
@@ -17,6 +23,7 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
+from numpy.typing import ArrayLike
 
 from elynx import DATA_DIR
 
@@ -35,6 +42,131 @@ HOST_MAG_COLS = {
     "Y": "hsc_y_mag_auto",
 }
 COSMOS_PIXEL_SCALE = 0.15  # arcsec / pixel for FLUX_RADIUS
+SSFR_PASSIVE = -11.5  # log10(sSFR / yr^-1) between passive and active galaxies (Sullivan+06)
+
+
+def mannucci_metallicity(logm: ArrayLike, logsfr: ArrayLike) -> np.ndarray:
+    """Gas-phase metallicity 12 + log(O/H) from stellar mass and SFR (Mannucci et al. 2010).
+
+    Uses their Eq. 2 for log M* - 0.32 log SFR >= 9.5 and their low-mass extension (Eq. 5),
+    12 + log(O/H) = 8.93 + 0.51 (mu_0.32 - 10), below it.
+
+    Parameters
+    ----------
+    logm : numpy.ndarray
+        log10 stellar mass [Msun].
+    logsfr : numpy.ndarray
+        log10 star-formation rate [Msun / yr].
+
+    Returns
+    -------
+    numpy.ndarray
+    """
+    m = np.asarray(logm, float) - 10.0
+    sfr = np.asarray(logsfr, float)
+    eq2 = 8.90 + 0.37 * m - 0.14 * sfr - 0.19 * m**2 + 0.12 * m * sfr - 0.054 * sfr**2
+    mu = np.asarray(logm, float) - 0.32 * sfr
+    low = 8.93 + 0.51 * (mu - 10.0)
+    return np.where(mu >= 9.5, eq2, low)
+
+
+def garn_best_attenuation(logm: ArrayLike) -> np.ndarray:
+    """H-alpha dust attenuation [mag] against stellar mass (Garn & Best 2010, Eq. 8).
+
+    Parameters
+    ----------
+    logm : numpy.ndarray
+        log10 stellar mass [Msun]; clipped to 8.5-11.5, the range of their fit.
+
+    Returns
+    -------
+    numpy.ndarray
+    """
+    x = np.clip(np.asarray(logm, float), 8.5, 11.5) - 10.0
+    return 0.91 + 0.77 * x + 0.11 * x**2 - 0.09 * x**3
+
+
+def light_fraction_radius(frac: ArrayLike) -> np.ndarray:
+    """Radius, in disk scale lengths, holding a fraction of an exponential disk's light.
+
+    Inverts F(<x) = 1 - (1 + x) exp(-x).
+
+    Parameters
+    ----------
+    frac : numpy.ndarray
+        Fractions in [0, 1).
+
+    Returns
+    -------
+    numpy.ndarray
+    """
+    from scipy.special import lambertw
+
+    f = np.clip(np.asarray(frac, float), 0.0, 1.0 - 1e-12)
+    x = np.real(-1.0 - lambertw(-(1.0 - f) / np.e, k=-1))
+    return np.where(f > 0, np.nan_to_num(x, nan=0.0), 0.0)  # F = 0 sits on the branch point
+
+
+def host_model_weights(
+    logm: np.ndarray,
+    logsfr: np.ndarray,
+    metal: np.ndarray,
+    hm: dict,
+    base: np.ndarray,
+    x1: float | None = None,
+) -> np.ndarray:
+    """Relative probability of each candidate galaxy hosting one transient (SCOTCH-style).
+
+    Parameters
+    ----------
+    logm, logsfr, metal : numpy.ndarray
+        log10 stellar mass [Msun], log10 SFR [Msun / yr] and 12 + log(O/H) of the candidates.
+    hm : dict
+        The class's ``host_model`` section. Keys (all optional):
+        ``base`` ("mass", "sfr", "mass+sfr", "uniform"); ``mass_power`` (multiply by
+        M^p); ``ssfr_cut`` (zero below this log sSFR); ``ssfr_taper`` ({threshold, side}:
+        exp(-|x_s - threshold|) on the "below" or "above" side); ``metallicity``
+        ({center, width}: a Gaussian in 12 + log(O/H)); ``preset`` ("slsn" or "tde");
+        ``x1_mass`` (the Vincenzi et al. 2021 stretch-mass link).
+    base : numpy.ndarray
+        Weights from ``base`` (computed by the caller).
+    x1 : float, optional
+        The transient's SALT stretch, for ``x1_mass``.
+
+    Returns
+    -------
+    numpy.ndarray
+    """
+    w = np.array(base, float)
+    xs = logsfr - logm
+    if hm.get("mass_power") is not None:
+        w = w * 10 ** (float(hm["mass_power"]) * (logm - 10.0))
+    if hm.get("ssfr_cut") is not None:
+        w = np.where(xs >= float(hm["ssfr_cut"]), w, 0.0)
+    tp = hm.get("ssfr_taper")
+    if tp:
+        thr = float(tp.get("threshold", SSFR_PASSIVE))
+        if tp.get("side", "below") == "below":  # suppress passive hosts (SN Iax)
+            w = w * np.where(xs >= thr, 1.0, np.exp(np.minimum(xs - thr, 0.0)))
+        else:  # suppress active hosts (SN 91bg-like)
+            w = w * np.where(xs < thr, 1.0, np.exp(-np.maximum(xs - thr, 0.0)))
+    mz = hm.get("metallicity")
+    if mz:
+        w = w * np.exp(-0.5 * ((metal - float(mz["center"])) / float(mz["width"])) ** 2)
+    preset = hm.get("preset")
+    if preset == "slsn":  # Lokken+23 Eq. 11 (second case made continuous at log M = 10)
+        lo = (xs < -10.0) & (logm < 10.0) & (logsfr < -0.5)
+        hi = (logm > 10.0) & (logsfr > -0.5)
+        w = w * np.where(lo, np.exp(xs + 10.0), np.where(hi, np.exp(-(logm - 10.0)), 1.0))
+    elif preset == "tde":  # Lokken+23 Eq. 12, SFR in Msun/yr and M in Msun
+        a = (logsfr >= -9.0) & (logm < 11.0)
+        b = (logsfr < -9.0) & (logm >= 11.0)
+        w = w * np.where(a, np.exp(-logsfr), np.where(b, np.exp(-logm), np.exp(-(logsfr + logm))))
+    elif preset is not None:
+        raise ValueError(f"Unknown host_model preset {preset!r} (use 'slsn' or 'tde')")
+    if hm.get("x1_mass") and x1 is not None and x1 < 0:  # Vincenzi+21, Lokken+23 Eq. 2
+        w = w * np.where(logm < 10.0, np.exp(-(x1**2)), 1.0)
+    return w
 
 
 class HostLibrary:
@@ -63,6 +195,9 @@ class HostLibrary:
         mass = 10 ** df["lp_mass_med"].to_numpy()
         sfr = 10 ** np.nan_to_num(df["lp_sfr_med"].to_numpy(), nan=-3.0)
         self.mass, self.sfr = mass, sfr
+        self.logm = df["lp_mass_med"].to_numpy(float)
+        self.logsfr = np.log10(sfr)
+        self.metal = mannucci_metallicity(self.logm, self.logsfr)
         # photo-z library
         self.pz = self._load_g18(
             DATA_DIR / cfg.get("photoz_library", "hosts/LSST_photoz_G18.HOSTLIB.gz")
@@ -115,6 +250,8 @@ class HostLibrary:
         dec: np.ndarray,
         rng: np.random.Generator,
         weighting: str = "mass",
+        host_model: dict | None = None,
+        x1: np.ndarray | None = None,
     ) -> pd.DataFrame:
         """Draw one host per object.
 
@@ -127,6 +264,14 @@ class HostLibrary:
         rng : numpy.random.Generator
         weighting : str, default "mass"
             See :meth:`rate_weights`.
+        host_model : dict, optional
+            The class's ``host_model`` section (see :func:`host_model_weights`), plus
+            ``placement``: ``light_fraction`` ([lo, hi], the part of the host's light the
+            transient is drawn from; [0, 0.3] keeps it central, [0.2, 1] keeps it out of the
+            middle) and ``hostless_ddlr`` (no host is reported beyond this many half-light
+            radii). Without it, the original rules are used and results are unchanged.
+        x1 : numpy.ndarray, optional
+            SALT stretch of each object, for ``host_model.x1_mass``.
 
         Returns
         -------
@@ -146,6 +291,16 @@ class HostLibrary:
         out["HOSTGAL_LOGMASS"] = np.full(n, -999.0)
         out["HOSTGAL_LOGSFR"] = np.full(n, -999.0)
         out["HOSTGAL_ZTRUE_LIB"] = np.full(n, -999.0)
+        hm = host_model
+        if hm is not None:
+            out["SIM_HOSTLESS"] = np.zeros(n, dtype=np.int64)
+            out["SIM_HOST_TRUE_OBJID"] = np.full(n, -999, dtype=np.int64)
+            out["SIM_HOST_LOGOH"] = np.full(n, -999.0)
+            out["SIM_HOST_LOGSSFR"] = np.full(n, -999.0)
+            out["SIM_HOST_LOGMASS"] = np.full(n, -999.0)
+            place = hm.get("placement") or {}
+            flo, fhi = (float(v) for v in place.get("light_fraction", [0.0, 1.0]))
+            max_ddlr = place.get("hostless_ddlr")
         snra, sndec = np.array(ra, float), np.array(dec, float)
         dist_now = self.cosmo.luminosity_distance(np.clip(z, 1e-4, None)).value
         for i in range(n):
@@ -157,7 +312,18 @@ class HostLibrary:
             cand = np.arange(lo, hi)
             if len(cand) == 0:
                 continue
-            w = self.rate_weights(cand, weighting)
+            w = self.rate_weights(cand, hm.get("base", weighting) if hm else weighting)
+            if hm is not None:
+                w = host_model_weights(
+                    self.logm[cand],
+                    self.logsfr[cand],
+                    self.metal[cand],
+                    hm,
+                    w,
+                    None if x1 is None else float(x1[i]),
+                )
+                if not w.sum() > 0:  # no allowed galaxy nearby: fall back to the base rule
+                    w = self.rate_weights(cand, hm.get("base", weighting))
             k = rng.choice(cand, p=w / w.sum())
             row = self.df.iloc[k]
             zlib = max(self.z[k], 1e-4)
@@ -178,8 +344,22 @@ class HostLibrary:
                 )
             )
             h = r_e / 1.678
-            r = rng.gamma(2.0, h)
+            if hm is None:
+                r = rng.gamma(2.0, h)
+            else:
+                r = h * float(light_fraction_radius(rng.uniform(flo, fhi)))
             ang = rng.uniform(0, 2 * np.pi)
+            if hm is not None:
+                out["SIM_HOST_TRUE_OBJID"][i] = int(row["id"])
+                out["SIM_HOST_LOGOH"][i] = self.metal[k]
+                out["SIM_HOST_LOGSSFR"][i] = self.logsfr[k] - self.logm[k]
+                out["SIM_HOST_LOGMASS"][i] = self.logm[k]
+                if max_ddlr is not None and r / max(r_e, 1e-3) > float(max_ddlr):
+                    # too far out to be matched to its host: reported as hostless
+                    out["SIM_HOSTLESS"][i] = 1
+                    for b in HOST_MAG_COLS:
+                        out[f"HOSTGAL_MAG_{b}"][i] = out[f"HOSTGAL_MAGERR_{b}"][i] = -999.0
+                    continue
             # host centre = transient position minus the offset
             dra = r * np.cos(ang) / 3600.0 / np.cos(np.radians(sndec[i]))
             ddec = r * np.sin(ang) / 3600.0

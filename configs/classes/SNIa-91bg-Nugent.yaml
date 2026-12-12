@@ -10,3 +10,6 @@ model:
   sources: [nugent-sn91bg]
   normalize: {mean: -17.4, sigma: 0.4}
 rate: {model: powerlaw, r0: 3.0e-6, alpha: 1.5, group: SNIa-91bg}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: mass+sfr, ssfr_taper: {threshold: -11.5, side: above}, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}
