@@ -9,6 +9,7 @@ request at a time, and merged into ``data/hosts/cosmos2020_hostlib.parquet``.
 
 import argparse
 import io
+import os
 import time
 import urllib.parse
 import urllib.request
@@ -29,6 +30,11 @@ WHERE = (
     "flag_combined = 0 AND lp_type = 0 AND lp_zpdf > 0.001 AND lp_zpdf < 4.6 "
     "AND lp_mass_med > 6.5 AND hsc_i_mag_auto < {imax} AND ra >= {ra0} AND ra < {ra1}"
 )
+
+
+def data_dir() -> Path:
+    """elynx's data folder: $ELYNX_DATA_DIR, else the project's data/ (as elynx itself does)."""
+    return Path(os.environ.get("ELYNX_DATA_DIR", Path(__file__).resolve().parents[1] / "data"))
 
 
 def fetch(ra0, ra1, imax, retries=4):
@@ -52,7 +58,9 @@ def main():
     p.add_argument("--imax", type=float, default=27.0)
     p.add_argument("--stripe", type=float, default=0.1)
     p.add_argument("--pause", type=float, default=10.0)
-    p.add_argument("--outdir", default=str(Path(__file__).resolve().parents[1] / "data" / "hosts"))
+    p.add_argument(
+        "--outdir", default=str(data_dir() / "hosts"), help="default: $ELYNX_DATA_DIR/hosts"
+    )
     a = p.parse_args()
     out = Path(a.outdir)
     chunks = out / "cosmos2020_chunks"

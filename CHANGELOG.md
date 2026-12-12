@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Data folder on another disk: `elynx paths` also lists the library cache folders and warns when one points outside
+  `ELYNX_DATA_DIR/cache` (for example after moving the data folder); `scripts/fetch_ztf_obslog.py` and
+  `scripts/fetch_cosmos2020_hosts.py` save into `ELYNX_DATA_DIR` instead of the project's `data/`. The install page
+  explains how to move the data folder to a big disk.
+
 - SELDON training configs (issue #42): `scripts/make_seldon_config.py` writes a SELDON config from
   `ModularSELDON.yaml` for our data: our 40 models in SELDON's `class_mapping` (14 SELDON classes for TRAIN_03,
   with new `GRB` and `FBOT`), a filter curve per survey and band from the survey cards (`BandIndexMap(mode="files")`,

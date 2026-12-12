@@ -363,3 +363,14 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   recon 630 -> 161 (was 3512 -> 2107 without), redshift 135 -> 16, val total 334.
 - torch.compile (train.py calls model.compile()) failed on babybunny: first missing cuda.h (fixed with
   cuda-driver-dev), then an Inductor TypeError (None path). Runs used TORCH_COMPILE_DISABLE=1.
+
+## 2026-12-12: data folder moved to the NVMe drive (user request)
+
+- Main machine: `data/` (19,576,263,458 bytes) copied with rsync to `/media/rodot/NVMe/elynx_data`; `rsync -a -c -n -i`
+  found no differences. Conda env vars: ELYNX_DATA_DIR and the five cache variables now point there (backup of the old
+  `env/conda-meta/state` in the session scratchpad); `cache/dustmaps/dustmapsrc` rewritten for the new folder.
+- Check: seeded run (SNIa-SALT3 + TDE, 20 each, seed 7, jobs 2, Parquet) with the old folder and with the new one
+  (old `data/` renamed during the new run, so nothing could read it): 6 files, 0 with different values.
+- Old `data/` still on the home disk until the user agrees to delete it. babybunny keeps its own data folder.
+- Code: `elynx paths` lists the cache variables and warns when one points outside ELYNX_DATA_DIR/cache; the two
+  fetch scripts with a hard-coded project `data/` default now use ELYNX_DATA_DIR.
