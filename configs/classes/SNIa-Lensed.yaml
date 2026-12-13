@@ -18,10 +18,10 @@ model:
   c:  {peak: -0.054, sigma_minus: 0.043, sigma_plus: 0.101, range: [-0.3, 0.5]}
 lensing:
   enabled: true
-  quad_fraction: 0.2
-  mu_total: {median: 8.0, sigma_dex: 0.25, min: 2.0}
-  double_delay: {median: 20.0, sigma_dex: 0.4}
-  quad_delay: {median: 8.0, sigma_dex: 0.4}
+  quad_fraction: 0.3     # LSST lensed SNe (Oguri & Marshall 2010)
+  mu_total: {median: 6.0, sigma_dex: 0.25, min: 2.0}   # LSST median 6 (Goldstein+2019)
+  double_delay: {median: 25.0, sigma_dex: 0.4}         # LSST median max delay 25 d (Goldstein+2019)
+  quad_delay: {median: 8.0, sigma_dex: 0.4}   # quads: ~1 d to ~1 month (Oguri & Marshall 2010); median our choice
 rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], scale: 5.0e-4}
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.

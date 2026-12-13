@@ -15,6 +15,6 @@ model:
   extend: salt3-nir   # or none: optical only (3305-8586 A), bands outside are dropped
   MB: -19.365
   sigma_int: 0.1     # SNEMO7 total dispersion 0.100 mag (Saunders et al. 2018)
-host_dust: {tau: 0.25, av_max: 2.0, rv: 2.0}   # as SNIa-Hsiao (R_V to revisit, #92)
+host_dust: {tau: 0.329, av_max: 2.0, rv: 2.9}   # BayeSN M20 population (Mandel+2022: tau_A 0.329, R_V 2.9)
 rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], group: SNIa-normal}
 host_model: {base: mass+sfr, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

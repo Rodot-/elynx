@@ -64,8 +64,8 @@ between `av_min` (0) and `av_max` (3), and applies the {ref}`Cardelli, Clayton &
   `GENAV_WV07` ($\tau$ = 0.334, $\sigma$ = 0.1, ratio = 3). ELAsTiCC2 used it for most SIMSED and template
   classes, so elynx does too. It is an approximation of the published distribution.
 - **`tau`** (an exponential): used where ELAsTiCC2 gave one (TDE; SN Iax, with its own Gaussian core). For our
-  own classes: $\tau$ = 0.25 with $R_V$ = 2 and $A_V$ ≤ 2 for the template SN Ia variants ($\tau$ close to
-  BayeSN's own 0.252; $R_V$ = 2 is our choice, to revisit), and $\tau$ = 0.2 with $A_V$ ≤ 2 for most redback
+  own classes: $\tau$ = 0.329 with $R_V$ = 2.9 and $A_V$ ≤ 2 for the template SN Ia variants, the population
+  of the BayeSN M20 model ({ref}`Mandel et al. 2022 <ref-mandel2022>`; the same as SNIa-BayeSN), and $\tau$ = 0.2 with $A_V$ ≤ 2 for most redback
   classes (our approximate choice, to revisit).
 - **No `host_dust`:** the V19 templates were already corrected for their hosts' dust, and ELAsTiCC2 added none.
   BayeSN draws its own dust inside the model (`tau_Av`, `Rv`).
