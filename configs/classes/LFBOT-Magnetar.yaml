@@ -12,7 +12,7 @@ model:
   seed: 161
   phase_range: [0.05, 150]
   peak_absmag_range: [-22.5, -19.8]
-  priors:
+  priors:   # our approximate choices (to revisit, #92)
     p0: {uniform: [1.5, 10.0]}
     bp: {loguniform: [5.0, 100.0]}
     mass_ns: {uniform: [1.2, 2.0]}
@@ -22,7 +22,7 @@ model:
     kappa: {uniform: [0.05, 0.2]}
     kappa_gamma: {loguniform: [0.01, 1.0]}
     temperature_floor: {uniform: [10000, 20000]}
-host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}
+host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}   # our approximate choice (to revisit, #92)
 rate: {model: cc_s15, scale: 0.00005}   # ZTF: 0.001-0.01% of CC SNe (95%)
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.

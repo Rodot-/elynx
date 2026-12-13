@@ -15,7 +15,7 @@ model:
   n_phases: 140
   n_waves: 40
   peak_absmag_range: [-32.0, -12.0]
-  priors:
+  priors:   # our approximate choices (to revisit, #92)
     thv: {cosuniform: [0.0, 0.4]}
     loge0: {normal: {mean: 52.7, sigma: 0.6, range: [51.0, 54.5]}}
     thc: {lognormal: {median: 0.08, sigma_dex: 0.2, range: [0.03, 0.25]}}
@@ -25,7 +25,7 @@ model:
     logepsb: {uniform: [-4.0, -1.5]}
     ksin: 1.0
     g0: {loguniform: [100, 800]}
-host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}
+host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}   # our approximate choice (to revisit, #92)
 # ~1/Gpc3/yr beamed, /0.0038 for a 5 deg jet, x0.079 for viewing angles < 0.4 rad
 rate: {model: md14, r0: 2.0e-8}
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;

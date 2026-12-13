@@ -12,7 +12,7 @@ model:
   seed: 160
   phase_range: [0.05, 150]
   peak_absmag_range: [-20.0, -16.5]
-  priors:
+  priors:   # our approximate choices (to revisit, #92)
     p0: {uniform: [3.0, 25.0]}
     bp: {loguniform: [5.0, 100.0]}
     mass_ns: {uniform: [1.2, 2.0]}
@@ -22,8 +22,8 @@ model:
     kappa: {uniform: [0.05, 0.2]}
     kappa_gamma: {loguniform: [0.01, 1.0]}
     temperature_floor: {uniform: [6000, 14000]}
-host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}
-rate: {model: cc_s15, scale: 0.01}   # approximate: order 1% of CC SNe
+host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}   # our approximate choice (to revisit, #92)
+rate: {model: cc_s15, scale: 0.01}   # approximate: order 1% of CC SNe (to revisit, #92)
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.
 host_model: {base: uniform, preset: slsn, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}   # stand-in: star-forming dwarfs, as for SLSNe

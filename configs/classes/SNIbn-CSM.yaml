@@ -13,7 +13,7 @@ model:
   phase_range: [0.1, 300]
   peak_absmag_range: [-20.6, -17.5]
   uv_cutoff: {wavelength: 3000, index: 1.0}   # line blanketing (Nicholl+2017-like); not energy-conserving
-  priors:
+  priors:   # our approximate choices (to revisit, #92)
     mej: {lognormal: {median: 2.0, sigma_dex: 0.3, range: [0.3, 12]}}
     csm_mass: {lognormal: {median: 0.3, sigma_dex: 0.3, range: [0.03, 2]}}
     vej: {lognormal: {median: 9000, sigma_dex: 0.12}}
@@ -22,7 +22,7 @@ model:
     r0: {loguniform: [2, 60]}
     kappa: {uniform: [0.1, 0.2]}
     temperature_floor: {uniform: [5000, 9000]}
-host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}
+host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}   # our approximate choice (to revisit, #92)
 rate: {model: cc_s15, scale: 0.003}   # 0.1-0.5% of CC SNe for peaks brighter than -17.5 (ZTF BTS estimate)
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.

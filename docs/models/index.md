@@ -45,14 +45,15 @@ The class numbers (`gentype`, `classid`) and the one-line summary of each class 
 - **ELAsTiCC2 classes** (`gentype` below 100): the 21 classes of the ELAsTiCC2 training sample
   ({ref}`ELAsTiCC <ref-elasticc>`). Their models and population settings are copied from the public ELAsTiCC2
   README files, so that elynx data can be compared with ELAsTiCC. The reason for most of their settings is
-  therefore "as in ELAsTiCC2"; where elynx differs, the subsection says so.
+  therefore "as in ELAsTiCC2": a note at the top of each of these class files says so, and a comment marks every
+  setting where elynx differs.
 - **Model variants** (`gentype` 110–150): other published models of the same kinds of object (SALT2, BayeSN,
   Hsiao, SNEMO, Nugent and Sako templates, lensed SNe Ia). They let a classifier be tested on a model it was not
   trained on. Their brightness is tuned to match the ELAsTiCC2 class of the same type.
 - **Physical-model classes** (`gentype` 122–170): light curves computed with
   {ref}`redback <ref-sarin2024>` from physical parameters (ejecta mass, magnetar spin, jet energy). Their priors
   are our own approximate choices, written next to each prior in the file, and are the settings most worth
-  revisiting.
+  revisiting. Issue [#92](https://github.com/Rodot-/elynx/issues/92) lists every setting marked "to revisit".
 
 ## Keeping this section up to date
 
