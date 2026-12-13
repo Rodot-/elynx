@@ -1,0 +1,3 @@
+/* Settings tables on the model pages: wrap long values instead of scrolling sideways. */
+table.elynx-settings td, table.elynx-settings th { white-space: normal !important; vertical-align: top; }
+table.elynx-settings td code { white-space: normal; word-break: break-word; }

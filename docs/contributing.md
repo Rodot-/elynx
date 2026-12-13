@@ -68,7 +68,10 @@ hints. Write docstrings and docs in plain language.
 - a line in `CHANGELOG.md` under "Unreleased";
 - the pages the change affects (commands in {doc}`cli`, settings in {doc}`configuration`, new limitations or bugs in
   {doc}`limitations` and {doc}`known_bugs`, papers and data in {doc}`references`);
-- the READMEs, if the change affects installation or the quick start.
+- the READMEs, if the change affects installation or the quick start;
+- **for a new or changed class or model:** the reason for each setting as a comment next to it in
+  `configs/classes/<NAME>.yaml`, and the class's subsection in {doc}`models/index` (what the model is, its choices
+  and why, options, limits). `tests/test_model_docs.py` fails if a class has no subsection.
 
 The docs must build without warnings:
 
