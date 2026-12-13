@@ -24,9 +24,8 @@ redshift estimators and foundation models that have to work across surveys.
   [redback](https://redback.readthedocs.io/) classes. Each class has a documented model, with a reason for every
   setting ([Models](http://jackobrien.info/elynx/models/index.html)).
 - **Eleven real surveys:** Rubin (LSST), ZTF, Pan-STARRS1, DECam, ATLAS, SkyMapper, BlackGEM, Roman, Euclid, Swift
-  and JWST
-  (follow-up after the LSST trigger). Each has realistic cadence, depth, noise and saturation, and a **survey card**
-  of public facts (filter curves, depth, image sharpness, pixel size) that a model can read.
+  and JWST (follow-up after the LSST trigger). Each has realistic cadence, depth, noise and saturation, and a
+  **survey card** of public facts (filter curves, depth, image sharpness, pixel size) that a model can read.
 - **Made-up surveys:** `elynx make-surveys` draws any number of physically possible surveys, with their own filters,
   schedules and telescopes, so a model can't learn one instrument's quirks.
 - **Add without changing:** `elynx add-survey` adds new surveys to a finished dataset. It observes the same objects,

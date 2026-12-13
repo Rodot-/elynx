@@ -385,7 +385,10 @@ def overview(ds: Path, out: Path, snid: str = "270010340") -> None:
             "Euclid VIS (sim.)",
             himg.draw(rows, "EUCLID", bands=["VIS"], centre="host", generator=gen),
         ),
-        ("Roman F158 (sim.)", himg.draw(rows, "ROMAN", bands=["F158"], centre="host", generator=gen)),
+        (
+            "Roman F158 (sim.)",
+            himg.draw(rows, "ROMAN", bands=["F158"], centre="host", generator=gen),
+        ),
         (
             "Legacy Surveys r (real)",
             himg.draw_real(rows, "legacysurveys", bands=["r"], centre="host"),
