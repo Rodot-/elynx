@@ -11,6 +11,13 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- TDE hosts favour green-valley galaxies (issue #68): new `host_model` key `ssfr_peak: {center, width}`
+  (a Gaussian in log sSFR); the TDE class uses centre −11.0, width 0.5 on top of mass weighting. Only runs with
+  `hosts.class_models: true` (the training run file) change; TRAIN_01–03 settings give the same results.
+- Post-starburst host option `psb_boost: {factor}`: flags galaxies above 10^9.5 Msun with the UVJ selection of
+  Whitaker et al. 2012, from EAZY rest-frame colours (`scripts/fetch_cosmos2020_restframe.py`). Off for TDEs
+  (too few such galaxies in COSMOS2020 at low redshift; docs/hosts.md).
+
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per
   object; brightness and rates as the Nugent classes.

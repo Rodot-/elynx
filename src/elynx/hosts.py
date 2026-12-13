@@ -131,6 +131,38 @@ def light_fraction_radius(frac: ArrayLike) -> np.ndarray:
     return np.where(f > 0, np.nan_to_num(x, nan=0.0), 0.0)  # F = 0 sits on the branch point
 
 
+PSB_MIN_LOGM = 9.5  # see post_starburst()
+
+
+def post_starburst(
+    uv: np.ndarray, vj: np.ndarray, logm: np.ndarray, min_logm: float = PSB_MIN_LOGM
+) -> np.ndarray:
+    """Flag post-starburst ("young quiescent") galaxies from rest-frame colours.
+
+    The UVJ selection of Whitaker et al. (2012, Sect. 3): inside the quiescent box
+    (U-V > 0.8 (V-J) + 0.7, U-V > 1.3, V-J < 1.5) and young (V-J < 0.9). Galaxies below
+    ``min_logm`` are left out: in COSMOS2020 the selection there is dominated by faint dwarfs
+    with noisy colours (40% of quiescent galaxies at z < 0.5 would be "post-starburst",
+    against about 1% above 10^9.5 Msun, as Whitaker et al. find at z < 1).
+
+    Parameters
+    ----------
+    uv, vj : numpy.ndarray
+        Rest-frame U-V and V-J colours (AB); NaN gives False.
+    logm : numpy.ndarray
+        log10 stellar mass [Msun].
+    min_logm : float
+        Lowest mass that can be flagged.
+
+    Returns
+    -------
+    numpy.ndarray of bool
+    """
+    with np.errstate(invalid="ignore"):
+        quiescent = (uv > 0.8 * vj + 0.7) & (uv > 1.3) & (vj < 1.5)
+        return quiescent & (vj < 0.9) & (logm >= min_logm)
+
+
 def host_model_weights(
     logm: np.ndarray,
     logsfr: np.ndarray,
@@ -138,6 +170,7 @@ def host_model_weights(
     hm: dict,
     base: np.ndarray,
     x1: float | None = None,
+    psb: np.ndarray | None = None,
 ) -> np.ndarray:
     """Relative probability of each candidate galaxy hosting one transient (SCOTCH-style).
 
@@ -150,12 +183,16 @@ def host_model_weights(
         ``base`` ("mass", "sfr", "mass+sfr", "uniform"); ``mass_power`` (multiply by
         M^p); ``ssfr_cut`` (zero below this log sSFR); ``ssfr_taper`` ({threshold, side}:
         exp(-distance in log sSFR) on the "below" or "above" side); ``metallicity``
-        ({center, width}: a Gaussian in 12 + log(O/H)); ``preset`` ("slsn" or "tde");
-        ``x1_mass`` (the Vincenzi et al. 2021 stretch-mass link).
+        ({center, width}: a Gaussian in 12 + log(O/H)); ``ssfr_peak`` ({center, width}: a
+        Gaussian in log sSFR, e.g. to favour green-valley galaxies); ``psb_boost`` ({factor}:
+        multiply post-starburst hosts, flagged by ``psb``, by this factor); ``preset`` ("slsn" or
+        "tde"); ``x1_mass`` (the Vincenzi et al. 2021 stretch-mass link).
     base : numpy.ndarray
         Weights from ``base`` (computed by the caller).
     x1 : float, optional
         The transient's SALT stretch, for ``x1_mass``.
+    psb : numpy.ndarray of bool, optional
+        Post-starburst flag of the candidates (see :func:`post_starburst`), for ``psb_boost``.
 
     Returns
     -------
@@ -174,6 +211,17 @@ def host_model_weights(
             w = w * np.where(xs >= thr, 1.0, np.exp(np.minimum(xs - thr, 0.0)))
         else:  # suppress active hosts (SN 91bg-like)
             w = w * np.where(xs < thr, 1.0, np.exp(-np.maximum(xs - thr, 0.0)))
+    sp = hm.get("ssfr_peak")
+    if sp:  # Gaussian in log sSFR (TDEs: green-valley hosts, issue #68)
+        w = w * np.exp(-0.5 * ((xs - float(sp["center"])) / float(sp["width"])) ** 2)
+    pb = hm.get("psb_boost")
+    if pb:  # post-starburst ("E+A") hosts, issue #68; needs the rest-frame colour file
+        if psb is None:
+            raise ValueError(
+                "host_model psb_boost needs rest-frame colours: run "
+                "scripts/fetch_cosmos2020_restframe.py (hosts/cosmos2020_restframe.parquet)"
+            )
+        w = w * np.where(psb, float(pb["factor"]), 1.0)
     mz = hm.get("metallicity")
     if mz:
         w = w * np.exp(-0.5 * ((metal - float(mz["center"])) / float(mz["width"])) ** 2)
@@ -222,6 +270,14 @@ class HostLibrary:
         self.logm = df["lp_mass_med"].to_numpy(float)
         self.logsfr = np.log10(sfr)
         self.metal = mannucci_metallicity(self.logm, self.logsfr)
+        # post-starburst flags from rest-frame U-V, V-J (optional file; only psb_boost uses it)
+        rf = DATA_DIR / cfg.get("restframe_library", "hosts/cosmos2020_restframe.parquet")
+        self.psb = None
+        if rf.exists():
+            c = df[["id"]].merge(pd.read_parquet(rf), on="id", how="left")
+            self.psb = post_starburst(
+                c["rest_uv"].to_numpy(float), c["rest_vj"].to_numpy(float), self.logm
+            )
         # photo-z library
         self.pz = self._load_g18(
             DATA_DIR / cfg.get("photoz_library", "hosts/LSST_photoz_G18.HOSTLIB.gz")
@@ -349,6 +405,7 @@ class HostLibrary:
                     hm,
                     w,
                     None if x1 is None else float(x1[i]),
+                    None if self.psb is None else self.psb[cand],
                 )
                 if not w.sum() > 0:  # no allowed galaxy nearby: fall back to the base rule
                     w = self.rate_weights(cand, hm.get("base", weighting))

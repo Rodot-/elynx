@@ -12,4 +12,12 @@ host_dust: {tau: 0.4, av_max: 3.0, rv: 3.1}
 rate: {model: tde, r0: 1.0e-6}
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.
-host_model: {base: mass, placement: {light_fraction: [0.0, 0.3]}}   # SCOTCH TDE formula not used: see docs/hosts.md
+host_model:   # SCOTCH TDE formula not used: see docs/hosts.md
+  base: mass
+  # Green-valley hosts (Hammerstein+21, Law-Smith+17; issue #68). Why these numbers: the green valley is
+  # roughly log sSFR -11.5 to -10.5 (between elynx's passive limit, -11.5, and star-forming galaxies), so
+  # the peak sits in its middle (-11.0) and one width (0.5) reaches both edges. On COSMOS2020 at z < 0.6
+  # this puts 68% of TDE host weight in the green valley (25% with mass weighting alone); docs/hosts.md.
+  ssfr_peak: {center: -11.0, width: 0.5}
+  # psb_boost: {factor: 40}   # off: see docs/hosts.md ("Post-starburst hosts") for why
+  placement: {light_fraction: [0.0, 0.3]}
