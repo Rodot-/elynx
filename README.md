@@ -1,67 +1,141 @@
-# elynx — ELAsTiCC-like multi-survey transient simulations with LightCurveLynx
+# elynx
 
-elynx builds a dataset modelled on the
-[ELAsTiCC](https://portal.nersc.gov/cfs/lsst/DESC_TD_PUBLIC/ELASTICC/) challenge using
-[LightCurveLynx](https://lightcurvelynx.readthedocs.io/), with these extensions:
+**Simulated transient light curves, seen by many telescopes at once.**
 
-* every object observed by **Rubin, ZTF, Pan-STARRS1, Roman, Euclid and DECam** (survey-specific cadence
-  and noise) plus **JWST** follow-up after the LSST trigger;
-* redshifts from each class's **volumetric rate** (default) or **uniform in 0–4**, truncated at the
-  a-priori detectability limit; class sizes from **relative expected rates** (default) or fixed;
-* **true model fluxes** at each observation and on a **0.5-day grid** over the light curve;
-* objects kept when **LSST detects them** (ELAsTiCC-like; `--trigger-surveys any` for all surveys);
-* optional **pre-first / post-last detection** observation windows;
-* ELAsTiCC2-style outputs (SNANA HEAD/PHOT FITS + DUMP/LIST/README) **and Parquet**, with run
-  provenance (`--overwrite`, `--append`, `--resume`).
+[![Docs](https://github.com/Rodot-/elynx/actions/workflows/docs.yml/badge.svg)](http://jackobrien.info/elynx/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+
+elynx makes large, realistic training sets of supernovae, kilonovae, tidal disruption events and other objects that
+brighten and fade in the night sky. It is modelled on the
+[ELAsTiCC](https://portal.nersc.gov/cfs/lsst/DESC_TD_PUBLIC/ELASTICC/) challenge and built on
+[LightCurveLynx](https://lightcurvelynx.readthedocs.io/). Every simulated object is observed by **several surveys at
+the same time**, each with its own filters, schedule and noise. Each object also keeps its full truth: class,
+redshift, host galaxy and noiseless light curve. That makes elynx useful for training and testing classifiers,
+redshift estimators and foundation models that have to work across surveys.
+
+![One simulated Type Ia supernova as LSST, ZTF, Pan-STARRS1 and a made-up survey see it](docs/_static/intro/light_curve.png)
+
+**Full documentation: <http://jackobrien.info/elynx/>**
+
+## What it does
+
+- **43 classes of transients:** the 21 ELAsTiCC2 models, plus template and model variants and 8
+  [redback](https://redback.readthedocs.io/) classes. Each class has a documented model, with a reason for every
+  setting ([Models](http://jackobrien.info/elynx/models/index.html)).
+- **Ten real surveys:** Rubin (LSST), ZTF, Pan-STARRS1, DECam, ATLAS, SkyMapper, Roman, Euclid, Swift and JWST
+  (follow-up after the LSST trigger). Each has realistic cadence, depth, noise and saturation, and a **survey card**
+  of public facts (filter curves, depth, image sharpness, pixel size) that a model can read.
+- **Made-up surveys:** `elynx make-surveys` draws any number of physically possible surveys, with their own filters,
+  schedules and telescopes, so a model can't learn one instrument's quirks.
+- **Add without changing:** `elynx add-survey` adds new surveys to a finished dataset. It observes the same objects,
+  and every stored value stays the same.
+- **Realistic populations:** redshifts follow each class's volumetric rate, and class sizes follow the expected
+  observed rates (or set both by hand). Objects are kept when LSST detects them, as in ELAsTiCC.
+- **Host galaxies:** hosts from real catalogues, with pictures of each host (HST images or look-alikes, and real
+  stamps from Legacy Surveys, Pan-STARRS1, SDSS and ZTF).
+- **Truth stored:** the noiseless flux at every observation and on a half-day grid.
+- **Standard outputs:** SNANA `HEAD`/`PHOT` FITS in the ELAsTiCC2 layout, and Parquet, with full provenance (run id,
+  git commit, seeds). Datasets can also be exported to HATS/LSDB, packaged for Zenodo, or opened in other tools.
+- **Training data for PyTorch:** the separate `elynx_data` package turns a dataset into splits, tensors and loaders,
+  with leave-one-survey-out tests and self-supervised views.
+
+## Install
+
+elynx runs on Linux and macOS, with or without a GPU. It uses one conda environment inside the project folder:
+
+```bash
+git clone git@github.com:Rodot-/elynx.git && cd elynx
+conda env create -p ./env -f environment.yml && conda activate ./env
+pip install -e . --no-deps                        # the `elynx` command
+pip install -e packages/elynx_data --no-deps      # training data for PyTorch (optional)
+```
+
+Then download the input data (survey schedules, models, host galaxies); see
+[Input data](http://jackobrien.info/elynx/data.html). Two folder settings keep the big files where you want them:
+
+```bash
+export ELYNX_DATA_DIR=/path/to/inputs       # downloaded inputs and caches (about 19 GB)
+export ELYNX_OUTPUT_DIR=/path/to/big/disk   # your datasets (a full one is about 55 GB)
+elynx paths                                 # shows the folders in use
+```
 
 ## Quick start
 
 ```bash
-conda env create -p ./env -f environment.yml && conda activate ./env && pip install -e . --no-deps
-pip install -e packages/elynx_data --no-deps     # training-data package (optional)
 elynx list-classes
+elynx list-surveys
+
+# 400 Type Ia supernovae seen by Rubin, 0.1 < z < 0.5
 elynx generate -o output/MY_SNIA --class SNIa-SALT3 --n 400 --surveys rubin --zmin 0.1 --zmax 0.5
-elynx generate -c configs/runs/test_100.yaml -o output/ELYNX_TEST_100     # 100 per transient class
-elynx yields -c configs/runs/train_02.yaml                                # rate-based class sizes
+
+# 100 objects in every class, all surveys
+elynx generate -c configs/runs/test_100.yaml -o output/ELYNX_TEST_100
 elynx inspect output/ELYNX_TEST_100
+elynx plot output/ELYNX_TEST_100/ELYNX_TEST_100_SNIa-SALT3 --snid 1
 ```
 
-Bug reports, notes on limitations and feature requests are welcome as GitHub issues; see `CONTRIBUTING.md`.
-elynx is released under the MIT license (`LICENSE`).
+From a dataset to PyTorch batches:
 
-Input data must be downloaded first (see `data/README.md` and `docs/data.md`).
-Tutorials with diagrams and plots are Jupyter notebooks in `docs/tutorials/` (start with `01_first_dataset.ipynb`).
-It installs on Linux and Macs, with or without a GPU (see "Computers with and without a GPU" in `docs/installation.md`).
+```python
+from elynx_data import Catalog, Prepare, Split, export, make_loader
 
-Datasets are big (a full one is about 55 GB). To keep them on another disk, set `ELYNX_OUTPUT_DIR`:
-`export ELYNX_OUTPUT_DIR=/path/to/big/disk`. `elynx paths` shows the folders in use (see `docs/installation.md`).
+cat = Catalog.open(["output/ELYNX_TEST_100"])
+split = Split.make(cat, "template", seed=0)                     # 80 / 10 / 10
+prep = Prepare(points=["flux", "flux_err", "band"], targets=["class", "redshift"])
+export(cat, split, prep, "output/exports/my_export")
+for batch in make_loader("output/exports/my_export", "train", batch_size=64):
+    ...   # batch["flux"], batch["mask"], batch["class"]: plain tensors
+```
 
-## Code style
+There are more examples in [Quick start](http://jackobrien.info/elynx/quickstart.html), and notebooks with plots in
+[Tutorials](http://jackobrien.info/elynx/tutorials/index.html).
 
-PEP 8, lines up to 99 characters, numpy-style docstrings and type hints on the user-facing API. Run
-`ruff format .`, `ruff check .` and `mypy` before you commit; see "Code style" in
-`docs/installation.md`.
+## Datasets
 
-## Layout
+| Dataset | Classes | Objects | Surveys |
+|---|---|---|---|
+| ELYNX_TRAIN_01 | 21 | 210,000 | Rubin, ZTF, Pan-STARRS1, Roman (frozen) |
+| ELYNX_TRAIN_02 | 32 | 199,992 | + Euclid, JWST, DECam |
+| ELYNX_TRAIN_03 | 40 | 200,002 | + 80 made-up surveys and host images (178 GB) |
+| ELYNX_TRAIN_03_dev | 40 | 28,554 | a smaller copy of TRAIN_03 for development, + ATLAS and SkyMapper |
+
+See [Datasets](http://jackobrien.info/elynx/datasets.html) for sizes, settings and how each one was made.
+
+## Documentation
+
+| Page | What it covers |
+|---|---|
+| [Installation](http://jackobrien.info/elynx/installation.html) | both packages, GPUs, folder settings |
+| [Configuration](http://jackobrien.info/elynx/configuration.html) and [Commands](http://jackobrien.info/elynx/cli.html) | run files, every setting and every command |
+| [Surveys](http://jackobrien.info/elynx/surveys.html) and [Made-up surveys](http://jackobrien.info/elynx/madeup_surveys.html) | how each survey is simulated |
+| [Classes](http://jackobrien.info/elynx/classes.html) and [Models](http://jackobrien.info/elynx/models/index.html) | the transient models and why each setting was chosen |
+| [Output format](http://jackobrien.info/elynx/output_format.html) | every file and column |
+| [Training data](http://jackobrien.info/elynx/training_data.html) | the `elynx_data` package |
+| [Limitations](http://jackobrien.info/elynx/limitations.html) and [Known bugs](http://jackobrien.info/elynx/known_bugs.html) | what elynx doesn't do (yet) |
+
+To build the docs locally: `sphinx-build -b html docs docs/_build/html`, then open `docs/_build/html/index.html`.
+
+## Project layout
 
 | Path | Contents |
 |---|---|
-| `src/elynx/` | package: surveys, models, simulation driver, writers, CLI |
-| `packages/elynx_data/` | separate package: training data and PyTorch loaders from finished datasets |
-| `configs/` | YAML: defaults, surveys, classes, run files |
-| `scripts/` | data download / fetch scripts |
-| `data/` | downloaded inputs and caches (not in git) |
-| `output/` | test datasets (not in git) |
-| `tests/` | pytest suite (`pytest`; `pytest -m slow` for real-data tests) |
-| `docs/` | Sphinx documentation (`sphinx-build -b html docs docs/_build/html`) |
-| `CHANGELOG.md` | what changed in each version |
-| `.claude/` | planning notes |
+| `src/elynx/` | the simulator: surveys, models, hosts, writers, command line |
+| `packages/elynx_data/` | training data and PyTorch loaders (separate package; doesn't need elynx) |
+| `configs/` | settings: defaults, surveys, classes, run files |
+| `scripts/` | download and figure scripts |
+| `tests/` | tests (`pytest`; `pytest -m slow` for tests that need the input data) |
+| `docs/` | the documentation (Sphinx) |
 
-43 transient classes (21 ELAsTiCC2 transient models, 14 model variants, 8 redback classes) are
-available: `elynx list-classes`.  Datasets: ELYNX_TRAIN_01 (21 x 10,000, uniform z), ELYNX_TRAIN_02
-(32 classes, rate-based) and ELYNX_TRAIN_03 (40 classes, rate-based); see `docs/datasets.md`.
+## Contributing
 
-Version: `elynx --version`.  Changes: `CHANGELOG.md`.  Known bugs: `docs/known_bugs.md`.
+Bug reports, notes on limitations and feature requests are welcome as
+[GitHub issues](https://github.com/Rodot-/elynx/issues); see [CONTRIBUTING.md](CONTRIBUTING.md). The code follows
+PEP 8 with lines up to 99 characters, numpy-style docstrings and type hints; run `ruff format .`, `ruff check .`
+and `mypy` before committing.
 
-Full documentation: http://jackobrien.info/elynx/ (rebuilt on every push to `master`), or build it locally with
-`sphinx-build -b html docs docs/_build/html` and open `docs/_build/html/index.html`.
+Version: `elynx --version`. Changes: [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+MIT; see [LICENSE](LICENSE).
