@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- BlackGEM survey (issue #36, step 2): `-s blackgem`, a made-up schedule from published numbers (three telescopes at
+  La Silla from 2023-04, south of dec +30, a q exposure plus u or i per visit) with BlackGEM's measured
+  whole-system filter curves (Groot et al. 2024, Table 5; `scripts/fetch_blackgem_filters.py`), and its survey
+  card. LS4 waits for published filter curves.
+  Options: `second_bands: []` for q only, and `fast_area` for a faster cadence in an RA/dec box.
 - Docs: a **Models** section (issue #89), one page per family of classes and one subsection per class: what the
   model is and where it comes from, every setting and why, options and limits, plus a page of shared choices
   (brightness, dust, time windows, rates, hosts, distances). Each subsection ends with a settings table read from

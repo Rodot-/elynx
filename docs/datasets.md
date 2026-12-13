@@ -47,6 +47,11 @@ class the rebuilt noiseless curves of the check objects matched the stored ones 
 changed. The dataset is now 18 GB. One worker needs up to about 9.4 GB for a 1,000-object chunk (the made-up
 surveys make the chunks large), so use machines with at least 10 GB per worker. TRAIN_03 itself stays as it was.
 
+**BlackGEM in TRAIN_03_dev** (December 2026, `elynx add-survey -s blackgem`, issue #36; default schedule):
+25,908 of the 28,554 objects got observations, 1.15 million rows in all; 11 minutes with 3 workers, at most 8.4 GB
+for one worker. In every class the rebuilt noiseless curves of the check objects matched the stored ones exactly,
+and no existing value changed. The dataset stays at about 18 GB.
+
 The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
 (see {doc}`installation`). See {doc}`known_bugs` before using them.
 

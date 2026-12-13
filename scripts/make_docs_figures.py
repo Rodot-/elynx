@@ -21,7 +21,19 @@ from matplotlib.figure import Figure
 import elynx  # noqa: F401  (sets the cache folders before other packages load)
 from elynx.io import expand_grid
 
-REAL = ["LSST", "ZTF", "PS1", "DECAM", "ATLAS", "SKYMAPPER", "ROMAN", "EUCLID", "JWST", "SWIFT"]
+REAL = [
+    "LSST",
+    "ZTF",
+    "PS1",
+    "DECAM",
+    "ATLAS",
+    "SKYMAPPER",
+    "BLACKGEM",
+    "ROMAN",
+    "EUCLID",
+    "JWST",
+    "SWIFT",
+]
 BAND_COLORS = {
     "u": "#6a3d9a",
     "g": "#1f78b4",

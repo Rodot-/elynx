@@ -11,6 +11,7 @@ _BUILDERS: dict[str, Callable[[dict], SurveySetup]] = {}
 
 def _register() -> None:
     from elynx.surveys.atlas import build_atlas
+    from elynx.surveys.blackgem import build_blackgem
     from elynx.surveys.custom import build_custom
     from elynx.surveys.decam import build_decam
     from elynx.surveys.euclid import build_euclid
@@ -33,6 +34,7 @@ def _register() -> None:
             "jwst": build_jwst,
             "swift": build_swift,
             "atlas": build_atlas,
+            "blackgem": build_blackgem,
             "skymapper": build_skymapper,
             "truth": build_truth_bands,
             "custom": build_custom,
@@ -47,7 +49,7 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
     ----------
     name : str
         ``rubin``, ``ztf``, ``ps1``, ``roman``, ``euclid``, ``jwst``, ``decam``, ``swift``,
-        ``atlas``, ``skymapper``, a
+        ``atlas``, ``blackgem``, ``skymapper``, a
         truth-only band set, a made-up survey (e.g. ``madeup/set1/MU001``, a file in
         ``configs/surveys``), or the path of a survey YAML file.
     cfg : dict, optional
