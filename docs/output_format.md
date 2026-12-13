@@ -76,6 +76,7 @@ describes every column.
 | `REDSHIFT_HELIO`, `REDSHIFT_HELIO_ERR` | best redshift: host spec-z if available, else host photo-z |
 | `REDSHIFT_FINAL`, `REDSHIFT_FINAL_ERR` | same as `REDSHIFT_HELIO` (no CMB correction) |
 | `VPEC` | peculiar-velocity correction for users (0: none given) |
+| `SIM_HOSTGAL_PSFFLUXCAL` (PHOT) | host light inside the PSF at the transient [FLUXCAL]; only in datasets made with `host_noise` ({doc}`hosts`) |
 | `SIM_VPEC` | true line-of-sight peculiar velocity [km/s]; only in datasets made with `peculiar_velocity` |
 | `HOSTGAL_OBJID` | COSMOS2020 id of the host (-999 if hostless) |
 | `HOSTGAL_RA`, `HOSTGAL_DEC` | host centre [deg] |

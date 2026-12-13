@@ -42,8 +42,14 @@ PHOT_COLS = [
 # Optional PHOT columns: written only if the dataset has them (EXPTIME: datasets made with elynx >=
 # 0.3.0; SIM_FLUXCALERR_UNCORR: only when a survey uses the uncle-val noise model with
 # ``store_uncorrected``, NaN for the other surveys' rows; SIM_DETECT_PROB: only when a survey has a
-# detection efficiency, issue #38, NaN for surveys with the hard S/N cut).
-OPTIONAL_PHOT_COLS = ["EXPTIME", "SIM_FLUXCALERR_UNCORR", "SIM_DETECT_PROB"]
+# detection efficiency, issue #38, NaN for surveys with the hard S/N cut; SIM_HOSTGAL_PSFFLUXCAL:
+# host light inside the PSF, only in datasets made with ``host_noise``, issue #31).
+OPTIONAL_PHOT_COLS = [
+    "EXPTIME",
+    "SIM_FLUXCALERR_UNCORR",
+    "SIM_DETECT_PROB",
+    "SIM_HOSTGAL_PSFFLUXCAL",
+]
 
 
 def _to_table(df: pd.DataFrame) -> Table:

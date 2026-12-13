@@ -29,6 +29,7 @@ import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
 from elynx.detection import detection_rng
+from elynx.host_noise import apply_host_noise, host_info
 from elynx.models.factory import LABEL, ModelSpec
 
 if TYPE_CHECKING:
@@ -262,6 +263,7 @@ def observe(
     idx: np.ndarray,
     rng: np.random.Generator,
     det_key: tuple | None = None,
+    host: dict | None = None,
 ) -> pd.DataFrame:
     """Noisy photometry of one object.
 
@@ -286,7 +288,10 @@ def observe(
     rng : numpy.random.Generator
     det_key : tuple, optional
         Identifies the object for the detection draws when the survey has a detection
-        efficiency (their own random numbers, see :func:`elynx.detection.detection_rng`).
+        efficiency (their own random numbers, see :func:`elynx.detection.detection_rng`), and
+        for host noise.
+    host : dict, optional
+        Host light for host noise (:func:`elynx.host_noise.host_info`); None: no host noise.
 
     Returns
     -------
@@ -309,6 +314,20 @@ def observe(
     else:
         flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
     flux = flux + (flux_true - flux_pos)
+    if host is not None:  # host light under the transient (issue #31); own random numbers
+        if det_key is None:
+            raise ValueError(f"{s.name}: host noise needs det_key")
+        flux, err, hpsf = apply_host_noise(
+            s,
+            host,
+            flux,
+            err,
+            filt,
+            idx,
+            obs_zeropoint_mag(s, idx),
+            detection_rng(*det_key, s.name, "host"),
+        )
+        extra["SIM_HOSTGAL_PSFFLUXCAL"] = hpsf * NJY_TO_FLUXCAL
     flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
     sat = np.asarray(sat, bool)
     snr = flux / np.where(err > 0, err, np.inf)
@@ -375,6 +394,8 @@ def followup_observations(
     rng: np.random.Generator,
     window: tuple[float, float] | None = None,
     trigger_survey: SurveySetup | None = None,
+    det_key: tuple | None = None,
+    host: dict | None = None,
 ) -> pd.DataFrame | None:
     """Triggered follow-up photometry (survey kind ``followup``) after the trigger.
 
@@ -412,7 +433,7 @@ def followup_observations(
     fu = s.meta["followup"]
     if "select" in fu:
         return _selected_followup(
-            s, spec, state, params_i, t_tr, z, valid, rng, window, trigger_survey
+            s, spec, state, params_i, t_tr, z, valid, rng, window, trigger_survey, det_key, host
         )
     if t_tr is None or rng.uniform() >= fu.get("fraction", 1.0):
         return None
@@ -427,7 +448,7 @@ def followup_observations(
     tt = np.concatenate([t_tr + d + 0.02 * np.arange(len(fl)) for d in delays])
     ff = np.tile(np.array(fl), len(delays))
     idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
-    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng)
+    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng, det_key, host)
 
 
 def peak_mag(
@@ -486,6 +507,8 @@ def _selected_followup(
     rng: np.random.Generator,
     window: tuple[float, float] | None,
     trigger_survey: SurveySetup | None,
+    det_key: tuple | None = None,
+    host: dict | None = None,
 ) -> pd.DataFrame | None:
     """Follow-up with a selection and a visit schedule (Swift; see ``elynx.surveys.swift``).
 
@@ -539,7 +562,7 @@ def _selected_followup(
     tt = np.concatenate([v + 0.02 * np.arange(len(fl)) for v in visits])
     ff = np.tile(np.array(fl), len(visits))
     idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
-    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng)
+    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng, det_key, host)
 
 
 def truth_grid_rows(
@@ -772,7 +795,10 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     # depends on its host (SN Ia mass step, host dust that grows with host mass)
     host_model = host_model_for(ctx)
     hosts_first = None
-    if host_model is not None and (host_model.get("mass_step") or host_model.get("dust_mass")):
+    host_noise = bool(cfg.get("host_noise")) and ctx.hosts is not None
+    if host_noise or (
+        host_model is not None and (host_model.get("mass_step") or host_model.get("dust_mass"))
+    ):
         assert ctx.hosts is not None
         hosts_first = ctx.hosts.draw(
             z,
@@ -783,7 +809,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             host_model=host_model,
             x1=np.asarray(class_par["x1"]) if "x1" in class_par else None,
         )
-        apply_host_effects(class_par, hosts_first, host_model)
+        if host_model is not None:
+            apply_host_effects(class_par, hosts_first, host_model)
 
     # time shifts and location-free field groups
     tshift = {}
@@ -835,6 +862,11 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     for i, state in enumerate(states):
         params_i = {k: (v[i] if np.ndim(v) else v) for k, v in class_par.items()}
         wr = spec.wave_range(params_i)
+        host_i = (
+            host_info(hosts_first.iloc[i].to_dict(), ctx.hosts)
+            if host_noise and hosts_first is not None
+            else None
+        )
         parts: list[pd.DataFrame] = []
         band_valid = {
             s.name: {
@@ -867,7 +899,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             t_native = s.times[idx]
             t_common = t_native - tshift[s.name][i]
             parts.append(
-                observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng, (seed, i))
+                observe(
+                    s, spec, state, params_i, t_common, t_native, filt, idx, rng, (seed, i), host_i
+                )
             )
         phot = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
@@ -909,6 +943,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                 rng,
                 window=(float(w_lo[i]), float(w_hi[i])),
                 trigger_survey=by_label.get(s.meta["followup"].get("trigger_survey", "LSST")),
+                det_key=(seed, i),
+                host=host_i,
             )
             fu_flags[s.name] = int(fphot is not None)
             if fphot is not None:

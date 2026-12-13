@@ -144,6 +144,30 @@ These change the light curve, so for these classes the host is chosen before the
 
 Objects that end up hostless keep these effects: their host exists, it just isn't matched.
 
+## Noise from the host's light
+
+A transient sitting on a bright galaxy is measured on top of that galaxy's light, which adds noise. With
+`host_noise: true` in a run file (off by default; on in the training run file, as ELAsTiCC's
+`HOSTLIB_MSKOPT: 2`, but for every survey instead of LSST only):
+
+- the host is a round exponential disk with its catalogue half-light radius (the size `HOSTGAL_DDLR` is
+  measured in), centred `HOSTGAL_SNSEP` from the transient;
+- its brightness in each band comes from its COSMOS2020 u to Ks magnitudes, moved to the transient's
+  distance like `HOSTGAL_MAG_*`, read off at the band's mean wavelength (proper host spectra: issue #78);
+- the light inside the visit's PSF (its effective area: `psf_footprint` pixels times the pixel size
+  squared) is turned into electrons with the visit's zero point, and its square root is added to the
+  flux error. The flux gets matching random noise, from its own random numbers.
+
+Each point stores that host light as `SIM_HOSTGAL_PSFFLUXCAL` (FLUXCAL units). Hostless objects get no
+host noise. Turning it on also picks the host before the light curve is made, so the object's other
+random draws shift (the light curves stay as realistic, they are just different draws). `elynx
+add-survey` adds the same noise to new surveys.
+
+In a trial (100 SN Ia and 100 TDE, LSST and ZTF, then Pan-STARRS1 added), the host light inside the PSF
+was a median of 52 FLUXCAL in LSST (about r = 23.2 mag) and above 470 for a tenth of the points; the
+median LSST flux error rose from 7.99 to 8.16. The noise matters most for faint transients on bright,
+nearby hosts.
+
 ## New columns
 
 With `class_models` on, every object also has:

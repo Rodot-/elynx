@@ -10,6 +10,7 @@ hosts: {safe_columns: true, specz: {scatter: 1.0e-4}, class_models: true}   # cl
 truth: {template_key: true}
 trigger: {surveys: [LSST, ZTF]}
 peculiar_velocity: {sigma: 300}   # km/s, as ELAsTiCC (issue #31; docs/simulation.md)
+host_noise: true                  # host light under the transient adds noise, every survey (#31; docs/hosts.md)
 surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst, swift, atlas, skymapper]
 # Detection efficiency vs S/N instead of the hard S/N >= 5 cut (issue #38; docs/surveys.md). Measured curves:
 # LSST = PLAsTiCC/ELAsTiCC (copied from DES), DECam = DES, PS1 = Pantheon, Roman = SNANA's rough step.

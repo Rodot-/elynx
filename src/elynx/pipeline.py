@@ -902,6 +902,13 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
                 cols.append("SIM_DETECT_PROB")
             else:
                 log("  note: this dataset has no SIM_DETECT_PROB column; it isn't written")
+    if cfg.get("host_noise"):
+        cols = meta.setdefault("phot_columns", [])
+        if "SIM_HOSTGAL_PSFFLUXCAL" not in cols:
+            if run["run_id"] == 1:
+                cols.append("SIM_HOSTGAL_PSFFLUXCAL")
+            else:
+                log("  note: this dataset has no SIM_HOSTGAL_PSFFLUXCAL column; it isn't written")
     write_madeup_files(ddir, surveys, log)
     dust = MWDust(cfg.get("mw_dust", {}))
     hosts = HostLibrary(cfg["hosts"], cosmo) if cfg.get("hosts", {}).get("enabled", True) else None

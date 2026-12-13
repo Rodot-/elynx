@@ -32,3 +32,9 @@ option) - waiting. 3. Host noise for all surveys. 4. Host SED: issue #78. 5. Ord
   crc32("vpec")]), `observed_redshift_distance()` (Davis+11: d_L x (1+z_obs)/(1+z_cos)); HEAD `SIM_VPEC`
   (only when on); VPEC stays 0; augment `light_redshift()`. Trial (rubin+ztf, 100 SNIa-SALT3 + 100 TDE, seed 5):
   off == master (HEAD and PHOT DataFrame.equals); on: |dz| median 0.00103, add-survey PS1 verify max rel. error 0.
+- Host noise: `host_noise: true` (training run file on). elynx/host_noise.py: exponential disk (catalogue r_e =
+  SNSEP/DDLR), u..Ks mags (library + (HOSTGAL_MAG_r - hsc_r)) interpolated in log lambda at the band's mean
+  wavelength, PSF area = psf_footprint (Roman N_Eff_Pix) x pixel_scale^2, electrons via ZEROPT; own rng
+  detection_rng(*det_key, survey, "host"). Hosts drawn first when on (shifts other draws). PHOT
+  SIM_HOSTGAL_PSFFLUXCAL. add-survey loads HostLibrary when cfg host_noise. Trial: off == earlier runs; LSST
+  median host PSF flux 52 FLUXCAL, median err 7.99 -> 8.16; add-survey PS1 verify error 0.

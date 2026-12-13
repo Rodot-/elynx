@@ -42,6 +42,7 @@ from astropy.cosmology import FlatLambdaCDM
 
 from elynx import __version__
 from elynx.config import load_class_config
+from elynx.host_noise import host_info
 from elynx.io import (
     FORMAT_TEXT,
     OPTIONAL_PHOT_COLS,
@@ -157,6 +158,27 @@ def explosion_time(spec: ModelSpec, head: pd.DataFrame, par: dict) -> np.ndarray
         np.asarray(par.get("selected_template", 0), int)
     ]
     return head["SIM_PEAKMJD"].to_numpy(float) - ppb * (1 + light_redshift(head))
+
+
+def host_library_for_noise(cfg: dict, cosmo: FlatLambdaCDM) -> Any:
+    """The host library when the dataset was made with ``host_noise``.
+
+    Parameters
+    ----------
+    cfg : dict
+        The dataset's stored run settings.
+    cosmo : astropy.cosmology.FlatLambdaCDM
+
+    Returns
+    -------
+    elynx.hosts.HostLibrary or None
+        None when host noise is off or the dataset has no hosts.
+    """
+    if not cfg.get("host_noise") or not cfg.get("hosts", {}).get("enabled", True):
+        return None
+    from elynx.hosts import HostLibrary
+
+    return HostLibrary(cfg["hosts"], cosmo)
 
 
 def light_redshift(head: pd.DataFrame) -> np.ndarray:
@@ -346,6 +368,8 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
         if "SIM_WINDOW_LO" in h:  # same span for every class (window.baseline_days)
             w_lo, w_hi = float(h["SIM_WINDOW_LO"]), float(h["SIM_WINDOW_HI"])
         tg = _object_grid(grid, snid)
+        host_i = host_info(h, ctx["hosts"]) if ctx.get("hosts") is not None else None
+        det_key = (int(cfg.get("seed", 0)), cname, "addsurvey", int(snid))
         for s in new_surveys:
             rng = _seed(cfg.get("seed", 0), cname, s.name, snid)
             valid = {f: passband_rest_ok(s.passbands[f], z, wr, min_cov) for f in s.filter_names}
@@ -385,9 +409,18 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                     order = np.argsort(s.times[idx])
                     idx, filt = idx[order], filt[order]
                     t_native = s.times[idx]
-                    det_key = (int(cfg.get("seed", 0)), cname, "addsurvey", int(snid))
                     ph = observe(
-                        s, spec, state, p_i, t_native - tshift, t_native, filt, idx, rng, det_key
+                        s,
+                        spec,
+                        state,
+                        p_i,
+                        t_native - tshift,
+                        t_native,
+                        filt,
+                        idx,
+                        rng,
+                        det_key,
+                        host_i,
                     )
             elif s.kind == "followup":
                 trig_label = s.meta["followup"].get("trigger_survey", "LSST")
@@ -407,6 +440,8 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                     rng,
                     window=(w_lo, w_hi),
                     trigger_survey=ctx["old_by_label"].get(trig_label),
+                    det_key=det_key,
+                    host=host_i,
                 )
                 cols.setdefault(f"FOLLOWUP_{s.name}", []).append(int(ph is not None))
             if s.kind != "truth":
@@ -720,6 +755,7 @@ def add_surveys(
             "ref": ref,
             "run_id": run_id,
             "run_date": run["date"],
+            "hosts": host_library_for_noise(cfg, cosmo),
         }
         results = []
         if jobs <= 1 or len(todo) <= 1:

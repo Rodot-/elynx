@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Host noise (issue #31): run option `host_noise: true` adds Poisson noise from the host's light inside each
+  visit's PSF (exponential disk, COSMOS2020 magnitudes at the band's wavelength), for every survey and in
+  `add-survey`. New PHOT column `SIM_HOSTGAL_PSFFLUXCAL`. On in the training run file; off otherwise.
 - Peculiar velocities (issue #31): run option `peculiar_velocity: {sigma}` [km/s] draws a line-of-sight velocity
   per object (own random numbers); light at z_obs = (1 + z)(1 + v/c) − 1, distance scaled by (1 + z_obs)/(1 + z)
   (Davis et al. 2011). New HEAD column `SIM_VPEC`; `add-survey` uses the same redshift. On (300 km/s, as
