@@ -42,6 +42,7 @@ from astropy.cosmology import FlatLambdaCDM
 
 from elynx import __version__
 from elynx.config import load_class_config
+from elynx.host_noise import host_info
 from elynx.io import (
     FORMAT_TEXT,
     OPTIONAL_PHOT_COLS,
@@ -68,11 +69,13 @@ from elynx.pipeline import (
     write_madeup_files,
 )
 from elynx.simulate import (
+    C_KMS,
     PHOTFLAG_DETECT,
     PHOTFLAG_SATURATED,
     find_trigger,
     followup_observations,
     observe,
+    observed_redshift_distance,
     passband_rest_ok,
     truth_grid_rows,
 )
@@ -154,9 +157,45 @@ def explosion_time(spec: ModelSpec, head: pd.DataFrame, par: dict) -> np.ndarray
     ppb = np.asarray(spec.meta["peak_phase_b"], float)[
         np.asarray(par.get("selected_template", 0), int)
     ]
-    return head["SIM_PEAKMJD"].to_numpy(float) - ppb * (
-        1 + head["SIM_REDSHIFT_CMB"].to_numpy(float)
-    )
+    return head["SIM_PEAKMJD"].to_numpy(float) - ppb * (1 + light_redshift(head))
+
+
+def host_library_for_noise(cfg: dict, cosmo: FlatLambdaCDM) -> Any:
+    """The host library when the dataset was made with ``host_noise``.
+
+    Parameters
+    ----------
+    cfg : dict
+        The dataset's stored run settings.
+    cosmo : astropy.cosmology.FlatLambdaCDM
+
+    Returns
+    -------
+    elynx.hosts.HostLibrary or None
+        None when host noise is off or the dataset has no hosts.
+    """
+    if not cfg.get("host_noise") or not cfg.get("hosts", {}).get("enabled", True):
+        return None
+    from elynx.hosts import HostLibrary
+
+    return HostLibrary(cfg["hosts"], cosmo)
+
+
+def light_redshift(head: pd.DataFrame) -> np.ndarray:
+    """The redshift the light was simulated at: cosmological, plus ``SIM_VPEC`` if stored (#31).
+
+    Parameters
+    ----------
+    head : pandas.DataFrame
+
+    Returns
+    -------
+    numpy.ndarray
+    """
+    z = head["SIM_REDSHIFT_CMB"].to_numpy(float)
+    if "SIM_VPEC" not in head:
+        return z
+    return (1.0 + z) * (1.0 + head["SIM_VPEC"].to_numpy(float) / C_KMS) - 1.0
 
 
 def rebuild_states(
@@ -181,14 +220,19 @@ def rebuild_states(
         One parameter dict per object.
     """
     n = len(head)
-    z = head["SIM_REDSHIFT_CMB"].to_numpy(float)
+    vpec = head["SIM_VPEC"].to_numpy(float) if "SIM_VPEC" in head else None
+    z, dist = observed_redshift_distance(cosmo, head["SIM_REDSHIFT_CMB"].to_numpy(float), vpec)
+    if (
+        "SIM_LENSDMU" in head
+    ):  # weak lensing (issue #31); NaN in objects of strongly lensed classes
+        dist = dist * 10 ** (0.2 * np.nan_to_num(head["SIM_LENSDMU"].to_numpy(float)))
     par = object_params(spec, head)
     given = {
         "ra": head["RA"].to_numpy(float),
         "dec": head["DEC"].to_numpy(float),
         "redshift": z,
         "t0": explosion_time(spec, head, par),
-        "distance": cosmo.luminosity_distance(z).to_value("pc"),
+        "distance": dist,
         "mwebv": head["SIM_MWEBV"].to_numpy(),
     }
     for k, v in par.items():
@@ -318,8 +362,9 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
     new_phot, new_grid = [], []
     cols: dict[str, Any] = {}
     n_obs = 0
+    zl = light_redshift(head)
     for i, h in enumerate(head.to_dict("records")):
-        snid, z, t0 = str(h["SNID"]), float(h["SIM_REDSHIFT_CMB"]), float(t0s[i])
+        snid, z, t0 = str(h["SNID"]), float(zl[i]), float(t0s[i])
         state, p_i = states[i], params[i]
         wr = spec.wave_range(p_i)
         w_lo = t0 + wb * (1 + z) - (pre or 0.0)
@@ -327,6 +372,8 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
         if "SIM_WINDOW_LO" in h:  # same span for every class (window.baseline_days)
             w_lo, w_hi = float(h["SIM_WINDOW_LO"]), float(h["SIM_WINDOW_HI"])
         tg = _object_grid(grid, snid)
+        host_i = host_info(h, ctx["hosts"]) if ctx.get("hosts") is not None else None
+        det_key = (int(cfg.get("seed", 0)), cname, "addsurvey", int(snid))
         for s in new_surveys:
             rng = _seed(cfg.get("seed", 0), cname, s.name, snid)
             valid = {f: passband_rest_ok(s.passbands[f], z, wr, min_cov) for f in s.filter_names}
@@ -366,9 +413,18 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                     order = np.argsort(s.times[idx])
                     idx, filt = idx[order], filt[order]
                     t_native = s.times[idx]
-                    det_key = (int(cfg.get("seed", 0)), cname, "addsurvey", int(snid))
                     ph = observe(
-                        s, spec, state, p_i, t_native - tshift, t_native, filt, idx, rng, det_key
+                        s,
+                        spec,
+                        state,
+                        p_i,
+                        t_native - tshift,
+                        t_native,
+                        filt,
+                        idx,
+                        rng,
+                        det_key,
+                        host_i,
                     )
             elif s.kind == "followup":
                 trig_label = s.meta["followup"].get("trigger_survey", "LSST")
@@ -388,6 +444,8 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                     rng,
                     window=(w_lo, w_hi),
                     trigger_survey=ctx["old_by_label"].get(trig_label),
+                    det_key=det_key,
+                    host=host_i,
                 )
                 cols.setdefault(f"FOLLOWUP_{s.name}", []).append(int(ph is not None))
             if s.kind != "truth":
@@ -701,6 +759,7 @@ def add_surveys(
             "ref": ref,
             "run_id": run_id,
             "run_date": run["date"],
+            "hosts": host_library_for_noise(cfg, cosmo),
         }
         results = []
         if jobs <= 1 or len(todo) <= 1:

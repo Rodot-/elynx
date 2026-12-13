@@ -263,6 +263,7 @@ class HostLibrary:
         ]
         df = df.sort_values("lp_zpdf").reset_index(drop=True)
         self.df = df
+        self._row_of_id = {int(v): k for k, v in enumerate(df["id"].to_numpy())}
         self.z = df["lp_zpdf"].to_numpy()
         mass = 10 ** df["lp_mass_med"].to_numpy()
         sfr = 10 ** np.nan_to_num(df["lp_sfr_med"].to_numpy(), nan=-3.0)
@@ -285,6 +286,22 @@ class HostLibrary:
         logger.info(
             f"Host library: {len(df)} COSMOS2020 galaxies, {len(self.pz)} G18 photo-z entries"
         )
+
+    def row_by_id(self, objid: int) -> pd.Series | None:
+        """The library row of a COSMOS2020 id.
+
+        Parameters
+        ----------
+        objid : int
+            ``HOSTGAL_OBJID``.
+
+        Returns
+        -------
+        pandas.Series or None
+            None if the id isn't in the library.
+        """
+        k = self._row_of_id.get(int(objid))
+        return None if k is None else self.df.iloc[k]
 
     @staticmethod
     def _load_g18(path):

@@ -11,6 +11,17 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Weak lensing (issue #31): run option `weak_lensing: {map}` draws a magnitude shift per object from SNANA's
+  probability map (`PLANCKCOSMO`, Shah et al. 2025, default; `MICECAT`, ELAsTiCC's; or a file), own random
+  numbers; new HEAD column `SIM_LENSDMU`; `SIM_DLMU` stays without lensing; strongly lensed classes are left
+  alone; `add-survey` rebuilds with it. On (PLANCKCOSMO) in the training run file; off otherwise.
+- Host noise (issue #31): run option `host_noise: true` adds Poisson noise from the host's light inside each
+  visit's PSF (exponential disk, COSMOS2020 magnitudes at the band's wavelength), for every survey and in
+  `add-survey`. New PHOT column `SIM_HOSTGAL_PSFFLUXCAL`. On in the training run file; off otherwise.
+- Peculiar velocities (issue #31): run option `peculiar_velocity: {sigma}` [km/s] draws a line-of-sight velocity
+  per object (own random numbers); light at z_obs = (1 + z)(1 + v/c) − 1, distance scaled by (1 + z_obs)/(1 + z)
+  (Davis et al. 2011). New HEAD column `SIM_VPEC`; `add-survey` uses the same redshift. On (300 km/s, as
+  ELAsTiCC) in the training run file; off otherwise, so existing settings give the same results.
 - Detection efficiency (issue #38): a survey's `detection` section replaces the hard S/N >= 5 cut with a
   probability against S/N from a SNANA `SEARCHEFF_PIPELINE` file (positive S/N only; own random numbers for the
   draws; noiseless fluxes unchanged, docs/surveys.md explains why some noisy fluxes still change). New PHOT column `SIM_DETECT_PROB`. The training run file (TRAIN_04) uses PLAsTiCC's

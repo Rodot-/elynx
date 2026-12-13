@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import time
+import zlib
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
@@ -27,7 +28,10 @@ import numpy as np
 import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
+import elynx
 from elynx.detection import detection_rng
+from elynx.host_noise import apply_host_noise, host_info
+from elynx.lensing import WeakLensing
 from elynx.models.factory import LABEL, ModelSpec
 
 if TYPE_CHECKING:
@@ -261,6 +265,7 @@ def observe(
     idx: np.ndarray,
     rng: np.random.Generator,
     det_key: tuple | None = None,
+    host: dict | None = None,
 ) -> pd.DataFrame:
     """Noisy photometry of one object.
 
@@ -285,7 +290,10 @@ def observe(
     rng : numpy.random.Generator
     det_key : tuple, optional
         Identifies the object for the detection draws when the survey has a detection
-        efficiency (their own random numbers, see :func:`elynx.detection.detection_rng`).
+        efficiency (their own random numbers, see :func:`elynx.detection.detection_rng`), and
+        for host noise.
+    host : dict, optional
+        Host light for host noise (:func:`elynx.host_noise.host_info`); None: no host noise.
 
     Returns
     -------
@@ -308,6 +316,20 @@ def observe(
     else:
         flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
     flux = flux + (flux_true - flux_pos)
+    if host is not None:  # host light under the transient (issue #31); own random numbers
+        if det_key is None:
+            raise ValueError(f"{s.name}: host noise needs det_key")
+        flux, err, hpsf = apply_host_noise(
+            s,
+            host,
+            flux,
+            err,
+            filt,
+            idx,
+            obs_zeropoint_mag(s, idx),
+            detection_rng(*det_key, s.name, "host"),
+        )
+        extra["SIM_HOSTGAL_PSFFLUXCAL"] = hpsf * NJY_TO_FLUXCAL
     flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
     sat = np.asarray(sat, bool)
     snr = flux / np.where(err > 0, err, np.inf)
@@ -374,6 +396,8 @@ def followup_observations(
     rng: np.random.Generator,
     window: tuple[float, float] | None = None,
     trigger_survey: SurveySetup | None = None,
+    det_key: tuple | None = None,
+    host: dict | None = None,
 ) -> pd.DataFrame | None:
     """Triggered follow-up photometry (survey kind ``followup``) after the trigger.
 
@@ -411,7 +435,7 @@ def followup_observations(
     fu = s.meta["followup"]
     if "select" in fu:
         return _selected_followup(
-            s, spec, state, params_i, t_tr, z, valid, rng, window, trigger_survey
+            s, spec, state, params_i, t_tr, z, valid, rng, window, trigger_survey, det_key, host
         )
     if t_tr is None or rng.uniform() >= fu.get("fraction", 1.0):
         return None
@@ -426,7 +450,7 @@ def followup_observations(
     tt = np.concatenate([t_tr + d + 0.02 * np.arange(len(fl)) for d in delays])
     ff = np.tile(np.array(fl), len(delays))
     idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
-    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng)
+    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng, det_key, host)
 
 
 def peak_mag(
@@ -485,6 +509,8 @@ def _selected_followup(
     rng: np.random.Generator,
     window: tuple[float, float] | None,
     trigger_survey: SurveySetup | None,
+    det_key: tuple | None = None,
+    host: dict | None = None,
 ) -> pd.DataFrame | None:
     """Follow-up with a selection and a visit schedule (Swift; see ``elynx.surveys.swift``).
 
@@ -538,7 +564,7 @@ def _selected_followup(
     tt = np.concatenate([v + 0.02 * np.arange(len(fl)) for v in visits])
     ff = np.tile(np.array(fl), len(visits))
     idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
-    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng)
+    return observe(s, spec, state, params_i, tt, tt, ff, idx, rng, det_key, host)
 
 
 def truth_grid_rows(
@@ -666,6 +692,58 @@ def apply_host_effects(class_par: dict, hosts: pd.DataFrame, hm: dict) -> None:
         class_par["host_dust_scale"] = f
 
 
+C_KMS = 299792.458  # speed of light [km/s]
+
+
+def peculiar_velocities(pv: dict | None, seed: int, n: int) -> np.ndarray | None:
+    """Line-of-sight peculiar velocities of a batch [km/s], or None when the option is off.
+
+    Parameters
+    ----------
+    pv : dict or None
+        The run's ``peculiar_velocity`` section: ``sigma`` [km/s] of a Gaussian centred on 0
+        (ELAsTiCC: 300). Absent or ``sigma: 0`` turns it off.
+    seed : int
+        The batch seed; the draws use their own stream, so other random numbers don't change.
+    n : int
+
+    Returns
+    -------
+    numpy.ndarray or None
+    """
+    if not pv or not float(pv.get("sigma", 0.0)):
+        return None
+    rng = np.random.default_rng(np.random.SeedSequence([int(seed), zlib.crc32(b"vpec")]))
+    return rng.normal(0.0, float(pv["sigma"]), n)
+
+
+def observed_redshift_distance(
+    cosmo: FlatLambdaCDM, z_cos: np.ndarray, vpec: np.ndarray | None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Observed redshift and luminosity distance [pc] with a peculiar velocity.
+
+    z_obs = (1 + z_cos)(1 + v / c) - 1, and d_L = d_L(z_cos) (1 + z_obs) / (1 + z_cos)
+    (Davis et al. 2011). Without velocities both are the cosmological values.
+
+    Parameters
+    ----------
+    cosmo : astropy.cosmology.FlatLambdaCDM
+    z_cos : numpy.ndarray
+        Cosmological redshifts.
+    vpec : numpy.ndarray or None
+        Line-of-sight peculiar velocities [km/s].
+
+    Returns
+    -------
+    z_obs, dist_pc : numpy.ndarray
+    """
+    dist = cosmo.luminosity_distance(z_cos).to_value("pc")
+    if vpec is None:
+        return z_cos, dist
+    z_obs = (1.0 + z_cos) * (1.0 + np.asarray(vpec, float) / C_KMS) - 1.0
+    return z_obs, dist * (1.0 + z_obs) / (1.0 + z_cos)
+
+
 def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     """Simulate a batch of objects of one class.
 
@@ -704,8 +782,24 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         z = rng.uniform(ctx.zrange[0], ctx.zrange[1], n)
         rate_w = np.ones(n)
     z = np.clip(z, 1e-3, None)
-    dist_pc = ctx.cosmo.luminosity_distance(z).to_value("pc")
+    # peculiar velocities (issue #31): z is cosmological; the light is redshifted by the observed
+    # redshift and dimmed by (1 + z_obs) / (1 + z_cos) (Davis et al. 2011). Own random numbers.
+    vpec = peculiar_velocities(cfg.get("peculiar_velocity"), seed, n)
+    z_cos = z
+    z, dist_pc = observed_redshift_distance(ctx.cosmo, z_cos, vpec)
     distmod = 5 * np.log10(dist_pc / 10.0)
+    # weak lensing (issue #31): a magnitude shift from the map at the cosmological redshift, own
+    # random numbers; SIM_DLMU stays the distance without it. Classes with their own strong
+    # lensing are left alone.
+    lens_dmu = None
+    if not (ctx.class_cfg.get("lensing") or {}).get("enabled"):
+        wl = WeakLensing.from_cfg(cfg.get("weak_lensing"), elynx.DATA_DIR)
+        if wl is not None:
+            lens_dmu = wl.draw(z_cos, seed)
+    distmod_true = distmod
+    if lens_dmu is not None:
+        dist_pc = dist_pc * 10 ** (0.2 * lens_dmu)
+        distmod = distmod + lens_dmu
     t_lo, t_hi = ref.time_range
     t0 = rng.uniform(t_lo, t_hi, n)
     mwebv = ctx.dust.ebv(ra, dec) if ctx.dust is not None else np.zeros(n)
@@ -715,7 +809,10 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     # depends on its host (SN Ia mass step, host dust that grows with host mass)
     host_model = host_model_for(ctx)
     hosts_first = None
-    if host_model is not None and (host_model.get("mass_step") or host_model.get("dust_mass")):
+    host_noise = bool(cfg.get("host_noise")) and ctx.hosts is not None
+    if host_noise or (
+        host_model is not None and (host_model.get("mass_step") or host_model.get("dust_mass"))
+    ):
         assert ctx.hosts is not None
         hosts_first = ctx.hosts.draw(
             z,
@@ -726,7 +823,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             host_model=host_model,
             x1=np.asarray(class_par["x1"]) if "x1" in class_par else None,
         )
-        apply_host_effects(class_par, hosts_first, host_model)
+        if host_model is not None:
+            apply_host_effects(class_par, hosts_first, host_model)
 
     # time shifts and location-free field groups
     tshift = {}
@@ -778,6 +876,11 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     for i, state in enumerate(states):
         params_i = {k: (v[i] if np.ndim(v) else v) for k, v in class_par.items()}
         wr = spec.wave_range(params_i)
+        host_i = (
+            host_info(hosts_first.iloc[i].to_dict(), ctx.hosts)
+            if host_noise and hosts_first is not None
+            else None
+        )
         parts: list[pd.DataFrame] = []
         band_valid = {
             s.name: {
@@ -810,7 +913,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             t_native = s.times[idx]
             t_common = t_native - tshift[s.name][i]
             parts.append(
-                observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng, (seed, i))
+                observe(
+                    s, spec, state, params_i, t_common, t_native, filt, idx, rng, (seed, i), host_i
+                )
             )
         phot = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
@@ -852,6 +957,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                 rng,
                 window=(float(w_lo[i]), float(w_hi[i])),
                 trigger_survey=by_label.get(s.meta["followup"].get("trigger_survey", "LSST")),
+                det_key=(seed, i),
+                host=host_i,
             )
             fu_flags[s.name] = int(fphot is not None)
             if fphot is not None:
@@ -898,12 +1005,14 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             "MWEBV_ERR": 0.16 * mwebv[i],
             "REDSHIFT_HELIO": z[i],
             "REDSHIFT_FINAL": z[i],
-            "VPEC": 0.0,
+            "VPEC": 0.0,  # the correction a user would apply: none (as ELAsTiCC, VPEC_ERR 300)
+            **({} if vpec is None else {"SIM_VPEC": vpec[i]}),
             "SIM_TYPE_INDEX": ctx.class_cfg.get("gentype", -9),
             "SIM_CLASSID": ctx.class_cfg.get("classid", -9),
             "SIM_TYPE_NAME": ctx.class_cfg["name"],
-            "SIM_REDSHIFT_CMB": z[i],
-            "SIM_DLMU": distmod[i],
+            "SIM_REDSHIFT_CMB": z_cos[i],
+            "SIM_DLMU": distmod_true[i],
+            **({} if lens_dmu is None else {"SIM_LENSDMU": lens_dmu[i]}),
             "SIM_MWEBV": mwebv[i],
             "SIM_T0": t0[i],
             "SIM_PEAKMJD": t0[i]
