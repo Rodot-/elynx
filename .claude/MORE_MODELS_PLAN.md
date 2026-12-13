@@ -37,6 +37,8 @@ reach there. 6. OK, considering 5 where possible. 7. OK.
   The table has no A_s, so As = 0 and colour comes from host dust. 100-object trial: detection 11.8% (SALT3 12.5%).
 - SUGAR: VizieR J/A+A/636/A46 not reachable on 2026-12-12 (CDS FTP "page unavailable", VizieR closed the
   connection); retry later, one request.
+- User 2026-12-12 (PR #72 comment): finish this PR without SUGAR; SUGAR is issue #77 (user downloads the VizieR
+  files by hand; drawing from published distributions is an optional alternative there).
 - User 2026-12-12 (PR #72): SNEMO colour via host dust OK (q8). q9: join SNEMO to salt3-nir, keep an optical-only
   option -> `SNEMONIRSource` (src/elynx/models/snemo_nir.py), `model.extend: salt3-nir` (default) or `none`.
   Inside 3305-8586 A identical to SNEMO; outside SALT3-NIR (x1=0, c=0) scaled per phase to the mean over the 100 A
