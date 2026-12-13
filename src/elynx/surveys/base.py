@@ -56,6 +56,9 @@ class SurveySetup:
     truegrid : bool
         Write daily noiseless fluxes (TRUEGRID) in this survey's bands. Off for made-up surveys
         by default.
+    detection : elynx.detection.DetectionEfficiency or None
+        Detection probability against S/N (the ``detection`` section); None keeps the hard cut
+        at ``snr_detect``.
     """
 
     name: str
@@ -70,6 +73,7 @@ class SurveySetup:
     # survey | followup (observed after a trigger) | truth (noiseless TRUEGRID bands only)
     kind: str = "survey"
     truegrid: bool = True
+    detection: Any = None
 
     # ------------------------------------------------------------------ helpers
     def plain_text_columns(self) -> None:

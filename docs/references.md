@@ -21,6 +21,18 @@ Surveys*. Software: [lightcurvelynx.readthedocs.io](https://lightcurvelynx.readt
 *Used in:* the output format (`HEAD`/`PHOT` FITS), SIMSED and NON1A libraries, the `GENAV_WV07` and `CC_S15` options
 ({doc}`output_format`, {doc}`classes`, {doc}`rates`).
 
+(ref-jones2017)=
+**Jones, D. O., Scolnic, D. M., Riess, A. G., et al. 2017**, *Measuring the Properties of Dark Energy with
+Photometrically Classified Pan-STARRS Supernovae. I.*, ApJ 843, 6,
+[doi:10.3847/1538-4357/aa767b](https://doi.org/10.3847/1538-4357/aa767b).
+*Used in:* the Pan-STARRS1 detection efficiency ({doc}`surveys`).
+
+(ref-scolnic2018)=
+**Scolnic, D. M., Jones, D. O., Rest, A., et al. 2018**, *The Complete Light-curve Sample of Spectroscopically
+Confirmed SNe Ia from Pan-STARRS1 and Cosmological Constraints from the Combined Pantheon Sample*, ApJ 859,
+101, [doi:10.3847/1538-4357/aab9bb](https://doi.org/10.3847/1538-4357/aab9bb).
+*Used in:* the Pan-STARRS1 detection efficiency ({doc}`surveys`).
+
 (ref-kessler2019)=
 **Kessler, R., et al. 2019**, *Models and Simulations for the Photometric LSST Astronomical Time Series
 Classification Challenge (PLAsTiCC)*, PASP 131, 094501, [arXiv:1903.11756](https://arxiv.org/abs/1903.11756).
@@ -117,7 +129,7 @@ A&A 662, A112, [arXiv:2108.01201](https://arxiv.org/abs/2108.01201).
 (ref-kessler2015)=
 **Kessler, R., et al. 2015**, *The Difference Imaging Pipeline for the Transient Search in the Dark Energy
 Survey*, AJ 150, 172, [arXiv:1507.05137](https://arxiv.org/abs/1507.05137).
-*Used in:* the DES supernova field depths ({doc}`surveys`, `elynx.surveys.decam`).
+*Used in:* the DES supernova field depths and the DES detection efficiency ({doc}`surveys`, `elynx.surveys.decam`).
 
 (ref-smith2020)=
 **Smith, M., et al. 2020**, *First Cosmology Results using Supernovae Ia from the Dark Energy Survey: Survey

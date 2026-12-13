@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Detection efficiency (issue #38): a survey's `detection` section replaces the hard S/N >= 5 cut with a
+  probability against S/N from a SNANA `SEARCHEFF_PIPELINE` file (positive S/N only; own random numbers for the
+  draws; noiseless fluxes unchanged, docs/surveys.md explains why some noisy fluxes still change). New PHOT column `SIM_DETECT_PROB`. The training run file (TRAIN_04) uses PLAsTiCC's
+  LSST curve, DES for DECam, Pantheon for Pan-STARRS1 and SNANA's step for Roman. New download script
+  `scripts/fetch_sndata_root.py` (SNANA's public data folder, Zenodo, CC-BY-4.0); `fetch_plasticc_searcheff.py`.
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per
   object; brightness and rates as the Nugent classes.
