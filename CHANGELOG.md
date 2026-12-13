@@ -11,6 +11,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Docs: the datasets page gives the size per object (about 0.3 MB for the real surveys, 0.9 MB with made-up
+  surveys and host images, 0.5 MB in Parquet only) for planning bigger runs.
 - Data folder on another disk: `elynx paths` also lists the library cache folders and warns when one points outside
   `ELYNX_DATA_DIR/cache` (for example after moving the data folder); `scripts/fetch_ztf_obslog.py` and
   `scripts/fetch_cosmos2020_hosts.py` save into `ELYNX_DATA_DIR` instead of the project's `data/`. The install page
