@@ -16,6 +16,13 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    shifts and Roman tier, Milky Way E(B-V) (SFD x 0.86), and the class parameters (template,
    magnitude offset, SALT3 x1/c/x0, host A_V, ...).  All are passed to the LightCurveLynx model as
    fixed graph parameters.
+   With `peculiar_velocity: {sigma: 300}` (km/s; off by default, on in the training run file as in
+   ELAsTiCC) each object also gets a line-of-sight velocity v from a Gaussian. The light is then
+   redshifted by the observed redshift z_obs = (1 + z)(1 + v/c) − 1, and the luminosity distance becomes
+   d_L(z) (1 + z_obs) / (1 + z) ({ref}`Davis et al. 2011 <ref-davis2011>`), so a 300 km/s velocity moves a
+   z = 0.01 object by 0.001 in redshift and about 0.002 mag. The velocities have their own random numbers.
+   `SIM_REDSHIFT_CMB` stays the cosmological redshift, `SIM_VPEC` holds v, and `VPEC` stays 0 (no
+   correction is given, as ELAsTiCC's `VPEC_ERR: 300`). `elynx add-survey` uses the same z_obs.
 3. **Observations.**  For every survey the pointings covering the object within the class's
    rest-frame window `window_rest` (stretched by 1+z, widened by the pre/post-detection days) are
    found.  Filters whose rest-frame wavelength coverage lies outside the model's SED range (less

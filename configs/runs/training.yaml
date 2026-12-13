@@ -9,6 +9,7 @@ window: {baseline_days: [-365, 365], random_offset_days: 60}
 hosts: {safe_columns: true, specz: {scatter: 1.0e-4}, class_models: true}   # class_models: per-class host_model sections (docs/hosts.md)
 truth: {template_key: true}
 trigger: {surveys: [LSST, ZTF]}
+peculiar_velocity: {sigma: 300}   # km/s, as ELAsTiCC (issue #31; docs/simulation.md)
 surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst, swift, atlas, skymapper]
 jobs: 16
 batch_size: 50

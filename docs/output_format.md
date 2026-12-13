@@ -75,7 +75,8 @@ describes every column.
 | `MWEBV`, `MWEBV_ERR` | Milky Way E(B-V) (SFD98 x 0.86) and 16% uncertainty |
 | `REDSHIFT_HELIO`, `REDSHIFT_HELIO_ERR` | best redshift: host spec-z if available, else host photo-z |
 | `REDSHIFT_FINAL`, `REDSHIFT_FINAL_ERR` | same as `REDSHIFT_HELIO` (no CMB correction) |
-| `VPEC` | peculiar velocity (0) |
+| `VPEC` | peculiar-velocity correction for users (0: none given) |
+| `SIM_VPEC` | true line-of-sight peculiar velocity [km/s]; only in datasets made with `peculiar_velocity` |
 | `HOSTGAL_OBJID` | COSMOS2020 id of the host (-999 if hostless) |
 | `HOSTGAL_RA`, `HOSTGAL_DEC` | host centre [deg] |
 | `HOSTGAL_SNSEP` | transient-host separation [arcsec] |

@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Peculiar velocities (issue #31): run option `peculiar_velocity: {sigma}` [km/s] draws a line-of-sight velocity
+  per object (own random numbers); light at z_obs = (1 + z)(1 + v/c) − 1, distance scaled by (1 + z_obs)/(1 + z)
+  (Davis et al. 2011). New HEAD column `SIM_VPEC`; `add-survey` uses the same redshift. On (300 km/s, as
+  ELAsTiCC) in the training run file; off otherwise, so existing settings give the same results.
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per
   object; brightness and rates as the Nugent classes.

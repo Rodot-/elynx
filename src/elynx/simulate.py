@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import time
+import zlib
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
@@ -653,6 +654,58 @@ def apply_host_effects(class_par: dict, hosts: pd.DataFrame, hm: dict) -> None:
         class_par["host_dust_scale"] = f
 
 
+C_KMS = 299792.458  # speed of light [km/s]
+
+
+def peculiar_velocities(pv: dict | None, seed: int, n: int) -> np.ndarray | None:
+    """Line-of-sight peculiar velocities of a batch [km/s], or None when the option is off.
+
+    Parameters
+    ----------
+    pv : dict or None
+        The run's ``peculiar_velocity`` section: ``sigma`` [km/s] of a Gaussian centred on 0
+        (ELAsTiCC: 300). Absent or ``sigma: 0`` turns it off.
+    seed : int
+        The batch seed; the draws use their own stream, so other random numbers don't change.
+    n : int
+
+    Returns
+    -------
+    numpy.ndarray or None
+    """
+    if not pv or not float(pv.get("sigma", 0.0)):
+        return None
+    rng = np.random.default_rng(np.random.SeedSequence([int(seed), zlib.crc32(b"vpec")]))
+    return rng.normal(0.0, float(pv["sigma"]), n)
+
+
+def observed_redshift_distance(
+    cosmo: FlatLambdaCDM, z_cos: np.ndarray, vpec: np.ndarray | None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Observed redshift and luminosity distance [pc] with a peculiar velocity.
+
+    z_obs = (1 + z_cos)(1 + v / c) - 1, and d_L = d_L(z_cos) (1 + z_obs) / (1 + z_cos)
+    (Davis et al. 2011). Without velocities both are the cosmological values.
+
+    Parameters
+    ----------
+    cosmo : astropy.cosmology.FlatLambdaCDM
+    z_cos : numpy.ndarray
+        Cosmological redshifts.
+    vpec : numpy.ndarray or None
+        Line-of-sight peculiar velocities [km/s].
+
+    Returns
+    -------
+    z_obs, dist_pc : numpy.ndarray
+    """
+    dist = cosmo.luminosity_distance(z_cos).to_value("pc")
+    if vpec is None:
+        return z_cos, dist
+    z_obs = (1.0 + z_cos) * (1.0 + np.asarray(vpec, float) / C_KMS) - 1.0
+    return z_obs, dist * (1.0 + z_obs) / (1.0 + z_cos)
+
+
 def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     """Simulate a batch of objects of one class.
 
@@ -691,7 +744,11 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         z = rng.uniform(ctx.zrange[0], ctx.zrange[1], n)
         rate_w = np.ones(n)
     z = np.clip(z, 1e-3, None)
-    dist_pc = ctx.cosmo.luminosity_distance(z).to_value("pc")
+    # peculiar velocities (issue #31): z is cosmological; the light is redshifted by the observed
+    # redshift and dimmed by (1 + z_obs) / (1 + z_cos) (Davis et al. 2011). Own random numbers.
+    vpec = peculiar_velocities(cfg.get("peculiar_velocity"), seed, n)
+    z_cos = z
+    z, dist_pc = observed_redshift_distance(ctx.cosmo, z_cos, vpec)
     distmod = 5 * np.log10(dist_pc / 10.0)
     t_lo, t_hi = ref.time_range
     t0 = rng.uniform(t_lo, t_hi, n)
@@ -883,11 +940,12 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             "MWEBV_ERR": 0.16 * mwebv[i],
             "REDSHIFT_HELIO": z[i],
             "REDSHIFT_FINAL": z[i],
-            "VPEC": 0.0,
+            "VPEC": 0.0,  # the correction a user would apply: none (as ELAsTiCC, VPEC_ERR 300)
+            **({} if vpec is None else {"SIM_VPEC": vpec[i]}),
             "SIM_TYPE_INDEX": ctx.class_cfg.get("gentype", -9),
             "SIM_CLASSID": ctx.class_cfg.get("classid", -9),
             "SIM_TYPE_NAME": ctx.class_cfg["name"],
-            "SIM_REDSHIFT_CMB": z[i],
+            "SIM_REDSHIFT_CMB": z_cos[i],
             "SIM_DLMU": distmod[i],
             "SIM_MWEBV": mwebv[i],
             "SIM_T0": t0[i],

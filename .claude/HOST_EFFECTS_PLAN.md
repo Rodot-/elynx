@@ -22,3 +22,13 @@ scaled below), `LENSING_PROBMAP_PLANCKCOSMO.DAT`, `STRONGLENS_P21.DAT`.
 4. **Host spectrum:** see question 4.
 5. Own random-number streams (nothing else in an object changes when a piece is turned on); docs, CHANGELOG,
    tests; a trial per class with and without.
+
+## Decisions (Rodot-, PR #76, 2026-12-13)
+1. VPEC sigma 300 km/s, on in TRAIN_04. 2. Lensing map: pros/cons posted (suggest PLANCKCOSMO default, MICECAT
+option) - waiting. 3. Host noise for all surveys. 4. Host SED: issue #78. 5. Order OK.
+
+## Done
+- Peculiar velocities: `peculiar_velocity: {sigma}`; `peculiar_velocities()` (own SeedSequence [batch seed,
+  crc32("vpec")]), `observed_redshift_distance()` (Davis+11: d_L x (1+z_obs)/(1+z_cos)); HEAD `SIM_VPEC`
+  (only when on); VPEC stays 0; augment `light_redshift()`. Trial (rubin+ztf, 100 SNIa-SALT3 + 100 TDE, seed 5):
+  off == master (HEAD and PHOT DataFrame.equals); on: |dz| median 0.00103, add-survey PS1 verify max rel. error 0.

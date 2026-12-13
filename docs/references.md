@@ -27,6 +27,11 @@ Classification Challenge (PLAsTiCC)*, PASP 131, 094501, [arXiv:1903.11756](https
 Model files: [Zenodo 2612896](https://doi.org/10.5281/zenodo.2612896).
 *Used in:* most transient SED libraries ({doc}`classes`, {doc}`data`).
 
+(ref-davis2011)=
+**Davis, T. M., Hui, L., Frieman, J. A., et al. 2011**, *The Effect of Peculiar Velocities on Supernova
+Cosmology*, ApJ 741, 67, [doi:10.1088/0004-637X/741/1/67](https://doi.org/10.1088/0004-637X/741/1/67).
+*Used in:* peculiar velocities ({doc}`simulation`).
+
 (ref-elasticc)=
 **ELAsTiCC team (DESC)**, *The Extended LSST Astronomical Time-series Classification Challenge*,
 [project page](https://portal.nersc.gov/cfs/lsst/DESC_TD_PUBLIC/ELASTICC/). No overview paper yet.
