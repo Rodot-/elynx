@@ -374,3 +374,19 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - Old `data/` still on the home disk until the user agrees to delete it. babybunny keeps its own data folder.
 - Code: `elynx paths` lists the cache variables and warns when one points outside ELYNX_DATA_DIR/cache; the two
   fetch scripts with a hard-coded project `data/` default now use ELYNX_DATA_DIR.
+
+## 2026-12-12: ATLAS and SkyMapper (issue #36 step 1, PR #71)
+
+- User decisions in PR #71 (also in .claude/MORE_SURVEYS_PLAN.md): made-up schedules from published numbers OK; no
+  approximate filter curves; new surveys go into the TRAIN_04 run file and TRAIN_03_dev (TRAIN_03 is legacy);
+  ULTRASAT/UVEX follow-up by default with an option to run independently.
+- ATLAS: made-up schedule (src/elynx/surveys/atlas.py). Numbers from Tonry+2018 / Smith+2020 (read through a
+  web-fetch; the Section VIII numbers of Tonry+2018 came from a summary, so only cadence/depth claims that also appear
+  in the Smith+2020 abstract are used: 2-night cadence, dec > -50, 4 exposures per night, c < 19.5 dark, o < 19 with
+  moon). Zero points from the SVO total-throughput curves x 0.14 m^2. Default schedule (seed 2015): 2.27 M exposures,
+  752 per unit-night (published ~900), revisit 2 nights, median depth c 19.5 / o 19.0; builds in 9 s, cached.
+- SkyMapper: real DR4 exposures (dr4.images, image_type ms + fs) via scripts/fetch_skymapper_visits.py, 28 requests
+  of 100 nights, 10 s apart, saved to $ELYNX_DATA_DIR/skymapper. Depth per exposure from zpapprox (1 ADU in the
+  exposure; checked: the implied sky brightness is plausible, r 20.7, z 18.5 mag/arcsec^2), background (ADU/pix),
+  fwhm_mean, gain 0.75 ADU/e- (Onken+2024 sec 2.1), read noise 10 e- (LightCurveLynx).
+- SVO SkyMapper curves are normalized to peak 1 (Bessell+2011); cards now note that (CURVE_NORMALIZED).

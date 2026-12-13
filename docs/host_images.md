@@ -7,7 +7,7 @@ galaxy the way a survey would before the explosion (a "reference image"). It cha
 
 The pictures are real Hubble Space Telescope (HST) images by default, with smooth models as an option. `elynx_data` then
 draws them for any survey, on the fly: the right blur, pixel size, brightness in each band and sky noise, from the
-survey's card. The same files work for the 7 real surveys and every made-up survey.
+survey's card. The same files work for the real surveys and every made-up survey.
 
 ## Quick start
 
