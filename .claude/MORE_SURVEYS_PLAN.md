@@ -54,5 +54,7 @@ One PR per step, so each can be reviewed on its own.
   0.4 + read 4.4 M-row PHOT chunk (sets A+B) +1.4 + merge/sort +0.8 + write +1.2. ATLAS alone 5.5 GB, SkyMapper
   alone 4.9 GB, so it is the chunk size, not ATLAS. Possible saving later: build only the old surveys add-survey
   needs (reference time axis, follow-up triggers), about 1 GB.
-- Plan: main machine after 2026-12-13 00:00 (away window): copy TRAIN_03_dev from babybunny to the NVMe drive, run
-  add-survey there for the remaining classes (resumes), check, copy back to babybunny with checksums.
+- Done 2026-12-12 (main machine, early start granted 21:10): copied TRAIN_03_dev to the NVMe drive, resumed
+  add-survey run 4 with 3 jobs in a 30 GB scope: 21 min, peak RSS 9.4 GB (one process). 32 classes updated,
+  the 8 from babybunny kept; 28,336/28,554 objects with data, 17,789,888 rows; verify max rel. error 0 in all
+  40 classes. 17 -> 18 GB. Copied back to babybunny with rsync -c.

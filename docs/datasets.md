@@ -41,6 +41,12 @@ made-up sets A and B, noiseless curves) and their host images (17,533 hosts). Va
 Parquet only, 17 GB. Checks: the rows of 25 random objects per class equal TRAIN_03's; drawn and real host images
 are identical; `elynx_data` opens, exports and loads it.
 
+**ATLAS and SkyMapper in TRAIN_03_dev** (December 2026, `elynx add-survey -s atlas -s skymapper`, issue #36):
+28,336 of the 28,554 objects got observations, 17.8 million rows in all (ATLAS keeps every exposure). In every
+class the rebuilt noiseless curves of the check objects matched the stored ones exactly, and no existing value
+changed. The dataset is now 18 GB. One worker needs up to about 9.4 GB for a 1,000-object chunk (the made-up
+surveys make the chunks large), so use machines with at least 10 GB per worker. TRAIN_03 itself stays as it was.
+
 The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
 (see {doc}`installation`). See {doc}`known_bugs` before using them.
 
