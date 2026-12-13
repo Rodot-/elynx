@@ -150,7 +150,8 @@ def host_model_weights(
         ``base`` ("mass", "sfr", "mass+sfr", "uniform"); ``mass_power`` (multiply by
         M^p); ``ssfr_cut`` (zero below this log sSFR); ``ssfr_taper`` ({threshold, side}:
         exp(-distance in log sSFR) on the "below" or "above" side); ``metallicity``
-        ({center, width}: a Gaussian in 12 + log(O/H)); ``preset`` ("slsn" or "tde");
+        ({center, width}: a Gaussian in 12 + log(O/H)); ``ssfr_peak`` ({center, width}: a
+        Gaussian in log sSFR, e.g. to favour green-valley galaxies); ``preset`` ("slsn" or "tde");
         ``x1_mass`` (the Vincenzi et al. 2021 stretch-mass link).
     base : numpy.ndarray
         Weights from ``base`` (computed by the caller).
@@ -174,6 +175,9 @@ def host_model_weights(
             w = w * np.where(xs >= thr, 1.0, np.exp(np.minimum(xs - thr, 0.0)))
         else:  # suppress active hosts (SN 91bg-like)
             w = w * np.where(xs < thr, 1.0, np.exp(-np.maximum(xs - thr, 0.0)))
+    sp = hm.get("ssfr_peak")
+    if sp:  # Gaussian in log sSFR (TDEs: green-valley hosts, issue #68)
+        w = w * np.exp(-0.5 * ((xs - float(sp["center"])) / float(sp["width"])) ** 2)
     mz = hm.get("metallicity")
     if mz:
         w = w * np.exp(-0.5 * ((metal - float(mz["center"])) / float(mz["width"])) ** 2)

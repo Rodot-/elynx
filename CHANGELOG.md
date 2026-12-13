@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- TDE hosts favour green-valley galaxies (issue #68): new `host_model` key `ssfr_peak: {center, width}`
+  (a Gaussian in log sSFR); the TDE class uses centre −11.0, width 0.5 on top of mass weighting. Only runs with
+  `hosts.class_models: true` (the training run file) change; TRAIN_01–03 settings give the same results.
 - Data folder on another disk: `elynx paths` also lists the library cache folders and warns when one points outside
   `ELYNX_DATA_DIR/cache` (for example after moving the data folder); `scripts/fetch_ztf_obslog.py` and
   `scripts/fetch_cosmos2020_hosts.py` save into `ELYNX_DATA_DIR` instead of the project's `data/`. The install page

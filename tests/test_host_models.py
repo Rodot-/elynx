@@ -73,6 +73,14 @@ def test_weights_cuts_tapers_and_presets():
         one,
     )
     assert icbl[0] == 1 and icbl[1] < 0.01
+    gv = host_model_weights(
+        logm,
+        np.array([-1.0, -1.0, 0.0, -3.0]),
+        metal,
+        {"ssfr_peak": {"center": -11.0, "width": 0.5}},
+        one,
+    )  # log sSFR: -10, -11, -11, -14
+    assert gv[1] == 1 and gv[0] == pytest.approx(np.exp(-2.0)) and gv[3] < 1e-7
     slsn = host_model_weights(
         np.array([10.0001, 9.0]), np.array([0.0, -2.0]), metal[:2], {"preset": "slsn"}, one[:2]
     )

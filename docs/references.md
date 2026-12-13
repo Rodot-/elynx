@@ -399,6 +399,17 @@ observed core collapse supernova contamination*, MNRAS 505, 2819,
 Disruption Events*, Space Science Reviews 216, 32, [arXiv:2003.02863](https://arxiv.org/abs/2003.02863).
 *Used in:* checking TDE host weights ({doc}`hosts`).
 
+(ref-hammerstein2021)=
+**Hammerstein, E., et al. 2021**, *Tidal Disruption Event Hosts Are Green and Centrally Concentrated: Signatures
+of a Post-merger System*, ApJL 908, L20, [doi:10.3847/2041-8213/abdcb4](https://doi.org/10.3847/2041-8213/abdcb4).
+*Used in:* the green-valley weight for TDE hosts ({doc}`hosts`).
+
+(ref-lawsmith2017)=
+**Law-Smith, J., Ramirez-Ruiz, E., Ellison, S. L., & Foley, R. J. 2017**, *Tidal Disruption Event Host Galaxies in
+the Context of the Local Galaxy Population*, ApJ 850, 22,
+[doi:10.3847/1538-4357/aa94c7](https://doi.org/10.3847/1538-4357/aa94c7).
+*Used in:* the green-valley weight for TDE hosts ({doc}`hosts`).
+
 (ref-mannucci2010)=
 **Mannucci, F., et al. 2010**, *A fundamental relation between mass, star formation rate and metallicity in
 local and high-redshift galaxies*, MNRAS 408, 2115, [arXiv:1005.0006](https://arxiv.org/abs/1005.0006).
