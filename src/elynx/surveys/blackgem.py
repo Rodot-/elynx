@@ -36,7 +36,7 @@ from elynx.surveys.base import MaglimObsTable, SurveySetup, fibonacci_sphere, su
 BANDS = ("u", "g", "q", "r", "i", "z")
 PIXEL_SCALE = 0.564  # arcsec / pixel
 # AB mag giving 1 e-/s: the measured system curves (Table 5) times a 0.60 m clear aperture,
-# integrated over d(ln wavelength) (elynx.surveys.custom.zp_per_sec; checked in tests/test_blackgem.py)
+# integrated over d(ln wavelength) (custom.zp_per_sec; checked in tests/test_blackgem.py)
 BLACKGEM_ZP_PER_SEC = {"u": 22.10, "g": 23.54, "q": 24.25, "r": 23.37, "i": 23.22, "z": 22.33}
 DEFAULTS: dict[str, Any] = {
     "start": 60036.0,  # 2023-04-01
