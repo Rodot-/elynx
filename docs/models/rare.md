@@ -45,3 +45,8 @@ galaxies).
 
 ```{class-settings} PISN
 ```
+
+## Elsewhere: other slow, bright transients
+
+Superluminous supernovae, which share PISN's host model, are on {doc}`luminous_fast` ({ref}`model-slsn-i`,
+{ref}`model-slsn-i-magnetar`).

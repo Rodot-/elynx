@@ -97,3 +97,8 @@ rate 0.5% of core-collapse SNe (approximate).
 
 ```{class-settings} SNIb-CSMShock
 ```
+
+## Elsewhere: the other hydrogen-rich and stripped-envelope classes
+
+The non-interacting Type II and IIb classes are on {doc}`hydrogen_rich`, and the non-interacting Ib, Ic and
+Ic-BL classes on {doc}`stripped_envelope`.

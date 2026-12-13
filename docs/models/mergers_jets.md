@@ -62,3 +62,8 @@ made from the priors and each object uses one. The closest ELAsTiCC2 class node 
 
 ```{class-settings} GRB-Afterglow
 ```
+
+## Elsewhere: the supernovae under long GRBs
+
+Long gamma-ray bursts come from broad-lined Type Ic supernovae, which are on {doc}`stripped_envelope`
+({ref}`model-snicbl-hostxt-v19`, {ref}`model-snicbl-nugent`).

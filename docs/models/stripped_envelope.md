@@ -120,3 +120,11 @@ templates end at +80 days; after that the flux fades at 0.02 mag/day, a typical 
 
 ```{class-settings} SNIbc-s11
 ```
+
+## Elsewhere: interacting and GRB-related classes
+
+- **Stripped-envelope supernovae with CSM interaction** are described with the other interacting supernovae (on
+  {doc}`interacting`): {ref}`model-snibn-csm` (helium-rich CSM), {ref}`model-snicn-csm` (hydrogen- and
+  helium-poor CSM) and {ref}`model-snib-csmshock` (an early peak from shock breakout in nearby CSM).
+- **Long gamma-ray bursts** come from Ic-BL supernovae; their afterglows are on {doc}`mergers_jets`
+  ({ref}`model-grb-afterglow`).

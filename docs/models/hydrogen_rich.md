@@ -123,3 +123,9 @@ templates end at +80 days (+60 for 2006jl); after that the flux fades at the cob
 
 ```{class-settings} SNIIb-ShockCooling
 ```
+
+## Elsewhere: Type IIn
+
+SNe IIn are hydrogen-rich too, but their light comes from the collision with circumstellar material, so they are
+described with the other interacting supernovae: {ref}`model-sniin-mosfit`, {ref}`model-sniin-hostxt-v19` and
+{ref}`model-sniin-nugent` (on {doc}`interacting`).

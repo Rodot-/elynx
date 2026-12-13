@@ -71,3 +71,8 @@ core-collapse SNe, inside ZTF's estimate (0.001–0.01%, 95% range).
 
 ```{class-settings} LFBOT-Magnetar
 ```
+
+## Elsewhere: pair-instability supernovae
+
+Pair-instability supernovae are also very bright and slow, and share the SLSN host model; they are on
+{doc}`rare` ({ref}`model-pisn`).

@@ -38,6 +38,9 @@ rare
 | {doc}`mergers_jets` | KN_K17, KN_B19, GRB-Afterglow |
 | {doc}`rare` | ILOT, CART, PISN |
 
+Some classes fit more than one family (for example SNe IIn are hydrogen-rich and interacting). Each is described
+once, and the other family's page has an "Elsewhere" section that links to it.
+
 The class numbers (`gentype`, `classid`) and the one-line summary of each class are on {doc}`../classes`.
 
 ## Three kinds of class
