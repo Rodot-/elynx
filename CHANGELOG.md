@@ -11,6 +11,15 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+### Added (more models, #32)
+- Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per
+  object; brightness and rates as the Nugent classes.
+- Class SNIa-SNEMO and model kind `snemo`: SNEMO7, each object with the published shape coefficients of one of the
+  171 SNfactory supernovae (`scripts/fetch_snemo_coeffs.py`, 68 kB). Outside SNEMO's 3305-8586 A, SALT3-NIR is
+  joined on, scaled to meet SNEMO at each edge (`model.extend: none` keeps it optical-only). SUGAR waits for a
+  manual download (issue #77).
+
+### Changed
 - New surveys (issue #36, step 1): **ATLAS** (made-up schedule from published numbers, real SVO filter curves) and
   **SkyMapper** (the real DR4 exposures, downloaded once with `scripts/fetch_skymapper_visits.py`). Both have survey
   cards and are in the TRAIN_04 run file; neither is a trigger. ATLAS keeps every exposure; the option

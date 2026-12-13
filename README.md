@@ -57,7 +57,7 @@ PEP 8, lines up to 99 characters, numpy-style docstrings and type hints on the u
 | `CHANGELOG.md` | what changed in each version |
 | `.claude/` | planning notes |
 
-40 transient classes (21 ELAsTiCC2 transient models, 11 model variants, 8 redback classes) are
+43 transient classes (21 ELAsTiCC2 transient models, 14 model variants, 8 redback classes) are
 available: `elynx list-classes`.  Datasets: ELYNX_TRAIN_01 (21 x 10,000, uniform z), ELYNX_TRAIN_02
 (32 classes, rate-based) and ELYNX_TRAIN_03 (40 classes, rate-based); see `docs/datasets.md`.
 
