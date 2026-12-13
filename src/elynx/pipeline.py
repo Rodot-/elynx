@@ -895,6 +895,13 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
                 cols.append("SIM_FLUXCALERR_UNCORR")
             else:
                 log("  note: this dataset has no SIM_FLUXCALERR_UNCORR column; it isn't written")
+    if any(getattr(s, "detection", None) is not None for s in surveys):
+        cols = meta.setdefault("phot_columns", [])
+        if "SIM_DETECT_PROB" not in cols:
+            if run["run_id"] == 1:
+                cols.append("SIM_DETECT_PROB")
+            else:
+                log("  note: this dataset has no SIM_DETECT_PROB column; it isn't written")
     write_madeup_files(ddir, surveys, log)
     dust = MWDust(cfg.get("mw_dust", {}))
     hosts = HostLibrary(cfg["hosts"], cosmo) if cfg.get("hosts", {}).get("enabled", True) else None

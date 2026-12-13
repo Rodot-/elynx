@@ -119,7 +119,8 @@ describes every column.
 | `MJD` | observation time on the common time axis (`-777` = end of light curve in FITS) |
 | `MJD_NATIVE` | observation time on the survey's own calendar |
 | `SURVEY`, `BAND` | survey and filter |
-| `PHOTFLAG` | bit mask: 4096 detection (S/N >= 5), 2048 first detection (so 6144), 1024 saturated |
+| `PHOTFLAG` | bit mask: 4096 detection (S/N >= 5, or drawn from the survey's detection efficiency), 2048 first detection (so 6144), 1024 saturated |
+| `SIM_DETECT_PROB` | detection probability of the point, only in datasets where a survey has a detection efficiency (NaN for surveys with the hard cut) |
 | `FLUXCAL`, `FLUXCALERR` | measured (noisy) flux and its uncertainty |
 | `SIM_FLUXCAL_TRUE` | noiseless model flux at this observation (includes Milky Way and host dust) |
 | `SIM_MAGOBS` | true model AB magnitude (99 if the true flux is <= 0) |

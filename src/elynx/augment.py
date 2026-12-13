@@ -385,7 +385,10 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                     order = np.argsort(s.times[idx])
                     idx, filt = idx[order], filt[order]
                     t_native = s.times[idx]
-                    ph = observe(s, spec, state, p_i, t_native - tshift, t_native, filt, idx, rng)
+                    det_key = (int(cfg.get("seed", 0)), cname, "addsurvey", int(snid))
+                    ph = observe(
+                        s, spec, state, p_i, t_native - tshift, t_native, filt, idx, rng, det_key
+                    )
             elif s.kind == "followup":
                 trig_label = s.meta["followup"].get("trigger_survey", "LSST")
                 t_tr = (

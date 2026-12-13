@@ -66,6 +66,11 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
     builder = _BUILDERS[cfg.get("builder", name)]
     setup = builder(cfg)
     setup.plain_text_columns()
+    if cfg.get("detection"):
+        from elynx import DATA_DIR
+        from elynx.detection import DetectionEfficiency
+
+        setup.detection = DetectionEfficiency.from_cfg(cfg["detection"], DATA_DIR)
     return wrap_noise_model(setup, cfg)
 
 

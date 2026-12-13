@@ -11,6 +11,15 @@ truth: {template_key: true}
 trigger: {surveys: [LSST, ZTF]}
 peculiar_velocity: {sigma: 300}   # km/s, as ELAsTiCC (issue #31; docs/simulation.md)
 surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst, swift, atlas, skymapper]
+# Detection efficiency vs S/N instead of the hard S/N >= 5 cut (issue #38; docs/surveys.md). Measured curves:
+# LSST = PLAsTiCC/ELAsTiCC (copied from DES), DECam = DES, PS1 = Pantheon, Roman = SNANA's rough step.
+# Other surveys keep the hard cut. Files: scripts/fetch_plasticc_searcheff.py, scripts/fetch_sndata_root.py.
+survey_overrides:
+  rubin: {detection: {efficiency: plasticc_searcheff/LSST_SEARCHEFF_PIPELINE.DAT.gz, band_map: {y: Y}}}
+  decam: {detection: {efficiency: sndata_root/extracted/models/searcheff/SEARCHEFF_PIPELINE_DES.DAT, band_map: {Y: z}}}
+  ps1: {detection: {efficiency: sndata_root/extracted/models/searcheff/SEARCHEFF_PIPELINE_PS1_Pantheon.DAT, band_map: {y: z}}}
+  roman: {detection: {efficiency: sndata_root/extracted/models/searcheff/SEARCHEFF_PIPELINE_ROMAN.DAT,
+                      band_map: {F062: R, F087: Z, F106: Y, F129: J, F158: H, F184: F}}}
 jobs: 16
 batch_size: 50
 max_attempt_factor: 1000
