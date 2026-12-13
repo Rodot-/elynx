@@ -16,8 +16,18 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   object; brightness and rates as the Nugent classes.
 - Class SNIa-SNEMO and model kind `snemo`: SNEMO7, each object with the published shape coefficients of one of the
   171 SNfactory supernovae (`scripts/fetch_snemo_coeffs.py`, 68 kB). Outside SNEMO's 3305-8586 A, SALT3-NIR is
-  joined on, scaled to meet SNEMO at each edge (`model.extend: none` keeps it optical-only).
+  joined on, scaled to meet SNEMO at each edge (`model.extend: none` keeps it optical-only). SUGAR waits for a
+  manual download (issue #77).
 
+### Changed
+- New surveys (issue #36, step 1): **ATLAS** (made-up schedule from published numbers, real SVO filter curves) and
+  **SkyMapper** (the real DR4 exposures, downloaded once with `scripts/fetch_skymapper_visits.py`). Both have survey
+  cards and are in the TRAIN_04 run file; neither is a trigger. ATLAS keeps every exposure; the option
+  `nightly_stack: true` combines each night's exposures of a field into one point. Survey cards now note curves
+  that are normalized to a peak of 1 (SkyMapper). Both were added to **ELYNX_TRAIN_03_dev** (17.8 million rows,
+  rebuilt check objects exact).
+- Docs: the datasets page gives the size per object (about 0.3 MB for the real surveys, 0.9 MB with made-up
+  surveys and host images, 0.5 MB in Parquet only) for planning bigger runs.
 - Data folder on another disk: `elynx paths` also lists the library cache folders and warns when one points outside
   `ELYNX_DATA_DIR/cache` (for example after moving the data folder); `scripts/fetch_ztf_obslog.py` and
   `scripts/fetch_cosmos2020_hosts.py` save into `ELYNX_DATA_DIR` instead of the project's `data/`. The install page

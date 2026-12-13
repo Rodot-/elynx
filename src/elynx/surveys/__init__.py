@@ -10,6 +10,7 @@ _BUILDERS: dict[str, Callable[[dict], SurveySetup]] = {}
 
 
 def _register() -> None:
+    from elynx.surveys.atlas import build_atlas
     from elynx.surveys.custom import build_custom
     from elynx.surveys.decam import build_decam
     from elynx.surveys.euclid import build_euclid
@@ -17,6 +18,7 @@ def _register() -> None:
     from elynx.surveys.ps1 import build_ps1
     from elynx.surveys.roman import build_roman
     from elynx.surveys.rubin import build_rubin
+    from elynx.surveys.skymapper import build_skymapper
     from elynx.surveys.swift import build_swift
     from elynx.surveys.ztf import build_ztf
 
@@ -30,6 +32,8 @@ def _register() -> None:
             "decam": build_decam,
             "jwst": build_jwst,
             "swift": build_swift,
+            "atlas": build_atlas,
+            "skymapper": build_skymapper,
             "truth": build_truth_bands,
             "custom": build_custom,
         }
@@ -42,7 +46,8 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
     Parameters
     ----------
     name : str
-        ``rubin``, ``ztf``, ``ps1``, ``roman``, ``euclid``, ``jwst``, ``decam``, ``swift``, a
+        ``rubin``, ``ztf``, ``ps1``, ``roman``, ``euclid``, ``jwst``, ``decam``, ``swift``,
+        ``atlas``, ``skymapper``, a
         truth-only band set, a made-up survey (e.g. ``madeup/set1/MU001``, a file in
         ``configs/surveys``), or the path of a survey YAML file.
     cfg : dict, optional

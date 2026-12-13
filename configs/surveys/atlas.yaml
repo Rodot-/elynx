@@ -1,0 +1,17 @@
+# ATLAS -- MADE-UP schedule from published numbers (ATLAS publishes no exposure log);
+# real filter curves (SVO Misc/Atlas.cyan, Misc/Atlas.orange). See src/elynx/surveys/atlas.py.
+# Default: the two Hawaii units (Haleakala from 2015-06, Mauna Loa from 2017-02) to 2021-12;
+# sky north of dec -50 every 2 nights, 4 x 30 s per field per night.
+label: ATLAS
+cadence_seed: 2015
+depth: {c: 19.5, o: 19.0}     # median 5-sigma per 30 s exposure (Smith et al. 2020)
+depth_scatter: 0.35
+depth_max: 19.8               # best nights (Tonry et al. 2018)
+weather_loss: 0.3             # share of unit-nights lost
+cyan_days: 7.0                # Haleakala uses c within this many days of new moon, else o
+saturation: 12.5
+nightly_stack: false        # true: combine each night's 4 exposures of a field into one point
+                              # (a quarter of the rows, 0.75 mag deeper); false keeps every exposure
+snr_detect: 5.0
+min_visits: 4
+delta_wave: 10.0
