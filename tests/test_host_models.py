@@ -73,6 +73,14 @@ def test_weights_cuts_tapers_and_presets():
         one,
     )
     assert icbl[0] == 1 and icbl[1] < 0.01
+    gv = host_model_weights(
+        logm,
+        np.array([-1.0, -1.0, 0.0, -3.0]),
+        metal,
+        {"ssfr_peak": {"center": -11.0, "width": 0.5}},
+        one,
+    )  # log sSFR: -10, -11, -11, -14
+    assert gv[1] == 1 and gv[0] == pytest.approx(np.exp(-2.0)) and gv[3] < 1e-7
     slsn = host_model_weights(
         np.array([10.0001, 9.0]), np.array([0.0, -2.0]), metal[:2], {"preset": "slsn"}, one[:2]
     )
@@ -186,3 +194,24 @@ def test_class_hash_ignores_host_model():
     cfg = {"name": "X", "model": {"type": "salt3"}, "host_weighting": "mass"}
     assert _class_hash(cfg) == _class_hash({**cfg, "host_model": {"base": "uniform"}})
     assert _class_hash(cfg) != _class_hash({**cfg, "host_weighting": "sfr"})
+
+
+def test_post_starburst_flag_and_boost():
+    """UVJ post-starburst flags (Whitaker+12) and the psb_boost weight (issue #68)."""
+    from elynx.hosts import post_starburst
+
+    uv = np.array([1.6, 1.6, 1.0, 2.0, 1.6, np.nan])
+    vj = np.array([0.6, 1.2, 0.6, 0.6, 0.6, 0.6])
+    logm = np.array([10.0, 10.0, 10.0, 10.0, 9.0, 10.0])
+    # young quiescent, old quiescent, star-forming, young quiescent, too light, no colour
+    assert post_starburst(uv, vj, logm).tolist() == [True, False, False, True, False, False]
+    one = np.ones(3)
+    flags = np.array([True, False, True])
+    w = host_model_weights(
+        np.full(3, 10.0), np.zeros(3), np.zeros(3), {"psb_boost": {"factor": 5}}, one, psb=flags
+    )
+    assert w.tolist() == [5.0, 1.0, 5.0]
+    with pytest.raises(ValueError, match="rest-frame colours"):
+        host_model_weights(
+            np.full(3, 10.0), np.zeros(3), np.zeros(3), {"psb_boost": {"factor": 5}}, one
+        )
