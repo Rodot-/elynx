@@ -368,6 +368,19 @@ Curves*, ApJ 746, 121, [arXiv:1111.5237](https://arxiv.org/abs/1111.5237).
 numerically calibrated analytic model*, MNRAS 522, 2764, [arXiv:2207.06179](https://arxiv.org/abs/2207.06179).
 *Used in:* SNIIb-ShockCooling.
 
+### Weak lensing
+
+(ref-shah2025)=
+**Shah, P., Davis, T. M., Vincenzi, M., et al. 2025**, *It is not σ8: constraining the non-linear matter power
+spectrum with the Dark Energy Survey Year-5 supernova sample*, MNRAS 537, 3814,
+[doi:10.1093/mnras/staf286](https://doi.org/10.1093/mnras/staf286).
+*Used in:* the PLANCKCOSMO weak-lensing map ({doc}`simulation`).
+
+(ref-kainulainen2011)=
+**Kainulainen, K., & Marra, V. 2011**, *Accurate modeling of weak lensing with the stochastic gravitational
+lensing method*, Phys. Rev. D 83, 023009, [doi:10.1103/PhysRevD.83.023009](https://doi.org/10.1103/PhysRevD.83.023009).
+*Used in:* the PLANCKCOSMO weak-lensing map ({doc}`simulation`).
+
 ### Strong lensing
 
 (ref-oguri2010)=

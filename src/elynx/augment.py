@@ -222,6 +222,10 @@ def rebuild_states(
     n = len(head)
     vpec = head["SIM_VPEC"].to_numpy(float) if "SIM_VPEC" in head else None
     z, dist = observed_redshift_distance(cosmo, head["SIM_REDSHIFT_CMB"].to_numpy(float), vpec)
+    if (
+        "SIM_LENSDMU" in head
+    ):  # weak lensing (issue #31); NaN in objects of strongly lensed classes
+        dist = dist * 10 ** (0.2 * np.nan_to_num(head["SIM_LENSDMU"].to_numpy(float)))
     par = object_params(spec, head)
     given = {
         "ra": head["RA"].to_numpy(float),

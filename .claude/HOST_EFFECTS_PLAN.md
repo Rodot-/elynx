@@ -25,7 +25,7 @@ scaled below), `LENSING_PROBMAP_PLANCKCOSMO.DAT`, `STRONGLENS_P21.DAT`.
 
 ## Decisions (Rodot-, PR #76, 2026-12-13)
 1. VPEC sigma 300 km/s, on in TRAIN_04. 2. Lensing map: pros/cons posted (suggest PLANCKCOSMO default, MICECAT
-option) - waiting. 3. Host noise for all surveys. 4. Host SED: issue #78. 5. Order OK.
+option) - Rodot- 2026-12-13: "Let's go with your suggestion". 3. Host noise for all surveys. 4. Host SED: issue #78. 5. Order OK.
 
 ## Done
 - Peculiar velocities: `peculiar_velocity: {sigma}`; `peculiar_velocities()` (own SeedSequence [batch seed,
@@ -38,3 +38,8 @@ option) - waiting. 3. Host noise for all surveys. 4. Host SED: issue #78. 5. Ord
   detection_rng(*det_key, survey, "host"). Hosts drawn first when on (shifts other draws). PHOT
   SIM_HOSTGAL_PSFFLUXCAL. add-survey loads HostLibrary when cfg host_noise. Trial: off == earlier runs; LSST
   median host PSF flux 52 FLUXCAL, median err 7.99 -> 8.16; add-survey PS1 verify error 0.
+- Weak lensing: elynx/lensing.py WeakLensing (SNANA map: inverse CDF per z, linear interpolation between z at the
+  same u, z<zmin scaled by z/zmin, z>zmax last), own rng SeedSequence([seed, crc32("lens")]), drawn at z_cos;
+  dist x 10^(0.2 dmu), distmod + dmu before class sampling; HEAD SIM_LENSDMU; SIM_DLMU unlensed; skipped for
+  classes with lensing.enabled. Training run file: PLANCKCOSMO. Trial: off == earlier; true flux ratio =
+  10^(-0.4 dmu) to 3e-7; add-survey verify 0; LENSDMU std 0.027 (z mix of SN Ia + TDE).

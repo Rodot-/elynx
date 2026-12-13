@@ -77,6 +77,7 @@ describes every column.
 | `REDSHIFT_FINAL`, `REDSHIFT_FINAL_ERR` | same as `REDSHIFT_HELIO` (no CMB correction) |
 | `VPEC` | peculiar-velocity correction for users (0: none given) |
 | `SIM_HOSTGAL_PSFFLUXCAL` (PHOT) | host light inside the PSF at the transient [FLUXCAL]; only in datasets made with `host_noise` ({doc}`hosts`) |
+| `SIM_LENSDMU` | weak-lensing magnitude shift, −2.5 log10(magnification); only in datasets made with `weak_lensing` |
 | `SIM_VPEC` | true line-of-sight peculiar velocity [km/s]; only in datasets made with `peculiar_velocity` |
 | `HOSTGAL_OBJID` | COSMOS2020 id of the host (-999 if hostless) |
 | `HOSTGAL_RA`, `HOSTGAL_DEC` | host centre [deg] |
@@ -96,7 +97,7 @@ describes every column.
 | `SIM_CLASSID` | ELAsTiCC2 taxonomy class id (e.g. 2222 = Ia) |
 | `SIM_TYPE_NAME` | model name |
 | `SIM_REDSHIFT_CMB` | true redshift |
-| `SIM_DLMU` | true distance modulus |
+| `SIM_DLMU` | true distance modulus (without weak lensing) |
 | `SIM_MWEBV` | true Milky Way E(B-V) |
 | `SIM_T0` | model reference time (SALT3: B-band peak; templates: phase 0) |
 | `SIM_PEAKMJD` | rest-frame B-band peak MJD |

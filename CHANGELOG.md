@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Weak lensing (issue #31): run option `weak_lensing: {map}` draws a magnitude shift per object from SNANA's
+  probability map (`PLANCKCOSMO`, Shah et al. 2025, default; `MICECAT`, ELAsTiCC's; or a file), own random
+  numbers; new HEAD column `SIM_LENSDMU`; `SIM_DLMU` stays without lensing; strongly lensed classes are left
+  alone; `add-survey` rebuilds with it. On (PLANCKCOSMO) in the training run file; off otherwise.
 - Host noise (issue #31): run option `host_noise: true` adds Poisson noise from the host's light inside each
   visit's PSF (exponential disk, COSMOS2020 magnitudes at the band's wavelength), for every survey and in
   `add-survey`. New PHOT column `SIM_HOSTGAL_PSFFLUXCAL`. On in the training run file; off otherwise.

@@ -28,8 +28,10 @@ import numpy as np
 import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
+import elynx
 from elynx.detection import detection_rng
 from elynx.host_noise import apply_host_noise, host_info
+from elynx.lensing import WeakLensing
 from elynx.models.factory import LABEL, ModelSpec
 
 if TYPE_CHECKING:
@@ -786,6 +788,18 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     z_cos = z
     z, dist_pc = observed_redshift_distance(ctx.cosmo, z_cos, vpec)
     distmod = 5 * np.log10(dist_pc / 10.0)
+    # weak lensing (issue #31): a magnitude shift from the map at the cosmological redshift, own
+    # random numbers; SIM_DLMU stays the distance without it. Classes with their own strong
+    # lensing are left alone.
+    lens_dmu = None
+    if not (ctx.class_cfg.get("lensing") or {}).get("enabled"):
+        wl = WeakLensing.from_cfg(cfg.get("weak_lensing"), elynx.DATA_DIR)
+        if wl is not None:
+            lens_dmu = wl.draw(z_cos, seed)
+    distmod_true = distmod
+    if lens_dmu is not None:
+        dist_pc = dist_pc * 10 ** (0.2 * lens_dmu)
+        distmod = distmod + lens_dmu
     t_lo, t_hi = ref.time_range
     t0 = rng.uniform(t_lo, t_hi, n)
     mwebv = ctx.dust.ebv(ra, dec) if ctx.dust is not None else np.zeros(n)
@@ -997,7 +1011,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             "SIM_CLASSID": ctx.class_cfg.get("classid", -9),
             "SIM_TYPE_NAME": ctx.class_cfg["name"],
             "SIM_REDSHIFT_CMB": z_cos[i],
-            "SIM_DLMU": distmod[i],
+            "SIM_DLMU": distmod_true[i],
+            **({} if lens_dmu is None else {"SIM_LENSDMU": lens_dmu[i]}),
             "SIM_MWEBV": mwebv[i],
             "SIM_T0": t0[i],
             "SIM_PEAKMJD": t0[i]

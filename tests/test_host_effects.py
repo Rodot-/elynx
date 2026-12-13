@@ -62,3 +62,30 @@ def test_host_info_hostless():
     from elynx.host_noise import host_info
 
     assert host_info({"HOSTGAL_OBJID": -9, "HOSTGAL_DDLR": -9, "HOSTGAL_SNSEP": -9}, None) is None
+
+
+def _toy_map(path):
+    """Two redshifts, each a narrow box: z 0.5 at -0.1..-0.05 mag, z 1.0 at 0.05..0.1 mag."""
+    lines = ["DOCUMENTATION:", "  NOTE: toy", "DOCUMENTATION_END:", ""]
+    for z, lo, hi in ((0.5, -0.1, -0.05), (1.0, 0.05, 0.1)):
+        for d in np.linspace(-0.2, 0.2, 401):
+            lines.append(f"{z} {d:.5f} {1.0 if lo <= d <= hi else 0.0}")
+    path.write_text("\n".join(lines) + "\n")
+
+
+def test_weak_lensing_shifts(tmp_path):
+    """Inverse CDF per redshift, interpolation between, scaling below, last map above."""
+    from elynx.lensing import WeakLensing
+
+    p = tmp_path / "map.DAT"
+    _toy_map(p)
+    wl = WeakLensing(p)
+    assert np.isclose(wl.shift(0.5, 0.5), -0.075, atol=2e-3)
+    assert np.isclose(wl.shift(1.0, 0.5), 0.075, atol=2e-3)
+    assert np.isclose(wl.shift(0.75, 0.5), 0.0, atol=2e-3)
+    assert np.isclose(wl.shift(0.25, 0.5), -0.0375, atol=2e-3)
+    assert np.isclose(wl.shift(3.0, 0.5), 0.075, atol=2e-3)
+    a, b = wl.draw(np.full(5, 0.7), 3), wl.draw(np.full(5, 0.7), 3)
+    assert np.array_equal(a, b)
+    assert WeakLensing.from_cfg(None, tmp_path) is None
+    assert WeakLensing.from_cfg({"map": str(p)}, tmp_path) is not None

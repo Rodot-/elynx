@@ -19,6 +19,7 @@ The most important settings:
 | `surveys` | `[rubin, ztf, ps1, roman, euclid, decam, jwst]` | surveys to simulate; the first defines the time axis |
 | `trigger.surveys` | `[LSST]` | surveys allowed to trigger (`any` for all) |
 | `host_noise` | false | noise from the host's light under the transient, every survey (see {doc}`hosts`) |
+| `weak_lensing.map` | off | weak-lensing map: `PLANCKCOSMO`, `MICECAT` or a file (see {doc}`simulation`) |
 | `peculiar_velocity.sigma` | off | spread of line-of-sight peculiar velocities [km/s] (ELAsTiCC: 300; see {doc}`simulation`) |
 | `redshift.distribution` | `rate` | `rate`, `uniform` or `rate_weighted_uniform` (see {doc}`rates`) |
 | `redshift.min/max` | 0 / 4 | redshift range |

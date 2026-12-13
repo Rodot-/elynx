@@ -23,6 +23,17 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    z = 0.01 object by 0.001 in redshift and about 0.002 mag. The velocities have their own random numbers.
    `SIM_REDSHIFT_CMB` stays the cosmological redshift, `SIM_VPEC` holds v, and `VPEC` stays 0 (no
    correction is given, as ELAsTiCC's `VPEC_ERR: 300`). `elynx add-survey` uses the same z_obs.
+   With `weak_lensing: {map: PLANCKCOSMO}` (off by default; on in the training run file) light from far
+   away is also slightly magnified or demagnified by matter along the way. Each object gets a magnitude
+   shift `SIM_LENSDMU` = −2.5 log10(magnification) drawn from SNANA's probability map at its redshift
+   ({ref}`Shah et al. 2025 <ref-shah2025>`, {ref}`Kainulainen & Marra 2011 <ref-kainulainen2011>`; z 0.1–3.0).
+   `map: MICECAT` uses ELAsTiCC's older, coarser map instead (z 0.4–3.9), and `map:` can also be a file path.
+   Between the map's redshifts the shift is interpolated, below the lowest it is scaled by z / z_min as in
+   SNANA, and above the highest the last one is used. The spread is about 0.02 mag at z = 0.5, 0.05 at
+   z = 1 and 0.1 at z = 2, and most objects are slightly demagnified while a few are strongly magnified.
+   The draws have their own random numbers, so nothing else changes. `SIM_DLMU` stays the distance
+   without lensing. Strongly lensed classes (SNIa-Lensed) keep their own magnifications instead.
+   The maps come with `scripts/fetch_sndata_root.py`.
 3. **Observations.**  For every survey the pointings covering the object within the class's
    rest-frame window `window_rest` (stretched by 1+z, widened by the pre/post-detection days) are
    found.  Filters whose rest-frame wavelength coverage lies outside the model's SED range (less
