@@ -294,6 +294,12 @@ ApJ 738, 162, [arXiv:1107.5106](https://arxiv.org/abs/1107.5106). Templates in s
 [SNfactory SNEMO page](https://snfactory.lbl.gov/snemo/).
 *Used in:* class SNIa-SNEMO ({doc}`classes`).
 
+(ref-li2011)=
+**Li, W., et al. 2011**, *Nearby supernova rates from the Lick Observatory Supernova Search - II. The observed
+luminosity functions and fractions of supernovae in a complete sample*, MNRAS 412, 1441,
+[doi:10.1111/j.1365-2966.2011.18160.x](https://doi.org/10.1111/j.1365-2966.2011.18160.x).
+*Used in:* the share of 1991T-like SNe Ia (SNIa-91T-Nugent; {doc}`models/sn_ia`).
+
 (ref-richardson2014)=
 **Richardson, D., et al. 2014**, *Absolute-magnitude Distributions of Supernovae*, AJ 147, 118,
 [arXiv:1403.5755](https://arxiv.org/abs/1403.5755).
@@ -357,6 +363,16 @@ Light-curve Approximations*, ApJ 896, 166, [arXiv:1909.11691](https://arxiv.org/
 **Chatzopoulos, E., Wheeler, J. C., & Vinko, J. 2012**, *Generalized Semi-analytical Models of Supernova Light
 Curves*, ApJ 746, 121, [arXiv:1111.5237](https://arxiv.org/abs/1111.5237).
 *Used in:* SNIbn-CSM and SNIcn-CSM (redback `csm_interaction`).
+
+(ref-hosseinzadeh2017)=
+**Hosseinzadeh, G., et al. 2017**, *Type Ibn Supernovae Show Photometric Homogeneity and Spectral Diversity at
+Maximum Light*, ApJ 836, 158, [doi:10.3847/1538-4357/836/2/158](https://doi.org/10.3847/1538-4357/836/2/158).
+*Used in:* the peak-brightness range of SNIbn-CSM ({doc}`models/interacting`).
+
+(ref-perley2022)=
+**Perley, D. A., et al. 2022**, *The Type Icn SN 2021csp: Implications for the Origins of the Fastest Supernovae
+and the Fates of Wolf-Rayet Stars*, ApJ 927, 180, [doi:10.3847/1538-4357/ac478e](https://doi.org/10.3847/1538-4357/ac478e).
+*Used in:* the SNIcn-CSM rate ({doc}`models/interacting`).
 
 (ref-arnett1982)=
 **Arnett, W. D. 1982**, *Type I supernovae. I. Analytic solutions for the early part of the light curve*, ApJ 253,
@@ -523,10 +539,15 @@ Reddening and Cosmic Microwave Background Radiation Foregrounds*, ApJ 500, 525,
 and Recalibrating SFD*, ApJ 737, 103, [arXiv:1012.4804](https://arxiv.org/abs/1012.4804).
 *Used in:* the 0.86 rescaling of SFD98 (`elynx.hosts`).
 
+(ref-cardelli1989)=
+**Cardelli, J. A., Clayton, G. C., & Mathis, J. S. 1989**, *The Relationship between Infrared, Optical, and
+Ultraviolet Extinction*, ApJ 345, 245, [doi:10.1086/167900](https://doi.org/10.1086/167900).
+*Used in:* the host-galaxy dust law (CCM89; {doc}`models/shared`).
+
 (ref-fitzpatrick1999)=
 **Fitzpatrick, E. L. 1999**, *Correcting for the Effects of Interstellar Extinction*, PASP 111, 63,
 [arXiv:astro-ph/9809387](https://arxiv.org/abs/astro-ph/9809387).
-*Used in:* the dust law (F99; {doc}`classes`).
+*Used in:* the Milky Way dust law (F99; {doc}`models/shared`).
 
 (ref-green2018)=
 **Green, G. M. 2018**, *dustmaps: A Python interface for maps of interstellar dust*, JOSS 3, 695,

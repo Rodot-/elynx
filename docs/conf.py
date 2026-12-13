@@ -7,6 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.abspath("../src"))
 sys.path.insert(0, os.path.abspath("../packages/elynx_data/src"))
+# local extension: the settings tables on the model pages (docs/_ext/class_settings.py)
+sys.path.insert(0, os.path.abspath("_ext"))
 
 project = "elynx"
 author = "elynx contributors"
@@ -23,6 +25,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinx.ext.mathjax",
     "sphinx_autodoc_typehints",
+    "class_settings",
 ]
 myst_enable_extensions = ["colon_fence", "deflist", "dollarmath"]
 # ```mermaid blocks are diagrams, as in JupyterLab and on GitHub

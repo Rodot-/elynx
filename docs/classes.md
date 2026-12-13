@@ -1,5 +1,8 @@
 # Transient classes
 
+This page lists the classes and their numbers. Each model, every setting chosen for it and why, its options and
+its limits are described in {doc}`models/index`.
+
 Class definitions live in `configs/classes/<NAME>.yaml`.  Names, `gentype` (SIM_TYPE_INDEX) and
 `classid` follow the ELAsTiCC2 training sample.  Population settings (SIMSED parameter
 distributions, NON1A magnitude offsets, host-extinction laws, rest-frame time windows) were
@@ -82,6 +85,7 @@ U(0, dt_max), dt_max median 8 d).  Images are unresolved, so the observed flux i
 `sum_k mu_k F(t - dt_k)`.  All values are recorded as `SIM_lens_*`.  Lensing can be switched on
 for any class.
 
+(checks-peak)=
 The peak absolute magnitudes produced by these settings agree with the luminosity functions they
 were tuned to, e.g. V19 classes (mean M_B): IIn -18.7, IIb -17.1, Ib -17.6, Ic -17.8
 ([Richardson et al. 2014](#ref-richardson2014)); SNIa-91bg -17.3; KN_B19 M_R -16.6 to -13.7.
@@ -107,7 +111,8 @@ choices and can be edited. Each object uses one of the 400 templates.
 
 ## Adding a class
 
-Create `configs/classes/MyClass.yaml`:
+Create `configs/classes/MyClass.yaml`, with the reason for each setting as a comment next to it, and add the
+class's subsection to the right page of {doc}`models/index` (the tests check that every class has one):
 
 ```yaml
 name: MyClass

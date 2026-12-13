@@ -1,3 +1,5 @@
+# ELAsTiCC2 class: settings from the public ELAsTiCC2 README (data/derived/elasticc2_readmes) unless a comment
+# next to a setting says otherwise. Why each model and value: docs/models/.
 name: KN_K17
 gentype: 50
 classid: 2232

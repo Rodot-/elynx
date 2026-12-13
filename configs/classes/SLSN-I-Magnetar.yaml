@@ -13,7 +13,7 @@ model:
   phase_range: [0.1, 600]
   peak_absmag_range: [-23.0, -19.8]
   uv_cutoff: {wavelength: 3000, index: 1.0}   # line blanketing (Nicholl+2017-like); not energy-conserving
-  priors:
+  priors:   # our approximate choices (to revisit, #92)
     p0: {uniform: [1.0, 6.0]}
     bp: {loguniform: [0.1, 4.0]}
     mass_ns: {uniform: [1.2, 2.0]}

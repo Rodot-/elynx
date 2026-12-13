@@ -11,6 +11,16 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Docs: a **Models** section (issue #89), one page per family of classes and one subsection per class: what the
+  model is and where it comes from, every setting and why, options and limits, plus a page of shared choices
+  (brightness, dust, time windows, rates, hosts, distances). Each subsection ends with a settings table read from
+  the class's YAML file at build time, including the comments next to each setting (local Sphinx extension
+  `docs/_ext/class_settings.py`). `tests/test_model_docs.py` fails if a class has no subsection. Host dust is
+  now documented as CCM89 (as the code uses; the Milky Way uses F99). New references: Cardelli et al. 1989,
+  Li et al. 2011, Hosseinzadeh et al. 2017, Perley et al. 2022. Class files (comments only, no setting changed): the 21
+  ELAsTiCC2 class files start with a note that their settings come from the ELAsTiCC2 README unless a comment
+  says otherwise; our own approximate choices (redback priors, rough rates, some host dust) are marked "to
+  revisit, #92"; the six `+HostXT_V19` files have a blank line so their host-dust note shows as a file note.
 - Weak lensing (issue #31): run option `weak_lensing: {map}` draws a magnitude shift per object from SNANA's
   probability map (`PLANCKCOSMO`, Shah et al. 2025, default; `MICECAT`, ELAsTiCC's; or a file), own random
   numbers; new HEAD column `SIM_LENSDMU`; `SIM_DLMU` stays without lensing; strongly lensed classes are left

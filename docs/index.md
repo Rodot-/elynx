@@ -159,6 +159,7 @@ tutorials/index
 
 surveys
 classes
+models/index
 rates
 simulation
 output_format
