@@ -5,6 +5,8 @@
 - `fetch_cosmos2020_hosts.py`: COSMOS2020 host library from IRSA TAP.
 - `fetch_atmosphere.py`: the Rubin standard atmosphere and Gemini's ATRAN near-infrared curves (Cerro Pachón) for
   made-up ground surveys with an atmosphere, into `data/passbands/atmosphere/` (about 2 MB).
+- `fetch_plasticc_searcheff.py`: PLAsTiCC's LSST detection efficiency vs. S/N, trigger logic and spectroscopic /
+  host-redshift efficiencies from Zenodo (CC-BY-4.0, about 3 kB), into `$ELYNX_DATA_DIR/plasticc_searcheff/` (issue #38).
 - `to_seldon_parquet.py DATASET... -o FILE [--surveys LSST|all] [--band-names plain|survey]`: one Parquet file that
   SELDON's `FlexibleLightCurveDataLoader(mode="parquet")` reads (see the docs page "Training data for PyTorch").
 - `drop_nan_rows.py DATASET REMOVED.csv [--apply BACKUP_DIR]`: removes PHOT rows with NaN flux (used once on TRAIN_03); dry run by default.
