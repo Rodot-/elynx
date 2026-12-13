@@ -42,6 +42,7 @@ SURVEYS = [
     "swift",
     "atlas",
     "skymapper",
+    "blackgem",
 ]
 FLUXCAL_ZP = 31.4  # flux [nJy] = 10 ** (-0.4 * (AB mag - 31.4))
 GAUSS_SIGMA_TO_FWHM = 2.0 * np.sqrt(2.0 * np.log(2.0))
@@ -104,6 +105,12 @@ SURVEY_FACTS = {
         "aperture_m": 0.42,  # 0.14 m^2 effective collecting area, including vignetting
         "source": "Tonry et al. 2018 (PASP 130, 064505): 0.14 m^2 effective area",
     },
+    "BLACKGEM": {
+        "telescope": "BlackGEM, three 0.65 m telescopes (La Silla Observatory)",
+        "site": "ground",
+        "aperture_m": 0.60,  # optical aperture: the pupil is on the secondary mirror
+        "source": "Groot et al. 2024 (PASP 136, 115003)",
+    },
     "SKYMAPPER": {
         "telescope": "SkyMapper 1.35 m (Siding Spring Observatory)",
         "site": "ground",
@@ -138,6 +145,11 @@ CURVE_ATMOSPHERE = {
         True,
         "the ATLAS curves (SVO Misc/Atlas) are the total transmission: filter, optics, "
         "detector and atmosphere",
+    ),
+    "BLACKGEM": (
+        True,
+        "the BlackGEM curves (Groot et al. 2024, Table 5) are the whole system from the top of "
+        "the atmosphere at zenith: atmosphere, mirrors, lenses, filter and detector",
     ),
     "SKYMAPPER": (
         True,

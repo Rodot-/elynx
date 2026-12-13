@@ -141,6 +141,12 @@ Survey*, AJ 150, 172, [arXiv:1507.05137](https://arxiv.org/abs/1507.05137).
 Overview, Performance, and Supernova Spectroscopy*, AJ 160, 267, [arXiv:2001.11294](https://arxiv.org/abs/2001.11294).
 *Used in:* the DES supernova fields ({doc}`surveys`, `elynx.surveys.decam`).
 
+(ref-groot2024)=
+**Groot, P. J., et al. 2024**, *The BlackGEM Telescope Array. I. Overview*, PASP 136, 115003,
+[arXiv:2405.18923](https://arxiv.org/abs/2405.18923).
+*Used in:* the BlackGEM survey: measured filter curves (Table 5), telescope and camera numbers ({doc}`surveys`,
+`elynx.surveys.blackgem`, `scripts/fetch_blackgem_filters.py`).
+
 (ref-des2024)=
 **DES Collaboration 2024**, *The Dark Energy Survey: Cosmology Results with ~1500 New High-redshift Type Ia
 Supernovae Using the Full 5 yr Data Set*, ApJL 973, L14, [arXiv:2401.02929](https://arxiv.org/abs/2401.02929).
