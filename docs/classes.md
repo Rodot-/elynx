@@ -79,7 +79,7 @@ Only the far wings of very wide bands reach there, such as some made-up bands; v
 unchanged (existing BayeSN data rebuild exactly).
 
 **Lensed SNe Ia.**  `lensing:` in a class config multiplies the light curve into `lens_nimg`
-images (70% doubles, 30% quads) with magnifications `lens_mu1..4` (total log-normal, median 5.2,
+images (70% doubles, 30% quads) with magnifications `lens_mu1..4` (total log-normal, median 5.1,
 0.25 dex, >= 2) and delays `lens_dt1..4` (doubles: log-normal median 39 d, 0.4 dex; quads:
 U(0, dt_max), dt_max median 8 d).  Images are unresolved, so the observed flux is
 `sum_k mu_k F(t - dt_k)`.  All values are recorded as `SIM_lens_*`.  Lensing can be switched on
@@ -102,10 +102,10 @@ choices and can be edited. Each object uses one of the 400 templates.
 |---|---|---|---|---|---|
 | SNIbn-CSM | 122 | 2223 | csm_interaction | 0.3% of CC SNe | yes |
 | SNIcn-CSM | 123 | 2223 | csm_interaction | 0.05% of CC SNe | yes |
-| SNIb-CSMShock | 124 | 2223 | csm_shock_and_arnett | 0.5% of CC SNe | yes |
-| SNIIb-ShockCooling | 133 | 2224 | shockcooling_morag_and_arnett | 5% of CC SNe | yes |
+| SNIb-CSMShock | 124 | 2223 | csm_shock_and_arnett | 0.55% of CC SNe | yes |
+| SNIIb-ShockCooling | 133 | 2224 | shockcooling_morag_and_arnett | 4.4% of CC SNe | yes |
 | SLSN-I-Magnetar | 140 | 2242 | basic_magnetar_powered | full SLSN-I rate (halved with SLSN-I in TRAIN_03 via `rate_factors`) | yes |
-| FBOT-Magnetar | 160 | 2230 | basic_magnetar_powered | 1% of CC SNe | no |
+| FBOT-Magnetar | 160 | 2230 | basic_magnetar_powered | 4% of CC SNe | no |
 | LFBOT-Magnetar | 161 | 2230 | basic_magnetar_powered | 0.005% of CC SNe | no |
 | GRB-Afterglow | 170 | 2230 | tophat (afterglowpy), viewing angle < 0.4 rad | 2e-8 x MD14 | no |
 

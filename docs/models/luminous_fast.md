@@ -50,8 +50,9 @@ from ELAsTiCC2. With per-class host models on, host dust is scaled with host mas
 0.3 solar masses) and fast ejecta. The closest ELAsTiCC2 class node is "Fast".
 
 **Choices and why.** `peak_absmag_range` −20 to −16.5; no `uv_cutoff`; host dust
-an exponential with $\tau$ = 0.2 (our choice); rate about 1% of core-collapse SNe (approximate, order of
-magnitude).
+an exponential with $\tau$ = 0.2 (our choice); rate 4% of core-collapse SNe, the low end of the 4-7% that
+{ref}`Drout et al. (2014) <ref-drout2014>` found for rapidly evolving transients, because many fast transients
+are SNe IIb or Ibn ({ref}`Ho et al. 2023 <ref-ho2023>`), which elynx simulates as their own classes.
 
 **Limits.** A magnetar is one of several proposed power sources for FBOTs; the priors are approximate.
 

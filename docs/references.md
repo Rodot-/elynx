@@ -424,7 +424,8 @@ imaging surveys*, MNRAS 405, 2579, [arXiv:1001.2037](https://arxiv.org/abs/1001.
 **Goldstein, D. A., et al. 2019**, *Rates and Properties of Supernovae Strongly Gravitationally Lensed by
 Elliptical Galaxies in Time-domain Imaging Surveys*, ApJS 243, 6, [arXiv:1809.10147](https://arxiv.org/abs/1809.10147).
 *Used in:* SNIa-Lensed: the targets for the kept objects (quad fraction 0.3, Oguri & Marshall; median
-magnification 6 and longest delay 25 days for LSST, Goldstein et al.; `scripts/calibrate_lensing.py`).
+magnification 6 and longest delay 25 days for LSST, Goldstein et al.; `scripts/calibrate_lensing.py`); the
+velocity dispersion function in the `lensing` rate option is the one Oguri & Marshall use.
 
 ## Rates
 
@@ -446,7 +447,38 @@ Supernova Surveys*, ApJ 813, 93, [arXiv:1509.06574](https://arxiv.org/abs/1509.0
 (ref-pan2012)=
 **Pan, T., Loeb, A., & Kasen, D. 2012**, *Pair-instability supernovae at the epoch of reionization*, MNRAS 423,
 2203, [arXiv:1112.2710](https://arxiv.org/abs/1112.2710).
-*Used in:* mentioned as the PISN rate that elynx approximates ({doc}`rates`).
+*Used in:* the `pisn_plk12` rate (SNANA's fit to their curve), used by PISN ({doc}`rates`).
+
+(ref-turner1984)=
+**Turner, E. L., Ostriker, J. P., & Gott, J. R., III 1984**, *The statistics of gravitational lenses: the
+distributions of image angular separations and lens redshifts*, ApJ 284, 1,
+[doi:10.1086/162379](https://doi.org/10.1086/162379).
+*Used in:* the lensing probability of the `lensing` rate option (SNIa-Lensed; {doc}`rates`).
+
+(ref-choi2007)=
+**Choi, Y.-Y., Park, C., & Vogeley, M. S. 2007**, *Internal and Collective Properties of Galaxies in the Sloan
+Digital Sky Survey*, ApJ 658, 884, [arXiv:astro-ph/0611607](https://arxiv.org/abs/astro-ph/0611607).
+*Used in:* the velocity dispersion function in the lensing probability (SNIa-Lensed; {doc}`rates`).
+
+(ref-das2024)=
+**Das, K. K., et al. 2024**, *Probing Presupernova Mass Loss in Double-peaked Type Ibc Supernovae from the Zwicky
+Transient Facility*, ApJ 972, 91, [arXiv:2306.04698](https://arxiv.org/abs/2306.04698).
+*Used in:* the SNIb-CSMShock rate (3-9% of SNe Ibc).
+
+(ref-ayala2025)=
+**Ayala, B., et al. 2025**, *Early light curve excess in Type IIb supernovae observed with ATLAS: Qualitative
+constraints on progenitor systems*, A&A 701, A128, [arXiv:2503.05909](https://arxiv.org/abs/2503.05909).
+*Used in:* the SNIIb-ShockCooling rate (30.5-50% of SNe IIb).
+
+(ref-drout2014)=
+**Drout, M. R., et al. 2014**, *Rapidly Evolving and Luminous Transients from Pan-STARRS1*, ApJ 794, 23,
+[arXiv:1405.3668](https://arxiv.org/abs/1405.3668).
+*Used in:* the FBOT-Magnetar rate (4-7% of core-collapse SNe).
+
+(ref-ho2023)=
+**Ho, A. Y. Q., et al. 2023**, *A Search for Extragalactic Fast Blue Optical Transients in ZTF and the Rate of
+AT2018cow-like Transients*, ApJ 949, 120, [arXiv:2105.08811](https://arxiv.org/abs/2105.08811).
+*Used in:* the FBOT-Magnetar and LFBOT-Magnetar rates.
 
 ## Host galaxies and dust
 

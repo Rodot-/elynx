@@ -25,7 +25,9 @@ model:
     kappa_gamma: {loguniform: [0.03, 0.3]}
     temperature_floor: {uniform: [4000, 6000]}
 host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
-rate: {model: cc_s15, scale: 0.005}   # approximate (to revisit, #92)
+# 3-9% of SNe Ibc show an early CSM shock-cooling peak (ZTF, Das et al. 2024); 6% of the Ib + Ic
+# rate (9.15% of CC SNe) = 0.55% of CC SNe.
+rate: {model: cc_s15, scale: 0.0055}
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.
 host_model: {base: sfr, mass_power: 0.36, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

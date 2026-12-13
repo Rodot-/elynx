@@ -117,9 +117,11 @@ templates end at +80 days (+60 for 2006jl); after that the flux fades at the cob
 - `peak_absmag_range` −19 to −15: draws outside this are rejected.
 - `uv_cutoff`: the flux below 3,000 Å is dimmed as (λ/3000 Å)^1, a stand-in for line blanketing
   ({ref}`Nicholl et al. 2017 <ref-nicholl2017>`-like). It does not conserve energy.
-- Rate: 5% of core-collapse SNe, about half of SNe IIb (approximate).
+- Rate: 4.4% of core-collapse SNe: 40% of the SN IIb rate (10.9%), the middle of the 30.5-50% of SNe IIb that
+  show an early excess in ATLAS ({ref}`Ayala et al. 2025 <ref-ayala2025>`).
 
-**Limits.** The priors are approximate and were not fitted to observed SNe IIb; to revisit.
+**Limits.** The priors are approximate and were not fitted to observed SNe IIb; to revisit. The class adds to
+SNIIb+HostXT_V19 rather than sharing its rate, as other model sets do.
 
 ```{class-settings} SNIIb-ShockCooling
 ```

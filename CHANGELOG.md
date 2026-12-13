@@ -285,6 +285,13 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   `SIM_host_rv`), for example the Thorp & Mandel (2022) SN Ia population. **SNIa-Lensed:** inputs set so that the objects kept by the trigger have
   the published LSST values: 30% quads (Oguri & Marshall 2010), median magnification 6 and median longest delay
   25 days (Goldstein et al. 2019); new `scripts/calibrate_lensing.py` finds the inputs again. Finished datasets are unchanged.
+- Rates checked against the literature (issue #92, step 2). New rate model `pisn_plk12` (SNANA's fit to the Pan,
+  Loeb & Kasen 2012 curve), now used by PISN instead of the Madau & Dickinson shape. New rate option
+  `lensing: {model: sis}`: the chance of being multiply imaged by a galaxy, 1.5e-4 at z = 1 and 5.6e-4 at z = 2
+  (Turner, Ostriker & Gott 1984; Choi, Park & Vogeley 2007), now used by SNIa-Lensed instead of a flat 5e-4; its
+  magnification input is 5.1 (was 5.2) so the kept objects keep the published medians. Sourced shares of the
+  core-collapse rate: SNIb-CSMShock 0.55% (Das et al. 2024; was 0.5%), SNIIb-ShockCooling 4.4% (Ayala et al. 2025;
+  was 5%), FBOT-Magnetar 4% (Drout et al. 2014; was 1%).
 
 ## 0.4.0 (2026-12-05)
 

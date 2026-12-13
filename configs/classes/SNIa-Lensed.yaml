@@ -21,11 +21,15 @@ lensing:
   # medians: quad fraction 0.3 (Oguri & Marshall 2010), total magnification 6 and longest delay 25 d
   # (Goldstein+2019). Found with scripts/calibrate_lensing.py (3,000 kept objects; PR #96).
   enabled: true
-  quad_fraction: 0.3     # kept: 0.30 (quads are not more often detected here)
-  mu_total: {median: 5.2, sigma_dex: 0.25, min: 2.0}   # kept median 6.0
-  double_delay: {median: 39.0, sigma_dex: 0.4}         # kept median longest delay (all) 25 d
+  quad_fraction: 0.3     # kept: 0.305 (quads are not more often detected here)
+  mu_total: {median: 5.1, sigma_dex: 0.25, min: 2.0}   # kept median 6.1
+  double_delay: {median: 39.0, sigma_dex: 0.4}         # kept median longest delay (all) 23.7 d
   quad_delay: {median: 8.0, sigma_dex: 0.4}   # quads: ~1 d to ~1 month (Oguri & Marshall 2010); median our choice
-rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], scale: 5.0e-4}
+# SN Ia rate x the probability of being multiply imaged by a galaxy, tau(z): isothermal lenses
+# (Turner, Ostriker & Gott 1984) with the SDSS early-type velocity dispersion function (Choi,
+# Park & Vogeley 2007), as in Oguri & Marshall (2010): 1.5e-4 at z = 1, 5.6e-4 at z = 2.
+# Magnification bias comes from the trigger. Before #92: a flat 5e-4 (`scale: 5.0e-4`, no lensing).
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], lensing: {model: sis}}
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.
 host_model: {base: mass+sfr, x1_mass: true, mass_step: {gamma: 0.06, split: 10.0}, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

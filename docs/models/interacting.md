@@ -91,9 +91,10 @@ followed by a radioactively powered peak ({ref}`Arnett 1982 <ref-arnett1982>`): 
 `csm_shock_and_arnett`.
 
 **Choices and why.** WV07 host dust, as the other stripped-envelope classes; `peak_absmag_range` −19.5 to −15.5;
-rate 0.5% of core-collapse SNe (approximate).
+rate 0.55% of core-collapse SNe: 3-9% of SNe Ibc show an early peak in ZTF ({ref}`Das et al. 2024 <ref-das2024>`),
+and 6% of the Ib + Ic rate (9.15%) is 0.55%.
 
-**Limits.** The rate and priors are approximate; to revisit.
+**Limits.** The priors are approximate; to revisit.
 
 ```{class-settings} SNIb-CSMShock
 ```

@@ -13,13 +13,30 @@ public ELAsTiCC2 READMEs (`DNDZ`, `DNDZ_ALLSCALE`):
 | `md14` | `r0 (1+z)^2.7 / (1 + ((1+z)/2.9)^5.6)` ([Madau & Dickinson 2014](#ref-madau2014)) | SNIax 6e-6, SLSN-I 2e-8, CART 2.3e-6, PISN |
 | `cc_s15` | `k h^2 A (1+z)^C / (((1+z)/B)^D + 1)` ([Strolger et al. 2015](#ref-strolger2015); A=0.015, B=1.5, C=5, D=6.1, k=0.0091, h=0.7) x `scale` | all core-collapse classes, ILOT (`scale` = ELAsTiCC `DNDZ_ALLSCALE`) |
 | `tde` | `r0 10^(-5z/6)` | TDE (1e-6) |
+| `pisn_plk12` | SNANA's fifth-order fit to the [Pan, Loeb & Kasen (2012)](#ref-pan2012) curve (`PISN_PLK12`), x `scale`; 0 above z = 6.6, where the fit turns negative | PISN (`scale` 0.33, as ELAsTiCC2) |
 | `table` | interpolated from a two-column file `(z, R)` under `data/` | anything |
 
-Optional keys: `scale` (multiplies R), `group` / `group_weight` (see below).
+Optional keys: `scale` (multiplies R), `group` / `group_weight` (see below), and `lensing: {model: sis}`,
+which multiplies R by the chance that a source at redshift z is multiply imaged by a galaxy (below).
 
-Approximations: PISN uses the MD14 shape with R0 = 0.33 x 2e-9 instead of the [Pan, Loeb & Kasen
-(2012)](#ref-pan2012) curve (replace with `model: table` if needed); `SNIa-Lensed` is the SN Ia rate times an
-approximate lensing probability (`scale: 5e-4`).
+**Lensing probability.**  `lensing: {model: sis}` multiplies the rate by the optical depth for multiple
+imaging, tau(z) = (16 pi^3 / 30) n* (sigma*/c)^4 Gamma((4+alpha)/beta) / Gamma(alpha/beta) D_C(z)^3: isothermal
+lens galaxies whose number per comoving volume does not change with time, in a flat universe ([Turner, Ostriker &
+Gott 1984](#ref-turner1984)), with the SDSS early-type velocity dispersion function (n* = 8.0e-3 h^3 Mpc^-3,
+sigma* = 161 km/s, alpha = 2.32, beta = 2.67; [Choi, Park & Vogeley 2007](#ref-choi2007)), as in [Oguri &
+Marshall (2010)](#ref-oguri2010). It is 1.5e-4 at z = 1 and 5.6e-4 at z = 2. Lensed SNe that are magnified are
+found more often, but that comes from the trigger, not from the rate. `SNIa-Lensed` uses it; before #92 it used
+a flat 5e-4.
+
+**Rates of the redback classes** (fractions of the core-collapse rate, `cc_s15` `scale`), each from a measured
+share of a parent class:
+
+| Class | `scale` | Source |
+|---|---|---|
+| SNIb-CSMShock | 0.0055 | 3-9% of SNe Ibc have an early peak ([Das et al. 2024](#ref-das2024)); 6% of Ib + Ic (9.15%) |
+| SNIIb-ShockCooling | 0.044 | 30.5-50% of SNe IIb have an early excess ([Ayala et al. 2025](#ref-ayala2025)); 40% of IIb (10.9%) |
+| FBOT-Magnetar | 0.04 | rapidly evolving transients are 4-7% of core-collapse SNe at z = 0.2 ([Drout et al. 2014](#ref-drout2014)); the low end, because many fast transients are IIb or Ibn SNe ([Ho et al. 2023](#ref-ho2023)), which are their own classes here |
+| LFBOT-Magnetar | 0.00005 | 0.001-0.01% of core-collapse SNe ([Ho et al. 2023](#ref-ho2023)) |
 
 **Model-variant groups.**  Classes that are alternative *models* of the same physical population
 share its rate: members of a `group` split the rate in proportion to `group_weight` (default
