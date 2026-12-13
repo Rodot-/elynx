@@ -62,6 +62,8 @@ One PR per step, so each can be reviewed on its own.
   `second_bands: []`; new `fast_area` box option); 2. q median 21.3 for now, configurable (`depth`); no better
   published median found (TNS AstroNote 2024-75: 21 in grey sky; Figure 15 of the paper is a plot only);
   3. add BlackGEM to TRAIN_03_dev (main machine, unit elynx-night-dev-bg).
+- Done 2026-12-13: add-survey blackgem on TRAIN_03_dev, run 5, 3 jobs, 11.4 min, peak RSS 8.4 GB; 25,908 objects
+  with data, 1,146,527 rows; verify max rel. error 0 in all 40 classes; 18 GB. Copied to babybunny with rsync -c.
 
 ## TRAIN_03_dev progress (2026-12-12)
 - babybunny: add-survey atlas + skymapper done for the 8 classes with 100 objects (CART ... PISN), all exact on
