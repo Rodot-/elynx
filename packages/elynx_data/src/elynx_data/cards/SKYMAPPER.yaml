@@ -1,0 +1,185 @@
+card_format: 1
+survey: SKYMAPPER
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-12'
+config: skymapper
+telescope: SkyMapper 1.35 m (Siding Spring Observatory)
+site: ground
+aperture_m: 1.35
+source: Keller et al. 2007 (PASA 24, 1); Onken et al. 2024 (arXiv:2402.02015)
+kind: survey
+detector:
+  read_noise: 10.0
+  dark_current: 0.0
+  gain: null
+cadence:
+  time_span_days: 2742.1
+  n_visits: 317548
+  location_free: false
+footprint:
+  dec_min: -90.0
+  dec_max: 15.33
+curves:
+  file: SKYMAPPER.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+  includes_atmosphere: true
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  u:
+    depth_5sigma_mag:
+      p10: 18.1514
+      p50: 18.8644
+      p90: 19.9705
+    psf_fwhm_arcsec:
+      p10: 2.5318
+      p50: 3.4055
+      p90: 4.5067
+    sky_noise_njy_per_arcsec:
+      p10: 523.8922
+      p50: 1119.2106
+      p90: 5123.2663
+    zeropoint_mag_per_electron:
+      p10: 25.4108
+      p50: 25.7691
+      p90: 26.7652
+    exposure_s:
+      p10: 40.0
+      p50: 40.0
+      p90: 100.0
+    saturation_mag: 10.0
+    pixel_scale_arcsec: 0.497
+    n_visits: 48882
+  v:
+    depth_5sigma_mag:
+      p10: 17.7901
+      p50: 18.4559
+      p90: 20.2375
+    psf_fwhm_arcsec:
+      p10: 2.3374
+      p50: 3.2046
+      p90: 4.3992
+    sky_noise_njy_per_arcsec:
+      p10: 454.1888
+      p50: 1144.8434
+      p90: 6201.0007
+    zeropoint_mag_per_electron:
+      p10: 24.8976
+      p50: 25.2245
+      p90: 26.9827
+    exposure_s:
+      p10: 20.0
+      p50: 20.0
+      p90: 100.0
+    saturation_mag: 10.5
+    pixel_scale_arcsec: 0.497
+    n_visits: 50336
+  g:
+    depth_5sigma_mag:
+      p10: 18.4945
+      p50: 19.1954
+      p90: 22.01
+    psf_fwhm_arcsec:
+      p10: 2.1366
+      p50: 2.999
+      p90: 4.2284
+    sky_noise_njy_per_arcsec:
+      p10: 222.4793
+      p50: 1195.0109
+      p90: 4755.2894
+    zeropoint_mag_per_electron:
+      p10: 25.806
+      p50: 26.0656
+      p90: 29.3494
+    exposure_s:
+      p10: 5.0
+      p50: 5.0
+      p90: 100.0
+    saturation_mag: 13.0
+    pixel_scale_arcsec: 0.497
+    n_visits: 47963
+  r:
+    depth_5sigma_mag:
+      p10: 18.3919
+      p50: 19.0217
+      p90: 21.6834
+    psf_fwhm_arcsec:
+      p10: 1.9529
+      p50: 2.763
+      p90: 4.0567
+    sky_noise_njy_per_arcsec:
+      p10: 351.6999
+      p50: 1852.8989
+      p90: 5049.6087
+    zeropoint_mag_per_electron:
+      p10: 25.5993
+      p50: 25.8296
+      p90: 29.0995
+    exposure_s:
+      p10: 5.0
+      p50: 5.0
+      p90: 100.0
+    saturation_mag: 13.0
+    pixel_scale_arcsec: 0.497
+    n_visits: 46222
+  i:
+    depth_5sigma_mag:
+      p10: 18.4575
+      p50: 19.3184
+      p90: 20.8406
+    psf_fwhm_arcsec:
+      p10: 1.8978
+      p50: 2.6608
+      p90: 3.8887
+    sky_noise_njy_per_arcsec:
+      p10: 834.2321
+      p50: 2353.4818
+      p90: 4695.3915
+    zeropoint_mag_per_electron:
+      p10: 25.6191
+      p50: 25.9045
+      p90: 28.3861
+    exposure_s:
+      p10: 10.0
+      p50: 10.0
+      p90: 100.0
+    saturation_mag: 11.0
+    pixel_scale_arcsec: 0.497
+    n_visits: 62660
+  z:
+    depth_5sigma_mag:
+      p10: 18.2668
+      p50: 19.0439
+      p90: 20.0687
+    psf_fwhm_arcsec:
+      p10: 1.8784
+      p50: 2.6329
+      p90: 3.8457
+    sky_noise_njy_per_arcsec:
+      p10: 1784.6351
+      p50: 3815.8601
+      p90: 6012.5686
+    zeropoint_mag_per_electron:
+      p10: 25.6297
+      p50: 25.9442
+      p90: 27.6744
+    exposure_s:
+      p10: 20.0
+      p50: 20.0
+      p90: 100.0
+    saturation_mag: 10.5
+    pixel_scale_arcsec: 0.497
+    n_visits: 61485
+notes:
+- 'Atmosphere: the SkyMapper curves (SVO, from Bessell et al. 2011) include the filter, CCD and atmosphere (SVO states this
+  for g; all six come from the same source).'
+- 'Curves: normalized to a peak of 1 by their source (SVO, Bessell et al. 2011), so their heights are not real throughputs:
+  compare shapes only.'

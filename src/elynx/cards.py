@@ -31,7 +31,18 @@ if TYPE_CHECKING:
     from elynx.surveys.base import SurveySetup
 
 CARD_FORMAT = 1
-SURVEYS = ["rubin", "ztf", "ps1", "roman", "euclid", "decam", "jwst", "swift"]
+SURVEYS = [
+    "rubin",
+    "ztf",
+    "ps1",
+    "roman",
+    "euclid",
+    "decam",
+    "jwst",
+    "swift",
+    "atlas",
+    "skymapper",
+]
 FLUXCAL_ZP = 31.4  # flux [nJy] = 10 ** (-0.4 * (AB mag - 31.4))
 GAUSS_SIGMA_TO_FWHM = 2.0 * np.sqrt(2.0 * np.log(2.0))
 
@@ -87,6 +98,18 @@ SURVEY_FACTS = {
         "aperture_m": 0.30,
         "source": "Roming et al. 2005 (SSRv 120, 95); Breeveld et al. 2010, 2011",
     },
+    "ATLAS": {
+        "telescope": "ATLAS 0.5 m Schmidt units (Haleakala and Mauna Loa)",
+        "site": "ground",
+        "aperture_m": 0.42,  # 0.14 m^2 effective collecting area, including vignetting
+        "source": "Tonry et al. 2018 (PASP 130, 064505): 0.14 m^2 effective area",
+    },
+    "SKYMAPPER": {
+        "telescope": "SkyMapper 1.35 m (Siding Spring Observatory)",
+        "site": "ground",
+        "aperture_m": 1.35,
+        "source": "Keller et al. 2007 (PASA 24, 1); Onken et al. 2024 (arXiv:2402.02015)",
+    },
 }
 
 
@@ -110,6 +133,16 @@ CURVE_ATMOSPHERE = {
         True,
         "the DECam curves (SVO CTIO/DECam) are the total transmission: "
         "filter, instrument and atmosphere",
+    ),
+    "ATLAS": (
+        True,
+        "the ATLAS curves (SVO Misc/Atlas) are the total transmission: filter, optics, "
+        "detector and atmosphere",
+    ),
+    "SKYMAPPER": (
+        True,
+        "the SkyMapper curves (SVO, from Bessell et al. 2011) include the filter, CCD and "
+        "atmosphere (SVO states this for g; all six come from the same source)",
     ),
     "ROMAN": (None, "space telescope: no atmosphere"),
     "EUCLID": (None, "space telescope: no atmosphere"),
@@ -172,6 +205,15 @@ CURVE_SCALE = {
     "SWIFT": (
         np.pi * (30.0 / 2) ** 2,
         "file gives effective area [cm^2]; divided by the full 30 cm mirror area (707 cm^2)",
+    ),
+}
+
+
+# Curves scaled to a peak of 1 by their source, so their heights are not real throughputs.
+CURVE_NORMALIZED = {
+    "SKYMAPPER": (
+        "normalized to a peak of 1 by their source (SVO, Bessell et al. 2011), so their "
+        "heights are not real throughputs: compare shapes only"
     ),
 }
 
@@ -322,6 +364,8 @@ def build_card(
     includes_atm, notes = _atmosphere_info(label, s)
     if label in CURVE_SCALE:
         notes.append(f"Curves: {CURVE_SCALE[label][1]}.")
+    if label in CURVE_NORMALIZED:
+        notes.append(f"Curves: {CURVE_NORMALIZED[label]}.")
     card = {
         "card_format": CARD_FORMAT,
         "survey": label,

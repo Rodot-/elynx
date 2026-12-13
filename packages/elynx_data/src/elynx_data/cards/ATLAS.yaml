@@ -1,0 +1,86 @@
+card_format: 1
+survey: ATLAS
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-12'
+config: atlas
+telescope: ATLAS 0.5 m Schmidt units (Haleakala and Mauna Loa)
+site: ground
+aperture_m: 0.42
+source: 'Tonry et al. 2018 (PASP 130, 064505): 0.14 m^2 effective area'
+kind: survey
+detector:
+  read_noise: 11.0
+  dark_current: 0.0
+  gain: null
+cadence:
+  time_span_days: 2406.4
+  n_visits: 2271724
+  location_free: false
+footprint:
+  dec_min: -49.88
+  dec_max: 87.85
+curves:
+  file: ATLAS.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+  includes_atmosphere: true
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  c:
+    depth_5sigma_mag:
+      p10: 19.0493
+      p50: 19.4987
+      p90: 19.8057
+    psf_fwhm_arcsec:
+      p10: 3.8577
+      p50: 4.4975
+      p90: 5.251
+    sky_noise_njy_per_arcsec:
+      p10: 1167.0612
+      p50: 1652.2414
+      p90: 2607.423
+    zeropoint_mag_per_electron:
+      p10: 27.0628
+      p50: 27.0628
+      p90: 27.0628
+    exposure_s:
+      p10: 30.0
+      p50: 30.0
+      p90: 30.0
+    saturation_mag: 12.5
+    pixel_scale_arcsec: 1.86
+    n_visits: 623364
+  o:
+    depth_5sigma_mag:
+      p10: 18.5507
+      p50: 18.994
+      p90: 19.4492
+    psf_fwhm_arcsec:
+      p10: 3.4246
+      p50: 4.6679
+      p90: 5.8569
+    sky_noise_njy_per_arcsec:
+      p10: 1587.609
+      p50: 2617.1294
+      p90: 4360.8949
+    zeropoint_mag_per_electron:
+      p10: 26.9428
+      p50: 26.9428
+      p90: 26.9428
+    exposure_s:
+      p10: 30.0
+      p50: 30.0
+      p90: 30.0
+    saturation_mag: 12.5
+    pixel_scale_arcsec: 1.86
+    n_visits: 1648360
+notes:
+- 'Atmosphere: the ATLAS curves (SVO Misc/Atlas) are the total transmission: filter, optics, detector and atmosphere.'

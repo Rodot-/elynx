@@ -13,6 +13,11 @@
 | Run file | `final_10k.yaml` | `train_02.yaml` | `train_03.yaml` |
 | Status | frozen, 489 NaN rows removed | finished, 300 NaN rows removed | finished, 270 NaN rows removed |
 
+**Size per object**, for planning bigger runs: the real surveys alone take about 0.3 MB per object (270–295 kB,
+see {doc}`roadmap`). With 80 made-up surveys and host images, as in TRAIN_03, it is about 0.9 MB per object with
+FITS and Parquet, or 0.5 MB with Parquet only, so 1 million objects need about 900 GB (500 GB in Parquet only).
+Size grows about linearly with the number of objects ([#28](https://github.com/Rodot-/elynx/issues/28)).
+
 **Set A in TRAIN_03.** The 40 made-up surveys in `configs/surveys/madeup/A` were added to TRAIN_03 with
 `elynx add-survey` (December 2026). They observe the same 200,002 objects; 199,852 of them got at least one made-up
 observation. No existing value changed, and they add no noiseless (TRUEGRID) rows. All 40 classes passed the check
@@ -35,6 +40,12 @@ all (17 of the 40 classes have fewer than 1,000 in TRAIN_03 and are kept whole),
 made-up sets A and B, noiseless curves) and their host images (17,533 hosts). Values are the same as in TRAIN_03.
 Parquet only, 17 GB. Checks: the rows of 25 random objects per class equal TRAIN_03's; drawn and real host images
 are identical; `elynx_data` opens, exports and loads it.
+
+**ATLAS and SkyMapper in TRAIN_03_dev** (December 2026, `elynx add-survey -s atlas -s skymapper`, issue #36):
+28,336 of the 28,554 objects got observations, 17.8 million rows in all (ATLAS keeps every exposure). In every
+class the rebuilt noiseless curves of the check objects matched the stored ones exactly, and no existing value
+changed. The dataset is now 18 GB. One worker needs up to about 9.4 GB for a 1,000-object chunk (the made-up
+surveys make the chunks large), so use machines with at least 10 GB per worker. TRAIN_03 itself stays as it was.
 
 The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
 (see {doc}`installation`). See {doc}`known_bugs` before using them.

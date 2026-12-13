@@ -556,7 +556,7 @@ def add_real_host_images_cmd(
 @app.command("survey-cards")
 def survey_cards(
     surveys: list[str] | None = typer.Option(
-        None, "--survey", "-s", help="Survey config names (default: all 8)."
+        None, "--survey", "-s", help="Survey config names (default: all built-in surveys)."
     ),
     out: Path | None = typer.Option(
         None,

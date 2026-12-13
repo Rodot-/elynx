@@ -266,6 +266,17 @@ simulations of time-domain surveys*, MNRAS 489, 5802, [arXiv:1908.05228](https:/
 Files from SNANA's `SNDATA_ROOT` (Zenodo).
 *Used in:* the `+HostXT_V19` classes ({doc}`classes`, {doc}`data`).
 
+(ref-sako2011)=
+**Sako, M., et al. 2011**, *Photometric Type Ia Supernova Candidates from the Three-year SDSS-II SN Survey Data*,
+ApJ 738, 162, [arXiv:1107.5106](https://arxiv.org/abs/1107.5106). Templates in sncosmo (`s11-*`).
+*Used in:* classes SNII-s11 and SNIbc-s11 ({doc}`classes`).
+
+(ref-saunders2018)=
+**Saunders, C., et al. 2018**, *SNEMO: Improved Empirical Models for Type Ia Supernovae*, ApJ 869, 167,
+[arXiv:1810.09476](https://arxiv.org/abs/1810.09476). Model in sncosmo (`snemo7`); per-supernova coefficients from the
+[SNfactory SNEMO page](https://snfactory.lbl.gov/snemo/).
+*Used in:* class SNIa-SNEMO ({doc}`classes`).
+
 (ref-richardson2014)=
 **Richardson, D., et al. 2014**, *Absolute-magnitude Distributions of Supernovae*, AJ 147, 118,
 [arXiv:1403.5755](https://arxiv.org/abs/1403.5755).
