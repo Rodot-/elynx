@@ -47,6 +47,24 @@ survey cards (filters are real where we have them).
 4. Argus (depends on whether its simulated schedule is public).
 One PR per step, so each can be reviewed on its own.
 
+## Step 2 (2026-12-13, branch blackgem)
+- BlackGEM: measured whole-system curves found (Groot et al. 2024, Table 5, 5 nm bins; Table 4 = filter alone),
+  parsed straight from the arXiv HTML by `scripts/fetch_blackgem_filters.py` (checks: 147 rows each, system <= filter).
+  Builder `src/elynx/surveys/blackgem.py`: 3 telescopes, 2023-04-01 + 5 yr, dec < +30, 1.64 deg fields (11,503),
+  oldest-visible-first, q + (u|i) per visit, about 200 visits per telescope per 9 h night, weather 0.2 -> q every
+  ~8 nights. Depth medians q 21.3 / i 20.1 / u 19.3 (paper: q > 21, q-i 1.2, q-u ~2), capped at the dark-sky
+  limits computed from the curves (0.60 m clear aperture, La Silla sky, 1.65" seeing, 7.5 e-): q 22.2 i 21.1 u 20.7.
+  ZP/s u 22.10 g 23.54 q 24.25 r 23.37 i 23.22 z 22.33. Trial (100 SNIa-SALT3 + 100 SNII-Templates, rubin+atlas+
+  blackgem): 98/100 observed, ~48 points per object, S/N>5 in 9% (Ia) and 1% (II).
+- LS4: NO published curves (Miller et al. 2025 defers them to Lin et al. in prep) -> left out until published.
+- Added to the TRAIN_04 run file.
+- User's answers (PR #93, 2026-12-13): 1. keep the default schedule, other modes as options (q only via
+  `second_bands: []`; new `fast_area` box option); 2. q median 21.3 for now, configurable (`depth`); no better
+  published median found (TNS AstroNote 2024-75: 21 in grey sky; Figure 15 of the paper is a plot only);
+  3. add BlackGEM to TRAIN_03_dev (main machine, unit elynx-night-dev-bg).
+- Done 2026-12-13: add-survey blackgem on TRAIN_03_dev, run 5, 3 jobs, 11.4 min, peak RSS 8.4 GB; 25,908 objects
+  with data, 1,146,527 rows; verify max rel. error 0 in all 40 classes; 18 GB. Copied to babybunny with rsync -c.
+
 ## TRAIN_03_dev progress (2026-12-12)
 - babybunny: add-survey atlas + skymapper done for the 8 classes with 100 objects (CART ... PISN), all exact on
   rebuild. Every 1000-object class is OOM-killed at 7 GB (also with 1 job).
