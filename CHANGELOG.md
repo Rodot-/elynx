@@ -21,11 +21,6 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   ELAsTiCC2 class files start with a note that their settings come from the ELAsTiCC2 README unless a comment
   says otherwise; our own approximate choices (redback priors, rough rates, some host dust) are marked "to
   revisit, #92"; the six `+HostXT_V19` files have a blank line so their host-dust note shows as a file note.
-- Model settings checked against the literature (issue #92, step 1). **Host dust of SN Ia classes:**
-  SNIa-BayeSN now uses its own M20 population, $\tau_A$ = 0.329 (it used W22's 0.252 by mistake). The template
-  SN Ia variants (Hsiao, 91T-Nugent, SNEMO) use the same population, $\tau$ = 0.329 and $R_V$ = 2.9, instead of
-  0.25 and 2. **SNIa-Lensed:** quad fraction 0.3 (Oguri & Marshall 2010), median magnification 6 and
-  median double delay 25 days (the LSST medians of Goldstein et al. 2019). Finished datasets are unchanged.
 - Weak lensing (issue #31): run option `weak_lensing: {map}` draws a magnitude shift per object from SNANA's
   probability map (`PLANCKCOSMO`, Shah et al. 2025, default; `MICECAT`, ELAsTiCC's; or a file), own random
   numbers; new HEAD column `SIM_LENSDMU`; `SIM_DLMU` stays without lensing; strongly lensed classes are left
@@ -275,6 +270,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   - `TemplateLibrary.raw_flux_scale` is now a declared field. `Prepare.true_curve_times` raises `ValueError`
     instead of `TypeError` when no span is set.
   - New `tests/test_code_style.py`; new "Code style" section in the installation page.
+- Model settings checked against the literature (issue #92, step 1). **Host dust of SN Ia classes:**
+  SNIa-BayeSN now uses its own M20 population, $\tau_A$ = 0.329 (it used W22's 0.252 by mistake). The template
+  SN Ia variants (Hsiao, 91T-Nugent, SNEMO) use the same population, $\tau$ = 0.329 and $R_V$ = 2.9, instead of
+  0.25 and 2. **SNIa-Lensed:** quad fraction 0.3 (Oguri & Marshall 2010), median magnification 6 and
+  median double delay 25 days (the LSST medians of Goldstein et al. 2019). Finished datasets are unchanged.
 
 ## 0.4.0 (2026-12-05)
 
