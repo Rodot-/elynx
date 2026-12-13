@@ -33,6 +33,7 @@ weight is the product of these optional pieces:
 | `ssfr_cut: x` | no hosts with log sSFR below x (sSFR = SFR / mass, per year) |
 | `ssfr_taper: {threshold, side}` | fade out hosts below (`side: below`) or above (`side: above`) the threshold, as exp(−distance in log sSFR) |
 | `ssfr_peak: {center, width}` | a Gaussian in log sSFR, to favour galaxies near `center` (TDEs: the green valley) |
+| `psb_boost: {factor}` | multiply the weight of post-starburst galaxies by `factor` (needs `scripts/fetch_cosmos2020_restframe.py`; see below) |
 | `metallicity: {center, width}` | a Gaussian in gas metallicity 12 + log(O/H) |
 | `preset: slsn` or `tde` | SCOTCH's formulas for superluminous supernovae and tidal disruption events |
 | `x1_mass: true` | SNe Ia with negative stretch (x1 < 0) avoid hosts below 10^10 solar masses, by exp(−x1²) |
@@ -78,6 +79,11 @@ dwarf galaxies. Used as published, they give hosts that are too small:
   TDE hosts are mostly "green valley" galaxies ({ref}`Hammerstein et al. 2021 <ref-hammerstein2021>`,
   {ref}`Law-Smith et al. 2017 <ref-lawsmith2017>`). The formula is still available as `preset: tde`.
 
+  **Why −11.0 and 0.5:** the green valley lies roughly between log sSFR −11.5 (elynx's line between passive
+  and active galaxies) and −10.5 (star-forming galaxies). The peak sits in its middle, and one width reaches
+  both edges. These are reasonable round numbers, not a fit; issue #89 collects such choices for the model
+  pages.
+
   The weights alone, on the 111,526 COSMOS2020 galaxies at 0.05 < z < 0.6 (fractions of host weight by log sSFR):
 
   | TDE host weights | Median log M* | Median log sSFR | below −11.5 | −11.5 to −10.5 | above −10.5 |
@@ -85,9 +91,19 @@ dwarf galaxies. Used as published, they give hosts that are too small:
   | mass only (before) | 10.73 | −11.04 | 38% | 25% | 37% |
   | mass × peak at −11.0, width 0.5 (now) | 10.85 | −11.05 | 19% | 68% | 13% |
 
-  Post-starburst (E+A) hosts are not boosted separately: COSMOS2020 has no star-formation history, and
-  Hammerstein et al. 2021 found that the ZTF hosts' E+A excess is accounted for by their mass, colour and
-  concentration.
+  **Post-starburst hosts** (option `psb_boost`, off for TDEs). Many TDE hosts are post-starburst ("E+A")
+  galaxies: over-represented 33–190 times in SDSS ({ref}`French et al. 2016 <ref-french2016>`) and about 22
+  times in ZTF ({ref}`Hammerstein et al. 2021 <ref-hammerstein2021>`). elynx can flag such galaxies from
+  their rest-frame colours with the UVJ selection of {ref}`Whitaker et al. (2012) <ref-whitaker2012>`
+  (quiescent, and V−J < 0.9), using EAZY's rest-frame U, V and J from COSMOS2020
+  (`scripts/fetch_cosmos2020_restframe.py`, about 9 MB). Only galaxies above 10^9.5 solar masses are flagged,
+  because below that the flags are dominated by faint dwarfs with noisy colours. The option is **off** for
+  TDEs because:
+  - COSMOS2020 covers only 2 square degrees, so it has just **18** such galaxies at z < 0.5. Reaching the ZTF
+    factor of 22 would need a boost of about 40, and those 18 galaxies would then host a large share of all
+    nearby TDEs.
+  - Hammerstein et al. 2021 found that the ZTF hosts' E+A excess is fully accounted for by their mass, colour
+    and concentration, so the green-valley term already covers much of it.
 
 Two of SCOTCH's formulas needed a reading:
 - **SLSN:** the published second case, exp(−(log M − 3)), would drop by e^−7 at the boundary, which the
@@ -171,5 +187,6 @@ for TDEs and 1.23 for kilonovae, against about 1 for the others.
 - **Matching observed host samples (GHOST):** the common classes use SCOTCH's formulas, not hosts matched to
   the GHOST catalogue, because GHOST lists brightness and colours rather than masses and star formation
   ([issue #67](https://github.com/Rodot-/elynx/issues/67)).
-- **Post-starburst TDE hosts:** TDEs favour green-valley galaxies (above), but post-starburst (E+A) galaxies
-  get no extra weight ([issue #68](https://github.com/Rodot-/elynx/issues/68)).
+- **Post-starburst TDE hosts:** the `psb_boost` option exists but is off, because COSMOS2020 has too few
+  such galaxies at low redshift (above). A wider host catalogue, or host concentration (Sérsic index), would
+  allow it.
