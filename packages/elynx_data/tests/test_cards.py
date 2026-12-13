@@ -13,6 +13,7 @@ from elynx_data.surveycard import SurveyCard, builtin_cards
 def test_builtin_cards_are_valid():
     assert builtin_cards() == [
         "ATLAS",
+        "BLACKGEM",
         "DECAM",
         "EUCLID",
         "JWST",

@@ -1,0 +1,111 @@
+card_format: 1
+survey: BLACKGEM
+made_by: elynx 0.4.0 (elynx survey-cards)
+made: '2026-12-13'
+config: blackgem
+telescope: BlackGEM, three 0.65 m telescopes (La Silla Observatory)
+site: ground
+aperture_m: 0.6
+source: Groot et al. 2024 (PASP 136, 115003)
+kind: survey
+detector:
+  read_noise: 7.5
+  dark_current: 0.0
+  gain: null
+cadence:
+  time_span_days: 1826.3
+  n_visits: 1772752
+  location_free: false
+footprint:
+  dec_min: -89.35
+  dec_max: 29.99
+curves:
+  file: BLACKGEM.curves.csv
+  kind: photon-counting system throughput, as used by the simulator
+  units: 'wavelength_A: Angstrom; throughput: 0-1'
+  includes_atmosphere: true
+units:
+  depth_5sigma_mag: AB mag of a point source with S/N = 5 in one visit (simulator noise model)
+  psf_fwhm_arcsec: PSF full width at half maximum [arcsec] (Gaussian with the same effective area)
+  sky_noise_njy_per_arcsec: sky noise [nJy] summed over 1 square arcsecond
+  zeropoint_mag_per_electron: AB mag giving 1 electron in the exposure
+  exposure_s: exposure time [s]
+  saturation_mag: 'AB mag above which a point source saturates (null: not simulated)'
+  pixel_scale_arcsec: pixel size [arcsec] that PHOT PSF_SIG1 and SKY_SIG are measured in
+  percentiles: p10, p50, p90 over the survey's visits in that band
+bands:
+  u:
+    depth_5sigma_mag:
+      p10: 18.8524
+      p50: 19.2987
+      p90: 19.7482
+    psf_fwhm_arcsec:
+      p10: 1.5663
+      p50: 1.8981
+      p90: 2.3
+    sky_noise_njy_per_arcsec:
+      p10: 2776.4271
+      p50: 4613.236
+      p90: 7450.8756
+    zeropoint_mag_per_electron:
+      p10: 26.5454
+      p50: 26.5454
+      p90: 26.5454
+    exposure_s:
+      p10: 60.0
+      p50: 60.0
+      p90: 60.0
+    saturation_mag: 12.0
+    pixel_scale_arcsec: 0.564
+    n_visits: 446131
+  q:
+    depth_5sigma_mag:
+      p10: 20.8555
+      p50: 21.2987
+      p90: 21.7458
+    psf_fwhm_arcsec:
+      p10: 1.3611
+      p50: 1.6482
+      p90: 2.0076
+    sky_noise_njy_per_arcsec:
+      p10: 525.6295
+      p50: 853.0075
+      p90: 1370.6431
+    zeropoint_mag_per_electron:
+      p10: 28.6954
+      p50: 28.6954
+      p90: 28.6954
+    exposure_s:
+      p10: 60.0
+      p50: 60.0
+      p90: 60.0
+    saturation_mag: 12.0
+    pixel_scale_arcsec: 0.564
+    n_visits: 886376
+  i:
+    depth_5sigma_mag:
+      p10: 19.6482
+      p50: 20.0979
+      p90: 20.5469
+    psf_fwhm_arcsec:
+      p10: 1.359
+      p50: 1.6483
+      p90: 1.9937
+    sky_noise_njy_per_arcsec:
+      p10: 1617.5815
+      p50: 2605.9253
+      p90: 4147.1274
+    zeropoint_mag_per_electron:
+      p10: 27.6654
+      p50: 27.6654
+      p90: 27.6654
+    exposure_s:
+      p10: 60.0
+      p50: 60.0
+      p90: 60.0
+    saturation_mag: 12.0
+    pixel_scale_arcsec: 0.564
+    n_visits: 440245
+notes:
+- 'Atmosphere: the BlackGEM curves (Groot et al. 2024, Table 5) are the whole system from the top of the atmosphere at zenith:
+  atmosphere, mirrors, lenses, filter and detector.'

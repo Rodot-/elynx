@@ -47,6 +47,18 @@ survey cards (filters are real where we have them).
 4. Argus (depends on whether its simulated schedule is public).
 One PR per step, so each can be reviewed on its own.
 
+## Step 2 (2026-12-13, branch blackgem)
+- BlackGEM: measured whole-system curves found (Groot et al. 2024, Table 5, 5 nm bins; Table 4 = filter alone),
+  parsed straight from the arXiv HTML by `scripts/fetch_blackgem_filters.py` (checks: 147 rows each, system <= filter).
+  Builder `src/elynx/surveys/blackgem.py`: 3 telescopes, 2023-04-01 + 5 yr, dec < +30, 1.64 deg fields (11,503),
+  oldest-visible-first, q + (u|i) per visit, about 200 visits per telescope per 9 h night, weather 0.2 -> q every
+  ~8 nights. Depth medians q 21.3 / i 20.1 / u 19.3 (paper: q > 21, q-i 1.2, q-u ~2), capped at the dark-sky
+  limits computed from the curves (0.60 m clear aperture, La Silla sky, 1.65" seeing, 7.5 e-): q 22.2 i 21.1 u 20.7.
+  ZP/s u 22.10 g 23.54 q 24.25 r 23.37 i 23.22 z 22.33. Trial (100 SNIa-SALT3 + 100 SNII-Templates, rubin+atlas+
+  blackgem): 98/100 observed, ~48 points per object, S/N>5 in 9% (Ia) and 1% (II).
+- LS4: NO published curves (Miller et al. 2025 defers them to Lin et al. in prep) -> left out until published.
+- Added to the TRAIN_04 run file; TRAIN_03_dev waits for the user's answer on the schedule (PR body).
+
 ## TRAIN_03_dev progress (2026-12-12)
 - babybunny: add-survey atlas + skymapper done for the 8 classes with 100 objects (CART ... PISN), all exact on
   rebuild. Every 1000-object class is OOM-killed at 7 GB (also with 1 job).

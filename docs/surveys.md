@@ -196,6 +196,33 @@ Shallow Survey (5-40 s) images, about 400,000 exposures (`src/elynx/surveys/skym
 
 It never decides which objects are kept (not a trigger).
 
+## BlackGEM (made-up schedule)
+
+BlackGEM ([Groot et al. 2024](#ref-groot2024)) is three 0.65 m telescopes at La Silla, Chile, that have searched the
+southern sky for transients since April 2023, about 21 mag deep in 60 s. It publishes no list of its exposures, so, as
+for ATLAS, the **schedule is made up from published numbers** (`src/elynx/surveys/blackgem.py`,
+`configs/surveys/blackgem.yaml`); the **filter curves are measured** (Table 5 of the paper: the whole system from the
+top of the atmosphere, in 5 nm steps).
+
+- **Download once:** `python scripts/fetch_blackgem_filters.py` (one request to the paper's arXiv page; saved in
+  `$ELYNX_DATA_DIR/passbands/BlackGEM`).
+- **Telescopes and sky:** three telescopes from 2023-04-01 for five years, fields of 2.7 deg² south of dec +30
+  (about 11,500 fields), 20% of telescope-nights lost to weather.
+- **Schedule (our choice):** how BlackGEM shares its time between its survey modes is not published. Each night,
+  each telescope observes the visible fields that have waited longest: a 60 s exposure in q (the broad 440-720 nm
+  band used to find transients), then one in u or i, taking turns. That gives a q point about every 8 nights per
+  field. `second_bands` changes the second band (`[]`: q only).
+- **Depth (median 5-sigma per 60 s):** q 21.3 ("deeper than 21" in the paper), i 20.1 and u 19.3 (the paper's
+  q-i and q-u differences, 1.2 and about 2 mag); spread 0.35 mag, never deeper than the dark-sky limit computed from
+  the curves (q 22.2, i 21.1, u 20.7). g, r and z (not used by default) are set from the curves' differences to q.
+- **Camera:** 0.564 arcsec pixels, read noise 7.5 e-, seeing 1.65 arcsec in q and i, 1.9 in u. The zero points
+  come from the measured curves and a 0.60 m clear aperture.
+
+It never decides which objects are kept (not a trigger). The schedule is cached in `$ELYNX_DATA_DIR/blackgem`.
+
+**LS4** (La Silla Schmidt Southern Survey) is not added yet: its filter curves are not published (the survey paper,
+Miller et al. 2025, refers to a paper in preparation), and elynx uses only measured curves.
+
 ## Detection efficiency
 
 By default a point is a **detection** (PHOTFLAG 4096) when its S/N is at least `snr_detect` (5 for every
