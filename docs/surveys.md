@@ -196,6 +196,53 @@ Shallow Survey (5-40 s) images, about 400,000 exposures (`src/elynx/surveys/skym
 
 It never decides which objects are kept (not a trigger).
 
+## Detection efficiency
+
+By default a point is a **detection** (PHOTFLAG 4096) when its S/N is at least `snr_detect` (5 for every
+survey). Real pipelines are not that sharp: some points above S/N 5 are missed and a few fainter ones are
+found. A survey's `detection` section replaces the hard cut with a **detection probability that depends on
+S/N**, read from a measured curve in SNANA's format, as ELAsTiCC and PLAsTiCC did
+([issue #38](https://github.com/Rodot-/elynx/issues/38)):
+
+```yaml
+survey_overrides:           # in a run file
+  rubin:
+    detection:
+      efficiency: plasticc_searcheff/LSST_SEARCHEFF_PIPELINE.DAT.gz   # relative to the data folder
+      band_map: {y: Y}      # elynx band -> band in the file
+```
+
+- Each point is detected with probability eff(band, S/N). Only **positive** S/N can be a detection
+  (SNANA uses |S/N|, so it also counts strongly negative points; elynx does not).
+- The probability is stored per point as `SIM_DETECT_PROB`, so users can redo the selection.
+- The detection draws use their own random numbers (from the run seed, class, object and survey), and the
+  noiseless fluxes don't change. The noisy fluxes of some objects do: objects in a batch share one random
+  stream, and when a detection moves an object's trigger, the draws that follow it (follow-up visits, the
+  spectroscopic redshift) change, and with them the noise of later objects in that batch. So a run with the
+  option is a different random sample, not the same objects with new flags.
+- Between tabulated S/N values the curve is interpolated; above the last value the last efficiency is
+  kept (as SNANA does), and below the first it is 0.
+
+The curves (downloaded with `scripts/fetch_plasticc_searcheff.py` and `scripts/fetch_sndata_root.py`):
+
+| Survey | Curve | Source | At S/N 5 | Band map |
+|---|---|---|---|---|
+| LSST | `LSST_SEARCHEFF_PIPELINE` (PLAsTiCC, ELAsTiCC) | DES curve copied to LSST ({ref}`Kessler et al. 2019 <ref-kessler2019>`) | 33–47% by band | y → Y (Y = z in the file) |
+| DECam | `SEARCHEFF_PIPELINE_DES` | fake supernovae recovered by DES's difference imaging ({ref}`Kessler et al. 2015 <ref-kessler2015>`) | 33–47% | Y → z |
+| Pan-STARRS1 | `SEARCHEFF_PIPELINE_PS1_Pantheon` | Pantheon ({ref}`Jones et al. 2017 <ref-jones2017>`, {ref}`Scolnic et al. 2018 <ref-scolnic2018>`) | 43–54% | y → z |
+| Roman | `SEARCHEFF_PIPELINE_ROMAN` | SNANA's rough step: 0 below S/N 4.5, 0.5 at 5, 1 above 5.5 | 50% | F062 → R, F087 → Z, F106 → Y, F129 → J, F158 → H, F184 → F |
+
+The Pan-STARRS1 curve is measured and noisy at high S/N: its last z-band value is 0.83, so bright z-band
+points are detected 83% of the time. Every other survey (ZTF, Euclid, ATLAS, SkyMapper, JWST, Swift, made-up
+surveys) keeps the hard cut; no published curve was found for them. The training run file
+(`configs/runs/training.yaml`, TRAIN_04) turns the four curves on; TRAIN_01–03 use the hard cut.
+
+In a trial with the training settings (300 SNIa-SALT3 and 300 TDE, same seed): the share of points detected
+at LSST S/N 3–5 / 5–7 / 7–10 / above 10 went from 0 / 100 / 100 / 100% to 18 / 63 / 92 / 99%, and from
+0 / 100 / 100 / 100% to 21 / 59 / 74 / 90% for Pan-STARRS1. Detections per object fell slightly (LSST: 17.1 →
+16.4), and the trigger efficiency hardly changed (SN Ia 23.1% both; TDE 16.2% → 16.7%, within the noise of 300
+objects), because the trigger needs only 2 detections in LSST or ZTF.
+
 ## Survey cards
 
 `elynx survey-cards` writes a *survey card* for each survey: facts that any real survey publishes, so a model can read

@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Detection efficiency (issue #38): a survey's `detection` section replaces the hard S/N >= 5 cut with a
+  probability against S/N from a SNANA `SEARCHEFF_PIPELINE` file (positive S/N only; own random numbers for the
+  draws; noiseless fluxes unchanged, docs/surveys.md explains why some noisy fluxes still change). New PHOT column `SIM_DETECT_PROB`. The training run file (TRAIN_04) uses PLAsTiCC's
+  LSST curve, DES for DECam, Pantheon for Pan-STARRS1 and SNANA's step for Roman. New download script
+  `scripts/fetch_sndata_root.py` (SNANA's public data folder, Zenodo, CC-BY-4.0); `fetch_plasticc_searcheff.py`.
 - TDE hosts favour green-valley galaxies (issue #68): new `host_model` key `ssfr_peak: {center, width}`
   (a Gaussian in log sSFR); the TDE class uses centre −11.0, width 0.5 on top of mass weighting. Only runs with
   `hosts.class_models: true` (the training run file) change; TRAIN_01–03 settings give the same results.

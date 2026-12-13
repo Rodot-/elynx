@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
+from elynx.detection import detection_rng
 from elynx.models.factory import LABEL, ModelSpec
 
 if TYPE_CHECKING:
@@ -259,6 +260,7 @@ def observe(
     filt: np.ndarray,
     idx: np.ndarray,
     rng: np.random.Generator,
+    det_key: tuple | None = None,
 ) -> pd.DataFrame:
     """Noisy photometry of one object.
 
@@ -281,12 +283,16 @@ def observe(
     idx : numpy.ndarray
         Observation rows of the survey.
     rng : numpy.random.Generator
+    det_key : tuple, optional
+        Identifies the object for the detection draws when the survey has a detection
+        efficiency (their own random numbers, see :func:`elynx.detection.detection_rng`).
 
     Returns
     -------
     pandas.DataFrame
         One row per observation: the PHOT columns (FLUXCAL, FLUXCALERR, true flux, detection
-        and saturation flags, noise columns, ...).
+        and saturation flags, noise columns, ...). With a detection efficiency also
+        ``SIM_DETECT_PROB``, each point's detection probability.
     """
     flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
     # Some templates go negative in the UV: negative counts would give a negative Poisson variance
@@ -305,7 +311,14 @@ def observe(
     flux, err, sat = s.obstable.compute_saturation(flux, err, idx)
     sat = np.asarray(sat, bool)
     snr = flux / np.where(err > 0, err, np.inf)
-    det = snr >= s.snr_detect
+    if s.detection is None:
+        det = snr >= s.snr_detect
+    else:  # probability vs S/N (issue #38); separate random numbers keep the rest unchanged
+        if det_key is None:
+            raise ValueError(f"{s.name}: detection efficiency needs det_key")
+        prob = s.detection.probability(np.asarray(filt).astype(str), snr)
+        det = detection_rng(*det_key, s.name).random(len(prob)) < prob
+        extra["SIM_DETECT_PROB"] = prob
     noise = obs_noise_columns(s, idx)
     with np.errstate(divide="ignore", invalid="ignore"):
         magobs = np.where(flux_true > 0, 31.4 - 2.5 * np.log10(flux_true), 99.0)
@@ -796,7 +809,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             idx, filt = idx[order], filt[order]
             t_native = s.times[idx]
             t_common = t_native - tshift[s.name][i]
-            parts.append(observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng))
+            parts.append(
+                observe(s, spec, state, params_i, t_common, t_native, filt, idx, rng, (seed, i))
+            )
         phot = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
         # ---- detections and trigger

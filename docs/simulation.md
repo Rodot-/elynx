@@ -24,7 +24,8 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    including host and Milky Way dust; the survey noise model adds noise; saturation is flagged.  Negative
    model fluxes are set to zero (`negative_flux: zero`, per image for lensed objects).  With `keep`, the noise is drawn for
    zero flux and the negative part is added back.
-5. **Detection & trigger.**  An epoch is a detection if S/N >= 5 (PHOTFLAG 4096).  An object is
+5. **Detection & trigger.**  An epoch is a detection if S/N >= 5 (PHOTFLAG 4096), or, for surveys with a
+   `detection` section, with a probability that depends on S/N ({doc}`surveys`, "Detection efficiency").  An object is
    kept if a *trigger survey* has >= 2 detections at least 0.02 d apart.  The default trigger
    survey is LSST (`trigger.surveys: [LSST]`), so the sample is ELAsTiCC-like; other surveys'
    photometry is still recorded for every object.  `trigger.surveys: any` accepts objects detected
