@@ -60,7 +60,7 @@ A superluminous supernova at z = 1.96, far too faint for the ground, seen by Rom
 follow-up after the LSST trigger (open squares). The colour shows each band's wavelength.
 ```
 
-**40 classes of transients**, from the 21 ELAsTiCC2 models plus template and model variants and 8 redback classes
+**43 classes of transients**, from the 21 ELAsTiCC2 models plus template and model variants and 8 redback classes
 (see {doc}`classes`). Redshifts follow each class's volumetric rate, and class sizes follow the expected observed
 rates, or both can be set by hand (see {doc}`rates`). Objects are kept when LSST detects them, as in ELAsTiCC.
 
@@ -72,16 +72,16 @@ Objects per class in ELYNX_TRAIN_03. Common classes such as normal Type II and T
 thousands of objects; rare ones such as kilonovae have 100.
 ```
 
-**Real and made-up surveys.** The eight real surveys come with "survey cards" that list their filter curves, depths,
+**Real and made-up surveys.** The ten real surveys come with "survey cards" that list their filter curves, depths,
 image sharpness and pixel sizes, so a model can be told which survey it is looking at. `elynx make-surveys` draws any
 number of physically possible made-up surveys, with their own filters, schedules and telescopes, and
 `elynx add-survey` adds them to an existing dataset without changing it (see {doc}`madeup_surveys`).
 
 ```{figure} _static/intro/filters_real.png
 :width: 100%
-:alt: Filter curves of the eight real surveys, one panel per survey
+:alt: Filter curves of the ten real surveys, one panel per survey
 
-Filter curves of the eight real surveys, one panel each. Colour runs from blue to red within each survey.
+Filter curves of the ten real surveys, one panel each. Colour runs from blue to red within each survey.
 ```
 
 ```{figure} _static/intro/filters_madeup.png

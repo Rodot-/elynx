@@ -50,11 +50,14 @@ Alternative models of populations already covered, for model-systematics studies
 | SNIa-Hsiao | 112 | 2222 | [Hsiao et al. 2007](#ref-hsiao2007) template (sncosmo `hsiao`) | M_B ~ N(-19.6, 0.15), A_V ~ Exp(0.25), R_V = 2 |
 | SNIa-91T-Nugent | 113 | 2222 | Nugent `nugent-sn91t` | M_B ~ N(-19.6, 0.2); rate 9% of SN Ia |
 | SNIa-91bg-Nugent | 114 | 2226 | Nugent `nugent-sn91bg` | M_B ~ N(-17.4, 0.4) |
+| SNIa-SNEMO | 115 | 2222 | SNEMO7 ([Saunders et al. 2018](#ref-saunders2018); sncosmo `snemo7`), each object with the published shape coefficients of one of 171 SNfactory supernovae | M_B ~ N(-19.365, 0.1), A_V ~ Exp(0.25), R_V = 2; SNEMO covers 3305-8586 A, SALT3-NIR is joined on outside (`extend: none` for optical only) |
 | SNIbc-Nugent | 120 | 2223 | Nugent `nugent-sn1bc` | M_B ~ N(-17.5, 0.8), WV07 host dust |
 | SNIcBL-Nugent | 121 | 2223 | Nugent `nugent-hyper` | M_B ~ N(-18.3, 0.6) |
+| SNIbc-s11 | 125 | 2223 | [Sako et al. 2011](#ref-sako2011) SDSS templates (three Ib, one Ic; sncosmo `s11-*`) | as SNIbc-Nugent; 0.02 mag/day after +80 d |
 | SNIIP-Nugent | 130 | 2224 | Nugent `nugent-sn2p` | M_B ~ N(-16.75, 0.9) |
 | SNIIL-Nugent | 131 | 2224 | Nugent `nugent-sn2l` | M_B ~ N(-17.6, 0.8) |
 | SNIIn-Nugent | 132 | 2224 | Nugent `nugent-sn2n` | M_B ~ N(-18.5, 1.0) |
+| SNII-s11 | 134 | 2224 | [Sako et al. 2011](#ref-sako2011) SDSS templates (three II-P, one II-L/P; sncosmo `s11-*`) | as SNIIP-Nugent; Co-56 decline after +80 d |
 | SNIa-Lensed | 150 | 2222 | SALT3 + strong lensing (unresolved images) | see below |
 
 The luminosity functions follow [Richardson et al. (2014)](#ref-richardson2014)-like values (configurable via

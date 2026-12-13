@@ -1,0 +1,9 @@
+# SkyMapper Southern Survey DR4 -- the REAL exposures (2014-03 to 2021-09), from the public
+# DR4 image table; download once with scripts/fetch_skymapper_visits.py.
+# See src/elynx/surveys/skymapper.py.
+label: SKYMAPPER
+visits: skymapper/skymapper_dr4_visits.parquet   # inside ELYNX_DATA_DIR
+parts: [main, shallow]        # Main Survey (100 s) and Shallow Survey (5-40 s) images
+snr_detect: 5.0
+min_visits: 1
+delta_wave: 10.0
