@@ -51,6 +51,25 @@ def test_q_only_option():
     assert set(t["filter"]) == {"q"}
 
 
+def test_fast_area_option():
+    box = {"ra": [0.0, 360.0], "dec": [-40.0, -30.0], "share": 0.6}
+    t = make_blackgem_table({**SHORT, "fast_area": box}, np.random.default_rng(3))
+    base = make_blackgem_table(SHORT, np.random.default_rng(3))
+    q, q0 = t[t["filter"] == "q"], base[base["filter"] == "q"]
+
+    def per_field(tab):
+        inside = tab[(tab["dec"] >= -40) & (tab["dec"] <= -30)]
+        return len(inside) / inside.groupby(["ra", "dec"]).ngroups
+
+    # fields in the box are seen more often than without the option
+    assert per_field(q) > 1.5 * per_field(q0)
+    assert len(q) == len(q0)  # the same number of visits, only shared differently
+    with pytest.raises(ValueError):
+        make_blackgem_table(
+            {**SHORT, "fast_area": {"ra": [0, 1], "dec": [80, 89]}}, np.random.default_rng(3)
+        )
+
+
 @pytest.mark.skipif(not (CURVES / "system_q.dat").exists(), reason="curves not downloaded")
 def test_zero_points_match_the_measured_curves():
     from elynx.surveys.custom import zp_per_sec

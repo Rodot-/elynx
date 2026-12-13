@@ -57,7 +57,11 @@ One PR per step, so each can be reviewed on its own.
   ZP/s u 22.10 g 23.54 q 24.25 r 23.37 i 23.22 z 22.33. Trial (100 SNIa-SALT3 + 100 SNII-Templates, rubin+atlas+
   blackgem): 98/100 observed, ~48 points per object, S/N>5 in 9% (Ia) and 1% (II).
 - LS4: NO published curves (Miller et al. 2025 defers them to Lin et al. in prep) -> left out until published.
-- Added to the TRAIN_04 run file; TRAIN_03_dev waits for the user's answer on the schedule (PR body).
+- Added to the TRAIN_04 run file.
+- User's answers (PR #93, 2026-12-13): 1. keep the default schedule, other modes as options (q only via
+  `second_bands: []`; new `fast_area` box option); 2. q median 21.3 for now, configurable (`depth`); no better
+  published median found (TNS AstroNote 2024-75: 21 in grey sky; Figure 15 of the paper is a plot only);
+  3. add BlackGEM to TRAIN_03_dev (main machine, unit elynx-night-dev-bg).
 
 ## TRAIN_03_dev progress (2026-12-12)
 - babybunny: add-survey atlas + skymapper done for the 8 classes with 100 objects (CART ... PISN), all exact on

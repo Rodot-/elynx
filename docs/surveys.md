@@ -211,8 +211,13 @@ top of the atmosphere, in 5 nm steps).
 - **Schedule (our choice):** how BlackGEM shares its time between its survey modes is not published. Each night,
   each telescope observes the visible fields that have waited longest: a 60 s exposure in q (the broad 440-720 nm
   band used to find transients), then one in u or i, taking turns. That gives a q point about every 8 nights per
-  field. `second_bands` changes the second band (`[]`: q only).
-- **Depth (median 5-sigma per 60 s):** q 21.3 ("deeper than 21" in the paper), i 20.1 and u 19.3 (the paper's
+  field. Two options:
+  - `second_bands` changes the second band (`[]`: q only);
+  - `fast_area: {ra: [lo, hi], dec: [lo, hi], share: f}` gives a share `f` of each night's visits to the fields in
+    an RA/dec box (oldest first), so they are seen more often, as in BlackGEM's fast survey of selected fields.
+    The RA range may wrap through 0 (for example `[330, 30]`).
+- **Depth (median 5-sigma per 60 s):** q 21.3 ("deeper than 21" in the paper; a TNS AstroNote gives 21 in grey
+  sky, so the median over dark and grey nights is a little deeper; set `depth` to change it), i 20.1 and u 19.3 (the paper's
   q-i and q-u differences, 1.2 and about 2 mag); spread 0.35 mag, never deeper than the dark-sky limit computed from
   the curves (q 22.2, i 21.1, u 20.7). g, r and z (not used by default) are set from the curves' differences to q.
 - **Camera:** 0.564 arcsec pixels, read noise 7.5 e-, seeing 1.65 arcsec in q and i, 1.9 in u. The zero points

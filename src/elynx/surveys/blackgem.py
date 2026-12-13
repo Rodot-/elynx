@@ -15,7 +15,9 @@ How the telescopes share their time between the survey modes (all-sky survey, lo
 survey, gravitational-wave follow-up) is not published, so the schedule is our choice: every
 night each telescope takes 60 s exposures of the visible fields that have waited longest, one
 visit being a q exposure followed by one in the next band of ``second_bands`` (u and i by
-default). All numbers can be changed in ``configs/surveys/blackgem.yaml``.
+default). Options: ``second_bands: []`` for q only, and ``fast_area`` for a faster cadence on
+part of the sky (a share of each night's visits goes to the fields in an RA/dec box). All numbers
+can be changed in ``configs/surveys/blackgem.yaml``.
 
 Filter curves: Table 5 of Groot et al. (2024), the whole system from the top of the atmosphere
 (download once with ``scripts/fetch_blackgem_filters.py``).
@@ -60,6 +62,9 @@ DEFAULTS: dict[str, Any] = {
     "dark_hours": 9.0,  # average usable night
     "weather_loss": 0.2,  # share of telescope-nights lost
     "saturation": 12.0,
+    # optional faster cadence on part of the sky: {"ra": [lo, hi], "dec": [lo, hi], "share": f}
+    # gives that share of each night's visits to the fields inside the box (oldest first)
+    "fast_area": None,
 }
 
 
@@ -94,6 +99,14 @@ def make_blackgem_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
     visits_per_tel = int(hours / 24.0 / (per_visit * per_exposure))
     max_ha, loss = _get(cfg, "max_hour_angle_deg"), _get(cfg, "weather_loss")
     gap = float(_get(cfg, "second_gap_min")) / 1440.0
+    fast = _get(cfg, "fast_area")
+    in_fast = np.zeros(len(ra), bool)
+    if fast:
+        ra_lo, ra_hi = fast["ra"]
+        in_ra = (ra >= ra_lo) & (ra <= ra_hi) if ra_lo <= ra_hi else (ra >= ra_lo) | (ra <= ra_hi)
+        in_fast = in_ra & (dec >= fast["dec"][0]) & (dec <= fast["dec"][1])
+        if not in_fast.any():
+            raise ValueError("fast_area contains no BlackGEM fields")
     cols: dict[str, list] = {k: [] for k in ("time", "ra", "dec", "filter", "night")}
     for night in np.arange(np.floor(_get(cfg, "start")), np.floor(_get(cfg, "end")) + 1):
         midnight = night + 4.7 / 24.0  # local midnight at La Silla (UTC-4.7)
@@ -105,7 +118,13 @@ def make_blackgem_table(cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
         visible = np.where(np.abs(east) < max_ha)[0]
         # oldest first; ties (never visited) in random order
         order = visible[np.lexsort((rng.uniform(size=len(visible)), last_visit[visible]))]
-        chosen = order[: n_tel * visits_per_tel]
+        n_total = n_tel * visits_per_tel
+        if fast:
+            first = order[in_fast[order]][: int(round(float(fast.get("share", 0.5)) * n_total))]
+            rest = order[~np.isin(order, first)][: n_total - len(first)]
+            chosen = np.concatenate([first, rest])
+        else:
+            chosen = order[:n_total]
         last_visit[chosen] = night
         half = hours / 48.0
         t0 = midnight + np.clip(east[chosen] / 360.0, -half, half - 0.01)
@@ -191,7 +210,10 @@ def build_blackgem(cfg: dict) -> SurveySetup:
     SurveySetup
     """
     seed = cfg.get("cadence_seed", 2023)
-    custom = any(k in cfg for k in ("start", "end", "n_telescopes", "second_bands", "dark_hours"))
+    custom = any(
+        k in cfg
+        for k in ("start", "end", "n_telescopes", "second_bands", "dark_hours", "fast_area")
+    )
     cache = DATA_DIR / "blackgem" / f"blackgem_madeup_schedule_seed{seed}.parquet"
     if cache.exists() and not custom and not cfg.get("depth") and not cfg.get("depth_max"):
         table = pd.read_parquet(cache)
