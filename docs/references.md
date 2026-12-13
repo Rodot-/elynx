@@ -269,13 +269,19 @@ Distance Biases*, ApJL 822, L35, [arXiv:1603.01559](https://arxiv.org/abs/1603.0
 **Mandel, K. S., et al. 2022**, *A hierarchical Bayesian SED model for Type Ia supernovae in the optical to
 near-infrared*, MNRAS 510, 3939, [arXiv:2008.07538](https://arxiv.org/abs/2008.07538).
 *Used in:* SNIa-BayeSN, the M20 model via LightCurveLynx (`elynx.models.factory`), and its host-dust population
-($\tau_A$ = 0.329, $R_V$ = 2.9) for SNIa-BayeSN and the template SN Ia variants.
+($\tau_A$ = 0.329, $R_V$ = 2.9) for the template SN Ia variants; SNIa-BayeSN's own $R_V$ = 2.9.
+
+(ref-thorp2022)=
+**Thorp, S., & Mandel, K. S. 2022**, *Constraining the SN Ia host galaxy dust law distribution and mass step:
+hierarchical BayeSN analysis of optical and near-infrared light curves*, MNRAS 517, 2360,
+[arXiv:2209.10552](https://arxiv.org/abs/2209.10552).
+*Used in:* the optional per-object $R_V$ population for SN Ia classes (mean 2.59, spread 0.62; {doc}`models/shared`).
 
 (ref-ward2023)=
 **Ward, S. M., et al. 2023**, *Relative Intrinsic Scatter in Hierarchical Type Ia Supernova Sibling Analyses:
 Application to SNe 2021hpr, 1997bq, and 2008fv in NGC 3147*, ApJ 956, 111,
 [arXiv:2209.10558](https://arxiv.org/abs/2209.10558).
-*Used in:* not used; the source of the BayeSN W22 model, whose $\tau_A$ = 0.252 SNIa-BayeSN used before #92.
+*Used in:* SNIa-BayeSN's host-dust $\tau_A$ = 0.252, the population of the BayeSN W22 model.
 
 (ref-hsiao2007)=
 **Hsiao, E. Y., et al. 2007**, *K-Corrections and Spectral Templates of Type Ia Supernovae*, ApJ 663, 1187,
@@ -417,8 +423,8 @@ lensing method*, Phys. Rev. D 83, 023009, [doi:10.1103/PhysRevD.83.023009](https
 imaging surveys*, MNRAS 405, 2579, [arXiv:1001.2037](https://arxiv.org/abs/1001.2037); and
 **Goldstein, D. A., et al. 2019**, *Rates and Properties of Supernovae Strongly Gravitationally Lensed by
 Elliptical Galaxies in Time-domain Imaging Surveys*, ApJS 243, 6, [arXiv:1809.10147](https://arxiv.org/abs/1809.10147).
-*Used in:* SNIa-Lensed image numbers (quad fraction 0.3, Oguri & Marshall), magnifications and delays (LSST
-medians 6 and 25 days, Goldstein et al.; `elynx.models.factory`).
+*Used in:* SNIa-Lensed: the targets for the kept objects (quad fraction 0.3, Oguri & Marshall; median
+magnification 6 and longest delay 25 days for LSST, Goldstein et al.; `scripts/calibrate_lensing.py`).
 
 ## Rates
 

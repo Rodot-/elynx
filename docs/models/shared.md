@@ -65,8 +65,13 @@ between `av_min` (0) and `av_max` (3), and applies the {ref}`Cardelli, Clayton &
   classes, so elynx does too. It is an approximation of the published distribution.
 - **`tau`** (an exponential): used where ELAsTiCC2 gave one (TDE; SN Iax, with its own Gaussian core). For our
   own classes: $\tau$ = 0.329 with $R_V$ = 2.9 and $A_V$ ≤ 2 for the template SN Ia variants, the population
-  of the BayeSN M20 model ({ref}`Mandel et al. 2022 <ref-mandel2022>`; the same as SNIa-BayeSN), and $\tau$ = 0.2 with $A_V$ ≤ 2 for most redback
+  of the BayeSN M20 model ({ref}`Mandel et al. 2022 <ref-mandel2022>`), and $\tau$ = 0.2 with $A_V$ ≤ 2 for most redback
   classes (our approximate choice, to revisit).
+- **One $R_V$ per object (option):** `rv: {mean, sigma}` instead of a number draws each object's $R_V$ from a
+  normal distribution, kept between 2 and 6 (the range of the CCM89 law; `min` and `max` can narrow it), and
+  stores it as `SIM_host_rv`. For SNe Ia, the {ref}`Thorp & Mandel (2022) <ref-thorp2022>` population is
+  `{mean: 2.59, sigma: 0.62}`; the template SN Ia class files carry it as a commented option. The cut at 2 removes
+  the lowest 17% of that population, because CCM89 is not defined below 2.
 - **No `host_dust`:** the V19 templates were already corrected for their hosts' dust, and ELAsTiCC2 added none.
   BayeSN draws its own dust inside the model (`tau_Av`, `Rv`).
 - **Milky Way dust** is added to every object: $E(B-V)$ from the {ref}`Schlegel et al. (1998)

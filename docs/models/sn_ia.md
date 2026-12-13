@@ -67,9 +67,10 @@ separates the light-curve shape `theta`, intrinsic colour and host dust. Compute
 - `MB`: −19.6 at `theta` = 0 and no dust, the median brightness of the SALT3 population before dust
   (−19.365 − α⟨x1⟩ + β⟨c⟩), so this class matches SNIa-SALT3.
 - `theta` ~ N(0, 1): the M20 population.
-- `tau_Av` = 0.329, `Rv` = 2.9: host dust as in the M20 population (the `TAUA` and `RV` values in the M20 model
-  file; {ref}`Mandel et al. 2022 <ref-mandel2022>` give $R_V$ = 2.9 ± 0.2). Before #92 it was 0.252, the value of
-  the later W22 training ({ref}`Ward et al. 2023 <ref-ward2023>`), used here by mistake.
+- `Rv` = 2.9: the M20 population ({ref}`Mandel et al. 2022 <ref-mandel2022>` give $R_V$ = 2.9 ± 0.2).
+- `tau_Av` = 0.252: the population of the later W22 training ({ref}`Ward et al. 2023 <ref-ward2023>`), not of M20,
+  whose model file gives 0.329. It was first labelled "M20" by mistake (found in #92). It is kept so new runs match
+  TRAIN_02 and TRAIN_03.
 - `phase_range` −10 to +40 days: the M20 spline's knots. Outside them the model's spline diverges in the blue and
   made distant BayeSN objects detectable when they should not be, so elynx uses `time_extrapolation` instead
   (a 0.3 mag/day rise before −10 days, a 0.025 mag/day fade after +40 days, close to the SN Ia radioactive tail).
@@ -179,14 +180,19 @@ images that are not resolved, so the observed flux is the sum of the images, eac
 
 **Choices and why.**
 
-- 70% doubles and 30% quads (`quad_fraction`): the quad fraction {ref}`Oguri & Marshall (2010) <ref-oguri2010>`
-  predict for lensed SNe found by LSST.
-- Total magnification log-normal with median 6 (0.25 dex, at least 2), and the delay of doubles log-normal with
-  median 25 days: the medians of the LSST lensed SNe in {ref}`Goldstein et al. (2019) <ref-oguri2010>`.
-- Quads: delays log-normal with median 8 days. Oguri & Marshall give a range from about 1 day (shortest) to about a
-  month (longest), but no median, so the median is our choice.
-- These medians describe the lensed SNe that LSST would *find*. elynx applies them before its own LSST trigger, so
-  the kept objects are somewhat more magnified than the input (to revisit if needed).
+- **Targets:** the published numbers describe lensed SNe that LSST would *find*: 30% quads
+  ({ref}`Oguri & Marshall 2010 <ref-oguri2010>`), a median total magnification of 6 and a median longest delay of
+  25 days ({ref}`Goldstein et al. 2019 <ref-oguri2010>`). elynx draws the lensing before its own trigger, so the
+  inputs are set so that the **kept** objects have these medians.
+- **Inputs:** 70% doubles and 30% quads (`quad_fraction`); total magnification log-normal with median 5.2
+  (0.25 dex, at least 2); the delay of doubles log-normal with median 39 days (0.4 dex); quads with delays up to a
+  log-normal maximum with median 8 days (Oguri & Marshall give about 1 day to about a month, but no median, so that
+  median is our choice).
+- **Check:** with the TRAIN_04 trigger (LSST or ZTF), 3,000 kept objects had 29.9% quads, a median magnification of
+  6.02 and a median longest delay of 24.9 days (±0.1 and ±0.8 from resampling). The trigger favours magnified
+  objects only mildly (5.2 → 6).
+- **Calibrating again:** `scripts/calibrate_lensing.py` finds new inputs from one run with wide inputs, for
+  example after a change of trigger or surveys.
 - Rate: the SN Ia rate times 5 × 10⁻⁴, an approximate lensing probability. Lensed SNe Ia matter mostly for deep,
   high-redshift surveys.
 

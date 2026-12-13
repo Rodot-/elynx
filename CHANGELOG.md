@@ -276,10 +276,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     instead of `TypeError` when no span is set.
   - New `tests/test_code_style.py`; new "Code style" section in the installation page.
 - Model settings checked against the literature (issue #92, step 1). **Host dust of SN Ia classes:**
-  SNIa-BayeSN now uses its own M20 population, $\tau_A$ = 0.329 (it used W22's 0.252 by mistake). The template
-  SN Ia variants (Hsiao, 91T-Nugent, SNEMO) use the same population, $\tau$ = 0.329 and $R_V$ = 2.9, instead of
-  0.25 and 2. **SNIa-Lensed:** quad fraction 0.3 (Oguri & Marshall 2010), median magnification 6 and
-  median double delay 25 days (the LSST medians of Goldstein et al. 2019). Finished datasets are unchanged.
+  SNIa-BayeSN keeps $\tau_A$ = 0.252, now labelled correctly as the W22 population (M20's own is 0.329). The
+  template SN Ia variants (Hsiao, 91T-Nugent, SNEMO) use BayeSN M20's population, $\tau$ = 0.329 and $R_V$ = 2.9,
+  instead of 0.25 and 2. New option: `host_dust.rv: {mean, sigma}` draws one $R_V$ per object (stored as
+  `SIM_host_rv`), for example the Thorp & Mandel (2022) SN Ia population. **SNIa-Lensed:** inputs set so that the objects kept by the trigger have
+  the published LSST values: 30% quads (Oguri & Marshall 2010), median magnification 6 and median longest delay
+  25 days (Goldstein et al. 2019); new `scripts/calibrate_lensing.py` finds the inputs again. Finished datasets are unchanged.
 
 ## 0.4.0 (2026-12-05)
 

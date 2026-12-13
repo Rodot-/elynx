@@ -11,7 +11,8 @@ model:
                          # population brightness, -19.365 - alpha<x1> + beta<c>, before host dust)
   sigma_int: 0.10
   theta: {mean: 0.0, sigma: 1.0, range: [-1.6, 3.0]}
-  tau_Av: 0.329          # host A_V ~ exponential: M20 population tau_A (BAYESN.M20 model file)
+  tau_Av: 0.252          # host A_V ~ exponential: the W22 population (Ward+2023; M20's own is 0.329), kept so
+                         # new runs match TRAIN_02 and TRAIN_03 (user, PR #96)
   Av_max: 3.0
   Rv: 2.9
   phase_range: [-10, 40]  # M20 W-spline knots; the SED is not evaluated outside (see time_extrapolation)
