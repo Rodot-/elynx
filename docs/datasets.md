@@ -13,6 +13,11 @@
 | Run file | `final_10k.yaml` | `train_02.yaml` | `train_03.yaml` |
 | Status | frozen, 489 NaN rows removed | finished, 300 NaN rows removed | finished, 270 NaN rows removed |
 
+**Size per object**, for planning bigger runs: the real surveys alone take about 0.3 MB per object (270–295 kB,
+see {doc}`roadmap`). With 80 made-up surveys and host images, as in TRAIN_03, it is about 0.9 MB per object with
+FITS and Parquet, or 0.5 MB with Parquet only, so 1 million objects need about 900 GB (500 GB in Parquet only).
+Size grows about linearly with the number of objects ([#28](https://github.com/Rodot-/elynx/issues/28)).
+
 **Set A in TRAIN_03.** The 40 made-up surveys in `configs/surveys/madeup/A` were added to TRAIN_03 with
 `elynx add-survey` (December 2026). They observe the same 200,002 objects; 199,852 of them got at least one made-up
 observation. No existing value changed, and they add no noiseless (TRUEGRID) rows. All 40 classes passed the check
