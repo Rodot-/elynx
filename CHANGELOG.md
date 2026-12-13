@@ -28,7 +28,7 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   revisit, #92"; the six `+HostXT_V19` files have a blank line so their host-dust note shows as a file note.
 - README rewritten (issue #94): what elynx does now (43 classes, ten real surveys, made-up surveys, hosts, outputs,
   training data), install with both folder settings, a quick start that includes PyTorch batches, the datasets
-  including TRAIN_03_dev, and links to the online docs. The stale pointer to `data/README.md` is gone.
+  including TRAIN_03_dev, and links to the online docs. The stale pointer to `data/README.md` is gone. New overview figure at the top (`overview()` in `scripts/make_docs_figures.py`).
 - Weak lensing (issue #31): run option `weak_lensing: {map}` draws a magnitude shift per object from SNANA's
   probability map (`PLANCKCOSMO`, Shah et al. 2025, default; `MICECAT`, ELAsTiCC's; or a file), own random
   numbers; new HEAD column `SIM_LENSDMU`; `SIM_DLMU` stays without lensing; strongly lensed classes are left

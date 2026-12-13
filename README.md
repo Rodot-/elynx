@@ -14,7 +14,7 @@ the same time**, each with its own filters, schedule and noise. Each object also
 redshift, host galaxy and noiseless light curve. That makes elynx useful for training and testing classifiers,
 redshift estimators and foundation models that have to work across surveys.
 
-![One simulated Type Ia supernova as LSST, ZTF, Pan-STARRS1 and a made-up survey see it](docs/_static/intro/light_curve.png)
+![What elynx makes: one Type Ia supernova seen by LSST and ZTF together, its host galaxy as LSST, Euclid and Roman would see it and as Legacy Surveys did, the filter curves of real and made-up surveys, and the redshifts of four classes](docs/_static/intro/overview.png)
 
 **Full documentation: <http://jackobrien.info/elynx/>**
 
@@ -23,7 +23,8 @@ redshift estimators and foundation models that have to work across surveys.
 - **43 classes of transients:** the 21 ELAsTiCC2 models, plus template and model variants and 8
   [redback](https://redback.readthedocs.io/) classes. Each class has a documented model, with a reason for every
   setting ([Models](http://jackobrien.info/elynx/models/index.html)).
-- **Ten real surveys:** Rubin (LSST), ZTF, Pan-STARRS1, DECam, ATLAS, SkyMapper, Roman, Euclid, Swift and JWST
+- **Eleven real surveys:** Rubin (LSST), ZTF, Pan-STARRS1, DECam, ATLAS, SkyMapper, BlackGEM, Roman, Euclid, Swift
+  and JWST
   (follow-up after the LSST trigger). Each has realistic cadence, depth, noise and saturation, and a **survey card**
   of public facts (filter curves, depth, image sharpness, pixel size) that a model can read.
 - **Made-up surveys:** `elynx make-surveys` draws any number of physically possible surveys, with their own filters,
@@ -98,7 +99,7 @@ There are more examples in [Quick start](http://jackobrien.info/elynx/quickstart
 | ELYNX_TRAIN_01 | 21 | 210,000 | Rubin, ZTF, Pan-STARRS1, Roman (frozen) |
 | ELYNX_TRAIN_02 | 32 | 199,992 | + Euclid, JWST, DECam |
 | ELYNX_TRAIN_03 | 40 | 200,002 | + 80 made-up surveys and host images (178 GB) |
-| ELYNX_TRAIN_03_dev | 40 | 28,554 | a smaller copy of TRAIN_03 for development, + ATLAS and SkyMapper |
+| ELYNX_TRAIN_03_dev | 40 | 28,554 | a smaller copy of TRAIN_03 for development, + ATLAS, SkyMapper and BlackGEM |
 
 See [Datasets](http://jackobrien.info/elynx/datasets.html) for sizes, settings and how each one was made.
 
