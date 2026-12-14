@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmark T3 (issue #82): `elynx bench classify` trains a random forest and LightGBM on elynx features
+  and tests them on ELAsTiCC, with elynx-only, ELAsTiCC-only (upper bound) and class-frequency baselines,
+  for the 21 shared classes and 11 groups, with and without host features, with all points and with the
+  first 30 days; balanced accuracy, macro F1, rate-weighted accuracy, "gap closed", recall per class and
+  confusion matrices. Features can be cut at N days after the first detection (`windows`); feature files
+  carry the host photo-z. scikit-learn and LightGBM added to `environment.yml` and the `bench` extras.
 - Benchmark T1 (issue #40): `elynx bench compare` compares elynx and ELAsTiCC distributions per shared
   class and per group (true redshift, peak magnitudes, rise and decline, duration, detections, cadence,
   colours, S/N, host magnitude, separation and mass), ranked by a scale-free distance, with histograms.

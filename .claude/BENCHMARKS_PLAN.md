@@ -31,3 +31,13 @@ Converted data: `$ELYNX_DATA_DIR/elasticc_train_parquet`.
   so quantities can be ranked).
 - Report: a summary table ranking the biggest differences, then one section per class with histograms.
 - Command: `elynx bench compare` -> `<out>/<name>/T1/`.
+
+## T3: classification from features (#82), built (PR #99)
+- Labels: the 21 shared classes (fine) and the 11 groups with ELAsTiCC members (broad).
+- Models: random forest (500 trees, balanced class weights) and LightGBM (500 rounds, depth 6); 3 seeds.
+- Runs: train elynx -> test ELAsTiCC (the transfer); train and test elynx (a); train and test ELAsTiCC
+  (b, upper bound); class-frequency guess (c). Each with all points and with first detection + 30 days.
+- Metrics: per-class precision/recall, macro F1, balanced accuracy, confusion matrices; also with classes
+  weighted by rate.
+First run (TRAIN_03_dev): gap closed 0.3-0.6 (balanced accuracy); worst classes are those with only 100
+elynx objects. Full run 18 min on 16 cores.

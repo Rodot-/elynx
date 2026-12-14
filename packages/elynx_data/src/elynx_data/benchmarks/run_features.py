@@ -18,7 +18,10 @@ logger = logging.getLogger(__name__)
 
 TRUTH = ["SIM_REDSHIFT_CMB", "SIM_PEAKMJD"]
 #: HEAD columns copied to the feature files (both datasets have them)
-HEAD_COLS = ["HOSTGAL_MAG_r", "HOSTGAL_MAG_i", "HOSTGAL_SNSEP", "HOSTGAL_DDLR", "HOSTGAL_LOGMASS"]
+HEAD_COLS = [
+    "HOSTGAL_MAG_r", "HOSTGAL_MAG_i", "HOSTGAL_SNSEP", "HOSTGAL_DDLR", "HOSTGAL_LOGMASS",
+    "HOSTGAL_PHOTOZ", "HOSTGAL_PHOTOZ_ERR",
+]  # fmt: skip
 #: feature columns a cached file must have; older files without them are recomputed
 REQUIRED = ["samenight", "gap_night", *HEAD_COLS]
 
@@ -47,11 +50,11 @@ def subsample(cat: Catalog, per_class: int, seed: int) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
-def _chunk_features(args: tuple[str, str, list[str], str]) -> pd.DataFrame:
-    path, model, snids, survey = args
+def _chunk_features(args: tuple[str, str, list[str], str, float | None]) -> pd.DataFrame:
+    path, model, snids, survey, max_days = args
     phot = pd.read_parquet(path)
     phot = phot[phot["SNID"].astype(str).isin(set(snids))]
-    f = features(phot, survey=survey)
+    f = features(phot, survey=survey, max_days=max_days)
     f.index = f.index.astype(str)
     return f.reset_index().assign(MODEL=model)
 
@@ -62,6 +65,7 @@ def side_features(
     cfg: dict,
     cmap: BenchClassMap,
     models: list[str] | None = None,
+    max_days: float | None = None,
 ) -> pd.DataFrame:
     """Features of one side's subsample.
 
@@ -75,6 +79,8 @@ def side_features(
     cmap : BenchClassMap
     models : list of str, optional
         Only these models.
+    max_days : float, optional
+        Use only points up to this many days after the first detection.
 
     Returns
     -------
@@ -94,7 +100,7 @@ def side_features(
         folder = Path(cat.paths[t["DATASET"].iloc[0]]) / f"{t['DATASET'].iloc[0]}_{model}"
         snids = t["SNID"].tolist()
         for f in sorted((folder / "parquet").glob("*_PHOT.parquet")):
-            jobs.append((str(f), str(model), snids, survey))
+            jobs.append((str(f), str(model), snids, survey, max_days))
     with ProcessPoolExecutor(max_workers=int(cfg.get("workers", 8))) as ex:
         parts = [p for p in ex.map(_chunk_features, jobs, chunksize=1) if len(p)]
     feats = (
@@ -129,20 +135,29 @@ def run_features(cfg: dict, cmap: BenchClassMap | None = None, force: bool = Fal
     Returns
     -------
     dict
-        ``{"elynx": path, "elasticc": path}`` of the feature files.
+        ``{"elynx": path, "elasticc": path}`` of the feature files (all points), and
+        ``{"elynx_30d": path, ...}`` for each cut in ``cfg["windows"]`` (days after the first
+        detection).
     """
     cmap = cmap or BenchClassMap.load(cfg.get("class_map"))
     run = Path(cfg["run_dir"])
     run.mkdir(parents=True, exist_ok=True)
     paths = {}
-    for side, ds in (("elynx", cfg["train"]), ("elasticc", cfg["tests"]["elasticc"])):
-        path = run / f"features_{side}.parquet"
+    cuts = [None] + [float(w) for w in cfg.get("windows") or [] if w is not None]
+    jobs = [
+        (side, ds, cut)
+        for cut in cuts
+        for side, ds in (("elynx", cfg["train"]), ("elasticc", cfg["tests"]["elasticc"]))
+    ]
+    for side, ds, cut in jobs:
+        key = side if cut is None else f"{side}_{cut:g}d"
+        path = run / f"features_{key}.parquet"
         stale = path.exists() and not set(REQUIRED) <= set(pq.read_schema(path).names)
         if force or stale or not path.exists():
-            df = side_features(ds, side, cfg, cmap)
+            df = side_features(ds, side, cfg, cmap, max_days=cut)
             tmp = path.with_suffix(".tmp.parquet")
             df.to_parquet(tmp, index=False)
             tmp.replace(path)
-            logger.info("%s: %d objects -> %s", side, len(df), path)
-        paths[side] = str(path)
+            logger.info("%s: %d objects -> %s", key, len(df), path)
+        paths[key] = str(path)
     return paths

@@ -10,3 +10,10 @@ subsample: {per_class: 5000, seed: 0}             # up to this many objects per 
 class_map: null           # null: the map shipped with elynx_data (benchmarks/class_map.yaml)
 out: $ELYNX_OUTPUT_DIR/benchmarks
 workers: 8                # processes for feature extraction
+windows: [30]             # also features from only the first N days after the first detection (alerts)
+classify:                 # T3
+  models: [rf, lgbm]      # random forest; LightGBM (HistGradientBoosting if LightGBM is missing)
+  seeds: [0, 1, 2]
+  test_fraction: 0.2      # held-out share of each side, split by class
+  host_features: true     # also a variant with host photo-z, magnitude and separation
+  jobs: 16                # cores for training

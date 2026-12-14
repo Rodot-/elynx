@@ -13,7 +13,7 @@ dependencies = ["numpy", "pandas", "pyarrow", "pyyaml"]
 
 [project.optional-dependencies]
 torch = ["torch", "safetensors"]
-bench = ["astropy", "scikit-learn", "matplotlib"]   # benchmarks (elynx bench); astropy reads ELAsTiCC FITS
+bench = ["astropy", "scikit-learn", "matplotlib", "lightgbm"]   # benchmarks (elynx bench); astropy reads ELAsTiCC FITS
 
 [tool.setuptools.dynamic]
 version = {attr = "elynx_data.__version__"}

@@ -51,7 +51,12 @@ def _half_times(t: np.ndarray, f: np.ndarray, k: int) -> tuple[float, float]:
 
 
 def object_features(
-    mjd: np.ndarray, band: np.ndarray, flux: np.ndarray, err: np.ndarray, flag: np.ndarray
+    mjd: np.ndarray,
+    band: np.ndarray,
+    flux: np.ndarray,
+    err: np.ndarray,
+    flag: np.ndarray,
+    max_days: float | None = None,
 ) -> dict[str, float]:
     """Features of one object (one survey's points).
 
@@ -59,6 +64,9 @@ def object_features(
     ----------
     mjd, band, flux, err, flag : ndarray
         MJD, band name, FLUXCAL, FLUXCALERR and PHOTFLAG of each point.
+    max_days : float, optional
+        Use only points up to this many days after the first detection (what an alert broker
+        has seen by then). Default: all points.
 
     Returns
     -------
@@ -68,6 +76,9 @@ def object_features(
     out: dict[str, float] = {}
     det = (flag.astype(np.int64) & DETECT) != 0
     t0 = mjd[det].min() if det.any() else (mjd.min() if len(mjd) else np.nan)
+    if max_days is not None and np.isfinite(t0):
+        keep = mjd - t0 <= max_days
+        mjd, band, flux, err, flag, det = (x[keep] for x in (mjd, band, flux, err, flag, det))
     t = mjd - t0
     out["ndet"] = float(det.sum())
     out["duration"] = float(t[det].max() - t[det].min()) if det.any() else np.nan
@@ -108,7 +119,9 @@ def object_features(
     return out
 
 
-def features(phot: pd.DataFrame, survey: str | None = "LSST") -> pd.DataFrame:
+def features(
+    phot: pd.DataFrame, survey: str | None = "LSST", max_days: float | None = None
+) -> pd.DataFrame:
     """Features of every object in a PHOT table.
 
     Parameters
@@ -118,6 +131,8 @@ def features(phot: pd.DataFrame, survey: str | None = "LSST") -> pd.DataFrame:
         ``SURVEY`` if ``survey`` is given).
     survey : str or None, default "LSST"
         Keep only this survey's points; None keeps all.
+    max_days : float, optional
+        Use only points up to this many days after each object's first detection.
 
     Returns
     -------
@@ -144,6 +159,7 @@ def features(phot: pd.DataFrame, survey: str | None = "LSST") -> pd.DataFrame:
                 cols["FLUXCAL"][a:b].astype(float),
                 cols["FLUXCALERR"][a:b].astype(float),
                 cols["PHOTFLAG"][a:b],
+                max_days=max_days,
             )
         )
     return pd.DataFrame(rows, index=pd.Index(snid[starts], name="SNID"))
