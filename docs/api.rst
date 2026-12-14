@@ -159,3 +159,6 @@ Benchmarks (``elynx_data.benchmarks``)
 
 .. automodule:: elynx_data.benchmarks.report
    :members:
+
+.. automodule:: elynx_data.benchmarks.compare
+   :members: derive, compare_samples, comparison_table, run_compare

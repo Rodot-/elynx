@@ -16,7 +16,9 @@ Per band ``b`` (``u g r i z y``):
 ``snr_b``           highest FLUXCAL / FLUXCALERR
 ==================  ============================================================================
 
-Across bands: ``ndet``, ``duration`` (last minus first detection), ``tpeak`` (time of the brightest
+Across bands: ``ndet``, ``duration`` (last minus first detection), the cadence as ``samenight``
+(share of gaps between consecutive points shorter than 0.5 d) and ``gap_night`` (median days
+between consecutive nights with points), ``tpeak`` (time of the brightest
 point in any band) and colours at that time, ``g_r``, ``r_i``, ``i_z`` (magnitudes, from fluxes
 interpolated linearly in each band; NaN where a flux is not positive). Missing values are NaN.
 """
@@ -69,6 +71,11 @@ def object_features(
     t = mjd - t0
     out["ndet"] = float(det.sum())
     out["duration"] = float(t[det].max() - t[det].min()) if det.any() else np.nan
+    gaps = np.diff(np.sort(t))
+    out["samenight"] = float((gaps < 0.5).mean()) if len(gaps) else np.nan
+    # nights from the observer's clock (MJD, not t: t starts at a detection, mid-night)
+    nights = np.diff(np.unique(np.floor(mjd)))
+    out["gap_night"] = float(np.median(nights)) if len(nights) else np.nan
     series: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     best_f, best_t = -np.inf, np.nan
     for b in BANDS:

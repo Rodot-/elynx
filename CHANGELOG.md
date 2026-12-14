@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmark T1 (issue #40): `elynx bench compare` compares elynx and ELAsTiCC distributions per shared
+  class and per group (true redshift, peak magnitudes, rise and decline, duration, detections, cadence,
+  colours, S/N, host magnitude, separation and mass), ranked by a scale-free distance, with histograms.
+  New cadence features `samenight` and `gap_night`; feature files now carry five host columns and are
+  recomputed automatically when older.
 - Benchmark tools (T0 of the generalization tests, issue #80; plan #79), in `elynx_data.benchmarks`
   (install `elynx_data[bench]`): `elynx bench convert-elasticc` turns ELAsTiCC's training set into elynx's
   Parquet layout (read straight from the tarball, resumable); a class map (21 shared classes, 12 groups,

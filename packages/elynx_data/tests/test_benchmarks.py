@@ -177,3 +177,73 @@ def test_report_writes_markdown_and_json(tmp_path):
     res = json.loads((tmp_path / "rep" / "results.json").read_text())
     assert res["results"] == {"auc": {"a": 0.5}}
     assert res["provenance"]["datasets"]["train"]["genversion"] == "G"
+
+
+def test_compare_samples_scales_and_ranks():
+    from elynx_data.benchmarks.compare import compare_samples
+
+    rng = np.random.default_rng(0)
+    a = rng.normal(0, 1, 4000)
+    same = compare_samples(a, rng.normal(0, 1, 4000))
+    shifted = compare_samples(a, rng.normal(1, 1, 4000))
+    assert same["dist"] < 0.05 and same["ks"] < 0.05
+    # a shift by one sigma: Wasserstein = 1, pooled 16-84% range about 2.3 sigma
+    assert shifted["dist"] == pytest.approx(1 / 2.3, rel=0.1)
+    # units do not matter
+    assert compare_samples(a * 100, rng.normal(1, 1, 4000) * 100)["dist"] == pytest.approx(
+        shifted["dist"], rel=0.1
+    )
+    few = compare_samples(a[:5], a[:5])
+    assert np.isnan(few["dist"]) and few["n_a"] == 5
+
+
+def test_compare_samples_counts_missing():
+    from elynx_data.benchmarks.compare import compare_samples
+
+    a = np.r_[np.arange(50.0), [np.nan] * 50]
+    out = compare_samples(a, np.arange(100.0))
+    assert out["nan_a"] == 0.5 and out["nan_b"] == 0.0 and out["n_a"] == 50
+
+
+def test_derive_cleans_sentinels():
+    from elynx_data.benchmarks.compare import derive
+
+    df = pd.DataFrame({"peak_r": [2.0], "snr_r": [100.0], "HOSTGAL_MAG_r": [999.0],
+                       "HOSTGAL_SNSEP": [-9.0]})  # fmt: skip
+    d = derive(df)
+    assert d["peakmag_r"].iloc[0] == pytest.approx(22.5)
+    assert d["logsnr_r"].iloc[0] == pytest.approx(2.0)
+    assert np.isnan(d["HOSTGAL_MAG_r"].iloc[0]) and np.isnan(d["HOSTGAL_SNSEP"].iloc[0])
+
+
+def test_cadence_features():
+    # two points per night on nights 0, 3 and 6
+    mjd = 60000.2 + np.array([0, 0.03, 3, 3.03, 6, 6.03])
+    out = object_features(mjd, np.array(["r"] * 6), np.ones(6) * 10, np.ones(6), np.full(6, 4096))
+    assert out["samenight"] == pytest.approx(3 / 5)
+    assert out["gap_night"] == pytest.approx(3.0)
+
+
+def test_run_compare_writes_report(tmp_path):
+    from elynx_data.benchmarks.compare import run_compare
+
+    rng = np.random.default_rng(1)
+
+    def side(model, n, shift):
+        return pd.DataFrame({"DATASET": "D", "MODEL": model, "SNID": [str(i) for i in range(n)],
+                             "GROUP": "TDE", "SHARED": "TDE" if model == "TDE" else "",
+                             "SIM_REDSHIFT_CMB": rng.normal(0.5 + shift, 0.1, n),
+                             "ndet": rng.poisson(5, n).astype(float),
+                             "peak_r": rng.normal(2 + shift, 0.2, n)})  # fmt: skip
+
+    side("TDE", 200, 0.0).to_parquet(tmp_path / "a.parquet")
+    side("TDE", 300, 0.3).assign(SHARED="").to_parquet(tmp_path / "b.parquet")
+    cfg = {"run_dir": str(tmp_path / "run"), "class_map": None}
+    path = run_compare(
+        cfg, {"elynx": str(tmp_path / "a.parquet"), "elasticc": str(tmp_path / "b.parquet")}
+    )
+    md = path.read_text()
+    assert "## TDE" in md and "figures/class_TDE.png" in md
+    res = json.loads((tmp_path / "run" / "T1" / "results.json").read_text())["results"]
+    z = [r for r in res["by_class"] if r["quantity"] == "SIM_REDSHIFT_CMB"][0]
+    assert z["n_a"] == 200 and z["n_b"] == 300 and z["dist"] > 0.5
