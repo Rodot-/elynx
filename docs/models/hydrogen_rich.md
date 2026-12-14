@@ -53,7 +53,8 @@ as in ELAsTiCC2.
 
 **What it is.** The Type IIb templates of {ref}`Vincenzi et al. (2019) <ref-vincenzi2019>`, as in ELAsTiCC2.
 
-**Choices and why.** ELAsTiCC2's template list and rate (10.9%); no extra host dust. Mean peak M_B ≈ −17.1,
+**Choices and why.** ELAsTiCC2's template list and rate (10.9%), shared with SNIIb-ShockCooling when both are in
+a run (this class keeps 60%; {doc}`../rates`); no extra host dust. Mean peak M_B ≈ −17.1,
 matching {ref}`Richardson et al. (2014) <ref-richardson2014>`.
 
 ```{class-settings} SNIIb+HostXT_V19
@@ -118,10 +119,10 @@ templates end at +80 days (+60 for 2006jl); after that the flux fades at the cob
 - `uv_cutoff`: the flux below 3,000 Å is dimmed as (λ/3000 Å)^1, a stand-in for line blanketing
   ({ref}`Nicholl et al. 2017 <ref-nicholl2017>`-like). It does not conserve energy.
 - Rate: 4.4% of core-collapse SNe: 40% of the SN IIb rate (10.9%), the middle of the 30.5-50% of SNe IIb that
-  show an early excess in ATLAS ({ref}`Ayala et al. 2025 <ref-ayala2025>`).
+  show an early excess in ATLAS ({ref}`Ayala et al. 2025 <ref-ayala2025>`). It is taken out of SNIIb+HostXT_V19's
+  rate (rate group `SNIIb`), so the two together have the IIb rate.
 
-**Limits.** The priors are approximate and were not fitted to observed SNe IIb; to revisit. The class adds to
-SNIIb+HostXT_V19 rather than sharing its rate, as other model sets do.
+**Limits.** The priors are approximate and were not fitted to observed SNe IIb; to revisit.
 
 ```{class-settings} SNIIb-ShockCooling
 ```

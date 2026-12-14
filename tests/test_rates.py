@@ -103,3 +103,20 @@ def test_lensing_optical_depth():
     assert np.isclose(lensed(1.5) / plain(1.5), lensing_optical_depth(1.5, cosmo))
     with pytest.raises(ValueError):
         rate_function({**IA, "lensing": {"model": "nfw"}})
+
+
+def test_subtype_groups_keep_parent_rate():
+    """SNIIb-ShockCooling and SNIb-CSMShock take their share out of the parent's rate (#92)."""
+    from elynx.config import load_class_config
+
+    names = ["SNIIb+HostXT_V19", "SNIIb-ShockCooling", "SNIb+HostXT_V19", "SNIb-CSMShock"]
+    cfgs = {n: load_class_config(n) for n in names}
+    fac = effective_rates(cfgs)
+    share = {n: fac[n] * cfgs[n]["rate"]["scale"] for n in names}
+    assert np.isclose(share["SNIIb+HostXT_V19"] + share["SNIIb-ShockCooling"], 0.109)
+    assert np.isclose(share["SNIIb-ShockCooling"], 0.0436)
+    assert np.isclose(share["SNIb-CSMShock"], 0.0054)
+    # alone, the ELAsTiCC2 class keeps its full rate
+    assert effective_rates({"SNIIb+HostXT_V19": cfgs["SNIIb+HostXT_V19"]}) == {
+        "SNIIb+HostXT_V19": 1.0
+    }

@@ -473,7 +473,7 @@ constraints on progenitor systems*, A&A 701, A128, [arXiv:2503.05909](https://ar
 (ref-drout2014)=
 **Drout, M. R., et al. 2014**, *Rapidly Evolving and Luminous Transients from Pan-STARRS1*, ApJ 794, 23,
 [arXiv:1405.3668](https://arxiv.org/abs/1405.3668).
-*Used in:* the FBOT-Magnetar rate (4-7% of core-collapse SNe).
+*Used in:* the FBOT-Magnetar rate (4-7% of core-collapse SNe; elynx uses 5.5%).
 
 (ref-ho2023)=
 **Ho, A. Y. Q., et al. 2023**, *A Search for Extragalactic Fast Blue Optical Transients in ZTF and the Rate of

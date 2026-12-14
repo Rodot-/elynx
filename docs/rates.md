@@ -28,20 +28,23 @@ Marshall (2010)](#ref-oguri2010). It is 1.5e-4 at z = 1 and 5.6e-4 at z = 2. Len
 found more often, but that comes from the trigger, not from the rate. `SNIa-Lensed` uses it; before #92 it used
 a flat 5e-4.
 
-**Rates of the redback classes** (fractions of the core-collapse rate, `cc_s15` `scale`), each from a measured
-share of a parent class:
+**Rates of the redback classes** (shares of the core-collapse rate). Two are subtypes of an ELAsTiCC2 class and
+take their share out of its rate through a `group` (next paragraph), so they don't add objects to the sky:
 
-| Class | `scale` | Source |
-|---|---|---|
-| SNIb-CSMShock | 0.0055 | 3-9% of SNe Ibc have an early peak ([Das et al. 2024](#ref-das2024)); 6% of Ib + Ic (9.15%) |
-| SNIIb-ShockCooling | 0.044 | 30.5-50% of SNe IIb have an early excess ([Ayala et al. 2025](#ref-ayala2025)); 40% of IIb (10.9%) |
-| FBOT-Magnetar | 0.04 | rapidly evolving transients are 4-7% of core-collapse SNe at z = 0.2 ([Drout et al. 2014](#ref-drout2014)); the low end, because many fast transients are IIb or Ibn SNe ([Ho et al. 2023](#ref-ho2023)), which are their own classes here |
+| Class | Share of CC SNe | How | Source |
+|---|---|---|---|
+| SNIb-CSMShock | 0.54% | 10% of the Ib rate (5.4%), group `SNIb` with SNIb+HostXT_V19 (weights 0.1 / 0.9); that is 6% of Ib + Ic (9.15%) | 3-9% of SNe Ibc have an early peak ([Das et al. 2024](#ref-das2024)) |
+| SNIIb-ShockCooling | 4.4% | 40% of the IIb rate (10.9%), group `SNIIb` with SNIIb+HostXT_V19 (weights 0.4 / 0.6) | 30.5-50% of SNe IIb have an early excess ([Ayala et al. 2025](#ref-ayala2025)) |
+| FBOT-Magnetar | 5.5% | `scale: 0.055`, its own rate (no other class carries this population) | rapidly evolving transients are 4-7% of core-collapse SNe at z = 0.2 ([Drout et al. 2014](#ref-drout2014)); the middle |
 | LFBOT-Magnetar | 0.00005 | 0.001-0.01% of core-collapse SNe ([Ho et al. 2023](#ref-ho2023)) |
 
 **Model-variant groups.**  Classes that are alternative *models* of the same physical population
 share its rate: members of a `group` split the rate in proportion to `group_weight` (default
 equal).  `SNIa-SALT3`, `SNIa-SALT2`, `SNIa-BayeSN` and `SNIa-Hsiao` form the `SNIa-normal` group;
-`SNIa-91bg` and `SNIa-91bg-Nugent` form `SNIa-91bg`.  Other variants (e.g. the Nugent
+`SNIa-91bg` and `SNIa-91bg-Nugent` form `SNIa-91bg`.  Subtypes use the same mechanism with unequal
+weights: `SNIb` (SNIb+HostXT_V19 0.9, SNIb-CSMShock 0.1) and `SNIIb` (SNIIb+HostXT_V19 0.6, SNIIb-ShockCooling
+0.4). The split uses only the members in a run, so a run with just SNIIb+HostXT_V19 gives it the full IIb rate,
+as in ELAsTiCC2.  Other variants (e.g. the Nugent
 core-collapse templates) follow the ELAsTiCC2 convention that each model set carries the full
 subtype rate.  A run can rescale a class's expected yield without touching its class config with
 `class_sizes.rate_factors: {CLASS: factor}`; ELYNX_TRAIN_03 uses 0.5 for `SLSN-I` and `SLSN-I-Magnetar`

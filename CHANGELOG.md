@@ -290,8 +290,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   `lensing: {model: sis}`: the chance of being multiply imaged by a galaxy, 1.5e-4 at z = 1 and 5.6e-4 at z = 2
   (Turner, Ostriker & Gott 1984; Choi, Park & Vogeley 2007), now used by SNIa-Lensed instead of a flat 5e-4; its
   magnification input is 5.1 (was 5.2) so the kept objects keep the published medians. Sourced shares of the
-  core-collapse rate: SNIb-CSMShock 0.55% (Das et al. 2024; was 0.5%), SNIIb-ShockCooling 4.4% (Ayala et al. 2025;
-  was 5%), FBOT-Magnetar 4% (Drout et al. 2014; was 1%).
+  core-collapse rate: SNIb-CSMShock 0.54% (Das et al. 2024; was 0.5%), SNIIb-ShockCooling 4.4% (Ayala et al. 2025;
+  was 5%), FBOT-Magnetar 5.5% (Drout et al. 2014; was 1%). SNIb-CSMShock and SNIIb-ShockCooling now take their
+  share out of their parent's rate (rate groups `SNIb` and `SNIIb` with SNIb+HostXT_V19 and SNIIb+HostXT_V19), so
+  together they keep the ELAsTiCC2 Ib and IIb rates.
 
 ## 0.4.0 (2026-12-05)
 
