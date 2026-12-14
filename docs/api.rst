@@ -138,3 +138,24 @@ Training data (``elynx_data``)
 
 .. automodule:: elynx_data.bench
    :members:
+
+Benchmarks (``elynx_data.benchmarks``)
+--------------------------------------
+
+.. automodule:: elynx_data.benchmarks.elasticc
+   :members: convert, convert_chunk, class_names
+
+.. automodule:: elynx_data.benchmarks.classes
+   :members:
+
+.. automodule:: elynx_data.benchmarks.features
+   :members: features, object_features
+
+.. automodule:: elynx_data.benchmarks.config
+   :members: load_config, default_config_text
+
+.. automodule:: elynx_data.benchmarks.run_features
+   :members: subsample, side_features, run_features
+
+.. automodule:: elynx_data.benchmarks.report
+   :members:

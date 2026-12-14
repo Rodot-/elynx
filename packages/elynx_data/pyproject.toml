@@ -13,6 +13,7 @@ dependencies = ["numpy", "pandas", "pyarrow", "pyyaml"]
 
 [project.optional-dependencies]
 torch = ["torch", "safetensors"]
+bench = ["astropy", "scikit-learn", "matplotlib"]   # benchmarks (elynx bench); astropy reads ELAsTiCC FITS
 
 [tool.setuptools.dynamic]
 version = {attr = "elynx_data.__version__"}
@@ -23,6 +24,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 "elynx_data.maps" = ["*.yaml"]
 "elynx_data.cards" = ["*.yaml", "*.csv"]
+"elynx_data.benchmarks" = ["*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

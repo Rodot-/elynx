@@ -1,0 +1,23 @@
+# Generalization benchmarks: plan (issues #79-#88)
+
+Overall design: issue #79. This file tracks the build, step by step.
+
+## T0: shared tools (#80), built (PR #97)
+1. **ELAsTiCC reader:** read each class's `HEAD`/`PHOT` FITS straight from `FULL_ELASTICC_TRAIN.tar` (no unpacked
+   FITS kept). Write the same Parquet layout as elynx (`<class>/parquet/<stem>_HEAD.parquet`, `_PHOT.parquet`), so
+   `elynx_data.Catalog` reads both. Output: `$ELYNX_DATA_DIR/elasticc_train_parquet`.
+2. **Class map:** `class_map.yaml`, elynx class -> ELAsTiCC class, plus shared groups (SN Ia, SN Ibc, SN II, SLSN,
+   TDE, KN, ...). ELAsTiCC classes with no elynx match are marked `open_set`.
+3. **Config:** `benchmarks/config.yaml` as in #79 (training set, test sets, subsample, class map, output folder).
+4. **Features:** per object, LSST bands only, times relative to the first detection, FLUXCAL. Per band: peak flux
+   and time, rise and decline times (to half peak), width, number of detections, duration. Across bands: colours at
+   peak. Cached as Parquet.
+5. **Report writer:** Markdown, figures, and a JSON file of all numbers. Each run records the config, dataset
+   hashes (`A_DATASET.json`), git commit and seeds.
+
+Tests: one object read from elynx FITS and Parquet gives identical features; ELAsTiCC rows round-trip.
+
+Built as `elynx_data.benchmarks` (`elasticc`, `classes` + `class_map.yaml`, `config` + `config.yaml`,
+`features`, `run_features`, `report`) with the commands `elynx bench convert-elasticc|features|show-config`.
+Decisions (Rodot-, PR #97): installed subpackage; convert all of ELAsTiCC; our own features first.
+Converted data: `$ELYNX_DATA_DIR/elasticc_train_parquet`.

@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmark tools (T0 of the generalization tests, issue #80; plan #79), in `elynx_data.benchmarks`
+  (install `elynx_data[bench]`): `elynx bench convert-elasticc` turns ELAsTiCC's training set into elynx's
+  Parquet layout (read straight from the tarball, resumable); a class map (21 shared classes, 12 groups,
+  10 open-set classes); a run file; light-curve features (LSST, times from the first detection); a report
+  writer that records the dataset fingerprints and git commit. `elynx bench features` caches the features
+  of both sides. New docs page "Benchmarks".
 - BlackGEM survey (issue #36, step 2): `-s blackgem`, a made-up schedule from published numbers (three telescopes at
   La Silla from 2023-04, south of dec +30, a q exposure plus u or i per visit) with BlackGEM's measured
   whole-system filter curves (Groot et al. 2024, Table 5; `scripts/fetch_blackgem_filters.py`), and its survey

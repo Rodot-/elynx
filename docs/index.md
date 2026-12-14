@@ -141,6 +141,7 @@ madeup_surveys
 hosts
 host_images
 training_data
+benchmarks
 sharing
 ```
 
