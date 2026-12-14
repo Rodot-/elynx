@@ -12,8 +12,10 @@ Type Ibn helium, Type Icn neither.
   formula for Ibn, Icn and the CSM-shock class (see {doc}`../hosts`).
 - **The redback classes** (SNIbn-CSM, SNIcn-CSM, SNIb-CSMShock) each compute 400 light curves from their priors
   with {ref}`redback <ref-sarin2024>`, reject draws whose peak falls outside `peak_absmag_range`, and dim the flux
-  below 3,000 Å as a stand-in for line blanketing (`uv_cutoff`, {ref}`Nicholl et al. 2017 <ref-nicholl2017>`-like;
-  not energy-conserving). Their priors are our approximate choices and are listed in each file; to revisit.
+  below 3,000 Å as a stand-in for line blanketing (`uv_cutoff`, the same cut as SLSN-I-Magnetar, from
+  {ref}`Nicholl et al. 2017 <ref-nicholl2017>`; our choice for these classes, not energy-conserving). Their priors are listed in each
+  file; where a published sample constrains one, the file names it, and the rest are our choices.
+- **Host dust:** WV07, as for the other core-collapse classes.
 
 (model-sniin-mosfit)=
 ## SNIIn-MOSFIT
@@ -66,7 +68,7 @@ the IIn rate.
   {ref}`Hosseinzadeh et al. (2017) <ref-hosseinzadeh2017>`.
 - Rate: 0.3% of core-collapse SNe, inside the 0.1–0.5% that ZTF's Bright Transient Survey suggests for SNe Ibn
   brighter than −17.5.
-- Host dust: an exponential with $\tau$ = 0.2 and $A_V$ ≤ 2 (our choice).
+- Priors: our choices; no published sample of SN Ibn fits gives a population to draw from.
 
 ```{class-settings} SNIbn-CSM
 ```
@@ -76,7 +78,8 @@ the IIn rate.
 
 **What it is.** SNe Icn: ejecta hitting hydrogen- and helium-poor CSM, from redback's `csm_interaction` model.
 
-**Choices and why.** Lower ejecta and CSM masses and faster ejecta than SNIbn-CSM (see the priors);
+**Choices and why.** Lower ejecta and CSM masses and faster ejecta than SNIbn-CSM (see the priors); ejecta
+masses up to 3 solar masses, because {ref}`Pellegrino et al. (2022) <ref-pellegrino2022>` infer ≲ 2 for SNe Icn;
 `peak_absmag_range` −20.2 to −17.0. Rate: about 0.05% of core-collapse SNe, from
 {ref}`Perley et al. (2022) <ref-perley2022>`.
 
@@ -93,9 +96,11 @@ followed by a radioactively powered peak ({ref}`Arnett 1982 <ref-arnett1982>`): 
 **Choices and why.** WV07 host dust, as the other stripped-envelope classes; `peak_absmag_range` −19.5 to −15.5;
 rate 0.54% of core-collapse SNe: 3-9% of SNe Ibc show an early peak in ZTF ({ref}`Das et al. 2024 <ref-das2024>`).
 It takes 10% of the Ib rate (5.4%) from SNIb+HostXT_V19 (rate group `SNIb`), which is 6% of the Ib + Ic rate
-(9.15%), the middle of that range.
+(9.15%), the middle of that range. Ejecta mass: a wide lognormal (median 2 solar masses), because Das et al.
+found two groups, 6 of 14 below 1.5 and the rest above 2.4 solar masses; about 1/3 of the draws fall below
+1.5 and 2/5 above 2.4.
 
-**Limits.** The priors are approximate; to revisit.
+**Limits.** The other priors (CSM mass and radius, nickel, opacities) are our choices.
 
 ```{class-settings} SNIb-CSMShock
 ```

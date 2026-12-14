@@ -340,7 +340,7 @@ Results from the ESSENCE Supernova Survey*, ApJ 666, 694, [arXiv:astro-ph/070104
 **Nicholl, M., Guillochon, J., & Berger, E. 2017**, *The Magnetar Model for Type I Superluminous Supernovae. I.
 Bayesian Analysis of the Full Multicolor Light-curve Sample with MOSFiT*, ApJ 850, 55,
 [arXiv:1706.00825](https://arxiv.org/abs/1706.00825).
-*Used in:* SLSN-I ({doc}`classes`).
+*Used in:* SLSN-I, and the SLSN-I-Magnetar priors and UV cutoff ({doc}`models/luminous_fast`).
 
 (ref-mockler2019)=
 **Mockler, B., Guillochon, J., & Ramirez-Ruiz, E. 2019**, *Weighing Black Holes Using Tidal Disruption Events*,
@@ -392,6 +392,21 @@ Maximum Light*, ApJ 836, 158, [doi:10.3847/1538-4357/836/2/158](https://doi.org/
 **Perley, D. A., et al. 2022**, *The Type Icn SN 2021csp: Implications for the Origins of the Fastest Supernovae
 and the Fates of Wolf-Rayet Stars*, ApJ 927, 180, [doi:10.3847/1538-4357/ac478e](https://doi.org/10.3847/1538-4357/ac478e).
 *Used in:* the SNIcn-CSM rate ({doc}`models/interacting`).
+
+(ref-pellegrino2022)=
+**Pellegrino, C., et al. 2022**, *The Diverse Properties of Type Icn Supernovae Point to Multiple Progenitor
+Channels*, ApJ 938, 73, [doi:10.3847/1538-4357/ac8ff6](https://doi.org/10.3847/1538-4357/ac8ff6).
+*Used in:* the SNIcn-CSM ejecta-mass prior ({doc}`models/interacting`).
+
+(ref-pursiainen2018)=
+**Pursiainen, M., et al. 2018**, *Rapidly evolving transients in the Dark Energy Survey*, MNRAS 481, 894,
+[doi:10.1093/mnras/sty2309](https://doi.org/10.1093/mnras/sty2309).
+*Used in:* the FBOT-Magnetar peak range ({doc}`models/luminous_fast`).
+
+(ref-santana2014)=
+**Santana, R., Barniol Duran, R., & Kumar, P. 2014**, *Magnetic Fields in Relativistic Collisionless Shocks*,
+ApJ 785, 29, [doi:10.1088/0004-637X/785/1/29](https://doi.org/10.1088/0004-637X/785/1/29).
+*Used in:* the GRB-Afterglow $\epsilon_B$ prior ({doc}`models/mergers_jets`).
 
 (ref-arnett1982)=
 **Arnett, W. D. 1982**, *Type I supernovae. I. Analytic solutions for the early part of the light curve*, ApJ 253,
@@ -463,12 +478,12 @@ Digital Sky Survey*, ApJ 658, 884, [arXiv:astro-ph/0611607](https://arxiv.org/ab
 (ref-das2024)=
 **Das, K. K., et al. 2024**, *Probing Presupernova Mass Loss in Double-peaked Type Ibc Supernovae from the Zwicky
 Transient Facility*, ApJ 972, 91, [arXiv:2306.04698](https://arxiv.org/abs/2306.04698).
-*Used in:* the SNIb-CSMShock rate (3-9% of SNe Ibc).
+*Used in:* the SNIb-CSMShock rate (3-9% of SNe Ibc) and ejecta-mass prior.
 
 (ref-ayala2025)=
 **Ayala, B., et al. 2025**, *Early light curve excess in Type IIb supernovae observed with ATLAS: Qualitative
 constraints on progenitor systems*, A&A 701, A128, [arXiv:2503.05909](https://arxiv.org/abs/2503.05909).
-*Used in:* the SNIIb-ShockCooling rate (30.5-50% of SNe IIb).
+*Used in:* the SNIIb-ShockCooling rate (30.5-50% of SNe IIb) and peak range.
 
 (ref-drout2014)=
 **Drout, M. R., et al. 2014**, *Rapidly Evolving and Luminous Transients from Pan-STARRS1*, ApJ 794, 23,

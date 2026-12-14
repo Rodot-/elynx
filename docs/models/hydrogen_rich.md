@@ -113,16 +113,18 @@ templates end at +80 days (+60 for 2006jl); after that the flux fades at the cob
 
 **Choices and why.**
 
-- `priors`: our approximate choices for the envelope and ejecta (shock speed, envelope mass, ejecta mass,
-  nickel fraction, radius, opacities); see the file.
-- `peak_absmag_range` −19 to −15: draws outside this are rejected.
-- `uv_cutoff`: the flux below 3,000 Å is dimmed as (λ/3000 Å)^1, a stand-in for line blanketing
-  ({ref}`Nicholl et al. 2017 <ref-nicholl2017>`-like). It does not conserve energy.
+- `priors`: our choices for the envelope and ejecta (shock speed, envelope mass, ejecta mass, nickel fraction,
+  radius, opacities); see the file.
+- `peak_absmag_range` −19 to −15: draws outside this are rejected. SNe IIb with and without an early excess
+  have similar peaks ({ref}`Ayala et al. 2025 <ref-ayala2025>`), so the range brackets the SNIIb+HostXT_V19
+  peaks (mean $M_B$ −17.1, {ref}`Richardson et al. 2014 <ref-richardson2014>`).
+- `uv_cutoff`: the flux below 3,000 Å is dimmed as (λ/3000 Å)^1, a stand-in for line blanketing (the same cut as
+  SLSN-I-Magnetar, from {ref}`Nicholl et al. 2017 <ref-nicholl2017>`; our choice here). It does not conserve energy.
 - Rate: 4.4% of core-collapse SNe: 40% of the SN IIb rate (10.9%), the middle of the 30.5-50% of SNe IIb that
   show an early excess in ATLAS ({ref}`Ayala et al. 2025 <ref-ayala2025>`). It is taken out of SNIIb+HostXT_V19's
   rate (rate group `SNIIb`), so the two together have the IIb rate.
 
-**Limits.** The priors are approximate and were not fitted to observed SNe IIb; to revisit.
+**Limits.** The priors were not fitted to observed SNe IIb.
 
 ```{class-settings} SNIIb-ShockCooling
 ```

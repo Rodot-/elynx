@@ -65,8 +65,9 @@ between `av_min` (0) and `av_max` (3), and applies the {ref}`Cardelli, Clayton &
   classes, so elynx does too. It is an approximation of the published distribution.
 - **`tau`** (an exponential): used where ELAsTiCC2 gave one (TDE; SN Iax, with its own Gaussian core). For our
   own classes: $\tau$ = 0.329 with $R_V$ = 2.9 and $A_V$ ≤ 2 for the template SN Ia variants, the population
-  of the BayeSN M20 model ({ref}`Mandel et al. 2022 <ref-mandel2022>`), and $\tau$ = 0.2 with $A_V$ ≤ 2 for most redback
-  classes (our approximate choice, to revisit).
+  of the BayeSN M20 model ({ref}`Mandel et al. 2022 <ref-mandel2022>`), and $\tau$ = 0.2 with $A_V$ ≤ 2 for FBOT-Magnetar,
+  LFBOT-Magnetar and GRB-Afterglow (our choice: little dust; no population study to use). SNIbn-CSM and
+  SNIcn-CSM use WV07, as the other core-collapse classes.
 - **One $R_V$ per object (option):** `rv: {mean, sigma}` instead of a number draws each object's $R_V$ from a
   normal distribution, kept between 2 and 6 (the range of the CCM89 law; `min` and `max` can narrow it), and
   stores it as `SIM_host_rv`. For SNe Ia, the {ref}`Thorp & Mandel (2022) <ref-thorp2022>` population is

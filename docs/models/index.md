@@ -54,9 +54,10 @@ The class numbers (`gentype`, `classid`) and the one-line summary of each class 
   Hsiao, SNEMO, Nugent and Sako templates, lensed SNe Ia). They let a classifier be tested on a model it was not
   trained on. Their brightness is tuned to match the ELAsTiCC2 class of the same type.
 - **Physical-model classes** (`gentype` 122–170): light curves computed with
-  {ref}`redback <ref-sarin2024>` from physical parameters (ejecta mass, magnetar spin, jet energy). Their priors
-  are our own approximate choices, written next to each prior in the file, and are the settings most worth
-  revisiting. Issue [#92](https://github.com/Rodot-/elynx/issues/92) lists every setting marked "to revisit".
+  {ref}`redback <ref-sarin2024>` from physical parameters (ejecta mass, magnetar spin, jet energy). Where a
+  published sample constrains a prior, the file names it (for example SLSN-I-Magnetar from Nicholl et al. 2017);
+  the rest are our choices, marked as such next to each prior. Issue
+  [#92](https://github.com/Rodot-/elynx/issues/92) reviewed them.
 
 ## Keeping this section up to date
 

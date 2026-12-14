@@ -95,8 +95,8 @@ were tuned to, e.g. V19 classes (mean M_B): IIn -18.7, IIb -17.1, Ib -17.6, Ic -
 `kind: redback` computes `n_templates` SEDs with a redback model (`model.redback_model`) from the
 `model.priors`, at 10 pc in the rest frame (cached in `data/derived/sedcache`; seeded). Draws outside
 `peak_absmag_range` (peak M_B) are rejected. `uv_cutoff` dims the flux below a cutoff wavelength as
-`(wave/cutoff)^index` (line blanketing; not energy-conserving). Priors and rates are approximate
-choices and can be edited. Each object uses one of the 400 templates.
+`(wave/cutoff)^index` (line blanketing; not energy-conserving). Each prior's source, or "our
+choice", is written next to it in the class file; all can be edited. Each object uses one of the 400 templates.
 
 | Class | GENTYPE | classId | redback model | Rate (approximate) | UV cutoff |
 |---|---|---|---|---|---|

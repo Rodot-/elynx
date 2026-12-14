@@ -48,7 +48,10 @@ made from the priors and each object uses one. The closest ELAsTiCC2 class node 
 **Choices and why.**
 
 - Viewing angle up to 0.4 radians (`thv`): on-axis and slightly off-axis jets only.
-- Energy, jet width, density and shock parameters: our approximate priors; see the file.
+- Magnetic-field fraction $\epsilon_B$: log-normal, median 10^−4.5, from about 10⁻⁸ to 10⁻², after
+  {ref}`Santana et al. (2014) <ref-santana2014>` (range 10⁻⁸–10⁻³, median a few × 10⁻⁵).
+- Energy, jet width, density and the other shock parameters: our choices; see the file.
+- Host dust: an exponential with $\tau$ = 0.2 and $A_V$ ≤ 2 (our choice).
 - `peak_absmag_range` −32 to −12: wide on purpose, so almost no draw is rejected.
 - `n_phases` 140 and `n_waves` 40: more time steps and fewer wavelengths than the defaults (120 and 160). The
   time grid is spaced logarithmically from 0.005 days, so the first hours are covered.
@@ -58,7 +61,7 @@ made from the priors and each object uses one. The closest ELAsTiCC2 class node 
 - Hosts: with per-class host models on, the SCOTCH formula for Ic-BL (long GRBs come from Ic-BL supernovae), with
   low metallicity.
 
-**Limits.** No supernova underneath the afterglow; no reverse shock; the priors are approximate.
+**Limits.** No supernova underneath the afterglow; no reverse shock; most priors are our choices.
 
 ```{class-settings} GRB-Afterglow
 ```

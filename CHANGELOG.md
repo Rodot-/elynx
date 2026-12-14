@@ -294,6 +294,14 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   was 5%), FBOT-Magnetar 5.5% (Drout et al. 2014; was 1%). SNIb-CSMShock and SNIIb-ShockCooling now take their
   share out of their parent's rate (rate groups `SNIb` and `SNIIb` with SNIb+HostXT_V19 and SNIIb+HostXT_V19), so
   together they keep the ELAsTiCC2 Ib and IIb rates.
+- Redback class settings checked against the literature (issue #92, step 3). **SLSN-I-Magnetar:** spin period,
+  magnetic field and ejecta mass are lognormals with the medians and 1-sigma ranges of Nicholl et al. (2017) (2.4 ms,
+  0.8e14 G, 4.8 solar masses; were uniform or log-uniform ranges). **SNIcn-CSM:** ejecta mass up to 3 solar masses
+  (was 8; Pellegrino et al. 2022). **SNIb-CSMShock:** a wider ejecta-mass prior (Das et al. 2024). **FBOT-Magnetar:**
+  peak range down to -15.75 (was -16.5; Pursiainen et al. 2018). **GRB-Afterglow:** $\epsilon_B$ is log-normal around
+  10^-4.5 (Santana et al. 2014; was log-uniform 10^-4 to 10^-1.5). **Host dust:** SNIbn-CSM and SNIcn-CSM use WV07
+  like the other core-collapse classes (was an exponential with tau = 0.2). Every remaining prior is labelled "our
+  choice" in its class file. Finished datasets are unchanged; new runs make new templates for these classes.
 
 ## 0.4.0 (2026-12-05)
 
