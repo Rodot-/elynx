@@ -101,7 +101,7 @@ describes every column.
 | `SIM_MWEBV` | true Milky Way E(B-V) |
 | `SIM_T0` | model reference time (SALT3: B-band peak; templates: phase 0) |
 | `SIM_PEAKMJD` | rest-frame B-band peak MJD |
-| `SIM_<par>` | class-specific true parameters, e.g. `SIM_x1`, `SIM_c`, `SIM_x0`, `SIM_mB` (SALT3); `SIM_selected_template`, `SIM_mag_offset`, `SIM_peak_absmag_B`, `SIM_host_ebv` and the template's physical parameters (template classes) |
+| `SIM_<par>` | class-specific true parameters, e.g. `SIM_x1`, `SIM_c`, `SIM_x0`, `SIM_mB` (SALT3); `SIM_selected_template`, `SIM_mag_offset`, `SIM_peak_absmag_B`, `SIM_host_ebv` (and `SIM_host_rv` when $R_V$ is drawn per object) and the template's physical parameters (template classes) |
 | `MJD_TRIGGER` | MJD at which the trigger condition was met |
 | `MJD_DETECT_FIRST`, `MJD_DETECT_LAST` | first / last detection in any survey |
 | `NOBS` | number of observations in PHOT (all surveys) |

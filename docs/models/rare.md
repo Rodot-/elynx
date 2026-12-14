@@ -36,12 +36,13 @@ set.
 **What it is.** Pair-instability supernovae: very massive stars destroyed completely when their core becomes
 unstable. Slow and bright.
 
-**Choices and why.** ELAsTiCC2 used 0.33 times the {ref}`Pan, Loeb & Kasen (2012) <ref-pan2012>` rate curve. elynx
-approximates it with the Madau & Dickinson shape and $R_0$ = 0.33 × 2 × 10⁻⁹; for the exact curve, use
-`rate: {model: table, file: ...}`. With per-class host models on, SCOTCH's SLSN formula (small, star-forming
+**Choices and why.** The rate is ELAsTiCC2's: 0.33 times the {ref}`Pan, Loeb & Kasen (2012) <ref-pan2012>` curve, using
+the same fifth-order fit as SNANA (`rate: {model: pisn_plk12, scale: 0.33}`). Before #92 elynx used the Madau &
+Dickinson shape instead. With per-class host models on, SCOTCH's SLSN formula (small, star-forming
 galaxies).
 
-**Limits.** The rate is an approximation of ELAsTiCC2's.
+**Limits.** The fit turns negative above z = 6.6, so the rate is 0 there; PISNe that far away are too faint
+for the surveys anyway.
 
 ```{class-settings} PISN
 ```

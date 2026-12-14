@@ -1,6 +1,7 @@
 """Rate models, redshift sampling and rate-based class sizes."""
 
 import numpy as np
+import pytest
 from astropy.cosmology import FlatLambdaCDM
 
 from elynx.rates import (
@@ -78,3 +79,44 @@ def test_rate_groups_share():
 def test_sky_fraction():
     assert np.isclose(sky_fraction({"sky": {"dec_min": -90, "dec_max": 90}}), 1.0)
     assert np.isclose(sky_fraction({"sky": {"dec_min": 0, "dec_max": 90}}), 0.5)
+
+
+def test_pisn_plk12_matches_snana_polynomial():
+    """The PISN rate is SNANA's PISN_PLK12 fit, scaled, and never negative."""
+    f = rate_function({"model": "pisn_plk12", "scale": 0.33})
+    assert np.isclose(f(0.0), 0.33 * 1.98e-9)
+    z = 2.0
+    poly = 1.98 + 6.38 * z + 6.558 * z**2 - 4.42 * z**3 + 0.8312 * z**4 - 0.0508 * z**5
+    assert np.isclose(f(z), 0.33 * poly * 1e-9)
+    assert np.all(f(np.linspace(6.7, 12, 20)) == 0.0)
+
+
+def test_lensing_optical_depth():
+    """The lensing option multiplies the rate by tau(z), which grows as D_C^3."""
+    from elynx.rates import lensing_optical_depth
+
+    cosmo = FlatLambdaCDM(H0=70.0, Om0=0.315)
+    tau = lensing_optical_depth(np.array([1.0, 2.0]), cosmo)
+    assert np.allclose(tau, [1.47e-4, 5.61e-4], rtol=0.02)
+    plain = rate_function(IA)
+    lensed = rate_function({**IA, "lensing": {"model": "sis"}}, cosmo)
+    assert np.isclose(lensed(1.5) / plain(1.5), lensing_optical_depth(1.5, cosmo))
+    with pytest.raises(ValueError):
+        rate_function({**IA, "lensing": {"model": "nfw"}})
+
+
+def test_subtype_groups_keep_parent_rate():
+    """SNIIb-ShockCooling and SNIb-CSMShock take their share out of the parent's rate (#92)."""
+    from elynx.config import load_class_config
+
+    names = ["SNIIb+HostXT_V19", "SNIIb-ShockCooling", "SNIb+HostXT_V19", "SNIb-CSMShock"]
+    cfgs = {n: load_class_config(n) for n in names}
+    fac = effective_rates(cfgs)
+    share = {n: fac[n] * cfgs[n]["rate"]["scale"] for n in names}
+    assert np.isclose(share["SNIIb+HostXT_V19"] + share["SNIIb-ShockCooling"], 0.109)
+    assert np.isclose(share["SNIIb-ShockCooling"], 0.0436)
+    assert np.isclose(share["SNIb-CSMShock"], 0.0054)
+    # alone, the ELAsTiCC2 class keeps its full rate
+    assert effective_rates({"SNIIb+HostXT_V19": cfgs["SNIIb+HostXT_V19"]}) == {
+        "SNIIb+HostXT_V19": 1.0
+    }

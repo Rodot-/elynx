@@ -11,9 +11,12 @@ model:
   n_templates: 400
   seed: 133
   phase_range: [0.05, 300]
+  # SNe IIb with and without an early excess have similar peak magnitudes (Ayala et al. 2025), so this
+  # range brackets the SNIIb+HostXT_V19 peaks (mean M_B -17.1, Richardson et al. 2014).
   peak_absmag_range: [-19.0, -15.0]
-  uv_cutoff: {wavelength: 3000, index: 1.0}   # line blanketing (Nicholl+2017-like); not energy-conserving
-  priors:   # our approximate choices (to revisit, #92)
+  # Line blanketing, our choice: the same cut as SLSN-I-Magnetar (Nicholl et al. 2017); not energy-conserving.
+  uv_cutoff: {wavelength: 3000, index: 1.0}
+  priors:   # our choices
     v_shock: {lognormal: {median: 9000, sigma_dex: 0.1}}
     m_env: {loguniform: [0.005, 0.3]}
     mej: {lognormal: {median: 2.5, sigma_dex: 0.2, range: [1.0, 6.0]}}
@@ -24,7 +27,9 @@ model:
     kappa_gamma: {loguniform: [0.03, 0.3]}
     temperature_floor: {uniform: [4000, 6000]}
 host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
-rate: {model: cc_s15, scale: 0.05}   # approximate: about half of SNe IIb (to revisit, #92)
+# 30.5-50% of SNe IIb show an early shock-cooling excess (ATLAS, Ayala et al. 2025): this class takes
+# 40% of the IIb rate (10.9% of CC SNe) = 4.4%, shared with SNIIb+HostXT_V19 in group SNIIb (#92).
+rate: {model: cc_s15, scale: 0.109, group: SNIIb, group_weight: 0.4}
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.
 host_model: {base: sfr, mass_power: 0.16, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

@@ -22,7 +22,8 @@ bursts. All of these classes use observed templates: spectra of real supernovae 
 **What it is.** The Type Ib templates of the PLAsTiCC NON1A set, as in ELAsTiCC2.
 
 **Choices and why.** The per-template magnitude offsets and scatter (`non1a_offsets.by_index`), host dust (WV07)
-and rate (5.4% of core-collapse SNe) are ELAsTiCC2's.
+and rate (5.4% of core-collapse SNe) are ELAsTiCC2's. With SNIb-CSMShock in the same run, it keeps 90% of the
+rate (rate group `SNIb`; {doc}`../rates`).
 
 **Limits.** A small number of templates (seven), so the variety of shapes is limited.
 

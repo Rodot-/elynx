@@ -186,14 +186,25 @@ class ClippedExtinctionEffect(ExtinctionEffect):
         As for LightCurveLynx's ``ExtinctionEffect``.
     wave_min, wave_max : float, default 1000.5, 33000.0
         Clip range [Angstrom].
+    rv_param_name : str, optional
+        Name of a per-object R_V parameter. When given, each object's dust curve uses its own
+        R_V (same dust law); otherwise R_V is the fixed ``r_v``.
     """
 
     def __init__(
-        self, *args: Any, wave_min: float = 1000.5, wave_max: float = 33000.0, **kwargs: Any
+        self,
+        *args: Any,
+        wave_min: float = 1000.5,
+        wave_max: float = 33000.0,
+        rv_param_name: str | None = None,
+        **kwargs: Any,
     ):
         super().__init__(*args, **kwargs)
         self.wave_min, self.wave_max = wave_min, wave_max
         self._curve_cache: dict[bytes, np.ndarray] = {}
+        self.rv_param_name = rv_param_name
+        if rv_param_name:
+            self.add_effect_parameter(rv_param_name, float(self.r_v))
 
     def apply(
         self,
@@ -229,10 +240,15 @@ class ClippedExtinctionEffect(ExtinctionEffect):
             ebv = kwargs.pop(self.ebv_param_name, None)
         if ebv is None:
             raise ValueError(f"Invalid value for parameter {self.ebv_param_name}: {ebv}")
+        rv = kwargs.pop(self.rv_param_name, None) if self.rv_param_name else None
         if ebv == 0:
             return flux_density
         w = np.clip(np.asarray(wavelengths, float), self.wave_min, self.wave_max)
         ext = getattr(self._extinction_wrapper, "ext_obj", None)
+        if ext is not None and rv is not None and float(rv) != float(ext.Rv.value):
+            # per-object R_V: the same law with this object's R_V (not cached across objects)
+            ext = type(ext)(Rv=float(rv))
+            return flux_density * np.power(10.0, -0.4 * ext(w * u.angstrom) * (ext.Rv * ebv))
         if ext is None:  # another backend: no cache
             factor = self._extinction_wrapper.apply(np.ones((1, len(w))), wavelengths=w, ebv=ebv)
             return flux_density * factor
@@ -263,14 +279,17 @@ def _add_dust_effects(model, host_dust: dict | None):
         )
     )
     if host_dust:
+        rv = host_dust.get("rv", 3.1)
+        per_object = isinstance(rv, dict)
         model.add_effect(
             ClippedExtinctionEffect(
                 "CCM89",
                 ebv=0.0,
                 frame="rest",
-                r_v=float(host_dust.get("rv", 3.1)),
+                r_v=float(rv["mean"]) if per_object else float(rv),
                 backend="dust_extinction",
                 ebv_param_name="host_ebv",
+                rv_param_name="host_rv" if per_object else None,
             )
         )
 
@@ -318,16 +337,60 @@ def sample_host_av(
     return np.interp(rng.uniform(size=n), cdf, av)
 
 
+CCM89_RV_RANGE = (2.0, 6.0)  # the R_V range of dust_extinction's CCM89
+
+
+def sample_host_rv(rng: np.random.Generator, n: int, rv: dict) -> np.ndarray:
+    """Draw a per-object R_V from a truncated normal.
+
+    Parameters
+    ----------
+    rng : numpy.random.Generator
+    n : int
+    rv : dict
+        ``mean`` and ``sigma``; optional ``min`` and ``max`` (default: the CCM89 range, 2 to 6,
+        which they may not leave).
+
+    Returns
+    -------
+    numpy.ndarray
+
+    Raises
+    ------
+    ValueError
+        If the limits are outside the CCM89 range or empty.
+    """
+    lo = float(rv.get("min", CCM89_RV_RANGE[0]))
+    hi = float(rv.get("max", CCM89_RV_RANGE[1]))
+    if lo < CCM89_RV_RANGE[0] or hi > CCM89_RV_RANGE[1] or lo >= hi:
+        raise ValueError(f"host_dust.rv limits must lie within {CCM89_RV_RANGE}: {lo}, {hi}")
+    mean, sig = float(rv["mean"]), float(rv["sigma"])
+    out = rng.normal(mean, sig, n)
+    bad = (out < lo) | (out > hi)
+    while bad.any():  # redraw outside the limits (a truncated normal)
+        out[bad] = rng.normal(mean, sig, int(bad.sum()))
+        bad = (out < lo) | (out > hi)
+    return out
+
+
 def _host_dust_sampler(cfg):
-    """Return (draw(n, rng) -> E(B-V), host_dust_cfg or None)."""
+    """Return (draw(n, rng) -> {"host_ebv": ..., ["host_rv": ...]}, host_dust_cfg or None).
+
+    ``host_dust.rv`` is a number (one R_V for the class) or ``{mean, sigma, min, max}`` (one R_V
+    per object, a truncated normal; stored as ``host_rv``).
+    """
     hd = cfg.get("host_dust") or None
     if not hd:
-        return (lambda n, rng: np.zeros(n)), None
-    rv = float(hd.get("rv", 3.1))
+        return (lambda n, rng: {"host_ebv": np.zeros(n)}), None
+    rv_cfg = hd.get("rv", 3.1)
     kw = {k: hd[k] for k in ("tau", "sigma", "ratio", "av_min", "av_max", "wv07") if k in hd}
 
     def draw(n, rng):
-        return sample_host_av(rng, n, **kw) / rv
+        av = sample_host_av(rng, n, **kw)
+        if isinstance(rv_cfg, dict):
+            rv = sample_host_rv(rng, n, rv_cfg)
+            return {"host_ebv": av / rv, "host_rv": rv}
+        return {"host_ebv": av / float(rv_cfg)}
 
     return draw, hd
 
@@ -486,7 +549,7 @@ def build_library(cfg: dict, lib: TemplateLibrary | None = None) -> ModelSpec:
         for par in num_params:  # record the template's physical parameters (SIM_<par>)
             out[par] = params[par].to_numpy(float)[idx]
         if has_hd:
-            out["host_ebv"] = hd_draw(n, rng)
+            out.update(hd_draw(n, rng))
         return out
 
     wranges = np.array([[w[0], w[-1]] for w in lib.waves])
@@ -711,8 +774,9 @@ def build_bayesn(cfg: dict) -> ModelSpec:
 def sample_lens(lcfg: dict, n: int, rng: np.random.Generator) -> dict:
     """Unresolved strongly-lensed images: number of images, magnifications, time delays.
 
-    Defaults are simple, configurable approximations to galaxy-scale lensed SNe (Oguri &
-    Marshall 2010; Goldstein et al. 2019): 80% doubles and 20% quads; total magnification
+    The code defaults below are the original approximations; SNIa-Lensed sets its own inputs,
+    calibrated so that the kept objects match Oguri & Marshall (2010) and Goldstein et al. (2019)
+    (``scripts/calibrate_lensing.py``). Defaults: 80% doubles and 20% quads; total magnification
     log-normal (median 8, 0.25 dex, at least 2); doubles with a flux ratio U(0.55, 0.85) of the
     total in the first image and a delay log-normal (median 20 d, 0.4 dex); quads with Dirichlet
     flux fractions and delays U(0, dt_max), with dt_max log-normal (median 8 d, 0.4 dex).
@@ -870,7 +934,7 @@ def build_snemo(cfg: dict) -> ModelSpec:
         for j, k in enumerate(names):
             out[k] = coeffs[idx, j]
         if hd_cfg is not None:
-            out["host_ebv"] = hd_draw(n, rng)
+            out.update(hd_draw(n, rng))
         return out
 
     return ModelSpec(

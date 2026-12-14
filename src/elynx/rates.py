@@ -6,11 +6,13 @@ Each class config may contain a ``rate`` block, e.g. ::
     rate: {model: cc_s15, scale: 0.054}
     rate: {model: md14, r0: 2.3e-6}
     rate: {model: tde, r0: 1.0e-6}
+    rate: {model: pisn_plk12, scale: 0.33}                # SNANA's PISN_PLK12 polynomial
     rate: {model: table, file: rates/my_rate.txt}        # columns z, R  (data/ relative)
 
 plus the optional keys ``scale`` (multiplies the rate), ``group`` and ``group_weight``
 (model variants of one physical population share the group's rate in proportion to
-``group_weight``) and ``lens_fraction``-style factors via ``scale``.
+``group_weight``) and ``lensing`` (multiplies the rate by the probability that a source at z is
+multiply imaged by a galaxy; see :func:`lensing_optical_depth`).
 
 Rates are in events / yr / Mpc^3 (comoving, rest-frame time).  The *intrinsic* number of
 events per unit redshift seen by an observer per year over solid angle Omega is::
@@ -40,19 +42,77 @@ RateFunction = Callable[[ArrayLike], np.ndarray]
 _S15 = {"A": 0.015, "B": 1.5, "C": 5.0, "D": 6.1, "k": 0.0091, "h": 0.70}
 
 
+# SNANA's PISN_PLK12 rate: a fifth-order fit to the Pan, Loeb & Kasen (2012) curve, in /yr/Gpc^3
+# (snlc_sim.c; the z^2 coefficient there is 6.558). It turns negative above z = 6.6: clipped at 0.
+_PLK12 = (1.98, 6.38, 6.558, -4.42, 0.8312, -0.0508)
+
+# Early-type velocity dispersion function from SDSS (Choi, Park & Vogeley 2007), as used by
+# Oguri & Marshall (2010): n* (h^3 Mpc^-3), sigma* (km/s), alpha, beta.
+_CHOI07 = {"n_star": 8.0e-3, "sigma_star": 161.0, "alpha": 2.32, "beta": 2.67}
+_C_KMS = 299792.458
+
+
+def lensing_optical_depth(
+    z: ArrayLike, cosmo: Any = None, params: dict | None = None
+) -> np.ndarray:
+    """Probability that a source at redshift z is multiply imaged by a galaxy.
+
+    Singular isothermal sphere lenses with a non-evolving comoving number density in a flat
+    universe (Turner, Ostriker & Gott 1984)::
+
+        tau(z) = (16 pi^3 / 30) n* (sigma*/c)^4 Gamma((4+alpha)/beta) / Gamma(alpha/beta) D_C(z)^3
+
+    with the early-type velocity dispersion function of Choi, Park & Vogeley (2007). For
+    H0 = 70 and Om0 = 0.315 this gives 1.5e-4 at z = 1 and 5.6e-4 at z = 2. Magnification bias
+    is not included: the simulation's trigger applies it.
+
+    Parameters
+    ----------
+    z : array_like
+        Source redshifts.
+    cosmo : astropy cosmology, optional
+        Defaults to flat LambdaCDM with H0 = 70, Om0 = 0.315 (elynx's default).
+    params : dict, optional
+        Overrides of ``n_star``, ``sigma_star``, ``alpha``, ``beta``.
+
+    Returns
+    -------
+    numpy.ndarray
+        The optical depth for each z.
+    """
+    from scipy.special import gamma
+
+    if cosmo is None:
+        from astropy.cosmology import FlatLambdaCDM
+
+        cosmo = FlatLambdaCDM(H0=70.0, Om0=0.315)
+    p = {**_CHOI07, **(params or {})}
+    h = cosmo.H0.value / 100.0
+    n = p["n_star"] * h**3  # Mpc^-3
+    s4 = (
+        (p["sigma_star"] / _C_KMS) ** 4
+        * gamma((4 + p["alpha"]) / p["beta"])
+        / gamma(p["alpha"] / p["beta"])
+    )
+    dc = cosmo.comoving_distance(np.asarray(z, float)).value  # Mpc
+    return np.asarray(16 * np.pi**3 / 30 * n * s4 * dc**3, float)
+
+
 def _md14_shape(z: ArrayLike) -> np.ndarray:
     """Madau & Dickinson (2014) star-formation-history shape (=1 at z=0 up to 0.25%)."""
     z = np.asarray(z, float)
     return (1 + z) ** 2.7 / (1 + ((1 + z) / 2.9) ** 5.6)
 
 
-def rate_function(rcfg: dict | None) -> RateFunction | None:
+def rate_function(rcfg: dict | None, cosmo: Any = None) -> RateFunction | None:
     """Return R(z) [yr^-1 Mpc^-3] for a class ``rate`` block.
 
     Parameters
     ----------
     rcfg : dict or None
         The class's ``rate`` block (see the module docstring).
+    cosmo : astropy cosmology, optional
+        Used only by the ``lensing`` option (default flat LambdaCDM, H0 = 70, Om0 = 0.315).
 
     Returns
     -------
@@ -97,6 +157,11 @@ def rate_function(rcfg: dict | None) -> RateFunction | None:
 
         def f(z: ArrayLike) -> np.ndarray:
             return r0 * 10 ** (-5.0 * np.asarray(z, float) / 6.0)
+    elif model == "pisn_plk12":
+
+        def f(z: ArrayLike) -> np.ndarray:
+            r = np.polynomial.polynomial.polyval(np.asarray(z, float), _PLK12)
+            return np.clip(r, 0.0, None) / 1e9  # /Gpc^3 -> /Mpc^3
     elif model == "table":
         tab = np.loadtxt(DATA_DIR / rcfg["file"])
         zt, rt = tab[:, 0], tab[:, 1]
@@ -106,8 +171,18 @@ def rate_function(rcfg: dict | None) -> RateFunction | None:
     else:
         raise ValueError(f"Unknown rate model '{model}'")
 
-    def scaled(z: ArrayLike) -> np.ndarray:
-        return scale * f(z)
+    lens = rcfg.get("lensing")
+    if lens:
+        lp = dict(lens) if isinstance(lens, dict) else {}
+        if lp.pop("model", "sis") != "sis":
+            raise ValueError("rate.lensing: only model 'sis' is available")
+
+        def scaled(z: ArrayLike) -> np.ndarray:
+            return scale * f(z) * lensing_optical_depth(z, cosmo, lp)
+    else:
+
+        def scaled(z: ArrayLike) -> np.ndarray:
+            return scale * f(z)
 
     return scaled
 
@@ -176,7 +251,7 @@ class RedshiftSampler:
     ) -> None:
         self.uniform_fraction = float(uniform_fraction)
         self.zmin, self.zmax = float(max(zrange[0], 1e-3)), float(zrange[1])
-        self.rfunc = rate_function(rcfg)
+        self.rfunc = rate_function(rcfg, cosmo)
         self.mode = mode if self.rfunc is not None else "uniform"
         self.requested_mode = mode
         self.zgrid = np.linspace(self.zmin, max(self.zmax, self.zmin + 1e-4), ngrid)

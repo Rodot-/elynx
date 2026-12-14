@@ -12,9 +12,12 @@ model:
   seed: 124
   phase_range: [0.05, 300]
   peak_absmag_range: [-19.5, -15.5]
-  uv_cutoff: {wavelength: 3000, index: 1.0}   # line blanketing (Nicholl+2017-like); not energy-conserving
-  priors:   # our approximate choices (to revisit, #92)
-    mej: {lognormal: {median: 2.0, sigma_dex: 0.2, range: [0.5, 6.0]}}
+  # Line blanketing, our choice: the same cut as SLSN-I-Magnetar (Nicholl et al. 2017); not energy-conserving.
+  uv_cutoff: {wavelength: 3000, index: 1.0}
+  # mej: Das et al. 2024 (14 double-peaked SNe Ibc in ZTF): 6 have ejecta < 1.5 Msun, the rest > 2.4 Msun.
+  # This wide lognormal puts about 1/3 below 1.5 and 2/5 above 2.4. The rest are our choices.
+  priors:
+    mej: {lognormal: {median: 2.0, sigma_dex: 0.3, range: [0.5, 10.0]}}
     f_nickel: {lognormal: {median: 0.06, sigma_dex: 0.25, range: [0.01, 0.3]}}
     csm_mass: {loguniform: [0.01, 0.3]}
     v_min: {lognormal: {median: 9000, sigma_dex: 0.1}}
@@ -25,7 +28,10 @@ model:
     kappa_gamma: {loguniform: [0.03, 0.3]}
     temperature_floor: {uniform: [4000, 6000]}
 host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
-rate: {model: cc_s15, scale: 0.005}   # approximate (to revisit, #92)
+# 3-9% of SNe Ibc show an early CSM shock-cooling peak (ZTF, Das et al. 2024). Taken from the Ib rate
+# (5.4% of CC SNe) in group SNIb with SNIb+HostXT_V19 (#92): 10% of it = 0.54% of CC SNe, which is 6%
+# of the Ib + Ic rate (9.15%), the middle of Das et al.'s range.
+rate: {model: cc_s15, scale: 0.054, group: SNIb, group_weight: 0.1}
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.
 host_model: {base: sfr, mass_power: 0.36, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

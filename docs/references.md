@@ -268,7 +268,20 @@ Distance Biases*, ApJL 822, L35, [arXiv:1603.01559](https://arxiv.org/abs/1603.0
 (ref-mandel2022)=
 **Mandel, K. S., et al. 2022**, *A hierarchical Bayesian SED model for Type Ia supernovae in the optical to
 near-infrared*, MNRAS 510, 3939, [arXiv:2008.07538](https://arxiv.org/abs/2008.07538).
-*Used in:* SNIa-BayeSN, the M20 model via LightCurveLynx (`elynx.models.factory`).
+*Used in:* SNIa-BayeSN, the M20 model via LightCurveLynx (`elynx.models.factory`), and its host-dust population
+($\tau_A$ = 0.329, $R_V$ = 2.9) for the template SN Ia variants; SNIa-BayeSN's own $R_V$ = 2.9.
+
+(ref-thorp2022)=
+**Thorp, S., & Mandel, K. S. 2022**, *Constraining the SN Ia host galaxy dust law distribution and mass step:
+hierarchical BayeSN analysis of optical and near-infrared light curves*, MNRAS 517, 2360,
+[arXiv:2209.10552](https://arxiv.org/abs/2209.10552).
+*Used in:* the optional per-object $R_V$ population for SN Ia classes (mean 2.59, spread 0.62; {doc}`models/shared`).
+
+(ref-ward2023)=
+**Ward, S. M., et al. 2023**, *Relative Intrinsic Scatter in Hierarchical Type Ia Supernova Sibling Analyses:
+Application to SNe 2021hpr, 1997bq, and 2008fv in NGC 3147*, ApJ 956, 111,
+[arXiv:2209.10558](https://arxiv.org/abs/2209.10558).
+*Used in:* SNIa-BayeSN's host-dust $\tau_A$ = 0.252, the population of the BayeSN W22 model.
 
 (ref-hsiao2007)=
 **Hsiao, E. Y., et al. 2007**, *K-Corrections and Spectral Templates of Type Ia Supernovae*, ApJ 663, 1187,
@@ -327,7 +340,7 @@ Results from the ESSENCE Supernova Survey*, ApJ 666, 694, [arXiv:astro-ph/070104
 **Nicholl, M., Guillochon, J., & Berger, E. 2017**, *The Magnetar Model for Type I Superluminous Supernovae. I.
 Bayesian Analysis of the Full Multicolor Light-curve Sample with MOSFiT*, ApJ 850, 55,
 [arXiv:1706.00825](https://arxiv.org/abs/1706.00825).
-*Used in:* SLSN-I ({doc}`classes`).
+*Used in:* SLSN-I, and the SLSN-I-Magnetar priors and UV cutoff ({doc}`models/luminous_fast`).
 
 (ref-mockler2019)=
 **Mockler, B., Guillochon, J., & Ramirez-Ruiz, E. 2019**, *Weighing Black Holes Using Tidal Disruption Events*,
@@ -380,6 +393,21 @@ Maximum Light*, ApJ 836, 158, [doi:10.3847/1538-4357/836/2/158](https://doi.org/
 and the Fates of Wolf-Rayet Stars*, ApJ 927, 180, [doi:10.3847/1538-4357/ac478e](https://doi.org/10.3847/1538-4357/ac478e).
 *Used in:* the SNIcn-CSM rate ({doc}`models/interacting`).
 
+(ref-pellegrino2022)=
+**Pellegrino, C., et al. 2022**, *The Diverse Properties of Type Icn Supernovae Point to Multiple Progenitor
+Channels*, ApJ 938, 73, [doi:10.3847/1538-4357/ac8ff6](https://doi.org/10.3847/1538-4357/ac8ff6).
+*Used in:* the SNIcn-CSM ejecta-mass prior ({doc}`models/interacting`).
+
+(ref-pursiainen2018)=
+**Pursiainen, M., et al. 2018**, *Rapidly evolving transients in the Dark Energy Survey*, MNRAS 481, 894,
+[doi:10.1093/mnras/sty2309](https://doi.org/10.1093/mnras/sty2309).
+*Used in:* the FBOT-Magnetar peak range ({doc}`models/luminous_fast`).
+
+(ref-santana2014)=
+**Santana, R., Barniol Duran, R., & Kumar, P. 2014**, *Magnetic Fields in Relativistic Collisionless Shocks*,
+ApJ 785, 29, [doi:10.1088/0004-637X/785/1/29](https://doi.org/10.1088/0004-637X/785/1/29).
+*Used in:* the GRB-Afterglow $\epsilon_B$ prior ({doc}`models/mergers_jets`).
+
 (ref-arnett1982)=
 **Arnett, W. D. 1982**, *Type I supernovae. I. Analytic solutions for the early part of the light curve*, ApJ 253,
 785 ([ADS](https://ui.adsabs.harvard.edu/abs/1982ApJ...253..785A/abstract)).
@@ -408,9 +436,11 @@ lensing method*, Phys. Rev. D 83, 023009, [doi:10.1103/PhysRevD.83.023009](https
 (ref-oguri2010)=
 **Oguri, M., & Marshall, P. J. 2010**, *Gravitationally lensed quasars and supernovae in future wide-field optical
 imaging surveys*, MNRAS 405, 2579, [arXiv:1001.2037](https://arxiv.org/abs/1001.2037); and
-**Goldstein, D. A., et al. 2019**, *Rates and Properties of Strongly Gravitationally Lensed Supernovae and
-Kilonovae*, ApJS 243, 6, [arXiv:1809.10147](https://arxiv.org/abs/1809.10147).
-*Used in:* SNIa-Lensed image numbers, magnifications and delays (`elynx.models.factory`).
+**Goldstein, D. A., et al. 2019**, *Rates and Properties of Supernovae Strongly Gravitationally Lensed by
+Elliptical Galaxies in Time-domain Imaging Surveys*, ApJS 243, 6, [arXiv:1809.10147](https://arxiv.org/abs/1809.10147).
+*Used in:* SNIa-Lensed: the targets for the kept objects (quad fraction 0.3, Oguri & Marshall; median
+magnification 6 and longest delay 25 days for LSST, Goldstein et al.; `scripts/calibrate_lensing.py`); the
+velocity dispersion function in the `lensing` rate option is the one Oguri & Marshall use.
 
 ## Rates
 
@@ -432,7 +462,38 @@ Supernova Surveys*, ApJ 813, 93, [arXiv:1509.06574](https://arxiv.org/abs/1509.0
 (ref-pan2012)=
 **Pan, T., Loeb, A., & Kasen, D. 2012**, *Pair-instability supernovae at the epoch of reionization*, MNRAS 423,
 2203, [arXiv:1112.2710](https://arxiv.org/abs/1112.2710).
-*Used in:* mentioned as the PISN rate that elynx approximates ({doc}`rates`).
+*Used in:* the `pisn_plk12` rate (SNANA's fit to their curve), used by PISN ({doc}`rates`).
+
+(ref-turner1984)=
+**Turner, E. L., Ostriker, J. P., & Gott, J. R., III 1984**, *The statistics of gravitational lenses: the
+distributions of image angular separations and lens redshifts*, ApJ 284, 1,
+[doi:10.1086/162379](https://doi.org/10.1086/162379).
+*Used in:* the lensing probability of the `lensing` rate option (SNIa-Lensed; {doc}`rates`).
+
+(ref-choi2007)=
+**Choi, Y.-Y., Park, C., & Vogeley, M. S. 2007**, *Internal and Collective Properties of Galaxies in the Sloan
+Digital Sky Survey*, ApJ 658, 884, [arXiv:astro-ph/0611607](https://arxiv.org/abs/astro-ph/0611607).
+*Used in:* the velocity dispersion function in the lensing probability (SNIa-Lensed; {doc}`rates`).
+
+(ref-das2024)=
+**Das, K. K., et al. 2024**, *Probing Presupernova Mass Loss in Double-peaked Type Ibc Supernovae from the Zwicky
+Transient Facility*, ApJ 972, 91, [arXiv:2306.04698](https://arxiv.org/abs/2306.04698).
+*Used in:* the SNIb-CSMShock rate (3-9% of SNe Ibc) and ejecta-mass prior.
+
+(ref-ayala2025)=
+**Ayala, B., et al. 2025**, *Early light curve excess in Type IIb supernovae observed with ATLAS: Qualitative
+constraints on progenitor systems*, A&A 701, A128, [arXiv:2503.05909](https://arxiv.org/abs/2503.05909).
+*Used in:* the SNIIb-ShockCooling rate (30.5-50% of SNe IIb) and peak range.
+
+(ref-drout2014)=
+**Drout, M. R., et al. 2014**, *Rapidly Evolving and Luminous Transients from Pan-STARRS1*, ApJ 794, 23,
+[arXiv:1405.3668](https://arxiv.org/abs/1405.3668).
+*Used in:* the FBOT-Magnetar rate (4-7% of core-collapse SNe; elynx uses 5.5%).
+
+(ref-ho2023)=
+**Ho, A. Y. Q., et al. 2023**, *A Search for Extragalactic Fast Blue Optical Transients in ZTF and the Rate of
+AT2018cow-like Transients*, ApJ 949, 120, [arXiv:2105.08811](https://arxiv.org/abs/2105.08811).
+*Used in:* the FBOT-Magnetar and LFBOT-Magnetar rates.
 
 ## Host galaxies and dust
 

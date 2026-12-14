@@ -278,6 +278,30 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   - `TemplateLibrary.raw_flux_scale` is now a declared field. `Prepare.true_curve_times` raises `ValueError`
     instead of `TypeError` when no span is set.
   - New `tests/test_code_style.py`; new "Code style" section in the installation page.
+- Model settings checked against the literature (issue #92, step 1). **Host dust of SN Ia classes:**
+  SNIa-BayeSN keeps $\tau_A$ = 0.252, now labelled correctly as the W22 population (M20's own is 0.329). The
+  template SN Ia variants (Hsiao, 91T-Nugent, SNEMO) use BayeSN M20's population, $\tau$ = 0.329 and $R_V$ = 2.9,
+  instead of 0.25 and 2. New option: `host_dust.rv: {mean, sigma}` draws one $R_V$ per object (stored as
+  `SIM_host_rv`), for example the Thorp & Mandel (2022) SN Ia population. **SNIa-Lensed:** inputs set so that the objects kept by the trigger have
+  the published LSST values: 30% quads (Oguri & Marshall 2010), median magnification 6 and median longest delay
+  25 days (Goldstein et al. 2019); new `scripts/calibrate_lensing.py` finds the inputs again. Finished datasets are unchanged.
+- Rates checked against the literature (issue #92, step 2). New rate model `pisn_plk12` (SNANA's fit to the Pan,
+  Loeb & Kasen 2012 curve), now used by PISN instead of the Madau & Dickinson shape. New rate option
+  `lensing: {model: sis}`: the chance of being multiply imaged by a galaxy, 1.5e-4 at z = 1 and 5.6e-4 at z = 2
+  (Turner, Ostriker & Gott 1984; Choi, Park & Vogeley 2007), now used by SNIa-Lensed instead of a flat 5e-4; its
+  magnification input is 5.1 (was 5.2) so the kept objects keep the published medians. Sourced shares of the
+  core-collapse rate: SNIb-CSMShock 0.54% (Das et al. 2024; was 0.5%), SNIIb-ShockCooling 4.4% (Ayala et al. 2025;
+  was 5%), FBOT-Magnetar 5.5% (Drout et al. 2014; was 1%). SNIb-CSMShock and SNIIb-ShockCooling now take their
+  share out of their parent's rate (rate groups `SNIb` and `SNIIb` with SNIb+HostXT_V19 and SNIIb+HostXT_V19), so
+  together they keep the ELAsTiCC2 Ib and IIb rates.
+- Redback class settings checked against the literature (issue #92, step 3). **SLSN-I-Magnetar:** spin period,
+  magnetic field and ejecta mass are lognormals with the medians and 1-sigma ranges of Nicholl et al. (2017) (2.4 ms,
+  0.8e14 G, 4.8 solar masses; were uniform or log-uniform ranges). **SNIcn-CSM:** ejecta mass up to 3 solar masses
+  (was 8; Pellegrino et al. 2022). **SNIb-CSMShock:** a wider ejecta-mass prior (Das et al. 2024). **FBOT-Magnetar:**
+  peak range down to -15.75 (was -16.5; Pursiainen et al. 2018). **GRB-Afterglow:** $\epsilon_B$ is log-normal around
+  10^-4.5 (Santana et al. 2014; was log-uniform 10^-4 to 10^-1.5). **Host dust:** SNIbn-CSM and SNIcn-CSM use WV07
+  like the other core-collapse classes (was an exponential with tau = 0.2). Every remaining prior is labelled "our
+  choice" in its class file. Finished datasets are unchanged; new runs make new templates for these classes.
 
 ## 0.4.0 (2026-12-05)
 

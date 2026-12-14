@@ -15,17 +15,19 @@ model:
   n_phases: 140
   n_waves: 40
   peak_absmag_range: [-32.0, -12.0]
-  priors:   # our approximate choices (to revisit, #92)
+  # logepsb: Santana et al. 2014 find epsilon_B of about 1e-8 to 1e-3, median a few x 1e-5 (for n = 1).
+  # The rest are our choices.
+  priors:
     thv: {cosuniform: [0.0, 0.4]}
     loge0: {normal: {mean: 52.7, sigma: 0.6, range: [51.0, 54.5]}}
     thc: {lognormal: {median: 0.08, sigma_dex: 0.2, range: [0.03, 0.25]}}
     logn0: {uniform: [-2.0, 1.0]}
     p: {uniform: [2.1, 2.6]}
     logepse: {normal: {mean: -1.0, sigma: 0.3, range: [-2.0, -0.5]}}
-    logepsb: {uniform: [-4.0, -1.5]}
+    logepsb: {normal: {mean: -4.5, sigma: 1.0, range: [-8.0, -2.0]}}
     ksin: 1.0
     g0: {loguniform: [100, 800]}
-host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}   # our approximate choice (to revisit, #92)
+host_dust: {tau: 0.2, av_max: 2.0, rv: 3.1}   # our choice: little dust (no population study to use)
 # ~1/Gpc3/yr beamed, /0.0038 for a 5 deg jet, x0.079 for viewing angles < 0.4 rad
 rate: {model: md14, r0: 2.0e-8}
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
