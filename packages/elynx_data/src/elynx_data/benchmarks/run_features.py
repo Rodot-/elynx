@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 
 from ..catalog import Catalog
 from .classes import BenchClassMap
@@ -16,6 +17,10 @@ from .features import features
 logger = logging.getLogger(__name__)
 
 TRUTH = ["SIM_REDSHIFT_CMB", "SIM_PEAKMJD"]
+#: HEAD columns copied to the feature files (both datasets have them)
+HEAD_COLS = ["HOSTGAL_MAG_r", "HOSTGAL_MAG_i", "HOSTGAL_SNSEP", "HOSTGAL_DDLR", "HOSTGAL_LOGMASS"]
+#: feature columns a cached file must have; older files without them are recomputed
+REQUIRED = ["samenight", "gap_night", *HEAD_COLS]
 
 
 def subsample(cat: Catalog, per_class: int, seed: int) -> pd.DataFrame:
@@ -78,7 +83,9 @@ def side_features(
         the truth columns and the features.
     """
     survey = cfg["survey"]
-    cat = Catalog.open(dataset, columns=TRUTH + ["NOBS", f"NDET_{survey.upper()}"], models=models)
+    cat = Catalog.open(
+        dataset, columns=TRUTH + HEAD_COLS + ["NOBS", f"NDET_{survey.upper()}"], models=models
+    )
     if side == "elynx":  # ELAsTiCC objects are all LSST-detected; keep the same for elynx
         cat = cat.filter(surveys=[survey])
     sub = subsample(cat, int(cfg["subsample"]["per_class"]), int(cfg["subsample"]["seed"]))
@@ -93,7 +100,7 @@ def side_features(
     feats = (
         pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["MODEL", "SNID"])
     )
-    out = sub[["DATASET", "MODEL", "SNID"] + [c for c in TRUTH if c in sub]].copy()
+    out = sub[["DATASET", "MODEL", "SNID"] + [c for c in TRUTH + HEAD_COLS if c in sub]].copy()
     group = cmap.group_of(side)
     out["GROUP"] = out["MODEL"].map(group).fillna("")
     if side == "elasticc":
@@ -130,7 +137,8 @@ def run_features(cfg: dict, cmap: BenchClassMap | None = None, force: bool = Fal
     paths = {}
     for side, ds in (("elynx", cfg["train"]), ("elasticc", cfg["tests"]["elasticc"])):
         path = run / f"features_{side}.parquet"
-        if force or not path.exists():
+        stale = path.exists() and not set(REQUIRED) <= set(pq.read_schema(path).names)
+        if force or stale or not path.exists():
             df = side_features(ds, side, cfg, cmap)
             tmp = path.with_suffix(".tmp.parquet")
             df.to_parquet(tmp, index=False)

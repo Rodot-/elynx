@@ -127,5 +127,6 @@ elynx bench features --config my_run.yaml
 |---|---|
 | `convert-elasticc TAR OUT` | Reads ELAsTiCC's training set straight from the tarball and writes it in elynx's Parquet layout. Resumable: finished chunks are skipped. `--class NAME` (repeat) converts only some classes. |
 | `show-config` | Prints the shipped run file. |
+| `compare` | T1: compares elynx and ELAsTiCC distributions per class and writes the report to `<out>/<name>/T1/` (computes the features first if needed). |
 | `features` | Picks each side's objects (up to `subsample.per_class` per class, with `subsample.seed`) and caches their features in `<out>/<name>/features_elynx.parquet` and `features_elasticc.parquet`. `--force` recomputes them; `--name` overrides the run name. |
 

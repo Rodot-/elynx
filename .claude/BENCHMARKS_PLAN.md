@@ -22,8 +22,9 @@ Built as `elynx_data.benchmarks` (`elasticc`, `classes` + `class_map.yaml`, `con
 Decisions (Rodot-, PR #97): installed subpackage; convert all of ELAsTiCC; our own features first.
 Converted data: `$ELYNX_DATA_DIR/elasticc_train_parquet`.
 
-## T1: distribution comparison report (#40), in progress
-- Extra per-object quantities: median gap between LSST points (cadence), peak magnitude per band (from the
+## T1: distribution comparison report (#40), built (PR #98)
+- Extra per-object quantities: cadence (`samenight`, `gap_night`; the median gap between points
+  was dropped: it jumps between minutes and a day when the same-night share crosses 50%), peak magnitude per band (from the
   peak flux), and HEAD host columns (host r and i magnitudes, offset, DLR distance, host mass).
 - Per shared class (main) and per group (secondary): for each quantity, counts, medians, 16/84% ranges, the
   Kolmogorov-Smirnov statistic and the Wasserstein distance divided by the pooled 16-84% range (scale-free,

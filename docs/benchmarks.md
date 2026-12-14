@@ -62,12 +62,48 @@ detection (PHOTFLAG bit 4096), so different MJD ranges do not matter.
 | `rise_b`, `decline_b` | days from half the peak to the peak, and from the peak to half the peak (linear interpolation) |
 | `snr_b` | highest flux divided by its error |
 | `ndet`, `duration` | detections in all bands; days from the first to the last detection |
+| `samenight`, `gap_night` | cadence: share of gaps between points shorter than 0.5 d; median days between nights with points |
 | `tpeak` | time of the brightest point in any band |
 | `g_r`, `r_i`, `i_z` | colours (magnitudes) at `tpeak`, from fluxes interpolated in each band |
 
 Missing values (a band with no points, a peak never followed by half its flux) are NaN. The features take
 about 0.3 ms per object. Each feature file also has `DATASET`, `MODEL`, `SNID`, `GROUP`, `SHARED` (the
-shared elynx class, or empty) and the true redshift and peak time.
+shared elynx class, or empty), the true redshift and peak time, and the host columns `HOSTGAL_MAG_r`,
+`HOSTGAL_MAG_i`, `HOSTGAL_SNSEP`, `HOSTGAL_DDLR` and `HOSTGAL_LOGMASS`. Cached files made before a
+feature was added are recomputed automatically.
+
+## T1: distribution comparison
+
+```bash
+elynx bench compare            # features first if needed; report in <out>/<name>/T1/
+```
+
+For every shared class (the main result) and every broad group, and for each quantity (true redshift;
+peak magnitude in each band; rise and decline in g, r, i; duration; detections; cadence; colours at peak;
+peak S/N; host magnitude, separation, DLR distance and mass), the report gives counts, the share of
+objects without the value, medians and 16-84% ranges on both sides, the Kolmogorov-Smirnov statistic
+`ks`, and `dist`: the Wasserstein distance divided by the pooled 16-84% range. `dist` has no units, so
+differences can be ranked across quantities: 0 means the same distribution, 1 a shift by about the width
+of the distribution. Rank by `dist`, not by p-values: with thousands of objects almost any difference is
+"significant". For narrow or whole-number quantities (cadence, detections) a small shift gives a large
+`dist`; read those together with the medians.
+
+The report starts with the largest differences, then the median `dist` of each quantity over all
+classes, then one section per shared class with a table and side-by-side histograms (each scaled to the
+same area, so the different sample sizes do not matter). SNANA's "no value" codes (for example a host
+magnitude of 999) are treated as missing.
+
+**First results (TRAIN_03_dev).** Redshifts, colours and peak magnitudes are close (median `dist` 0.08-0.12).
+The largest differences:
+
+- **Hosts:** host separations are larger in elynx (for TDEs 0.86″ vs 0.19″). TRAIN_03_dev was made without
+  per-class host models, so TDEs were placed like any other transient. The TRAIN_04 run file turns them on
+  (`hosts.class_models: true`), with central placement for TDEs.
+- **Detections and duration:** elynx objects have more detections over a longer span (SN II: 6 vs 3
+  detections, 26 vs 7 days). ELAsTiCC applies a detection-efficiency curve and requires its trigger;
+  elynx will have detection efficiency with issue #38.
+- **Cadence:** the same median gap between nights (3 days); slightly more same-night pairs in elynx (55% of
+  gaps vs 47%).
 
 ## Reports
 
