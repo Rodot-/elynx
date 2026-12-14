@@ -1,0 +1,73 @@
+# elynx classes and ELAsTiCC classes, for the benchmarks (issue #80).
+#
+# shared: elynx class -> the ELAsTiCC class(es) made with the same model. ELAsTiCC's two SLSN-I classes
+#   (with and without a host) are one class in elynx.
+# groups: broad classes (ELAsTiCC class IDs, as elynx_data's "broad" map), each with its elynx and
+#   ELAsTiCC members. elynx-only classes (other SN Ia models, redback classes, ...) are in their group
+#   on the elynx side only.
+# open_set: ELAsTiCC classes with no elynx counterpart (variables, AGN, microlensing, ...); used only by
+#   the unknown-class test (T9).
+shared:
+  CART: [CART]
+  ILOT: [ILOT]
+  KN_B19: [KN_B19]
+  KN_K17: [KN_K17]
+  PISN: [PISN]
+  SLSN-I: [SLSN-I+host, SLSN-I_no_host]
+  SNIa-91bg: [SNIa-91bg]
+  SNIa-SALT2: [SNIa-SALT2]
+  SNIax: [SNIax]
+  SNIb+HostXT_V19: [SNIb+HostXT_V19]
+  SNIb-Templates: [SNIb-Templates]
+  SNIc+HostXT_V19: [SNIc+HostXT_V19]
+  SNIc-Templates: [SNIc-Templates]
+  SNIcBL+HostXT_V19: [SNIcBL+HostXT_V19]
+  SNII+HostXT_V19: [SNII+HostXT_V19]
+  SNII-NMF: [SNII-NMF]
+  SNII-Templates: [SNII-Templates]
+  SNIIb+HostXT_V19: [SNIIb+HostXT_V19]
+  SNIIn+HostXT_V19: [SNIIn+HostXT_V19]
+  SNIIn-MOSFIT: [SNIIn-MOSFIT]
+  TDE: [TDE]
+groups:
+  SNIa:
+    elynx: [SNIa-SALT2, SNIa-SALT3, SNIa-BayeSN, SNIa-Hsiao, SNIa-91T-Nugent, SNIa-SNEMO, SNIa-Lensed]
+    elasticc: [SNIa-SALT2]
+  SNIa-91bg:
+    elynx: [SNIa-91bg, SNIa-91bg-Nugent]
+    elasticc: [SNIa-91bg]
+  SNIax:
+    elynx: [SNIax]
+    elasticc: [SNIax]
+  SNIbc:
+    elynx: [SNIb+HostXT_V19, SNIb-Templates, SNIc+HostXT_V19, SNIc-Templates, SNIcBL+HostXT_V19,
+            SNIcBL-Nugent, SNIbc-Nugent, SNIbc-s11, SNIb-CSMShock, SNIbn-CSM, SNIcn-CSM]
+    elasticc: [SNIb+HostXT_V19, SNIb-Templates, SNIc+HostXT_V19, SNIc-Templates, SNIcBL+HostXT_V19]
+  SNII:
+    elynx: [SNII+HostXT_V19, SNII-Templates, SNII-NMF, SNIIb+HostXT_V19, SNIIb-ShockCooling,
+            SNIIn+HostXT_V19, SNIIn-MOSFIT, SNIIn-Nugent, SNIIP-Nugent, SNIIL-Nugent, SNII-s11]
+    elasticc: [SNII+HostXT_V19, SNII-Templates, SNII-NMF, SNIIb+HostXT_V19, SNIIn+HostXT_V19,
+               SNIIn-MOSFIT]
+  Fast:
+    elynx: [FBOT-Magnetar, LFBOT-Magnetar, GRB-Afterglow]
+    elasticc: []
+  KN:
+    elynx: [KN_B19, KN_K17]
+    elasticc: [KN_B19, KN_K17]
+  SLSN:
+    elynx: [SLSN-I, SLSN-I-Magnetar]
+    elasticc: [SLSN-I+host, SLSN-I_no_host]
+  TDE:
+    elynx: [TDE]
+    elasticc: [TDE]
+  ILOT:
+    elynx: [ILOT]
+    elasticc: [ILOT]
+  CART:
+    elynx: [CART]
+    elasticc: [CART]
+  PISN:
+    elynx: [PISN]
+    elasticc: [PISN]
+open_set: [AGN, Cepheid, d-Sct, dwarf-nova, EB, Mdwarf-flare, RRL, uLens-Binary, uLens-Single-GenLens,
+           uLens-Single_PyLIMA]

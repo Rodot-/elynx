@@ -1,0 +1,179 @@
+"""Benchmark tools (T0, issue #80): ELAsTiCC conversion, class map, features, config, report."""
+
+import gzip
+import io
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+from astropy.table import Table
+
+from elynx_data.benchmarks import elasticc
+from elynx_data.benchmarks.classes import BenchClassMap
+from elynx_data.benchmarks.config import load_config
+from elynx_data.benchmarks.features import BANDS, features, object_features
+from elynx_data.benchmarks.report import Report
+from elynx_data.benchmarks.run_features import subsample
+from elynx_data.catalog import Catalog
+
+
+def _snana_pair():
+    """Two objects in SNANA layout: PHOT with a separator row (MJD -777) between them."""
+    head = pd.DataFrame(
+        {"SNID": [b"101", b"7"], "PTROBS_MIN": [1, 5], "PTROBS_MAX": [3, 6], "NOBS": [3, 2],
+         "SIM_REDSHIFT_CMB": [0.1, 0.5]}
+    )  # fmt: skip
+    phot = pd.DataFrame(
+        {
+            "MJD": [60000.0, 60001.0, 60002.0, -777.0, 60010.0, 60011.0],
+            "BAND": [b"g", b"r", b"Y", b"-", b"i", b"z"],
+            "PHOTFLAG": [4096, 0, 4096, 0, 0, 4096],
+            "FLUXCAL": [10.0, 20.0, 30.0, 0.0, 5.0, 6.0],
+            "FLUXCALERR": [1.0, 1.0, 1.0, 0.0, 1.0, 1.0],
+            "CCDNUM": [-9] * 6,
+        }
+    )
+    return head, phot
+
+
+def _fits_bytes(df: pd.DataFrame) -> bytes:
+    buf = io.BytesIO()
+    Table.from_pandas(df).write(buf, format="fits")
+    return gzip.compress(buf.getvalue())
+
+
+def test_convert_chunk_drops_separators_and_sets_pointers():
+    head, phot = _snana_pair()
+    h, p = elasticc.convert_chunk(
+        elasticc._read_fits(_fits_bytes(head)), elasticc._read_fits(_fits_bytes(phot)), "TDE"
+    )
+    assert h["SNID"].tolist() == ["TDE:101", "TDE:7"]
+    assert h["SNID_ELASTICC"].tolist() == ["101", "7"]
+    assert p["SNID"].tolist() == ["TDE:101"] * 3 + ["TDE:7"] * 2
+    assert (p["MJD"] > 0).all()
+    assert p["BAND"].tolist() == ["g", "r", "y", "i", "z"]
+    assert (p["SURVEY"] == "LSST").all()
+    assert "CCDNUM" not in p
+    assert h["PTROBS_MIN"].tolist() == [1, 4] and h["PTROBS_MAX"].tolist() == [3, 5]
+    for _, r in h.iterrows():  # the new pointers select each object's own rows
+        rows = p.iloc[r["PTROBS_MIN"] - 1 : r["PTROBS_MAX"]]
+        assert (rows["SNID"] == r["SNID"]).all()
+
+
+def test_convert_from_tar_round_trip(tmp_path):
+    import tarfile
+
+    head, phot = _snana_pair()
+    tar_path = tmp_path / "t.tar"
+    with tarfile.open(tar_path, "w") as tar:
+        for kind, df in (("PHOT", phot), ("HEAD", head)):  # PHOT first: pairing must not care
+            raw = _fits_bytes(df)
+            info = tarfile.TarInfo(
+                f"ELASTICC_TRAIN_TDE/ELASTICC_TRAIN_NONIaMODEL0-0001_{kind}.FITS.gz"
+            )
+            info.size = len(raw)
+            tar.addfile(info, io.BytesIO(raw))
+    out = tmp_path / "out"
+    assert elasticc.class_names(tar_path) == ["TDE"]
+    done = elasticc.convert(tar_path, out)
+    assert done == {"TDE": {"objects": 2, "points": 5, "chunks": 1}}
+    assert elasticc.convert(tar_path, out) == {}  # resumed: nothing left to do
+    cat = Catalog.open(out)
+    assert cat.counts().to_dict() == {"TDE": 2}
+    p = pd.read_parquet(
+        out / "ELASTICC_TRAIN_TDE/parquet/ELASTICC_TRAIN_NONIaMODEL0-0001_PHOT.parquet"
+    )
+    # features from the converted Parquet equal those from the original rows
+    orig = phot[phot["MJD"] > 0].assign(
+        SNID=["TDE:101"] * 3 + ["TDE:7"] * 2, BAND=["g", "r", "y", "i", "z"], SURVEY="LSST"
+    )
+    pd.testing.assert_frame_equal(features(p), features(orig))
+
+
+def _triangle(t_peak=10.0, rise=8.0, decline=20.0, peak=100.0):
+    t = np.arange(0.0, 60.0, 1.0)
+    f = np.where(
+        t <= t_peak,
+        peak * (1 - (t_peak - t) / (2 * rise)),
+        peak * (1 - (t - t_peak) / (2 * decline)),
+    )
+    return t, np.clip(f, 0, None)
+
+
+def test_object_features_rise_decline_and_colour():
+    t, f = _triangle()
+    mjd = np.r_[t, t] + 60000.0
+    band = np.array(["g"] * len(t) + ["r"] * len(t))
+    flux = np.r_[f, f / 2]  # g brighter than r by a factor 2 -> g - r = -0.753
+    flag = np.where(flux > 30, 4096, 0)
+    out = object_features(mjd, band, flux, np.ones_like(flux), flag)
+    assert out["rise_g"] == pytest.approx(8.0)
+    assert out["decline_g"] == pytest.approx(20.0)
+    assert out["peak_g"] == pytest.approx(2.0)
+    assert out["g_r"] == pytest.approx(-2.5 * np.log10(2))
+    assert np.isnan(out["peak_u"]) and out["npts_u"] == 0
+    first_det = t[f > 30].min()
+    assert out["tpeak_g"] == pytest.approx(10.0 - first_det)
+    assert set(f"peak_{b}" for b in BANDS) <= set(out)
+
+
+def test_features_keeps_one_survey():
+    t, f = _triangle()
+    df = pd.DataFrame({"SNID": "1", "MJD": t, "BAND": "g", "FLUXCAL": f, "FLUXCALERR": 1.0,
+                       "PHOTFLAG": 4096, "SURVEY": "LSST"})  # fmt: skip
+    other = df.assign(SURVEY="ZTF", FLUXCAL=df["FLUXCAL"] * 10)
+    a = features(pd.concat([df, other]))
+    b = features(df)
+    pd.testing.assert_frame_equal(a, b)
+
+
+def test_class_map_covers_elasticc():
+    cmap = BenchClassMap.load()
+    shared_e = set(cmap.elasticc_to_elynx())
+    assert len(shared_e) == 22 and len(cmap.open_set) == 10
+    assert not shared_e & set(cmap.open_set)
+    for side in ("elynx", "elasticc"):
+        g = cmap.group_of(side)
+        names = [c for m in cmap.groups.values() for c in m[side]]
+        assert len(names) == len(set(names))  # each class in one group only
+        if side == "elasticc":
+            assert set(g) == shared_e
+        else:
+            assert set(cmap.shared) <= set(g)
+
+
+def test_config_expands_and_overrides(monkeypatch, tmp_path):
+    monkeypatch.setenv("ELYNX_OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setenv("ELYNX_DATA_DIR", str(tmp_path / "d"))
+    cfg = load_config(name="x")
+    assert cfg["train"] == str(tmp_path / "ELYNX_TRAIN_03_dev")
+    assert cfg["run_dir"] == str(tmp_path / "benchmarks" / "x")
+    monkeypatch.delenv("ELYNX_DATA_DIR")
+    with pytest.raises(ValueError, match="unset environment variable"):
+        load_config()
+
+
+def test_subsample_is_reproducible():
+    t = pd.DataFrame(
+        {"DATASET": "D", "MODEL": ["A"] * 10 + ["B"] * 3, "SNID": [str(i) for i in range(13)]}
+    )
+    cat = Catalog(t, {"D": ["SNID"]}, {"D": "."})
+    a, b = subsample(cat, 4, 0), subsample(cat, 4, 0)
+    pd.testing.assert_frame_equal(a, b)
+    assert a.groupby("MODEL").size().to_dict() == {"A": 4, "B": 3}
+    assert not subsample(cat, 4, 1).equals(a)
+
+
+def test_report_writes_markdown_and_json(tmp_path):
+    (tmp_path / "ds").mkdir()
+    (tmp_path / "ds" / "A_DATASET.json").write_text(json.dumps({"genversion": "G"}))
+    r = Report(tmp_path / "rep", "Title", {"train": str(tmp_path / "ds"), "tests": {}})
+    r.section("S", "text")
+    r.table(pd.DataFrame({"x": [1.23456]}, index=pd.Index(["a"], name="k")))
+    r.add_numbers("auc", {"a": 0.5})
+    md = r.write().read_text()
+    assert "# Title" in md and "| k | x |" in md and "| a | 1.23 |" in md and "G (" in md
+    res = json.loads((tmp_path / "rep" / "results.json").read_text())
+    assert res["results"] == {"auc": {"a": 0.5}}
+    assert res["provenance"]["datasets"]["train"]["genversion"] == "G"

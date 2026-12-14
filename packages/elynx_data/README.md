@@ -204,6 +204,13 @@ stamps of the same hosts can be added too: `HostImages.draw_real(rows, "legacysu
 `HostImageLoader(..., real=["legacysurveys", "ztf"])` (`batch["host_image_real"]`). See the docs page
 "Host-galaxy images".
 
+## Benchmarks
+
+`elynx_data.benchmarks` (install with `pip install -e packages/elynx_data[bench]`) holds the shared tools
+of the generalization tests (issues #79, #80): a converter for ELAsTiCC's training set, an
+elynx/ELAsTiCC class map, a run file, light-curve features and a report writer. They are run with
+`elynx bench ...`; see the "Benchmarks" page of the docs.
+
 ## Code style
 
 Same rules as the simulator: `ruff format .` and `ruff check .` (settings in this package's

@@ -802,5 +802,69 @@ def package_zenodo_cmd(
     )
 
 
+bench_app = typer.Typer(
+    add_completion=False,
+    help="Benchmarks: do models trained on elynx data work on other data? (needs elynx_data)",
+)
+app.add_typer(bench_app, name="bench")
+
+
+@bench_app.command("convert-elasticc")
+def bench_convert_elasticc(
+    tar: Path = typer.Argument(..., help="ELAsTiCC's training tarball (FULL_ELASTICC_TRAIN.tar)."),
+    out: Path = typer.Argument(
+        ..., help="Output folder, e.g. $ELYNX_DATA_DIR/elasticc_train_parquet."
+    ),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="ELAsTiCC class to convert (repeat; default: all)."
+    ),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """Turn ELAsTiCC's training set into elynx's Parquet layout (resumable; no FITS kept)."""
+    import logging
+
+    from elynx_data.benchmarks.elasticc import convert
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    done = convert(tar, out, classes=classes)
+    for cls, d in sorted(done.items()):
+        typer.echo(f"{cls}: {d['objects']} objects, {d['points']} points, {d['chunks']} chunks")
+
+
+@bench_app.command("features")
+def bench_features(
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file (default: the one shipped with elynx_data)."
+    ),
+    name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
+    force: bool = typer.Option(False, "--force", help="Recompute cached features."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """Compute and cache light-curve features of the training set and of ELAsTiCC."""
+    import logging
+
+    from elynx_data.benchmarks.config import load_config
+    from elynx_data.benchmarks.run_features import run_features
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    cfg = load_config(config, name=name)
+    for side, path in run_features(cfg, force=force).items():
+        typer.echo(f"{side}: {path}")
+
+
+@bench_app.command("show-config")
+def bench_show_config() -> None:
+    """Print the shipped run file (copy it to make your own)."""
+    from elynx_data.benchmarks.config import default_config_text
+
+    typer.echo(default_config_text(), nl=False)
+
+
 if __name__ == "__main__":
     app()

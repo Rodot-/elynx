@@ -17,6 +17,7 @@
    elynx survey-cards    Write survey cards (facts about each survey) for elynx_data
    elynx make-surveys    Draw random made-up surveys from a recipe (one YAML file each)
    elynx paths           Show the folders in use and the variables that change them
+   elynx bench ...       Benchmarks against ELAsTiCC (needs elynx_data[bench]; see Benchmarks)
    elynx --version       Print the version
 ```
 
@@ -110,3 +111,21 @@ Makes a smaller dataset of the **same objects**: up to `--per-class` objects of 
 - **Memory and time:** it streams the rows in blocks, so memory stays small (3.7 GB at most for TRAIN_03_dev). TRAIN_03_dev took 35 minutes on one core.
 - `add-survey` writes new rows in the format a dataset already has, so it should work on a subset, but this has not
   been tried yet.
+
+## `elynx bench`
+
+Tools for the benchmarks ({doc}`benchmarks`). They need `elynx_data` with its `bench` extras
+(astropy, scikit-learn, matplotlib).
+
+```bash
+elynx bench convert-elasticc /path/to/FULL_ELASTICC_TRAIN.tar $ELYNX_DATA_DIR/elasticc_train_parquet
+elynx bench show-config > my_run.yaml      # copy the shipped run file, then edit it
+elynx bench features --config my_run.yaml
+```
+
+| Command | What it does |
+|---|---|
+| `convert-elasticc TAR OUT` | Reads ELAsTiCC's training set straight from the tarball and writes it in elynx's Parquet layout. Resumable: finished chunks are skipped. `--class NAME` (repeat) converts only some classes. |
+| `show-config` | Prints the shipped run file. |
+| `features` | Picks each side's objects (up to `subsample.per_class` per class, with `subsample.seed`) and caches their features in `<out>/<name>/features_elynx.parquet` and `features_elasticc.parquet`. `--force` recomputes them; `--name` overrides the run name. |
+
