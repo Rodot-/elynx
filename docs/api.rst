@@ -162,3 +162,6 @@ Benchmarks (``elynx_data.benchmarks``)
 
 .. automodule:: elynx_data.benchmarks.compare
    :members: derive, compare_samples, comparison_table, run_compare
+
+.. automodule:: elynx_data.benchmarks.classify
+   :members: labels, split, make_model, scores, class_rates, run_classify

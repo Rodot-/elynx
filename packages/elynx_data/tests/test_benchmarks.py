@@ -247,3 +247,66 @@ def test_run_compare_writes_report(tmp_path):
     res = json.loads((tmp_path / "run" / "T1" / "results.json").read_text())["results"]
     z = [r for r in res["by_class"] if r["quantity"] == "SIM_REDSHIFT_CMB"][0]
     assert z["n_a"] == 200 and z["n_b"] == 300 and z["dist"] > 0.5
+
+
+def test_max_days_cuts_after_first_detection():
+    t = np.arange(0.0, 60.0, 2.0)
+    mjd = 60000.0 + t
+    flag = np.where(t >= 10, 4096, 0)  # first detection at t = 10
+    out_all = object_features(mjd, np.array(["r"] * len(t)), t + 1, np.ones_like(t), flag)
+    out_30 = object_features(
+        mjd, np.array(["r"] * len(t)), t + 1, np.ones_like(t), flag, max_days=30
+    )
+    assert out_30["npts_r"] == np.sum(t <= 40) and out_all["npts_r"] == len(t)
+    assert out_30["duration"] == pytest.approx(30.0)
+
+
+def test_classify_split_scores_and_labels():
+    from elynx_data.benchmarks.classify import labels, scores, split
+
+    y = pd.Series(["A"] * 50 + ["B"] * 10)
+    m = split(y, 0.2, 0)
+    assert m[:50].sum() == 10 and m[50:].sum() == 2
+    assert (split(y, 0.2, 0) == m).all()
+    s = scores(np.array(["A"] * 4 + ["B"] * 2), np.array(["A"] * 4 + ["A", "B"]), {"A": 1, "B": 3})
+    assert s["balanced_accuracy"] == pytest.approx(0.75)
+    # weights: A total 1, B total 3 -> (1*1 + 3*0.5) / 4
+    assert s["rate_weighted_accuracy"] == pytest.approx(2.5 / 4)
+    cmap = BenchClassMap.load()
+    df = pd.DataFrame({"MODEL": ["SLSN-I+host", "AGN", "TDE"], "GROUP": ["SLSN", "", "TDE"],
+                       "SHARED": ["", "", "TDE"]})  # fmt: skip
+    assert labels(df, "elasticc", "fine", cmap).tolist() == ["SLSN-I", "", "TDE"]
+    assert labels(df.assign(GROUP=["SLSN", "Fast", "TDE"]), "elynx", "broad", cmap).tolist() == [
+        "SLSN",
+        "",
+        "TDE",
+    ]  # Fast has no ELAsTiCC members
+
+
+def test_run_classify_end_to_end(tmp_path):
+    pytest.importorskip("sklearn")
+    from elynx_data.benchmarks.classify import run_classify
+
+    rng = np.random.default_rng(0)
+
+    def side(n, shift):
+        parts = []
+        for cls, mu in (("TDE", 0.0), ("KN_K17", 3.0)):
+            snid = [f"{cls}{i}" for i in range(n)]
+            parts.append(pd.DataFrame({"DATASET": "D", "MODEL": cls, "SNID": snid,
+                                       "GROUP": "TDE" if cls == "TDE" else "KN", "SHARED": cls,
+                                       "rise_r": rng.normal(mu + shift, 1, n),
+                                       "decline_r": rng.normal(mu, 1, n)}))  # fmt: skip
+        return pd.concat(parts, ignore_index=True)
+
+    side(100, 0).to_parquet(tmp_path / "a.parquet")
+    side(100, 0.2).assign(SHARED="").to_parquet(tmp_path / "b.parquet")
+    cc = {"models": ["rf"], "seeds": [0], "host_features": False, "jobs": 1}
+    cfg = {"run_dir": str(tmp_path / "run"), "class_map": None, "classify": cc}
+    path = run_classify(
+        cfg, {"elynx": str(tmp_path / "a.parquet"), "elasticc": str(tmp_path / "b.parquet")}
+    )
+    res = json.loads((tmp_path / "run" / "T3" / "results.json").read_text())["results"]
+    g = [r for r in res["gap_closed"] if r["level"] == "fine"][0]
+    assert g["upper"] > 0.9 and g["transfer"] > 0.8 and 0.5 < g["gap_closed"] <= 1.2
+    assert "Confusion matrix" in path.read_text()

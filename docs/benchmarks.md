@@ -105,6 +105,54 @@ The largest differences:
 - **Cadence:** the same median gap between nights (3 days); slightly more same-night pairs in elynx (55% of
   gaps vs 47%).
 
+## T3: classification from features
+
+```bash
+elynx bench classify           # features first if needed; report in <out>/<name>/T3/
+```
+
+Classifiers are trained on the features of one side and tested on held-out objects (20% of each class,
+`classify.test_fraction`):
+
+| Run | Trained on | Tested on | Meaning |
+|---|---|---|---|
+| `transfer` | elynx | ELAsTiCC | does a classifier trained on elynx work on another simulation? |
+| `elynx` | elynx | elynx | how well the classes separate in elynx |
+| `upper` | ELAsTiCC | ELAsTiCC | the best a model of this kind does on ELAsTiCC |
+| `guess` | class frequencies | ELAsTiCC | the baseline |
+
+- **Labels:** `fine`, the 21 shared classes, and `broad`, the 11 groups with ELAsTiCC members. For
+  `broad`, elynx trains on every member of a group (for example all SN Ia models).
+- **Models:** a random forest (500 trees, balanced class weights) and LightGBM (500 rounds, depth 6,
+  balanced; scikit-learn's HistGradientBoosting if LightGBM is not installed), each with 3 seeds.
+- **Features:** light-curve features only (`lc`), and with host photo-z, magnitudes and separation
+  (`lc+host`). Point counts per band are left out: they depend on how long each simulation keeps
+  observing, not on the object.
+- **Windows:** all points, and only the first 30 days after the first detection (`windows`; what an alert
+  broker has seen by then).
+- **Scores:** balanced accuracy (the mean recall over classes), macro F1, accuracy, and a rate-weighted
+  accuracy in which each test object counts as its class's rate in elynx. The rates come from the
+  dataset's requested class sizes (`n_req` in `A_MODEL_SUMMARY.json`), which TRAIN_03 set in proportion
+  to the rates with a floor of 100, so the rarest classes count a little more than their rate.
+  `gap_closed` = (transfer − guess) / (upper − guess): 1 means training on elynx is as good as training on
+  ELAsTiCC itself, 0 means no better than guessing.
+- **Output:** tables of every run (means and spreads over seeds), recall per class, and confusion
+  matrices.
+
+**First results (TRAIN_03_dev, all points).** Balanced accuracy on ELAsTiCC's held-out objects:
+
+| Labels | Features | Model | transfer | upper | guess | gap closed |
+|---|---|---|---|---|---|---|
+| fine (21) | lc | random forest | 0.23 | 0.34 | 0.05 | 0.62 |
+| fine (21) | lc | LightGBM | 0.22 | 0.37 | 0.05 | 0.54 |
+| broad (11) | lc | LightGBM | 0.30 | 0.58 | 0.09 | 0.44 |
+| broad (11) | lc+host | LightGBM | 0.38 | 0.75 | 0.09 | 0.44 |
+
+The spread over seeds is about 0.003. Training on elynx closes 30-60% of the gap. The classes that transfer
+worst (CART, SN Iax, ILOT, PISN, KN) have only 100 objects in TRAIN_03_dev, so about 80 training examples
+against 4,000 on the ELAsTiCC side; TRAIN_04 will have more. The 30-day results are a little lower. T1's
+differences (more detections in elynx, host separations) are likely causes; T2 will rank them.
+
 ## Reports
 
 Each test writes a folder with `report.md`, `figures/` and `results.json`. `results.json` holds every
