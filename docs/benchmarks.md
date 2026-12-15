@@ -105,6 +105,41 @@ The largest differences:
 - **Cadence:** the same median gap between nights (3 days); slightly more same-night pairs in elynx (55% of
   gaps vs 47%).
 
+## T2: telling the simulations apart
+
+```bash
+elynx bench domain             # features first if needed; report in <out>/<name>/T2/
+```
+
+A random forest (500 trees) tries to tell which simulation an object comes from, using the T3 features, for each
+shared class and for all of them together. Each side contributes the same number of objects (up to 2,000 per class,
+`domain.max_per_side`), and the scores come from 5-fold cross-validation.
+
+- **AUC** (area under the ROC curve): 0.5 means the two simulations can't be told apart from these features; 1.0
+  means they always can.
+- **Top features:** the five features whose shuffling lowers the AUC most (permutation importance), showing *what*
+  differs.
+- **Without the top feature:** the AUC again after removing the most important feature. If it stays high, the
+  difference is spread over many features.
+- **Shape only:** the AUC from the light-curve shape alone (peak flux, rise and decline per band, colours), without
+  cadence, detection counts or host columns. It asks whether the transients themselves differ, rather than how they
+  were observed.
+
+It is a diagnostic: it explains T3's gap, and checks whether a TRAIN_04 option (detection efficiency, host noise)
+makes elynx harder to tell from ELAsTiCC. A high AUC alone is not a problem, because ELAsTiCC is another simulation,
+not the truth.
+
+**First results (TRAIN_03_dev).** Every class is told apart almost perfectly (AUC 0.99-1.00), and removing the top
+feature hardly changes that (0.97-1.00). The two features in every class's top five are:
+
+- **The host photo-z error.** ELAsTiCC's is narrow (16-84%: 0.032-0.049) and missing for 31% of objects; elynx uses
+  COSMOS2020's own errors (0.015-0.44).
+- **The share of gaps within one night** (16-84%: 0.50-0.59 in elynx, 0.43-0.50 in ELAsTiCC). The two simulations use
+  different Rubin observing schedules.
+
+With the shape features only, the AUC is lower but still high (0.87-0.96; all classes 0.94). The y-band rise and
+decline times lead; they depend on how often the sparse y band is observed, so part of this is cadence too.
+
 ## T3: classification from features
 
 ```bash

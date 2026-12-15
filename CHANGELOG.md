@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmark T2 (issue #81): `elynx bench domain` trains a random forest to tell elynx from ELAsTiCC objects of each
+  shared class (and all together), with 5-fold cross-validated AUC, the top five features by permutation importance,
+  the AUC without the top feature and the AUC from light-curve shape features alone.
 - Benchmark T3 (issue #82): `elynx bench classify` trains a random forest and LightGBM on elynx features
   and tests them on ELAsTiCC, with elynx-only, ELAsTiCC-only (upper bound) and class-frequency baselines,
   for the 21 shared classes and 11 groups, with and without host features, with all points and with the

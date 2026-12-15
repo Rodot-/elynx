@@ -165,3 +165,6 @@ Benchmarks (``elynx_data.benchmarks``)
 
 .. automodule:: elynx_data.benchmarks.classify
    :members: labels, split, make_model, scores, class_rates, run_classify
+
+.. automodule:: elynx_data.benchmarks.domain
+   :members: domain_auc, run_domain

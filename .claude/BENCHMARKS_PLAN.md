@@ -41,3 +41,8 @@ Converted data: `$ELYNX_DATA_DIR/elasticc_train_parquet`.
   weighted by rate.
 First run (TRAIN_03_dev): gap closed 0.3-0.6 (balanced accuracy); worst classes are those with only 100
 elynx objects. Full run 18 min on 16 cores.
+
+## T2: telling the simulations apart (#81), built
+First run (TRAIN_03_dev, 23 min on 16 cores): AUC 0.99-1.00 for every class; top features in all classes are the host
+photo-z error (ELAsTiCC's is narrow and 31% missing) and the same-night share (different Rubin schedules). Shape-only
+AUC 0.87-0.96 (y-band rise/decline lead: partly cadence). Added a shape-only AUC beyond the approved small form.

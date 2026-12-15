@@ -17,3 +17,10 @@ classify:                 # T3
   test_fraction: 0.2      # held-out share of each side, split by class
   host_features: true     # also a variant with host photo-z, magnitude and separation
   jobs: 16                # cores for training
+domain:                   # T2: can a classifier tell elynx from ELAsTiCC objects of the same class?
+  trees: 500
+  folds: 5
+  top: 5                  # features reported per class (permutation importance)
+  max_per_side: 2000      # objects per side and class (equal numbers; the smaller side sets the count)
+  host_features: true     # include host photo-z, magnitudes and separation
+  jobs: 16

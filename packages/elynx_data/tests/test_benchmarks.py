@@ -310,3 +310,45 @@ def test_run_classify_end_to_end(tmp_path):
     g = [r for r in res["gap_closed"] if r["level"] == "fine"][0]
     assert g["upper"] > 0.9 and g["transfer"] > 0.8 and 0.5 < g["gap_closed"] <= 1.2
     assert "Confusion matrix" in path.read_text()
+
+
+def test_domain_auc_finds_the_shifted_feature():
+    pytest.importorskip("sklearn")
+    from elynx_data.benchmarks.domain import domain_auc
+
+    rng = np.random.default_rng(0)
+    xa = rng.normal(size=(200, 3))
+    xb = rng.normal(size=(200, 3))
+    same = domain_auc(xa, xb, ["a", "b", "c"], trees=50, folds=3, jobs=1)
+    assert 0.35 < same["auc"] < 0.65
+    xb[:, 1] += 3.0  # best possible AUC: Phi(3 / sqrt(2)) = 0.98
+    diff = domain_auc(xa, xb, ["a", "b", "c"], trees=50, folds=3, jobs=1)
+    assert diff["auc"] > 0.9
+    assert max(diff["importance"], key=diff["importance"].get) == "b"
+
+
+def test_run_domain_end_to_end(tmp_path):
+    pytest.importorskip("sklearn")
+    from elynx_data.benchmarks.domain import run_domain
+
+    rng = np.random.default_rng(1)
+
+    def side(shift):
+        n = 60
+        return pd.DataFrame({
+            "DATASET": "D", "MODEL": ["TDE"] * n, "SNID": [f"s{i}" for i in range(n)],
+            "GROUP": "TDE", "SHARED": "TDE",
+            "rise_r": rng.normal(shift, 1, n), "decline_r": rng.normal(0, 1, n),
+        })  # fmt: skip
+
+    side(0).to_parquet(tmp_path / "a.parquet")
+    side(3).assign(SHARED="").to_parquet(tmp_path / "b.parquet")
+    dc = {"trees": 50, "folds": 3, "jobs": 1, "host_features": False}
+    cfg = {"run_dir": str(tmp_path / "run"), "class_map": None, "domain": dc}
+    files = {"elynx": str(tmp_path / "a.parquet"), "elasticc": str(tmp_path / "b.parquet")}
+    path = run_domain(cfg, files)
+    res = json.loads((tmp_path / "run" / "T2" / "results.json").read_text())["results"]
+    tde = [r for r in res["by_class"] if r["class"] == "TDE"][0]
+    assert tde["auc"] > 0.9 and tde["top_feature"] == "rise_r"
+    assert tde["auc_without_top"] < 0.75
+    assert "AUC per class" in path.read_text()
