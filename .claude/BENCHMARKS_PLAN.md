@@ -67,3 +67,10 @@ held-out survey X: (a) LSST, (b) real surveys except X, (c) randomized A + B, (d
 object; objects weighted equally. Trees (LightGBM) now; the neural version with T4.
 First run (TRAIN_03_dev, ~1 h, deterministic LightGBM): Roman broad c 0.37 vs b 0.16 (self 0.83); JWST c 0.20, b 0.17, d 0.22 (self
 0.74). Shallow surveys have 21-236 test objects; seed spread up to 0.13: wait for TRAIN_04.
+
+## T4: classification from light curves (#83), in progress (PR draft)
+Exports of the T3 subsample (elynx and ELAsTiCC, LSST only, same objects as T3) with elynx_data's prepare, so
+one loader feeds both. Inputs per point: time since first detection, band pivot wavelength and width (from the
+cards, so the same networks read any survey for T8), asinh-scaled flux / error, S/N; optional host photo-z.
+GRU (2 x 64) and small transformer (4 layers, 4 heads, width 64, sine time encoding). Early stopping on an elynx
+validation split. Same runs, labels and metrics as T3. Main machine GPU (<= 8 GB) in free periods, else babybunny.
