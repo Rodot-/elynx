@@ -30,7 +30,7 @@ Main machine (daytime use allowed by the user until 17:00), separate worktrees, 
   SNIa-Lensed, SNIa-BayeSN, SNIb-/SNIc-/SNII-Templates; KN_K17 not checked (over 3 GB to build).
 
 ## Environment
-- conda env at `./env` (python 3.12, lightcurvelynx 0.8.3 from conda-forge, since 2026-12-09; was 0.8.1). `environment.yml` in repo.
+- conda env at `./env` (python 3.12, lightcurvelynx 0.8.4 from conda-forge, since 2026-12-14; 0.8.3 from 2026-12-09, before that 0.8.1). `environment.yml` in repo.
 - Library caches redirected into `data/cache` (set in `src/elynx/__init__.py` + conda env vars).
 - Resource caps: jobs <= 16 (MAX_JOBS in pipeline.py).
 
