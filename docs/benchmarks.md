@@ -234,6 +234,47 @@ Regressors are trained on elynx features and tested on ELAsTiCC's held-out objec
 - **Peak time, x1 and c are barely better than the mean** with these simple features, whichever side trains. They need
   the whole light curve (T4) or a model fit, not a test of elynx.
 
+## T8: survey transfer within elynx
+
+```bash
+elynx bench surveys            # report in <out>/<name>/T8/
+```
+
+The same elynx objects are seen by many surveys. A classifier is trained on some surveys and tested on a real survey
+it never saw. No ELAsTiCC data is needed.
+
+- **Features for any filter set:** for each object and survey, the per-band features of T3 (peak flux, rise and
+  decline times, S/N, time of peak) are placed at each band's pivot wavelength, from the survey cards (`A_CARDS` for
+  randomized surveys). They are then interpolated onto a fixed grid of 8 observer-frame wavelengths from 3,500 to
+  25,000 Å (`surveys.grid`). Grid points outside a survey's bands stay empty. Detections, duration and the two
+  cadence features are added.
+- **Training sets, for each held-out real survey X:** `a` LSST only; `b` the other real surveys; `c` the randomized
+  surveys only; `d` b + c; `self` X itself, the best case.
+- **Test:** X's observations of objects held out from training (20% of each class); objects are split once per seed,
+  so no object is in both. Each training row is weighted so every object counts once, however many surveys saw it.
+- **Model:** LightGBM (300 rounds), 3 seeds, for the 40 classes and the 12 broad groups, plus a LightGBM regressor for
+  redshift with T5's scores.
+- **Held-out surveys:** ZTF, PS1, ATLAS, SkyMapper, BlackGEM, Roman, JWST, DECam and Euclid (`surveys.held_out`).
+  Shallow surveys detect only nearby objects: in TRAIN_03_dev, ZTF, PS1, ATLAS, SkyMapper, BlackGEM, DECam and Euclid
+  each detect 144-1,197 of the 28,554 objects, so their test sets are small and their scores noisy. The report gives
+  the counts.
+
+**First results (TRAIN_03_dev, about an hour on 16 cores).** Balanced accuracy on the 12 broad groups (chance 0.083) for
+the two held-out surveys with large test sets (scores vary by at most 0.02 between seeds):
+
+| Held out | a: LSST | b: other real | c: randomized | d: b + c | self |
+|---|---|---|---|---|---|
+| Roman (5,693 test objects) | 0.13 | 0.16 | 0.37 | 0.36 | 0.83 |
+| JWST (5,572) | 0.08 | 0.17 | 0.20 | 0.22 | 0.74 |
+
+- **Randomized surveys help most where the real ones don't reach:** Roman's infrared bands are covered by the
+  randomized surveys but by few real ones. For JWST, randomized training is a little better than real (0.20 against
+  0.17), and the two together best.
+- **The gap to training on the survey itself is still large** (0.36 against 0.83 for Roman), as in the paper's
+  earlier test with a small network.
+- **The shallow surveys** (ZTF, PS1, ATLAS, SkyMapper, BlackGEM, DECam, Euclid) have 21-236 test objects each in
+  TRAIN_03_dev, and scores vary by up to 0.13 between seeds. Their rows in the report should wait for TRAIN_04.
+
 ## Reports
 
 Each test writes a folder with `report.md`, `figures/` and `results.json`. `results.json` holds every

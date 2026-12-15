@@ -386,3 +386,25 @@ def test_elynx_peakmag_from_truegrid(tmp_path):
                        "SIM_PEAKMJD": [100.5, 200.0]})  # fmt: skip
     m = elynx_peakmag(tmp_path, df)
     assert m.iloc[0] == pytest.approx(21.0) and np.isnan(m.iloc[1])  # 2: peak outside the grid
+
+
+def test_on_grid_interpolates_in_wavelength():
+    from elynx_data.benchmarks.survey_transfer import on_grid, wavelength_grid
+
+    grid = wavelength_grid(4000, 8000, 3)  # log10: 3.602, 3.752, 3.903
+    piv = {"x": np.log10(4000.0), "y": np.log10(8000.0)}
+    f = {"ndet": 3.0, "peak_x": 2.0, "peak_y": 4.0, "rise_x": 5.0}
+    out = on_grid(f, piv, grid)
+    assert out["peak_w0"] == pytest.approx(2.0) and out["peak_w2"] == pytest.approx(4.0)
+    assert out["peak_w1"] == pytest.approx(3.0)  # halfway in log wavelength
+    # one band only: just its nearest grid point
+    assert out["rise_w0"] == 5.0 and np.isnan(out["rise_w1"]) and np.isnan(out["rise_w2"])
+    assert out["ndet"] == 3.0 and np.isnan(out["duration"])
+
+
+def test_object_features_any_band_names():
+    t = np.arange(0.0, 20.0, 2.0)
+    out = object_features(60000 + t, np.array(["b1"] * len(t)), 10 - abs(t - 10) + 1,
+                          np.ones_like(t), np.full(len(t), 4096), bands=("b1",))  # fmt: skip
+    assert out["ndet_b1"] == len(t) and out["tpeak_b1"] == pytest.approx(10.0)
+    assert "peak_r" not in out
