@@ -16,14 +16,18 @@ from .features import features
 
 logger = logging.getLogger(__name__)
 
-TRUTH = ["SIM_REDSHIFT_CMB", "SIM_PEAKMJD"]
+#: true values (targets for T5); each side has some of them
+TRUTH = [
+    "SIM_REDSHIFT_CMB", "SIM_PEAKMJD", "SIM_PEAKMAG_r",
+    "SIM_x1", "SIM_c", "SIM_SALT2x1", "SIM_SALT2c",
+]  # fmt: skip
 #: HEAD columns copied to the feature files (both datasets have them)
 HEAD_COLS = [
     "HOSTGAL_MAG_r", "HOSTGAL_MAG_i", "HOSTGAL_SNSEP", "HOSTGAL_DDLR", "HOSTGAL_LOGMASS",
     "HOSTGAL_PHOTOZ", "HOSTGAL_PHOTOZ_ERR",
 ]  # fmt: skip
 #: feature columns a cached file must have; older files without them are recomputed
-REQUIRED = ["samenight", "gap_night", *HEAD_COLS]
+REQUIRED = ["samenight", "gap_night", "t_first", "SIM_PEAKMJD", *HEAD_COLS]
 
 
 def subsample(cat: Catalog, per_class: int, seed: int) -> pd.DataFrame:

@@ -352,3 +352,37 @@ def test_run_domain_end_to_end(tmp_path):
     assert tde["auc"] > 0.9 and tde["top_feature"] == "rise_r"
     assert tde["auc_without_top"] < 0.75
     assert "AUC per class" in path.read_text()
+
+
+def test_regress_metrics_and_common_range():
+    from elynx_data.benchmarks.regress import common_range, metrics
+
+    z = np.array([0.1, 0.2, 0.3])
+    m = metrics(z, z + 0.011 * (1 + z), "z")
+    assert m["bias"] == pytest.approx(0.011) and m["nmad"] == pytest.approx(0.0, abs=1e-12)
+    assert m["outliers"] == 0.0
+    m = metrics(np.zeros(4), np.array([-1.0, 1.0, 2.0, 0.0]), "tpeak")
+    assert m["bias"] == pytest.approx(0.5) and "outliers" not in m
+    za = pd.Series([0.1, 0.5, 0.9, 0.2])
+    zb = pd.Series([0.3, 0.6, 1.5, 0.25])
+    ca, cb = pd.Series(["A", "A", "A", "B"]), pd.Series(["A", "A", "A", "C"])
+    ka, kb = common_range(za, ca, zb, cb)
+    assert ka.tolist() == [False, True, True, False]  # A: 0.3-0.9; B has no partner
+    assert kb.tolist() == [True, True, False, False]
+
+
+def test_elynx_peakmag_from_truegrid(tmp_path):
+    from elynx_data.benchmarks.regress import elynx_peakmag
+
+    folder = tmp_path / "DS_SNIa-SALT2" / "parquet"
+    folder.mkdir(parents=True)
+    flux = 10 ** (-0.4 * (np.array([22.0, 21.0, 22.0]) - 27.5))
+    pd.DataFrame({
+        "SNID": ["1", "1", "2"], "SURVEY": ["LSST", "ZTF", "LSST"], "BAND": ["r", "r", "r"],
+        "MJD_START": [100.0, 100.0, 100.0], "MJD_STEP": [0.5, 0.5, 0.5], "NGRID": [3, 3, 3],
+        "SIM_FLUXCAL_TRUE": [flux, flux * 0, flux],
+    }).to_parquet(folder / "DS_SNIa-SALT2-0001_TRUEGRID.parquet")  # fmt: skip
+    df = pd.DataFrame({"DATASET": "DS", "MODEL": "SNIa-SALT2", "SNID": ["1", "2"],
+                       "SIM_PEAKMJD": [100.5, 200.0]})  # fmt: skip
+    m = elynx_peakmag(tmp_path, df)
+    assert m.iloc[0] == pytest.approx(21.0) and np.isnan(m.iloc[1])  # 2: peak outside the grid

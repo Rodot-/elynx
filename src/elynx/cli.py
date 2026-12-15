@@ -881,6 +881,29 @@ def bench_compare(
     typer.echo(run_compare(cfg, run_features(cfg)))
 
 
+@bench_app.command("regress")
+def bench_regress(
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file (default: the one shipped with elynx_data)."
+    ),
+    name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """T5: estimate redshift, peak time and peak magnitude; train on elynx, test on ELAsTiCC."""
+    import logging
+
+    from elynx_data.benchmarks.config import load_config
+    from elynx_data.benchmarks.regress import run_regress
+    from elynx_data.benchmarks.run_features import run_features
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    cfg = load_config(config, name=name)
+    typer.echo(run_regress(cfg, run_features(cfg)))
+
+
 @bench_app.command("domain")
 def bench_domain(
     config: Path | None = typer.Option(

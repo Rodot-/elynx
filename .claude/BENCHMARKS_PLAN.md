@@ -47,7 +47,7 @@ First run (TRAIN_03_dev, 23 min on 16 cores): AUC 0.99-1.00 for every class; top
 photo-z error (ELAsTiCC's is narrow and 31% missing) and the same-night share (different Rubin schedules). Shape-only
 AUC 0.87-0.96 (y-band rise/decline lead: partly cadence). Added a shape-only AUC beyond the approved small form.
 
-## T5: redshift and peak regression (#84), in progress (PR draft)
+## T5: redshift and peak regression (#84), built (PR #104)
 Targets (truth on both sides): redshift (SIM_REDSHIFT_CMB); time of peak after first detection
 (SIM_PEAKMJD - first detection; PHOT MJD is on the common axis in elynx); apparent r magnitude at
 SIM_PEAKMJD (ELAsTiCC SIM_PEAKMAG_r; elynx from TRUEGRID LSST r at SIM_PEAKMJD, only when inside the
@@ -55,3 +55,6 @@ grid); SN Ia SALT2 x1 and c (SNIa-SALT2 only: SIM_SALT2x1/c vs SIM_x1/c). Trees 
 T3 features, with and without host features; baselines: training mean, trained on ELAsTiCC. Metrics:
 bias (median of predicted - true), NMAD, outlier fraction (|dz|/(1+z) > 0.15 for z), in bins of
 redshift and S/N, inside the redshift range both sides cover per class. Neural regressors with T4.
+First run (TRAIN_03_dev, 11 min): peak magnitude transfers well (NMAD 0.33 vs 0.27); redshift from light curves
+hard for both (>40% outliers); host features help ELAsTiCC-trained much more (host libraries differ); tpeak, x1, c
+barely better than the mean with simple features.

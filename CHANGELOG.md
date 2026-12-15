@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmark T5 (issue #84): `elynx bench regress` trains a random forest and LightGBM on elynx features to estimate
+  redshift, time of peak, apparent r magnitude at peak and (SNIa-SALT2) x1 and c, and tests them on ELAsTiCC, against
+  training on ELAsTiCC and the training mean; bias, NMAD and outlier share, in bins of redshift and S/N, inside the
+  redshift range both cover. Feature files now carry the first-detection time and the true values.
 - Benchmark T2 (issue #81): `elynx bench domain` trains a random forest to tell elynx from ELAsTiCC objects of each
   shared class (and all together), with 5-fold cross-validated AUC, the top five features by permutation importance,
   the AUC without the top feature and the AUC from light-curve shape features alone.
