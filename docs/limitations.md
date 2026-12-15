@@ -53,6 +53,12 @@ Bugs are listed separately in {doc}`known_bugs`.
   classes (chance 0.083; measured 2026-12-05 with `elynx_data`). Some of this is real (for example, which band detects
   an object first). Some may come from how the simulation chooses time windows and follow-up. Not yet explained; see
   the `elynx_data` README.
+* **Details that aren't transient physics tell elynx and ELAsTiCC apart.** Benchmark T2 ({doc}`benchmarks`) finds
+  every class told apart almost perfectly (AUC 0.99-1.00 on TRAIN_03_dev). The leading features are the host photo-z
+  error (COSMOS2020's own, wide errors in elynx; a narrow spread, missing for 31% of objects, in ELAsTiCC) and the share of visits within one
+  night (different Rubin schedules); the light-curve shape alone still gives 0.87-0.96, led by the sparse y band.
+  A model trained on one can learn these details instead of the physics. Run `elynx bench domain` on any new dataset
+  to see which details a model could latch onto.
 * **Made-up surveys of set A don't cover every real survey.** Their filters are all symmetric and bluer than
   1.9 micron, so lopsided real filters and JWST's infrared bands are outside what a model trained on set A has seen
   (see {doc}`roadmap`).

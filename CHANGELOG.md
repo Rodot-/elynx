@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmark T2 (issue #81): `elynx bench domain` trains a random forest to tell elynx from ELAsTiCC objects of each
+  shared class (and all together), with 5-fold cross-validated AUC, the top five features by permutation importance,
+  the AUC without the top feature and the AUC from light-curve shape features alone.
 - LightCurveLynx 0.8.4 (issue #100). Simulated values are unchanged: a seeded run of 5 classes (SNIa-SALT3, TDE,
   SLSN-I-Magnetar, SNIax, KN_B19) on Rubin, ZTF and JWST gives identical values with 0.8.3 and 0.8.4. The faster
   template building LightCurveLynx merged after 0.8.4 (their PR #1112) is not in a release yet; elynx keeps its own

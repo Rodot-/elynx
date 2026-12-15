@@ -881,6 +881,29 @@ def bench_compare(
     typer.echo(run_compare(cfg, run_features(cfg)))
 
 
+@bench_app.command("domain")
+def bench_domain(
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file (default: the one shipped with elynx_data)."
+    ),
+    name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """T2: can a classifier tell elynx from ELAsTiCC objects of one class? Report in .../T2."""
+    import logging
+
+    from elynx_data.benchmarks.config import load_config
+    from elynx_data.benchmarks.domain import run_domain
+    from elynx_data.benchmarks.run_features import run_features
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    cfg = load_config(config, name=name)
+    typer.echo(run_domain(cfg, run_features(cfg)))
+
+
 @bench_app.command("classify")
 def bench_classify(
     config: Path | None = typer.Option(
