@@ -55,7 +55,7 @@ Bugs are listed separately in {doc}`known_bugs`.
   the `elynx_data` README.
 * **Details that aren't transient physics tell elynx and ELAsTiCC apart.** Benchmark T2 ({doc}`benchmarks`) finds
   every class told apart almost perfectly (AUC 0.99-1.00 on TRAIN_03_dev). The leading features are the host photo-z
-  error (COSMOS2020's own errors in elynx, a narrow made-up spread in ELAsTiCC) and the share of visits within one
+  error (COSMOS2020's own, wide errors in elynx; a narrow spread, missing for 31% of objects, in ELAsTiCC) and the share of visits within one
   night (different Rubin schedules); the light-curve shape alone still gives 0.87-0.96, led by the sparse y band.
   A model trained on one can learn these details instead of the physics. Run `elynx bench domain` on any new dataset
   to see which details a model could latch onto.
