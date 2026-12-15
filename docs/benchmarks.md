@@ -188,6 +188,31 @@ worst (CART, SN Iax, ILOT, PISN, KN) have only 100 objects in TRAIN_03_dev, so a
 against 4,000 on the ELAsTiCC side; TRAIN_04 will have more. The 30-day results are a little lower. T1's
 differences (more detections in elynx, host separations) are likely causes; T2 will rank them.
 
+## T4: classification from light curves
+
+```bash
+elynx bench sequence           # exports and features first if needed; report in <out>/<name>/T4/
+```
+
+As T3, but small neural networks read the light-curve points themselves instead of a fixed list of
+features. Networks can pick up details that features hide (exact cadence patterns, noise levels), so
+comparing T4 with T3 shows whether those details make transfer from elynx worse.
+
+- **Data:** the same objects as T3, exported for each side with `elynx_data`'s own tools (into
+  `<out>/<name>/exports/elynx` and `.../elasticc`), LSST points only, at most 400 points per object
+  (longer light curves are thinned evenly). Each side is split by class into train (70%), validation
+  (10%) and test (20%), so the test objects are not exactly T3's.
+- **Inputs per point:** days since the first detection, the band's pivot wavelength and relative width
+  (from the survey card, so the same network can read any survey's bands), flux and flux error (scaled
+  with asinh), and S/N. The `lc+photoz` variant adds the host photo-z and its error.
+- **Networks:** a GRU (2 layers of 64) and a small transformer (4 layers, 4 heads, width 64, times
+  encoded with sines). Both pool over the points (mean and maximum) and end in a small classifier.
+- **Training:** class-balanced cross-entropy, AdamW, at most 40 epochs, stopping after 6 epochs without a
+  better balanced accuracy on the training side's validation split (never on ELAsTiCC for
+  elynx-trained networks); 3 seeds. GPU memory is capped at `sequence.gpu_memory_gb` (8 GB).
+- **Runs, labels and scores:** as T3 (`transfer`, `elynx`, `upper`; `fine` and `broad`), without the
+  `guess` run (it is T3's).
+
 ## T5: estimating physical numbers
 
 ```bash
