@@ -36,8 +36,8 @@ sequence:                 # T4: small neural networks on the light-curve points
   seeds: [0, 1, 2]
   host_features: true     # also a variant with the host photo-z and its error
   max_points: 400         # longer light curves are thinned evenly to this many points
-  epochs: 40
-  patience: 6             # stop after this many epochs without a better validation score
+  epochs: 100             # upper limit; early stopping usually ends sooner
+  patience: 8             # stop after this many epochs without a better validation score
   batch_size: 256
   lr: 0.001
   gpu_memory_gb: 8        # at most this much GPU memory (half the main machine's GPU)

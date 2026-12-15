@@ -207,11 +207,12 @@ comparing T4 with T3 shows whether those details make transfer from elynx worse.
   with asinh), and S/N. The `lc+photoz` variant adds the host photo-z and its error.
 - **Networks:** a GRU (2 layers of 64) and a small transformer (4 layers, 4 heads, width 64, times
   encoded with sines). Both pool over the points (mean and maximum) and end in a small classifier.
-- **Training:** class-balanced cross-entropy, AdamW, at most 40 epochs, stopping after 6 epochs without a
+- **Training:** class-balanced cross-entropy, AdamW, at most 100 epochs, stopping after 8 epochs without a
   better balanced accuracy on the training side's validation split (never on ELAsTiCC for
   elynx-trained networks); 3 seeds. GPU memory is capped at `sequence.gpu_memory_gb` (8 GB).
-- **Runs, labels and scores:** as T3 (`transfer`, `elynx`, `upper`; `fine` and `broad`), without the
-  `guess` run (it is T3's).
+- **Runs, labels and scores:** as T3 (`transfer`, `elynx`, `upper`; `fine` and `broad`). Instead of a
+  `guess` run, guessing is taken as 1 / number of classes (what it scores in balanced accuracy), and
+  `gap_closed` is computed from it as in T3.
 
 ## T5: estimating physical numbers
 

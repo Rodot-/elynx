@@ -310,7 +310,7 @@ def train_and_predict(
             ps.append(out.argmax(-1).detach().cpu().numpy())
         return np.concatenate(ys), np.concatenate(ps)
 
-    for epoch in range(int(sc.get("epochs", 40))):
+    for epoch in range(int(sc.get("epochs", 100))):
         tr.set_epoch(epoch)
         run(tr, lab, True, enc)
         yv, pv = run(va, lab, False, enc)
@@ -320,7 +320,7 @@ def train_and_predict(
             best_state = {k: v.detach().clone() for k, v in net.state_dict().items()}
         else:
             bad += 1
-            if bad >= int(sc.get("patience", 6)):
+            if bad >= int(sc.get("patience", 8)):
                 break
     net.load_state_dict(best_state)
     out = {}
@@ -378,11 +378,35 @@ def run_sequence(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
                         rows.append({"level": level, "model": kind,
                                      "features": "lc+photoz" if use_photoz else "lc",
                                      "run": rn, "seed": seed, **scores(yt, yp)})  # fmt: skip
+    return write_report(cfg, rows, {lv: len(_names(cmap, lv)) for lv in ("fine", "broad")})
+
+
+def write_report(cfg: dict, rows: list[dict], n_classes: dict[str, int]) -> Path:
+    """Write T4's report from its runs.
+
+    Parameters
+    ----------
+    cfg : dict
+        Run settings.
+    rows : list of dict
+        One row per (level, model, features, run, seed) with its scores.
+    n_classes : dict
+        Level -> number of classes (guessing scores 1 / n in balanced accuracy).
+
+    Returns
+    -------
+    Path
+        The report file.
+    """
     res = pd.DataFrame(rows)
     keys = ["level", "model", "features", "run"]
     summ = res.drop(columns="seed").groupby(keys).agg(["mean", "std"])
     summ.columns = ["_".join(map(str, c)) for c in summ.columns]
     summ = summ.reset_index()
+    ba = summ.pivot_table(index=keys[:3], columns="run", values="balanced_accuracy_mean")
+    guess = np.array([1.0 / n_classes[lv] for lv in ba.index.get_level_values("level")])
+    ba["guess"] = guess
+    ba["gap_closed"] = (ba["transfer"] - guess) / (ba["upper"] - guess)
     rep = Report(Path(cfg["run_dir"]) / "T4", "T4: classification from light curves", cfg)
     rep.section(
         "How to read this",
@@ -391,7 +415,13 @@ def run_sequence(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
         "and tested on ELAsTiCC. Balanced accuracy is the mean recall over classes. Means and "
         "spreads over seeds.",
     )
-    rep.section("Results")
+    rep.section(
+        "Balanced accuracy and gap closed",
+        "`guess` is 1 / number of classes, what guessing scores in balanced accuracy. "
+        "`gap_closed` = (transfer - guess) / (upper - guess), as in T3.",
+    )
+    rep.table(ba.reset_index().set_index("level"))
+    rep.section("All runs")
     rep.table(summ.set_index("level"))
     rep.add_numbers("runs", rows)
     path = rep.write()
