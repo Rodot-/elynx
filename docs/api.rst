@@ -171,3 +171,6 @@ Benchmarks (``elynx_data.benchmarks``)
 
 .. automodule:: elynx_data.benchmarks.regress
    :members: elynx_peakmag, targets, common_range, metrics, make_regressor, run_regress
+
+.. automodule:: elynx_data.benchmarks.survey_transfer
+   :members: wavelength_grid, on_grid, survey_pivots, survey_features, run_surveys

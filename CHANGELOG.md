@@ -11,6 +11,13 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmarks: LightGBM now runs in its deterministic mode in T3, T5 and T8, so a rerun with the same seed gives the
+  same numbers (with many threads it did not; T8's small test sets moved by up to 0.10). T3's and T5's published
+  numbers are unchanged at the precision shown.
+- Benchmark T8 (issue #87): `elynx bench surveys` trains LightGBM on some surveys (LSST; the other real surveys; the
+  randomized surveys; both) and tests on a real survey never seen, using features placed on a fixed wavelength grid
+  from the survey cards, so any filter set can be read; classes, broad groups and redshift. `object_features` takes
+  any band names.
 - Benchmark T5 (issue #84): `elynx bench regress` trains a random forest and LightGBM on elynx features to estimate
   redshift, time of peak, apparent r magnitude at peak and (SNIa-SALT2) x1 and c, and tests them on ELAsTiCC, against
   training on ELAsTiCC and the training mean; bias, NMAD and outlier share, in bins of redshift and S/N, inside the

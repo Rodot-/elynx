@@ -58,3 +58,12 @@ redshift and S/N, inside the redshift range both sides cover per class. Neural r
 First run (TRAIN_03_dev, 11 min): peak magnitude transfers well (NMAD 0.33 vs 0.27); redshift from light curves
 hard for both (>40% outliers); host features help ELAsTiCC-trained much more (host libraries differ); tpeak, x1, c
 barely better than the mean with simple features.
+
+## T8: survey transfer within elynx (#87), built (PR #105)
+Wavelength-based features per (object, survey): per-band peak, rise, decline, S/N placed at each band's pivot
+wavelength (survey cards; randomized cards in A_CARDS) and interpolated onto a fixed observer-frame grid in
+log wavelength (NaN outside the survey's bands), plus ndet, duration, samenight, gap_night. Training sets per
+held-out survey X: (a) LSST, (b) real surveys except X, (c) randomized A + B, (d) b + c; test on X; split by
+object; objects weighted equally. Trees (LightGBM) now; the neural version with T4.
+First run (TRAIN_03_dev, ~1 h, deterministic LightGBM): Roman broad c 0.37 vs b 0.16 (self 0.83); JWST c 0.20, b 0.17, d 0.22 (self
+0.74). Shallow surveys have 21-236 test objects; seed spread up to 0.13: wait for TRAIN_04.

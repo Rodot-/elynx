@@ -57,6 +57,7 @@ def object_features(
     err: np.ndarray,
     flag: np.ndarray,
     max_days: float | None = None,
+    bands: tuple[str, ...] = BANDS,
 ) -> dict[str, float]:
     """Features of one object (one survey's points).
 
@@ -67,6 +68,8 @@ def object_features(
     max_days : float, optional
         Use only points up to this many days after the first detection (what an alert broker
         has seen by then). Default: all points.
+    bands : tuple of str, default ``u g r i z y``
+        The bands to describe (any survey's band names).
 
     Returns
     -------
@@ -90,7 +93,7 @@ def object_features(
     out["gap_night"] = float(np.median(nights)) if len(nights) else np.nan
     series: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     best_f, best_t = -np.inf, np.nan
-    for b in BANDS:
+    for b in bands:
         m = band == b
         out[f"npts_{b}"] = float(m.sum())
         out[f"ndet_{b}"] = float((m & det).sum())

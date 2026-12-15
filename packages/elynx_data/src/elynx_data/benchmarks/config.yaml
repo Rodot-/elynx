@@ -31,3 +31,13 @@ domain:                   # T2: can a classifier tell elynx from ELAsTiCC object
   max_per_side: 2000      # objects per side and class (equal numbers; the smaller side sets the count)
   host_features: true     # include host photo-z, magnitudes and separation
   jobs: 16
+surveys:                  # T8: survey transfer within elynx (the training dataset only)
+  held_out: [ZTF, PS1, ATLAS, SKYMAPPER, BLACKGEM, ROMAN, JWST, DECAM, EUCLID]
+  base: LSST              # training set (a)
+  grid: [3500, 25000, 8]  # observer-frame wavelength grid (Angstrom, from, to, points; log spaced)
+  per_class: 1000         # objects per class
+  seeds: [0, 1, 2]
+  test_fraction: 0.2      # objects held out (stratified by class)
+  rounds: 300             # LightGBM boosting rounds
+  redshift: true          # also a redshift regressor per run (T5 scores)
+  jobs: 16

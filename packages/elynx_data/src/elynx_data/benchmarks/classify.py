@@ -117,7 +117,8 @@ def make_model(kind: str, seed: int, jobs: int) -> Any:
             return LGBMClassifier(
                 n_estimators=500, max_depth=6, num_leaves=63, learning_rate=0.05,
                 class_weight="balanced", subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
-                n_jobs=jobs, random_state=seed, verbose=-1,
+                n_jobs=jobs, random_state=seed, verbose=-1, deterministic=True,
+                force_col_wise=True,
             )  # fmt: skip
         except ImportError:
             from sklearn.ensemble import HistGradientBoostingClassifier
