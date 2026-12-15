@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- LightCurveLynx 0.8.4 (issue #100). Simulated values are unchanged: a seeded run of 5 classes (SNIa-SALT3, TDE,
+  SLSN-I-Magnetar, SNIax, KN_B19) on Rubin, ZTF and JWST gives identical values with 0.8.3 and 0.8.4. The faster
+  template building LightCurveLynx merged after 0.8.4 (their PR #1112) is not in a release yet; elynx keeps its own
+  fast path until it is.
 - Benchmark T3 (issue #82): `elynx bench classify` trains a random forest and LightGBM on elynx features
   and tests them on ELAsTiCC, with elynx-only, ELAsTiCC-only (upper bound) and class-frequency baselines,
   for the 21 shared classes and 11 groups, with and without host features, with all points and with the
