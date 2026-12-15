@@ -17,6 +17,13 @@ classify:                 # T3
   test_fraction: 0.2      # held-out share of each side, split by class
   host_features: true     # also a variant with host photo-z, magnitude and separation
   jobs: 16                # cores for training
+regress:                  # T5: redshift, peak time, peak magnitude, SN Ia x1 and c
+  models: [rf, lgbm]
+  seeds: [0, 1, 2]
+  trees: 300
+  test_fraction: 0.2
+  host_features: true     # also a variant with host photo-z, magnitudes and separation
+  jobs: 16
 domain:                   # T2: can a classifier tell elynx from ELAsTiCC objects of the same class?
   trees: 500
   folds: 5

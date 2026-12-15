@@ -188,6 +188,52 @@ worst (CART, SN Iax, ILOT, PISN, KN) have only 100 objects in TRAIN_03_dev, so a
 against 4,000 on the ELAsTiCC side; TRAIN_04 will have more. The 30-day results are a little lower. T1's
 differences (more detections in elynx, host separations) are likely causes; T2 will rank them.
 
+## T5: estimating physical numbers
+
+```bash
+elynx bench regress            # features first if needed; report in <out>/<name>/T5/
+```
+
+Regressors are trained on elynx features and tested on ELAsTiCC's held-out objects (20% of each class), as in T3.
+
+| Target | Meaning | elynx truth | ELAsTiCC truth |
+|---|---|---|---|
+| `z` | redshift | `SIM_REDSHIFT_CMB` | `SIM_REDSHIFT_CMB` |
+| `tpeak` | days from the first LSST detection to the true peak | `SIM_PEAKMJD` | `SIM_PEAKMJD` |
+| `peakmag_r` | apparent LSST r magnitude at the true peak time | noiseless r flux at `SIM_PEAKMJD` (`TRUEGRID`) | `SIM_PEAKMAG_r` |
+| `x1`, `c` | SALT2 stretch and colour (SNIa-SALT2 only) | `SIM_x1`, `SIM_c` | `SIM_SALT2x1`, `SIM_SALT2c` |
+
+- **Runs:** `transfer` (trained on elynx), `upper` (trained on ELAsTiCC) and `mean` (always the training mean).
+- **Models:** a random forest (300 trees) and LightGBM, each with 3 seeds; light-curve features only (`lc`) and with
+  host features (`lc+host`). The host photo-z is left out when estimating redshift, since it is a redshift estimate
+  itself.
+- **Common range:** each class is used only inside the redshift range both simulations cover, so a bias at high
+  redshift can't come from one side having no objects there.
+- **Scores:** bias (median of predicted − true) and NMAD, the typical scatter (1.4826 × the median absolute deviation
+  from the median). For redshift both use (predicted − true)/(1 + z), plus the outlier share, |Δz|/(1 + z) > 0.15.
+  The same scores are given in bins of true redshift and of peak signal-to-noise.
+- **Not here:** neural regressors (an MLP and a recurrent network with uncertainties, from #84) come with T4.
+
+**First results (TRAIN_03_dev, random forest; full run 11 min on 16 cores).** NMAD on ELAsTiCC's held-out objects:
+
+| Target | Features | Trained on elynx | Trained on ELAsTiCC | Training mean |
+|---|---|---|---|---|
+| `z` (Δz/(1+z)) | lc | 0.19 (46% outliers) | 0.17 (42%) | 0.23 (55%) |
+| `z` | lc+host | 0.16 (41%) | 0.11 (22%) | 0.23 (55%) |
+| `peakmag_r` (mag) | lc | 0.33 | 0.27 | 1.01 |
+| `tpeak` (days) | lc | 9.6 | 8.3 | 11.9 |
+| `x1` | lc | 0.83 | 0.80 | 0.85 |
+| `c` | lc | 0.068 | 0.065 | 0.067 |
+
+- **Peak magnitude transfers well:** trained on elynx, the scatter is 0.33 mag, against 0.27 when trained on
+  ELAsTiCC and 1.0 for the mean.
+- **Redshift from the light curve alone is hard for both** (over 40% outliers), and it transfers almost as well as
+  training on ELAsTiCC. The estimates are pulled towards the middle: too high at low redshift and too low at high
+  redshift. Host magnitudes and separation help much more when training on ELAsTiCC itself (22% outliers) than from
+  elynx (41%): the two host libraries differ (COSMOS2020 against cosmoDC2), as T1 and T2 also find.
+- **Peak time, x1 and c are barely better than the mean** with these simple features, whichever side trains. They need
+  the whole light curve (T4) or a model fit, not a test of elynx.
+
 ## Reports
 
 Each test writes a folder with `report.md`, `figures/` and `results.json`. `results.json` holds every

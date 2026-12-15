@@ -168,3 +168,6 @@ Benchmarks (``elynx_data.benchmarks``)
 
 .. automodule:: elynx_data.benchmarks.domain
    :members: domain_auc, run_domain
+
+.. automodule:: elynx_data.benchmarks.regress
+   :members: elynx_peakmag, targets, common_range, metrics, make_regressor, run_regress

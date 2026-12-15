@@ -80,6 +80,7 @@ def object_features(
         keep = mjd - t0 <= max_days
         mjd, band, flux, err, flag, det = (x[keep] for x in (mjd, band, flux, err, flag, det))
     t = mjd - t0
+    out["t_first"] = float(t0)  # MJD of the first detection (a reference time, not a feature)
     out["ndet"] = float(det.sum())
     out["duration"] = float(t[det].max() - t[det].min()) if det.any() else np.nan
     gaps = np.diff(np.sort(t))
