@@ -317,7 +317,37 @@ whether a model trained on elynx predicts ELAsTiCC's points as well as one train
   - `abs_err`: median |predicted − measured| / measured error.
   - On elynx, `truth_*` compares with the noiseless flux instead.
 - **Runs:** `elynx`, `transfer` and `upper`, as in T4. `linear` and `gp` have no training, so their
-  `transfer` and `upper` are the same numbers. Scores per class group are in `by_group.csv`.
+  `transfer` and `upper` are the same numbers. The main tables use only the class groups both sides
+  have; ELAsTiCC's classes that elynx doesn't simulate (variable stars, AGN, microlensing) are scored
+  separately. Scores per class group are in `by_group.csv`.
+
+**First results (TRAIN_03_dev, 12 minutes: GPs on 16 cores, the neural process on one GPU).** Negative
+log-likelihood per hidden point (lower is better) and the share inside the 68% interval (0.68 is right),
+on ELAsTiCC's test objects of the shared class groups:
+
+| Task | Model | trained on elynx (`transfer`) | trained on ELAsTiCC (`upper`) | inside 68%: transfer / upper |
+|---|---|---|---|---|
+| points | linear | 17.1 | 17.1 | 0.55 / 0.55 |
+| points | GP, per object | 2.17 | 2.17 | 0.64 / 0.64 |
+| points | GP, shared time scale | 2.31 | 2.31 | 0.65 / 0.65 |
+| points | neural process | 2.44 ± 0.07 | 2.28 ± 0.15 | 0.75 / 0.69 |
+| band | linear | 22.7 | 22.7 | 0.33 / 0.33 |
+| band | GP, per object | 2.62 | 2.62 | 0.62 / 0.62 |
+| band | GP, shared time scale | 2.69 | 2.70 | 0.61 / 0.61 |
+| band | neural process | 2.46 ± 0.05 | 2.33 ± 0.07 | 0.69 / 0.66 |
+
+(± is the spread over 3 seeds.) What this shows:
+
+- **Shared classes transfer well.** The neural process trained on elynx scores within about 0.15 of one
+  trained on ELAsTiCC, about twice the seed spread. Its errors are a little too cautious on ELAsTiCC
+  (75% inside the 68% interval).
+- **The shared GP time scale is nearly the same on both sides** (35.2 days from elynx, 33.3 from
+  ELAsTiCC), so it transfers with no loss.
+- **The GP fit per object is best at filling single points; the neural process is best at a missing
+  band**, where it has learned typical colours.
+- **Classes elynx lacks don't transfer.** On ELAsTiCC's variable stars, AGN and microlensing events, the
+  elynx-trained neural process is badly overconfident (mean log-likelihood in the thousands, against 4
+  for the ELAsTiCC-trained one). The GP fit per object doesn't depend on training, so it is unaffected.
 
 ## T8: survey transfer within elynx
 

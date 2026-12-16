@@ -531,6 +531,10 @@ def score(objs, hids, preds, groups: dict[int, str] | None = None) -> pd.DataFra
 
     rows = [{"group": "all", **summarise(df, sum(n_obj.values()))}]
     if groups:
+        sh = df[df["g"] != "other"]
+        if len(sh):
+            n_sh = sum(v for k, v in n_obj.items() if k != "other")
+            rows.append({"group": "shared", **summarise(sh, n_sh)})
         for gname, t in df.groupby("g"):
             rows.append({"group": str(gname), **summarise(t, n_obj[str(gname)])})
     return pd.DataFrame(rows)
@@ -589,7 +593,10 @@ def run_interpolate(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None
         if df.empty:
             return
         meta = {"model": model, "run": run, "task": task, "seed": seed}
-        rows.append({**meta, **df.iloc[0].drop("group").to_dict()})
+        for which in ("all", "shared"):
+            hit = df[df["group"] == which]
+            if len(hit):
+                rows.append({**meta, "objects": which, **hit.iloc[0].drop("group").to_dict()})
         by_group.append(df.assign(**meta))
 
     def runs_for(train_side):
@@ -625,7 +632,7 @@ def run_interpolate(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None
             lt = shared_time_scale(train_objs(side), pivot[side][0], jobs)
             logger.info("T6 gp_shared: %s time scale %.1f d", side, lt)
             rows.append({"model": "gp_shared", "run": f"time_scale_{side}", "task": "-",
-                         "seed": 0, "lt_days": lt})  # fmt: skip
+                         "seed": 0, "objects": "-", "lt_days": lt})  # fmt: skip
             for rn, ts in runs_for(side):
                 for t in TASKS:
                     p = run_gp(test[ts], hids[(ts, t)], pivot[ts][0], lt, jobs)
@@ -668,12 +675,16 @@ def write_report(cfg: dict, rows: list[dict], by_group: pd.DataFrame | None) -> 
     res = pd.DataFrame(rows)
     scales = res[res["run"].str.startswith("time_scale")]
     res = res[~res["run"].str.startswith("time_scale")].drop(columns=["lt_days"], errors="ignore")
-    keys = ["task", "model", "run"]
+    keys = ["objects", "task", "model", "run"]
     summ = res.drop(columns="seed").groupby(keys).agg(["mean", "std"])
     summ.columns = ["_".join(map(str, c)) for c in summ.columns]
     summ = summ.reset_index()
-    nll = summ.pivot_table(index=["task", "model"], columns="run", values="nll_mean")
-    cov = summ.pivot_table(index=["task", "model"], columns="run", values="cover68_mean")
+    main = summ[summ["objects"] == "shared"] if (summ["objects"] == "shared").any() else summ
+    nll = main.pivot_table(index=["task", "model"], columns="run", values="nll_mean")
+    cov = main.pivot_table(index=["task", "model"], columns="run", values="cover68_mean")
+    nll_all = summ[summ["objects"] == "all"].pivot_table(
+        index=["task", "model"], columns="run", values="nll_mean"
+    )
     rep = Report(Path(cfg["run_dir"]) / "T6", "T6: interpolation", cfg)
     rep.section(
         "How to read this",
@@ -683,17 +694,22 @@ def write_report(cfg: dict, rows: list[dict], by_group: pd.DataFrame | None) -> 
         "and tested on ELAsTiCC). `linear` and `gp` have no training, so their `transfer` and "
         "`upper` are the same. Lower `nll` is better (negative log-likelihood per point, in "
         "units of the point's error); `cover68` should be 0.68 and `z_std` 1 if the predicted "
-        "errors are right. Means over seeds (the neural process); other models are run once.",
+        "errors are right. Means over seeds (the neural process); other models are run once. "
+        "The main tables use only objects of class groups both sides have (`shared`); "
+        "ELAsTiCC's classes that elynx does not simulate (variable stars, AGN, microlensing) "
+        "are in the `all objects` table and `by_group.csv` (group `other`).",
     )
     rep.section("Negative log-likelihood (lower is better)")
     rep.table(nll.reset_index().set_index("task"))
     rep.section("Share inside the 68% interval (0.68 is right)")
     rep.table(cov.reset_index().set_index("task"))
+    rep.section("Negative log-likelihood, all objects (including classes elynx lacks)")
+    rep.table(nll_all.reset_index().set_index("task"))
     if not scales.empty:
         rep.section("Shared GP time scale", "Median fitted time length scale per training side.")
         rep.table(scales.set_index("run")[["lt_days"]])
     rep.section("All runs")
-    rep.table(summ.set_index("task"))
+    rep.table(summ.set_index("objects"))
     rep.add_numbers("runs", rows)
     if by_group is not None:
         folder = Path(cfg["run_dir"]) / "T6"

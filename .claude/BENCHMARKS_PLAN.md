@@ -76,9 +76,12 @@ GRU (2 x 64) and small transformer (4 layers, 4 heads, width 64, sine time encod
 validation split. Same runs, labels and metrics as T3. Main machine GPU (<= 8 GB) in free periods, else babybunny.
 First run (TRAIN_03_dev, 3.3 h, up to 100 epochs): fine lc transfer 0.25 / upper 0.50 (gap 0.45, T3 LightGBM 0.54); broad lc GRU gap 0.52 (T3 0.44).
 
-## T6: interpolation (#85), built (PR pending)
+## T6: interpolation (#85), built (PR #111)
 Own exports (exports_t6: + detected flag, elynx + true_flux). Tasks: hide 20% of detected points (>= 5 det) or
 one band with >= 2 det (>= 2 such bands); score hidden detected points vs noisy values (z, cover68, nll in units
 of the point error, abs_err), truth_* on elynx. Models: linear, gp (numpy Matern 3/2 in t and lambda, l_lambda
 6000 A fixed, amp + l_t per object; no george/celerite needed), gp_shared (median l_t of train fits), np
 (attentive CNP, ~200k params). band_table standardizes by default: use standardize=False for real wavelengths.
+Main tables: shared class groups only (group != "other"); ELAsTiCC-only classes (variables, AGN, uLens) apart.
+First run (TRAIN_03_dev, 12 min): points NLL gp 2.17, np transfer 2.44+-0.07 / upper 2.28+-0.15; band np 2.46 / 2.33,
+gp 2.62; shared l_t 35.2 d (elynx) vs 33.3 d (ELAsTiCC); np on ELAsTiCC-only classes NLL ~1e4 (elynx lacks them).
