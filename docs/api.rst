@@ -83,6 +83,9 @@ API reference
    :members: record_step, finish_step, record_done, copy_recipe, read_recipe, show, reconstruct,
              code_state, package_versions, configs_archive, data_manifest
 
+.. automodule:: elynx.rebuild
+   :members: rebuild, check_steps, plan, replay
+
 Training data (``elynx_data``)
 ------------------------------
 

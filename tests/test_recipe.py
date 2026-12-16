@@ -134,3 +134,70 @@ def test_generate_writes_a_recipe(tmp_path):
     assert st["options"]["config"]["seed"] == 1
     for key in ("configs", "packages", "data"):
         assert (out / recipe.FILES / st["files"][key]).exists()
+
+
+def test_rebuild_plan_puts_source_steps_aside(tmp_path):
+    from elynx.rebuild import plan
+
+    steps = [{"step": 1, "kind": "generate"}, {"step": 2, "kind": "add_survey"},
+             {"step": 3, "kind": "subset"}, {"step": 4, "kind": "add_survey"}]  # fmt: skip
+    out = tmp_path / "NEW"
+    folders = [f for _, f in plan(steps, out, None)]
+    assert folders == [tmp_path / "NEW_SOURCE"] * 2 + [out, out]
+    folders = [f for _, f in plan(steps, out, tmp_path / "OLD")]
+    assert folders == [None, None, out, out]
+    assert [f for _, f in plan(steps[:2], out, None)] == [out, out]
+
+
+def test_rebuild_checks_data_and_refuses(tmp_path, monkeypatch):
+    from elynx.rebuild import check_steps, rebuild
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "a.txt").write_text("one")
+    monkeypatch.setattr(recipe, "DATA_DIR", data)
+    ds = tmp_path / "DS"
+    ds.mkdir()
+    recipe.record_done(ds, "host_images", {"seed": 1})
+    steps = recipe.read_recipe(ds)["steps"]
+    assert check_steps(ds, steps)["data"] == []
+    (data / "a.txt").write_text("two")
+    assert check_steps(ds, steps)["data"] == ["step 1: a.txt has changed"]
+    with pytest.raises(RuntimeError, match="allow-data-changes"):
+        rebuild(ds, tmp_path / "NEW", log=lambda m: None)
+    # a dry run with permission only checks and plans
+    res = rebuild(ds, tmp_path / "NEW", allow_data_changes=True, dry_run=True, log=lambda m: None)
+    assert res["steps"] == [] and not (tmp_path / "NEW").exists()
+    with pytest.raises(FileExistsError):
+        rebuild(ds, ds, log=lambda m: None)
+
+
+@pytest.mark.slow  # two real runs with the LSST and ZTF schedules
+def test_rebuild_reproduces_a_dataset(tmp_path):
+    import glob
+    import subprocess
+    import sys
+
+    import pandas as pd
+
+    orig, copy = tmp_path / "ORIG", tmp_path / "COPY"
+    base = [sys.executable, "-m", "elynx.cli"]
+    subprocess.run(base + ["generate", "-o", str(orig), "--class", "CART", "--n", "3", "--seed",
+                           "1", "--jobs", "1", "--surveys", "rubin", "--format", "parquet"],
+                   check=True, capture_output=True)  # fmt: skip
+    subprocess.run(base + ["add-survey", "-d", str(orig), "-s", "ztf", "--jobs", "1"],
+                   check=True, capture_output=True)  # fmt: skip
+    subprocess.run(base + ["rebuild", str(orig), "-o", str(copy)], check=True,
+                   capture_output=True)  # fmt: skip
+
+    def load(d, table):
+        files = sorted(glob.glob(f"{d}/*/parquet/*_{table}.parquet"))
+        return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+
+    for table in ("HEAD", "PHOT"):
+        a = load(orig, table).drop(columns=["SIM_RUN_ID"], errors="ignore")
+        b = load(copy, table).drop(columns=["SIM_RUN_ID"], errors="ignore")
+        pd.testing.assert_frame_equal(a, b)
+    r = recipe.read_recipe(copy)
+    assert r["rebuilt_from"]["dataset"] == "ORIG"
+    assert [s["kind"] for s in r["steps"]] == ["generate", "add_survey"]

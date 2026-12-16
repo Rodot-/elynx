@@ -376,7 +376,7 @@ Class-specific placement for new datasets NOT started. Plan and results: `.claud
 - New datasets: class-specific transient placement (TDE nuclear, KN far out/hostless, LGRB/SLSN on the
   brightest regions, Ia on the old stars) and host choice (dwarfs for SLSN/LGRB/FBOT, E+A for TDE).
 
-## Dataset recipes (#108): recording done (PR #109); `elynx rebuild` next
+## Dataset recipes (#108): recording (PR #109) and `elynx rebuild` (second PR) done
 A_RECIPE.yaml in every dataset: an ordered list of the steps that made it (generate/resume, add-survey,
 subset, host images, real host images), each with everything needed to repeat it (resolved run settings, class
 and survey YAML text, seeds, code and package versions, checksums of input data files). `elynx rebuild` replays

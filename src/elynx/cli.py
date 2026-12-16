@@ -838,6 +838,38 @@ def recipe_reconstruct(
     typer.echo(f"wrote {path}")
 
 
+@app.command("rebuild")
+def rebuild_cmd(
+    dataset: Path = typer.Argument(..., help="Dataset (or folder) holding A_RECIPE.yaml."),
+    output_dir: Path = typer.Option(..., "--output-dir", "-o", help="New dataset folder."),
+    strict: bool = typer.Option(False, help="Stop if the code differs from the recipe's."),
+    allow_data_changes: bool = typer.Option(
+        False, help="Go on even if input data files changed or are missing."
+    ),
+    source: Path | None = typer.Option(
+        None, help="Existing copy of a subset's source dataset (its steps are then skipped)."
+    ),
+    jobs: int | None = typer.Option(None, help="Worker processes (default: as recorded)."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Only check and print the plan."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """Make a dataset again from its recipe (A_RECIPE.yaml), step by step.
+
+    Each step uses the configs stored with it. Code differences give warnings (--strict stops);
+    changed input data stops the rebuild unless --allow-data-changes.
+    """
+    from elynx.config import apply_niceness
+    from elynx.rebuild import rebuild
+
+    apply_niceness(niceness)
+    try:
+        rebuild(dataset, output_dir, strict=strict, allow_data_changes=allow_data_changes,
+                source=source, jobs=jobs, dry_run=dry_run, log=typer.echo)  # fmt: skip
+    except (FileNotFoundError, FileExistsError, RuntimeError) as err:
+        typer.echo(f"ERROR: {err}", err=True)
+        raise typer.Exit(2) from err
+
+
 bench_app = typer.Typer(
     add_completion=False,
     help="Benchmarks: do models trained on elynx data work on other data? (needs elynx_data)",

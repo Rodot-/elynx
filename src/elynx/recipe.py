@@ -534,8 +534,10 @@ def reconstruct(
         if run.get("run_id") == 1 and meta.get("config"):
             opts["config"] = meta["config"]
         if kind == "add_survey":
-            opts["labels"] = [a["label"] for a in meta.get("added_surveys", [])
-                              if a.get("run_id") == run.get("run_id")]  # fmt: skip
+            added = [a for a in meta.get("added_surveys", [])
+                     if a.get("run_id") == run.get("run_id")]  # fmt: skip
+            opts["labels"] = [a["label"] for a in added]
+            opts["surveys"] = [a["survey"] for a in added if a.get("survey")]
         sizes = run.get("class_sizes") or {}
         classes = {c: {"requested": int(n)} for c, n in sizes.items()} or None
         add(kind, run.get("date", ""), run.get("git"), opts, classes)
