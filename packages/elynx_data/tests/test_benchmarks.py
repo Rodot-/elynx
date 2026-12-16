@@ -457,7 +457,10 @@ def test_interpolate_hiding_rules():
     o = _fake_curve()
     rng = np.random.default_rng(0)
     h = hide(o, "points", rng)
-    assert h is not None and h.sum() == round(0.2 * o["det"].sum()) and o["det"][h].all()
+    assert h is not None
+    # 20% of the detections and 20% of the non-detections
+    assert (h & o["det"]).sum() == round(0.2 * o["det"].sum())
+    assert (h & ~o["det"]).sum() == round(0.2 * (~o["det"]).sum())
     h = hide(o, "band", rng)
     assert h is not None and len(np.unique(o["band"][h])) == 1
     assert (o["band"][h][0] == o["band"]).sum() == h.sum()
@@ -487,7 +490,11 @@ def test_interpolate_gp_and_linear_fill_in_a_smooth_curve():
         gp.append(predict_gp(fit, np.column_stack([o["t"][h], pivot[o["band"][h]]])))
         lin.append(predict_linear(o, h, pivot))
     s_gp, s_lin = score(objs, hids, gp).iloc[0], score(objs, hids, lin).iloc[0]
-    assert s_gp["n_points"] == sum(int(h.sum()) for h in hids)
+    n_det = sum(int((h & o["det"]).sum()) for o, h in zip(objs, hids, strict=True))
+    assert s_gp["n_points"] == n_det
+    assert score(objs, hids, gp, points="all").iloc[0]["n_points"] == sum(
+        int(h.sum()) for h in hids
+    )
     # the GP's errors are about right and it is close to the truth
     assert 0.4 < s_gp["cover68"] <= 1.0 and s_gp["truth_abs_err"] < 10
     assert s_gp["nll"] < s_lin["nll"] + 5
@@ -543,7 +550,10 @@ def test_forecast_cuts_and_baselines():
         assert s is not None
         vis, tgt = s
         assert (o["t"][vis] <= 10).all() and (o["t"][tgt] > 10).all()
-        assert (o["t"][tgt] <= 40).all() and o["det"][tgt].all()
+        assert (o["t"][tgt] <= 40).all()
+    # targets include non-detections (a fading source)
+    late = forecast_sets(objs, 40.0)
+    assert any(s is not None and (~o["det"][s[1]]).any() for o, s in zip(objs, late, strict=True))
     # nothing to forecast after the end of the curve
     assert all(s is None for s in forecast_sets(objs, 500.0))
     preds = {}
@@ -556,10 +566,16 @@ def test_forecast_cuts_and_baselines():
     rows = {k: score_forecasts(objs, {10.0: (sets, p)}, None) for k, p in preds.items()}
     for r in rows.values():
         assert {x["cut"] for x in r} == {"10", "all"}
-        tot = [x for x in r if x["horizon"] == "all"][0]["n_points"]
-        assert sum(x["n_points"] for x in r if x["cut"] == "all") == tot
+        assert {x["scored"] for x in r} == {"detected", "all"}
+        for pts in ("detected", "all"):
+            rr = [x for x in r if x["scored"] == pts]
+            tot = [x for x in rr if x["horizon"] == "all"][0]["n_points"]
+            assert sum(x["n_points"] for x in rr if x["cut"] == "all") == tot
+        n = {x["scored"]: x["n_points"] for x in r if x["horizon"] == "all"}
+        assert n["all"] >= n["detected"]
     # the GP knows the curve fades; the last value does not
-    nll = {k: [x for x in r if x["horizon"] == "all"][0]["nll"] for k, r in rows.items()}
+    nll = {k: [x for x in r if x["horizon"] == "all" and x["scored"] == "detected"][0]["nll"]
+           for k, r in rows.items()}  # fmt: skip
     assert nll["gp"] < nll["last"]
 
 

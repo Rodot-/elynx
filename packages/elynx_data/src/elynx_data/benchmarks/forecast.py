@@ -4,10 +4,11 @@
   20% per class; LSST points only, with each point's detection flag; times counted from the first
   detection). Light curves are cut at 3, 5, 10, 20 and 30 days after the first detection: the
   model sees every point up to the cut, non-detections included, as an alert broker would.
-- **Forecasting:** predict the flux of the detected points in the 30 days after the cut.
-  At most ``test_per_class`` test objects per class are scored. Scores as T6 (``nll``,
-  ``cover68``, ``z_std``, ``abs_err``), per cut and per horizon (0-3, 3-7, 7-14 and 14-30 days
-  ahead).
+- **Forecasting:** predict the flux of the points in the 30 days after the cut. At most
+  ``test_per_class`` test objects per class are scored. Scores as T6 (``nll``, ``cover68``,
+  ``z_std``, ``abs_err``), per cut and per horizon (0-3, 3-7, 7-14 and 14-30 days ahead), twice:
+  at the detected points only (``scored`` = ``detected``) and at every point (``all``), so that
+  predicting a fade below the detection limit also counts.
 
   - ``last``: the last point of the same band (or of the nearest band in wavelength), with its
     error. No training.
@@ -46,6 +47,7 @@ import pandas as pd
 from .classes import BenchClassMap
 from .classify import scores
 from .interpolate import (
+    POINTS,
     _groups,
     _np_bands,
     _pool_init,
@@ -72,7 +74,7 @@ FULL_SHARE = 0.2  # share of training curves left whole
 
 
 def cut_masks(obj: dict, cut: float) -> tuple[np.ndarray, np.ndarray]:
-    """Visible points (up to the cut) and forecast targets (detected, within 30 days after).
+    """Visible points (up to the cut) and forecast targets (every point within 30 days after).
 
     Parameters
     ----------
@@ -88,7 +90,7 @@ def cut_masks(obj: dict, cut: float) -> tuple[np.ndarray, np.ndarray]:
     """
     t = obj["t"]
     vis = t <= cut
-    tgt = obj["det"] & (t > cut) & (t <= cut + HORIZON)
+    tgt = (t > cut) & (t <= cut + HORIZON)
     return vis, tgt
 
 
@@ -104,7 +106,7 @@ def forecast_sets(objs: list[dict], cut: float) -> list[tuple[np.ndarray, np.nda
     -------
     list
         (visible, targets) per object, or None when the object has no detection before the cut
-        or no detected point to forecast.
+        or no point to forecast.
     """
     out: list[tuple[np.ndarray, np.ndarray] | None] = []
     for o in objs:
@@ -169,12 +171,36 @@ def _gp_forecast_one(args: tuple) -> tuple[np.ndarray, np.ndarray]:
     return predict_gp(fit, np.column_stack([obj["t"][tgt], pivot[obj["band"][tgt]]]))
 
 
-def run_gp_forecast(objs, sets, pivot, lt, jobs):
-    """GP forecasts for every object with targets (parallel)."""
+def run_gp_forecast(
+    objs: list[dict],
+    sets: list[tuple[np.ndarray, np.ndarray] | None],
+    pivot: np.ndarray,
+    lt: float | None,
+    jobs: int,
+) -> list[Any]:
+    """GP forecasts for every object with targets (parallel).
+
+    Parameters
+    ----------
+    objs : list of dict
+    sets : list
+        (visible, targets) per object from :func:`forecast_sets`, or None.
+    pivot : numpy.ndarray
+        Pivot wavelength of each band index.
+    lt : float or None
+        Fixed time length scale in days (``gp_shared``), or None to fit it per object.
+    jobs : int
+        Worker processes.
+
+    Returns
+    -------
+    list
+        (mean, variance) at the targets per object, or None where ``sets`` is None.
+    """
     todo = [i for i, s in enumerate(sets) if s is not None]
     out: list[Any] = [None] * len(objs)
     with ProcessPoolExecutor(jobs, initializer=_pool_init) as ex:
-        args = [(objs[i], sets[i][0], sets[i][1], pivot, lt) for i in todo]
+        args = [(objs[i], *sets[i], pivot, lt) for i in todo]  # type: ignore[misc]
         for i, r in zip(todo, ex.map(_gp_forecast_one, args, chunksize=16), strict=True):
             out[i] = r
     return out
@@ -464,20 +490,22 @@ def score_forecasts(
     Returns
     -------
     list of dict
-        Rows with ``cut``, ``horizon``, ``objects`` (``all`` or ``shared``) and T6's scores.
+        Rows with ``cut``, ``horizon``, ``scored`` (``detected`` or ``all`` points), ``objects``
+        (``all`` or ``shared``) and T6's scores.
     """
     rows: list[dict] = []
 
-    def keep(df: pd.DataFrame, cut: str, horizon: str) -> None:
+    def keep(df: pd.DataFrame, cut: str, horizon: str, pts: str) -> None:
         for which in ("all", "shared"):
             hit = df[df["group"] == which] if not df.empty else df
             if len(hit):
-                rows.append({"cut": cut, "horizon": horizon, "objects": which,
+                rows.append({"cut": cut, "horizon": horizon, "scored": pts, "objects": which,
                              **hit.iloc[0].drop("group").to_dict()})  # fmt: skip
 
     for cut, (sets, preds) in per_cut.items():
         tg = [None if s is None else s[1] for s in sets]
-        keep(score(objs, tg, preds, groups), f"{cut:g}", "all")
+        for pts in POINTS:
+            keep(score(objs, tg, preds, groups, pts), f"{cut:g}", "all", pts)
     for lo, hi in HORIZON_BINS:
         o_all: list[dict] = []
         h_all: list[Any] = []
@@ -496,7 +524,8 @@ def score_forecasts(
                 h_all.append(h)
                 p_all.append((p[0][sel], p[1][sel]))
         if o_all:
-            keep(score(o_all, h_all, p_all, groups), "all", f"{lo:g}-{hi:g}")
+            for pts in POINTS:
+                keep(score(o_all, h_all, p_all, groups, pts), "all", f"{lo:g}-{hi:g}", pts)
     return rows
 
 
@@ -650,7 +679,9 @@ def write_report(cfg: dict, rows: list[dict], n_classes: dict[str, int]) -> Path
     rep.section(
         "How to read this",
         "Light curves are cut 3, 5, 10, 20 and 30 days after the first detection. Forecasting: "
-        "the detected points of the next 30 days are predicted from the points before the cut; "
+        "the points of the next 30 days are predicted from the points before the cut, scored "
+        "at the detected points (main tables) and at every point, non-detections included "
+        "(`all points` tables, column `scored`); "
         "lower `nll` is better (negative log-likelihood per point, in units of the point's "
         "error), `cover68` should be 0.68. Early classification: the class from the points "
         "before the cut (`inf`: the whole curve). Runs: `elynx` (trained and tested on elynx), "
@@ -660,11 +691,15 @@ def write_report(cfg: dict, rows: list[dict], n_classes: dict[str, int]) -> Path
     )
     fc = res[res["task"] == "forecast"].dropna(axis=1, how="all")
     if not fc.empty:
-        keys = ["objects", "cut", "horizon", "model", "run"]
+        if "scored" not in fc:
+            fc = fc.assign(scored="detected")
+        keys = ["scored", "objects", "cut", "horizon", "model", "run"]
         num = fc.drop(columns=["task", "seed"]).groupby(keys).agg(["mean", "std"])
         num.columns = ["_".join(map(str, c)) for c in num.columns]
         num = num.reset_index()
-        sh = num[num["objects"] == "shared"] if (num["objects"] == "shared").any() else num
+        shared = num[num["objects"] == "shared"] if (num["objects"] == "shared").any() else num
+        sh = shared[shared["scored"] == "detected"]
+        sa = shared[shared["scored"] == "all"]
         by_cut = sh[sh["horizon"] == "all"].pivot_table(
             index=["model", "run"], columns="cut", values="nll_mean"
         )
@@ -677,14 +712,25 @@ def write_report(cfg: dict, rows: list[dict], n_classes: dict[str, int]) -> Path
             index=["model", "run"], columns="horizon", values="cover68_mean"
         )
         cov = cov[by_h.columns]
-        rep.section("Forecast negative log-likelihood by cut (days after first detection)")
+        rep.section("Forecast negative log-likelihood by cut, detected points")
         rep.table(by_cut.reset_index().set_index("model"))
-        rep.section("Forecast negative log-likelihood by days ahead (all cuts)")
+        rep.section("Forecast negative log-likelihood by days ahead (all cuts), detected points")
         rep.table(by_h.reset_index().set_index("model"))
-        rep.section("Forecast share inside the 68% interval by days ahead (0.68 is right)")
+        rep.section("Forecast share inside the 68% interval by days ahead, detected points")
         rep.table(cov.reset_index().set_index("model"))
+        if not sa.empty:
+            for metric, title in (("nll", "negative log-likelihood"),
+                                  ("cover68", "share inside the 68% interval")):  # fmt: skip
+                for col, what in (("cut", "horizon"), ("horizon", "cut")):
+                    t = sa[sa[what] == "all"].pivot_table(
+                        index=["model", "run"], columns=col, values=f"{metric}_mean"
+                    )
+                    t = t[sorted(t.columns, key=lambda c: float(str(c).split("-")[0]))]
+                    label = "cut" if col == "cut" else "days ahead (all cuts)"
+                    rep.section(f"Forecast {title} by {label}, all points")
+                    rep.table(t.reset_index().set_index("model"))
         rep.section("All forecast scores")
-        rep.table(num.set_index("objects"))
+        rep.table(num.set_index("scored"))
     cl = res[res["task"] == "classify"].dropna(axis=1, how="all") if "task" in res else res
     if not cl.empty:
         keys = ["level", "model", "run", "cut"]
