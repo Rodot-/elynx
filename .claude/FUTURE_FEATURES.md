@@ -375,3 +375,9 @@ Class-specific placement for new datasets NOT started. Plan and results: `.claud
 - Existing datasets: images added without changing stored values (galaxy rotated to fit the stored offset).
 - New datasets: class-specific transient placement (TDE nuclear, KN far out/hostless, LGRB/SLSN on the
   brightest regions, Ia on the old stars) and host choice (dwarfs for SLSN/LGRB/FBOT, E+A for TDE).
+
+## Dataset recipes (#108), in progress
+A_RECIPE.yaml in every dataset: an ordered list of the steps that made it (generate/resume, add-survey,
+subset, host images, real host images), each with everything needed to repeat it (resolved run settings, class
+and survey YAML text, seeds, code and package versions, checksums of input data files). `elynx rebuild` replays
+it. Existing datasets get a recipe reconstructed from A_DATASET.json + git (marked reconstructed).
