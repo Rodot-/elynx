@@ -93,3 +93,5 @@ band or nearest band), gp / gp_shared (T6), gru (2 x 64; heads: class + mean/log
 trained on random cuts U(0, 45) or whole (20%), CE + NLL). Classification: gru and gru_full (whole curves only),
 fine + broad, full test split, per cut + inf. Forecast scored at <= 300 test objects per class, per cut and per
 horizon bin (0-3, 3-7, 7-14, 14-30 d, all cuts pooled). Template fits (SALT3/Nugent) left out (question on PR).
+First run (TRAIN_03_dev, 47 min): forecast NLL (shared, all cuts) gru transfer 3.08-3.78 vs upper 3.17-3.87 by horizon;
+gp 9.7-23, gp_shared 12-23; early BA fine gru transfer/upper 0.17/0.24 at 3 d (gap 0.63), gru_full 0.12/0.20.

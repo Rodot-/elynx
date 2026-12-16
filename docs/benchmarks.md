@@ -383,6 +383,44 @@ every point up to the cut, non-detections included, as a broker would have seen 
 - **Not included:** fitting class templates (SALT3, Nugent) and evolving them forward. They cover only
   some classes and need a redshift for each object; the Gaussian process already gives a forecast with no
   training.
+
+**First results (TRAIN_03_dev, 47 minutes: Gaussian processes on 16 cores, the GRUs on one GPU).**
+Forecasts on ELAsTiCC's test objects of the shared class groups, all cuts together: negative
+log-likelihood per point (lower is better).
+
+| Model | 0–3 days ahead | 3–7 | 7–14 | 14–30 |
+|---|---|---|---|---|
+| GRU, trained on elynx (`transfer`) | 3.08 | 3.27 | 3.51 | 3.78 |
+| GRU, trained on ELAsTiCC (`upper`) | 3.17 | 3.33 | 3.54 | 3.87 |
+| GP, time scale from elynx | 11.9 | 20.8 | 23.4 | 14.9 |
+| GP, per object | 9.7 | 17.4 | 23.0 | 16.6 |
+| straight line | 39.1 | 50.9 | 68.2 | 82.8 |
+| last value | 57.9 | 81.6 | 105 | 121 |
+
+Early classification of ELAsTiCC's test objects, balanced accuracy trained on elynx / trained on ELAsTiCC
+(guessing: 0.05 for 21 classes, 0.09 for 11 groups):
+
+| Level | GRU trained on | 3 days | 10 days | 30 days | whole curve |
+|---|---|---|---|---|---|
+| 21 classes | cut curves | 0.17 / 0.24 | 0.20 / 0.28 | 0.26 / 0.36 | 0.28 / 0.41 |
+| 21 classes | whole curves | 0.12 / 0.20 | 0.14 / 0.24 | 0.18 / 0.34 | 0.26 / 0.50 |
+| 11 groups | cut curves | 0.28 / 0.41 | 0.32 / 0.47 | 0.40 / 0.58 | 0.45 / 0.64 |
+| 11 groups | whole curves | 0.23 / 0.36 | 0.26 / 0.42 | 0.35 / 0.55 | 0.46 / 0.70 |
+
+(Means over 3 seeds; the spread is at most 0.04 in balanced accuracy and 0.11 in log-likelihood.) What this
+shows:
+
+- **Forecasting transfers fully.** The GRU trained on elynx forecasts ELAsTiCC as well as one trained on
+  ELAsTiCC, at every horizon. Its errors are a little cautious (76–79% inside the 68% interval).
+- **Gaussian processes need the peak.** Fit to a few early points, they don't know a transient will rise
+  and fall (log-likelihood 28 three days after the first detection); by 30 days they reach 3.3. The last
+  value and a straight line are far worse.
+- **Early classification transfers about as well as late.** The elynx-trained GRU closes 63% of the gap to
+  an ELAsTiCC-trained one three days after the first detection (57% for the 11 groups), about the same as
+  with whole curves (64%).
+- **Training on cut curves matters.** The network trained on whole curves is better on whole curves but
+  much worse early (0.12 against 0.17 at three days, 21 classes). On whole curves it matches T4 (0.50 when
+  trained on ELAsTiCC).
 ## T8: survey transfer within elynx
 
 ```bash
