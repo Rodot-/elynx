@@ -439,3 +439,88 @@ def test_export_snid_number():
     assert _snid_number("CART:10021643", "CART") == 10021643
     with pytest.raises(ValueError):
         _snid_number("TDE:12", "CART")
+
+
+def _fake_curve(seed=0, n=60, noise=1.0):
+    rng = np.random.default_rng(seed)
+    t = np.sort(rng.uniform(-20, 80, n))
+    band = rng.integers(0, 3, n)
+    true = 100 * np.exp(-0.5 * ((t - 10 - 3 * band) / 15) ** 2) * (1 + 0.2 * band)
+    e = np.full(n, noise)
+    f = true + rng.normal(0, noise, n)
+    return {"t": t, "f": f, "e": e, "band": band, "det": f / e > 5, "true": true, "label": 0}
+
+
+def test_interpolate_hiding_rules():
+    from elynx_data.benchmarks.interpolate import hidden_sets, hide
+
+    o = _fake_curve()
+    rng = np.random.default_rng(0)
+    h = hide(o, "points", rng)
+    assert h is not None and h.sum() == round(0.2 * o["det"].sum()) and o["det"][h].all()
+    h = hide(o, "band", rng)
+    assert h is not None and len(np.unique(o["band"][h])) == 1
+    assert (o["band"][h][0] == o["band"]).sum() == h.sum()
+    few = {k: (v[:3] if isinstance(v, np.ndarray) else v) for k, v in o.items()}
+    assert hide(few, "points", rng) is None
+    # the same hidden points every time
+    a, b = hidden_sets([o, o], "points", 3), hidden_sets([o, o], "points", 3)
+    assert all((x == y).all() for x, y in zip(a, b, strict=True))
+
+
+def test_interpolate_gp_and_linear_fill_in_a_smooth_curve():
+    from elynx_data.benchmarks.interpolate import (
+        fit_gp,
+        hidden_sets,
+        predict_gp,
+        predict_linear,  # fmt: skip
+        score,
+    )
+
+    pivot = np.array([4800.0, 6200.0, 7500.0])
+    objs = [_fake_curve(s) for s in range(6)]
+    hids = hidden_sets(objs, "points", 0)
+    gp, lin = [], []
+    for o, h in zip(objs, hids, strict=True):
+        fit = fit_gp(o, ~h, pivot)
+        assert 1.0 <= fit["lt"] <= 300.0
+        gp.append(predict_gp(fit, np.column_stack([o["t"][h], pivot[o["band"][h]]])))
+        lin.append(predict_linear(o, h, pivot))
+    s_gp, s_lin = score(objs, hids, gp).iloc[0], score(objs, hids, lin).iloc[0]
+    assert s_gp["n_points"] == sum(int(h.sum()) for h in hids)
+    # the GP's errors are about right and it is close to the truth
+    assert 0.4 < s_gp["cover68"] <= 1.0 and s_gp["truth_abs_err"] < 10
+    assert s_gp["nll"] < s_lin["nll"] + 5
+    # perfect predictions with tiny errors give z = noise / error
+    perfect = [(o["f"][h], np.full(int(h.sum()), 1e-9)) for o, h in zip(objs, hids, strict=True)]
+    s = score(objs, hids, perfect).iloc[0]
+    assert s["abs_err"] == 0 and s["cover68"] == 1.0
+
+
+def test_interpolate_neural_process_shapes_padding_and_training():
+    torch = pytest.importorskip("torch")
+    from elynx_data.benchmarks.interpolate import (
+        _np_bands,
+        build_np,
+        hidden_sets,
+        predict_np,  # fmt: skip
+        score,
+        train_np,
+    )
+
+    net = build_np(2).eval()
+    ctx, cm, q = torch.randn(2, 9, 6), torch.ones(2, 9, dtype=torch.bool), torch.randn(2, 4, 3)
+    cm[0, 5:] = False
+    mu, logs = net(ctx, cm, q)
+    assert mu.shape == (2, 4) and logs.shape == (2, 4)
+    ctx2 = ctx.clone()
+    ctx2[0, 5:] = 50.0  # padded context points must not matter
+    assert torch.allclose(net(ctx2, cm, q)[0][0], mu[0], atol=1e-5)
+    bf = _np_bands((np.array([4800.0, 6200.0, 7500.0]), np.array([0.2, 0.2, 0.2])))
+    objs = [_fake_curve(s) for s in range(40)]
+    sc = {"epochs": 2, "patience": 2, "batch_size": 16}
+    net = train_np(objs[:30], objs[30:], bf, 0, sc, torch.device("cpu"))
+    hids = hidden_sets(objs[30:], "band", 0)
+    pred = predict_np(net, objs[30:], hids, bf, torch.device("cpu"))
+    s = score(objs[30:], hids, pred).iloc[0]
+    assert s["n_points"] > 0 and np.isfinite(s["nll"])
