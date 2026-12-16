@@ -55,6 +55,20 @@ interpolate:              # T6: fill in hidden light-curve points
   lr: 0.001
   gpu_memory_gb: 8
   jobs: 16                # processes for the Gaussian processes
+forecast:                 # T7: forecasting and early classification (uses T6's exports)
+  models: [last, trend, gp, gp_shared, gru, gru_full]   # gru_full: trained on whole curves only
+  levels: [fine, broad]   # class levels for early classification (forecasts use the first)
+  cuts: [3, 5, 10, 20, 30]   # days after the first detection
+  seeds: [0, 1, 2]        # GRU seeds (the other models are run once)
+  test_per_class: 300     # test objects per class for the forecasts (classification: all)
+  train_per_class: null   # GRU training objects per class (null: all)
+  val_per_class: null
+  epochs: 60              # upper limit; early stopping usually ends sooner
+  patience: 6
+  batch_size: 256
+  lr: 0.001
+  gpu_memory_gb: 8
+  jobs: 16                # processes for the Gaussian processes
 surveys:                  # T8: survey transfer within elynx (the training dataset only)
   held_out: [ZTF, PS1, ATLAS, SKYMAPPER, BLACKGEM, ROMAN, JWST, DECAM, EUCLID]
   base: LSST              # training set (a)

@@ -524,3 +524,82 @@ def test_interpolate_neural_process_shapes_padding_and_training():
     pred = predict_np(net, objs[30:], hids, bf, torch.device("cpu"))
     s = score(objs[30:], hids, pred).iloc[0]
     assert s["n_points"] > 0 and np.isfinite(s["nll"])
+
+
+def test_forecast_cuts_and_baselines():
+    from elynx_data.benchmarks.forecast import (
+        forecast_sets,
+        predict_simple,
+        run_gp_forecast,
+        score_forecasts,
+    )
+
+    pivot = np.array([4800.0, 6200.0, 7500.0])
+    objs = [_fake_curve(s) for s in range(6)]
+    for o in objs:  # times from the first detection, as in the exports
+        o["t"] = o["t"] - o["t"][o["det"]][0]
+    sets = forecast_sets(objs, 10.0)
+    for o, s in zip(objs, sets, strict=True):
+        assert s is not None
+        vis, tgt = s
+        assert (o["t"][vis] <= 10).all() and (o["t"][tgt] > 10).all()
+        assert (o["t"][tgt] <= 40).all() and o["det"][tgt].all()
+    # nothing to forecast after the end of the curve
+    assert all(s is None for s in forecast_sets(objs, 500.0))
+    preds = {}
+    for kind in ("last", "trend"):
+        p = [predict_simple(o, s[0], s[1], pivot, kind) for o, s in zip(objs, sets, strict=True)]
+        assert all(len(m) == int(s[1].sum()) and (v > 0).all()
+                   for (m, v), s in zip(p, sets, strict=True))  # fmt: skip
+        preds[kind] = p
+    preds["gp"] = run_gp_forecast(objs, sets, pivot, None, 2)
+    rows = {k: score_forecasts(objs, {10.0: (sets, p)}, None) for k, p in preds.items()}
+    for r in rows.values():
+        assert {x["cut"] for x in r} == {"10", "all"}
+        tot = [x for x in r if x["horizon"] == "all"][0]["n_points"]
+        assert sum(x["n_points"] for x in r if x["cut"] == "all") == tot
+    # the GP knows the curve fades; the last value does not
+    nll = {k: [x for x in r if x["horizon"] == "all"][0]["nll"] for k, r in rows.items()}
+    assert nll["gp"] < nll["last"]
+
+
+def test_forecast_gru_shapes_padding_and_training():
+    torch = pytest.importorskip("torch")
+    from elynx_data.benchmarks.forecast import (
+        build_forecaster,
+        forecast_sets,
+        predict_classes,
+        predict_forecast,
+        train_forecaster,
+    )
+    from elynx_data.benchmarks.interpolate import _np_bands
+
+    net = build_forecaster(2, 3).eval()
+    x, m, q = torch.randn(2, 9, 7), torch.ones(2, 9, dtype=torch.bool), torch.randn(2, 4, 4)
+    m[0, 5:] = False
+    logits, mu, logs = net(x, m, q)
+    assert logits.shape == (2, 3) and mu.shape == (2, 4) and logs.shape == (2, 4)
+    x2 = x.clone()
+    x2[0, 5:] = 50.0  # padding after the last point must not matter
+    assert torch.allclose(net(x2, m, q)[0][0], logits[0], atol=1e-5)
+    assert net(x, m)[1] is None
+    bf = _np_bands((np.array([4800.0, 6200.0, 7500.0]), np.array([0.2, 0.2, 0.2])))
+    objs = []
+    for s in range(40):
+        o = _fake_curve(s)
+        o["t"] = o["t"] - o["t"][o["det"]][0]
+        o["label"] = s % 3
+        objs.append(o)
+    labels = np.array([0, 1, -1])  # export class 2 is not used at this level
+    sc = {"epochs": 2, "patience": 2, "batch_size": 16}
+    for mode in ("cut", "full"):
+        net = train_forecaster(objs[:30], objs[30:], labels, 2, bf, mode, 0, sc,
+                               torch.device("cpu"))  # fmt: skip
+        y, p = predict_classes(net, objs[30:], labels, 5.0, bf, torch.device("cpu"))
+        assert len(y) == sum(labels[o["label"]] >= 0 for o in objs[30:]) and set(p) <= {0, 1}
+    sets = forecast_sets(objs[30:], 5.0)
+    pred = predict_forecast(net, objs[30:], sets, 5.0, labels, bf, torch.device("cpu"))
+    for s, pr in zip(sets, pred, strict=True):
+        assert (s is None) == (pr is None)
+        if pr is not None:
+            assert len(pr[0]) == int(s[1].sum()) and (pr[1] > 0).all()
