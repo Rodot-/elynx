@@ -349,6 +349,40 @@ on ELAsTiCC's test objects of the shared class groups:
   elynx-trained neural process is badly overconfident (mean log-likelihood in the thousands, against 4
   for the ELAsTiCC-trained one). The GP fit per object doesn't depend on training, so it is unaffected.
 
+
+## T7: forecasting and early classification
+
+```bash
+elynx bench forecast           # uses T6's exports (made first if needed); report in <out>/<name>/T7/
+```
+
+Alert brokers have to act on a transient after only a few detections: guess what it is, and how it
+will change. T7 cuts each test light curve 3, 5, 10, 20 and 30 days after its first detection and keeps
+every point up to the cut, non-detections included, as a broker would have seen it.
+
+- **Data:** T6's exports (the T3 objects; same train, validation and test split; times counted from the
+  first detection).
+- **Forecasting:** predict the detected points of the 30 days after the cut. At most
+  `forecast.test_per_class` (300) test objects per class are scored on each side, with T6's scores
+  (`nll`, `cover68`, `z_std`, `abs_err`), per cut and per 0–3, 3–7, 7–14 and 14–30 days ahead.
+  - `last`: the last point of the same band (or the nearest band in wavelength), with its error.
+  - `trend`: a weighted straight line through the last three points of that band, extended forward, with
+    the line's own uncertainty.
+  - `gp` and `gp_shared`: T6's Gaussian processes, fit to the points before the cut and extended forward.
+  - `gru`: a GRU like T4's (2 layers of 64) reading the points before the cut, with two heads: class
+    probabilities, and a predicted value and error for any later time and band. It is trained on curves
+    cut at random times (0–45 days after the first detection, or left whole), with both losses; 3 seeds.
+- **Early classification:** classify every test object from its points up to each cut, and from the
+  whole curve (`inf`). Balanced accuracy, macro F1 and the gap closed (as T3) per cut, at the 21 shared
+  classes and the 11 groups.
+  - `gru`: the two-headed GRU above.
+  - `gru_full`: the same network trained on whole light curves only, as in T4, to show what training on
+    cut curves adds.
+- **Runs:** `elynx`, `transfer` and `upper`, as in T4. Models without training have the same `transfer`
+  and `upper` numbers. Forecast tables use only the class groups both sides have, as in T6.
+- **Not included:** fitting class templates (SALT3, Nugent) and evolving them forward. They cover only
+  some classes and need a redshift for each object; the Gaussian process already gives a forecast with no
+  training.
 ## T8: survey transfer within elynx
 
 ```bash

@@ -186,5 +186,9 @@ Benchmarks (``elynx_data.benchmarks``)
    :members: load_objects, hide, hidden_sets, predict_linear, fit_gp, predict_gp, build_np, train_np,
              predict_np, score, run_interpolate
 
+.. automodule:: elynx_data.benchmarks.forecast
+   :members: cut_masks, forecast_sets, predict_simple, run_gp_forecast, build_forecaster,
+             train_forecaster, predict_classes, predict_forecast, score_forecasts, run_forecast
+
 .. automodule:: elynx_data.benchmarks.survey_transfer
    :members: wavelength_grid, on_grid, survey_pivots, survey_features, run_surveys

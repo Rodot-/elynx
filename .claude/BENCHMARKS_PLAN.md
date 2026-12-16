@@ -85,3 +85,11 @@ of the point error, abs_err), truth_* on elynx. Models: linear, gp (numpy Matern
 Main tables: shared class groups only (group != "other"); ELAsTiCC-only classes (variables, AGN, uLens) apart.
 First run (TRAIN_03_dev, 12 min): points NLL gp 2.17, np transfer 2.44+-0.07 / upper 2.28+-0.15; band np 2.46 / 2.33,
 gp 2.62; shared l_t 35.2 d (elynx) vs 33.3 d (ELAsTiCC); np on ELAsTiCC-only classes NLL ~1e4 (elynx lacks them).
+
+## T7: forecasting and early classification (#86), built (PR #112)
+Reuses exports_t6 (times from first detection). Cuts 3/5/10/20/30 d; visible = t <= cut (non-detections too);
+forecast targets = detected points in (cut, cut + 30]. Forecast models: last, trend (WLS on last 3 points of the
+band or nearest band), gp / gp_shared (T6), gru (2 x 64; heads: class + mean/log-sd at query [dt/30, t/100, band];
+trained on random cuts U(0, 45) or whole (20%), CE + NLL). Classification: gru and gru_full (whole curves only),
+fine + broad, full test split, per cut + inf. Forecast scored at <= 300 test objects per class, per cut and per
+horizon bin (0-3, 3-7, 7-14, 14-30 d, all cuts pooled). Template fits (SALT3/Nugent) left out (question on PR).

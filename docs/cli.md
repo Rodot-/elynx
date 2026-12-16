@@ -141,6 +141,7 @@ elynx bench features --config my_run.yaml
 | `show-config` | Prints the shipped run file. |
 | `sequence` | T4: small neural networks (GRU, transformer) read the light-curve points, trained on elynx and tested on ELAsTiCC; exports both sides first; report in `<out>/<name>/T4/`. Uses the GPU if there is one. |
 | `interpolate` | T6: predict hidden light-curve points with a linear baseline, a Gaussian process (fit per object, or with a time scale learned on one side) and a neural process trained on elynx or ELAsTiCC; report in `<out>/<name>/T6/`. Uses the GPU for the neural process. |
+| `forecast` | T7: cut light curves 3–30 days after the first detection; forecast the next 30 days (last value, straight line, Gaussian processes, a GRU) and classify from the cut curve; report in `<out>/<name>/T7/`. Uses the GPU for the GRU. |
 | `surveys` | T8: train on some surveys (LSST, other real surveys, randomized surveys) and test on a real survey never seen; report in `<out>/<name>/T8/`. |
 | `regress` | T5: regressors for redshift, peak time, peak magnitude and SN Ia x1/c, trained on elynx and tested on ELAsTiCC; report in `<out>/<name>/T5/`. |
 | `domain` | T2: a classifier that tries to tell elynx from ELAsTiCC objects of each class (AUC, top features); report in `<out>/<name>/T2/`. |
