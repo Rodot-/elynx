@@ -28,7 +28,7 @@
   1; ``z_std`` and its robust version ``z_nmad``; ``cover68``, the share with ``|z| < 1``
   (0.68 if the errors are right); ``nll``, the mean negative log-likelihood of the observed
   value in units of its error (so it does not depend on the flux scale); ``abs_err``, the
-  median |predicted - observed| / observed error. On elynx, ``truth_*`` scores compare with the
+  median ``|predicted - observed| / observed error``. On elynx, ``truth_*`` scores compare with the
   noiseless flux, using only the predicted variance.
 - **Runs:** ``elynx`` (trained and tested on elynx), ``transfer`` (trained on elynx, tested on
   ELAsTiCC) and ``upper`` (trained and tested on ELAsTiCC). For ``linear`` and ``gp`` there is no
