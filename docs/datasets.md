@@ -162,8 +162,32 @@ elynx recipe reconstruct $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03       # for datasets m
 `reconstruct` builds a recipe from `A_DATASET.json`. Each step's configs come from git at the commit the step
 recorded. The data checksums describe the files as they are now, which may differ from when the dataset was
 made, and package versions are unknown. The recipe is marked `reconstructed: true`. A subset copies its source's
-recipe and adds a `subset` step, so it records the whole history. Replaying a recipe (`elynx rebuild`) is the
-next step (#108).
+recipe and adds a `subset` step, so it records the whole history.
+
+### Rebuilding
+
+```bash
+elynx rebuild $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev -o $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev_REBUILT --dry-run
+elynx rebuild $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev -o $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev_REBUILT
+```
+
+`rebuild` needs only `A_RECIPE.yaml` and `A_RECIPE_FILES/`, so keep those two when deleting a dataset. It
+replays the steps in order, each in its own process, reading class and survey settings from that step's
+stored copy of `configs/` (not from the repository). Before running anything it checks every step:
+
+- **Code:** a different git commit or elynx version, or a step made with uncommitted changes, gives a
+  warning. `--strict` stops instead. To repeat a step exactly, check out the recorded commit and apply the
+  step's `diff-*.patch`, if it has one.
+- **Data:** input data files that changed or are missing stop the rebuild; `--allow-data-changes` goes on
+  anyway. Files added since don't matter.
+- **Packages:** version differences give a warning.
+
+`--dry-run` prints these checks and the plan without running anything. Steps before a `subset` step made the
+subset's source: they are rebuilt into `<NEW>_SOURCE`, or skipped if `--source` points at an existing copy. The
+new dataset's recipe has its own steps, plus `rebuilt_from` with the original's name and the differences
+found. With the same code and data the rebuilt values are identical (tested on a small dataset with a
+`generate` and an `add-survey` step). Reconstructed recipes can be replayed too, as far as their steps
+recorded their settings.
 
 ## Provenance inside the data files
 

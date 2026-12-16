@@ -18,6 +18,7 @@
    elynx make-surveys    Draw random made-up surveys from a recipe (one YAML file each)
    elynx paths           Show the folders in use and the variables that change them
    elynx recipe ...      Show or reconstruct the record of how a dataset was made
+   elynx rebuild DS -o NEW  Make a dataset again from its recipe
    elynx bench ...       Benchmarks against ELAsTiCC (needs elynx_data[bench]; see Benchmarks)
    elynx --version       Print the version
 ```
@@ -120,6 +121,7 @@ The record of every step that made a dataset ({doc}`datasets`, Recipes).
 | Command | What it does |
 |---|---|
 | `show DATASET` | Prints the steps in plain words: kind, date, code version, objects requested and made, command. |
+| `elynx rebuild DATASET -o NEW` | Makes the dataset again from its recipe, step by step, each step with its stored configs. Checks code, data and package versions first (`--strict`, `--allow-data-changes`, `--dry-run`); `--source` skips the steps that made a subset's source. |
 | `reconstruct DATASET` | Writes a best-effort recipe for a dataset made before recipes existed, from `A_DATASET.json` and git. `--overwrite` replaces an existing recipe. |
 
 ## `elynx bench`

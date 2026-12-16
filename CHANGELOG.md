@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- `elynx rebuild DATASET -o NEW` (#108) makes a dataset again from its recipe. Each step reads the configs stored
+  with it. It checks code, data and package versions first: code differences warn (`--strict` stops), and changed
+  input data stops unless `--allow-data-changes`. A rebuilt dataset matched its original value for value.
 - Dataset recipes (#108): every command that changes a dataset adds a step to `A_RECIPE.yaml`. A step holds the
   resolved settings, the code version (and any uncommitted changes), a copy of the `configs/` folder, the package
   versions and checksums of the input data files, so a deleted dataset can be made again. New commands
