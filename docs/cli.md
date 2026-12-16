@@ -127,6 +127,7 @@ elynx bench features --config my_run.yaml
 |---|---|
 | `convert-elasticc TAR OUT` | Reads ELAsTiCC's training set straight from the tarball and writes it in elynx's Parquet layout. Resumable: finished chunks are skipped. `--class NAME` (repeat) converts only some classes. |
 | `show-config` | Prints the shipped run file. |
+| `sequence` | T4: small neural networks (GRU, transformer) read the light-curve points, trained on elynx and tested on ELAsTiCC; exports both sides first; report in `<out>/<name>/T4/`. Uses the GPU if there is one. |
 | `surveys` | T8: train on some surveys (LSST, other real surveys, randomized surveys) and test on a real survey never seen; report in `<out>/<name>/T8/`. |
 | `regress` | T5: regressors for redshift, peak time, peak magnitude and SN Ia x1/c, trained on elynx and tested on ELAsTiCC; report in `<out>/<name>/T5/`. |
 | `domain` | T2: a classifier that tries to tell elynx from ELAsTiCC objects of each class (AUC, top features); report in `<out>/<name>/T2/`. |

@@ -408,3 +408,34 @@ def test_object_features_any_band_names():
                           np.ones_like(t), np.full(len(t), 4096), bands=("b1",))  # fmt: skip
     assert out["ndet_b1"] == len(t) and out["tpeak_b1"] == pytest.approx(10.0)
     assert "peak_r" not in out
+
+
+def test_sequence_networks_shapes_and_padding():
+    torch = pytest.importorskip("torch")
+    from elynx_data.benchmarks.sequence import build_network
+
+    x = torch.randn(3, 7, 6)
+    mask = torch.ones(3, 7, dtype=torch.bool)
+    mask[0, 4:] = False
+    for kind in ("gru", "transformer"):
+        net = build_network(kind, 6, 4, 5).eval()
+        out = net(x, mask, torch.randn(3, 4))
+        assert out.shape == (3, 5)
+        # padded points must not change the transformer's answer for that object
+        if kind == "transformer":
+            plain = build_network(kind, 6, 0, 5).eval()
+            x2 = x.clone()
+            x2[0, 4:] = 99.0
+            assert torch.allclose(plain(x2, mask)[0], plain(x, mask)[0], atol=1e-5)
+    with pytest.raises(ValueError):
+        build_network("lstm", 6, 0, 5)
+
+
+def test_export_snid_number():
+    from elynx_data.export import _snid_number
+
+    assert _snid_number("123", "TDE") == 123
+    assert _snid_number(45, "TDE") == 45
+    assert _snid_number("CART:10021643", "CART") == 10021643
+    with pytest.raises(ValueError):
+        _snid_number("TDE:12", "CART")

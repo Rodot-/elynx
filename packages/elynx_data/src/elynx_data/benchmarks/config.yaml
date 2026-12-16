@@ -31,6 +31,17 @@ domain:                   # T2: can a classifier tell elynx from ELAsTiCC object
   max_per_side: 2000      # objects per side and class (equal numbers; the smaller side sets the count)
   host_features: true     # include host photo-z, magnitudes and separation
   jobs: 16
+sequence:                 # T4: small neural networks on the light-curve points
+  models: [gru, transformer]
+  seeds: [0, 1, 2]
+  host_features: true     # also a variant with the host photo-z and its error
+  max_points: 400         # longer light curves are thinned evenly to this many points
+  epochs: 100             # upper limit; early stopping usually ends sooner
+  patience: 8             # stop after this many epochs without a better validation score
+  batch_size: 256
+  lr: 0.001
+  gpu_memory_gb: 8        # at most this much GPU memory (half the main machine's GPU)
+  split_seed: 0           # train 70% / val 10% / test 20% per class, each side
 surveys:                  # T8: survey transfer within elynx (the training dataset only)
   held_out: [ZTF, PS1, ATLAS, SKYMAPPER, BLACKGEM, ROMAN, JWST, DECAM, EUCLID]
   base: LSST              # training set (a)

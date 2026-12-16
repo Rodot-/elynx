@@ -24,6 +24,8 @@ points of object i are rows offsets[i]:offsets[i+1]. Arrays (names in the file):
                              manifest's true_curve["times"] (days from the anchor);
                              mask False outside the simulated span
     meta.dataset, meta.snid, meta.model, meta.anchor_mjd, meta.rate_weight
+                             (meta.snid: the object ID as a number; for IDs written
+                             "<model>:<number>", as in ELAsTiCC, the number)
                              bookkeeping, never model inputs
                              (meta.rate_weight: SIM_RATE_WEIGHT, 1 if absent)
 
@@ -47,7 +49,7 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -305,6 +307,17 @@ def _true_curve(rows, anchor: float, times: np.ndarray, want_bands) -> dict:
     return {"band": bands[keep].astype(np.int16), "flux": flux, "mask": mask}
 
 
+def _snid_number(snid: Any, model: str) -> int:
+    """An object ID as a number: elynx IDs are numbers; ELAsTiCC's are "<model>:<number>"."""
+    text = str(snid)
+    if text.lstrip("-").isdigit():
+        return int(text)
+    head, _, tail = text.rpartition(":")
+    if head == model and tail.isdigit():
+        return int(tail)
+    raise ValueError(f"object ID {text!r} is neither a number nor '{model}:<number>'")
+
+
 def export(
     catalog: Catalog,
     split: Split,
@@ -540,7 +553,7 @@ def export(
                     "object.features": fv,
                     "object.features_mask": fm,
                     "meta.dataset": np.int16(datasets.index(ds)),
-                    "meta.snid": np.int64(int(snid)),
+                    "meta.snid": np.int64(_snid_number(snid, model)),
                     "meta.model": np.int16(models.index(model)),
                     "meta.anchor_mjd": np.float64(anchor),
                     "meta.rate_weight": np.float32(

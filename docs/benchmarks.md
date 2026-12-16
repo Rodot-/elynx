@@ -188,6 +188,48 @@ worst (CART, SN Iax, ILOT, PISN, KN) have only 100 objects in TRAIN_03_dev, so a
 against 4,000 on the ELAsTiCC side; TRAIN_04 will have more. The 30-day results are a little lower. T1's
 differences (more detections in elynx, host separations) are likely causes; T2 will rank them.
 
+## T4: classification from light curves
+
+```bash
+elynx bench sequence           # exports and features first if needed; report in <out>/<name>/T4/
+```
+
+As T3, but small neural networks read the light-curve points themselves instead of a fixed list of
+features. Networks can pick up details that features hide (exact cadence patterns, noise levels), so
+comparing T4 with T3 shows whether those details make transfer from elynx worse.
+
+- **Data:** the same objects as T3, exported for each side with `elynx_data`'s own tools (into
+  `<out>/<name>/exports/elynx` and `.../elasticc`), LSST points only, at most 400 points per object
+  (longer light curves are thinned evenly). Each side is split by class into train (70%), validation
+  (10%) and test (20%), so the test objects are not exactly T3's.
+- **Inputs per point:** days since the first detection, the band's pivot wavelength and relative width
+  (from the survey card, so the same network can read any survey's bands), flux and flux error (scaled
+  with asinh), and S/N. The `lc+photoz` variant adds the host photo-z and its error.
+- **Networks:** a GRU (2 layers of 64) and a small transformer (4 layers, 4 heads, width 64, times
+  encoded with sines). Both pool over the points (mean and maximum) and end in a small classifier.
+- **Training:** class-balanced cross-entropy, AdamW, at most 100 epochs, stopping after 8 epochs without a
+  better balanced accuracy on the training side's validation split (never on ELAsTiCC for
+  elynx-trained networks); 3 seeds. GPU memory is capped at `sequence.gpu_memory_gb` (8 GB).
+- **Runs, labels and scores:** as T3 (`transfer`, `elynx`, `upper`; `fine` and `broad`). Instead of a
+  `guess` run, guessing is taken as 1 / number of classes (what it scores in balanced accuracy), and
+  `gap_closed` is computed from it as in T3.
+
+**First results (TRAIN_03_dev, 3.3 hours on one GPU).** Balanced accuracy on ELAsTiCC's held-out objects
+(means over 3 seeds, which differ by at most 0.02):
+
+| Labels | Inputs | Network | transfer | upper | gap closed | T3 LightGBM gap closed |
+|---|---|---|---|---|---|---|
+| fine (21) | lc | GRU | 0.25 | 0.50 | 0.45 | 0.54 |
+| fine (21) | lc | transformer | 0.25 | 0.50 | 0.45 | 0.54 |
+| fine (21) | lc+photoz | transformer | 0.31 | 0.60 | 0.47 | |
+| broad (11) | lc | GRU | 0.40 | 0.69 | 0.52 | 0.44 |
+| broad (11) | lc+photoz | GRU | 0.51 | 0.80 | 0.59 | |
+
+Trained on ELAsTiCC, the networks beat the feature-based models clearly (0.50 against 0.37 for the fine
+classes). Trained on elynx, they gain little (0.25 against 0.22), so for the fine classes they close less
+of the gap than T3. For the broad groups they close about as much or a little more. What networks use to
+separate similar classes is partly specific to one simulation, as T2 suggests.
+
 ## T5: estimating physical numbers
 
 ```bash

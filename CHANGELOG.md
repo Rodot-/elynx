@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmarks T4 (#83): `elynx bench sequence` trains a GRU and a small transformer on the light-curve points
+  (band given by its wavelength and width from the survey card) and compares them with T3's feature-based
+  classifiers on ELAsTiCC.
+- `elynx_data` exports accept object IDs written `<model>:<number>` (as in ELAsTiCC) and store the number.
 - Benchmarks: LightGBM now runs in its deterministic mode in T3, T5 and T8, so a rerun with the same seed gives the
   same numbers (with many threads it did not; T8's small test sets moved by up to 0.10). T3's and T5's published
   numbers are unchanged at the precision shown.
