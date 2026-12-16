@@ -214,6 +214,22 @@ comparing T4 with T3 shows whether those details make transfer from elynx worse.
   `guess` run, guessing is taken as 1 / number of classes (what it scores in balanced accuracy), and
   `gap_closed` is computed from it as in T3.
 
+**First results (TRAIN_03_dev, 3.3 hours on one GPU).** Balanced accuracy on ELAsTiCC's held-out objects
+(means over 3 seeds, which differ by at most 0.02):
+
+| Labels | Inputs | Network | transfer | upper | gap closed | T3 LightGBM gap closed |
+|---|---|---|---|---|---|---|
+| fine (21) | lc | GRU | 0.25 | 0.50 | 0.45 | 0.54 |
+| fine (21) | lc | transformer | 0.25 | 0.50 | 0.45 | 0.54 |
+| fine (21) | lc+photoz | transformer | 0.31 | 0.60 | 0.47 | |
+| broad (11) | lc | GRU | 0.40 | 0.69 | 0.52 | 0.44 |
+| broad (11) | lc+photoz | GRU | 0.51 | 0.80 | 0.59 | |
+
+Trained on ELAsTiCC, the networks beat the feature-based models clearly (0.50 against 0.37 for the fine
+classes). Trained on elynx, they gain little (0.25 against 0.22), so for the fine classes they close less
+of the gap than T3. For the broad groups they close about as much or a little more. What networks use to
+separate similar classes is partly specific to one simulation, as T2 suggests.
+
 ## T5: estimating physical numbers
 
 ```bash
