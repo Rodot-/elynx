@@ -276,6 +276,49 @@ Regressors are trained on elynx features and tested on ELAsTiCC's held-out objec
 - **Peak time, x1 and c are barely better than the mean** with these simple features, whichever side trains. They need
   the whole light curve (T4) or a model fit, not a test of elynx.
 
+## T6: interpolation
+
+```bash
+elynx bench interpolate        # exports first if needed; report in <out>/<name>/T6/
+```
+
+Many classifiers first fill the gaps in each light curve (for example with a Gaussian process, as
+AVOCADO does). T6 hides some measured points and asks models to predict them from the rest, then checks
+whether a model trained on elynx predicts ELAsTiCC's points as well as one trained on ELAsTiCC.
+
+- **Data:** the T3 objects, exported as for T4 (same train, validation and test split) into
+  `<out>/<name>/exports_t6/`, with each point's detection flag; elynx's export also has the noiseless
+  flux. At most `interpolate.test_per_class` (300) test objects per class are scored on each side.
+- **Two tasks**, with the same hidden points for every model:
+  - `points`: 20% of each object's detected points, chosen at random (objects with at least 5
+    detections).
+  - `band`: every point of one band that has at least 2 detections (objects with at least two such
+    bands), so the model must work out the missing colour.
+
+  Models see everything else, non-detections included. Only hidden detected points are scored.
+- **Models:**
+  - `linear`: straight lines between the neighbouring points of the same band. For a hidden band it
+    copies the nearest band in wavelength. No training.
+  - `gp`: a Gaussian process in time and wavelength (Matérn 3/2 kernel, wavelength scale fixed at
+    6000 Å, as AVOCADO). Its size and time scale are fit to each object, so it needs no training: it is
+    the reference.
+  - `gp_shared`: the same, but with one time scale for all objects, the median of fits to the training
+    side's objects. Only the size is fit per object, so this version can transfer (or fail to).
+  - `np`: a neural process trained on the training side: it encodes the visible points (3 layers of 128),
+    lets each hidden point attend to them, and predicts a value and an error (3 layers of 128; about
+    200,000 parameters). Trained with random hiding of both kinds, stopping on the validation split; 3
+    seeds.
+- **Scores**, against the measured (noisy) value, since ELAsTiCC has no noiseless flux:
+  - `z` = (predicted − measured) / √(predicted variance + measured error²). If the predicted errors are
+    right, `z` has spread 1 (`z_std`, and `z_nmad`, which ignores outliers) and 68% of points have
+    |z| < 1 (`cover68`).
+  - `nll`: mean negative log-likelihood of the measured value, in units of its error, so it doesn't
+    depend on the flux scale. Lower is better.
+  - `abs_err`: median |predicted − measured| / measured error.
+  - On elynx, `truth_*` compares with the noiseless flux instead.
+- **Runs:** `elynx`, `transfer` and `upper`, as in T4. `linear` and `gp` have no training, so their
+  `transfer` and `upper` are the same numbers. Scores per class group are in `by_group.csv`.
+
 ## T8: survey transfer within elynx
 
 ```bash

@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmarks T6 (#85): `elynx bench interpolate` hides 20% of the detected points (or a whole band) and
+  predicts them with straight lines, a Gaussian process (as AVOCADO; fit per object, or with a time scale
+  learned on one side) and a neural process trained on elynx or ELAsTiCC. Scores check whether the
+  predicted errors are right on ELAsTiCC.
 - `elynx rebuild DATASET -o NEW` (#108) makes a dataset again from its recipe. Each step reads the configs stored
   with it. It checks code, data and package versions first: code differences warn (`--strict` stops), and changed
   input data stops unless `--allow-data-changes`. A rebuilt dataset matched its original value for value.

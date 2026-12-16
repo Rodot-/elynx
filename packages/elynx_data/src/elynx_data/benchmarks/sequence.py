@@ -34,7 +34,14 @@ logger = logging.getLogger(__name__)
 SIDES = ("elynx", "elasticc")
 
 
-def make_exports(cfg: dict, paths: dict[str, str], force: bool = False) -> dict[str, Path]:
+def make_exports(
+    cfg: dict,
+    paths: dict[str, str],
+    force: bool = False,
+    folder_name: str = "exports",
+    points: list[str] | None = None,
+    truth_sides: tuple[str, ...] = (),
+) -> dict[str, Path]:
     """Export the T3 subsample of each side for the networks.
 
     Parameters
@@ -46,6 +53,12 @@ def make_exports(cfg: dict, paths: dict[str, str], force: bool = False) -> dict[
         the subsample).
     force : bool
         Remake existing exports.
+    folder_name : str, default "exports"
+        Folder under the run folder (one export per side inside it).
+    points : list of str, optional
+        Point columns (default: time, flux, flux_err, band).
+    truth_sides : tuple of str
+        Sides that also get the noiseless flux (``true_flux``; only elynx has it).
 
     Returns
     -------
@@ -61,7 +74,7 @@ def make_exports(cfg: dict, paths: dict[str, str], force: bool = False) -> dict[
     sc = cfg.get("sequence") or {}
     out = {}
     for side, ds in zip(SIDES, (cfg["train"], cfg["tests"]["elasticc"]), strict=True):
-        folder = Path(cfg["run_dir"]) / "exports" / side
+        folder = Path(cfg["run_dir"]) / folder_name / side
         out[side] = folder
         if (folder / "manifest.json").exists() and not force:
             continue
@@ -82,8 +95,11 @@ def make_exports(cfg: dict, paths: dict[str, str], force: bool = False) -> dict[
         split = Split.from_table(pd.concat(parts, ignore_index=True), cat)
         models = sorted(cat.table["MODEL"].unique())
         cmap = ClassMap(f"models_{side}", {m: [m] for m in models})
+        pts = list(points or ["time", "flux", "flux_err", "band"])
+        truth = side in truth_sides
         prep = Prepare(
-            points=["time", "flux", "flux_err", "band"],
+            points=pts + (["true_flux"] if truth else []),
+            allow_truth=truth,
             objects=["photoz"],
             surveys=["LSST"],
             window=None,
@@ -111,6 +127,8 @@ class _Encoder:
         bands, present, names = band_table(loader)
         keep = [names.index("log10_pivot_A"), names.index("width_over_pivot")]
         b = torch.as_tensor(np.nan_to_num(np.asarray(bands)[:, keep]), dtype=torch.float32)
+        # band_table standardizes by default, so this extra shift and scale act on already
+        # standardized values; the network's first (linear) layer absorbs them either way.
         b[:, 0] = (b[:, 0] - 3.8) / 0.3
         b[:, 1] = b[:, 1] * 5.0
         self.bands = b.to(device)

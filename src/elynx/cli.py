@@ -1062,6 +1062,29 @@ def bench_sequence(
     typer.echo(run_sequence(cfg, run_features(cfg)))
 
 
+@bench_app.command("interpolate")
+def bench_interpolate(
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file (default: the one shipped with elynx_data)."
+    ),
+    name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """T6: fill in hidden light-curve points (GP, neural process, linear); report in .../T6."""
+    import logging
+
+    from elynx_data.benchmarks.config import load_config
+    from elynx_data.benchmarks.interpolate import run_interpolate
+    from elynx_data.benchmarks.run_features import run_features
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    cfg = load_config(config, name=name)
+    typer.echo(run_interpolate(cfg, run_features(cfg)))
+
+
 @bench_app.command("show-config")
 def bench_show_config() -> None:
     """Print the shipped run file (copy it to make your own)."""
