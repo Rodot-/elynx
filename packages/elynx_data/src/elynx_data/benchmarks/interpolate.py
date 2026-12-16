@@ -61,7 +61,9 @@ NP_SEED_OFFSET = 1000
 # ------------------------------------------------------------------------------------ data
 
 
-def load_objects(export_dir: Path, split: str, per_class: int | None = None, seed: int = 0):
+def load_objects(
+    export_dir: Path, split: str, per_class: int | None = None, seed: int = 0
+) -> list[dict]:
     """Read one split of an export as a list of objects (numpy arrays).
 
     Parameters
@@ -156,7 +158,19 @@ def hide(obj: dict, task: str, rng: np.random.Generator) -> np.ndarray | None:
 
 
 def hidden_sets(objs: list[dict], task: str, seed: int) -> list[np.ndarray | None]:
-    """The hidden points of every object for one task (the same for every model)."""
+    """The hidden points of every object for one task (the same for every model).
+
+    Parameters
+    ----------
+    objs : list of dict
+    task : {"points", "band"}
+    seed : int
+
+    Returns
+    -------
+    list
+        Boolean array per object, or None where the object is not usable.
+    """
     out = []
     for i, o in enumerate(objs):
         rng = np.random.default_rng([seed, i, TASKS.index(task)])
@@ -169,6 +183,14 @@ def hidden_sets(objs: list[dict], task: str, seed: int) -> list[np.ndarray | Non
 
 def predict_linear(obj: dict, hid: np.ndarray, pivot: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Straight lines between neighbouring visible points of the same (or nearest) band.
+
+    Parameters
+    ----------
+    obj : dict
+    hid : numpy.ndarray
+        Boolean, the hidden points.
+    pivot : numpy.ndarray
+        Pivot wavelength of each band index.
 
     Returns
     -------
@@ -220,7 +242,7 @@ def _gp_nll(params: np.ndarray, x: np.ndarray, y: np.ndarray, e2: np.ndarray, lt
     return 0.5 * float(a @ a) + float(np.log(np.diag(c)).sum())
 
 
-def fit_gp(obj: dict, vis: np.ndarray, pivot: np.ndarray, lt: float | None = None):
+def fit_gp(obj: dict, vis: np.ndarray, pivot: np.ndarray, lt: float | None = None) -> dict:
     """Fit the GP to an object's visible points.
 
     Parameters
@@ -258,7 +280,19 @@ def fit_gp(obj: dict, vis: np.ndarray, pivot: np.ndarray, lt: float | None = Non
 
 
 def predict_gp(fit: dict, xq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """GP mean and variance (flux units) at points ``xq`` = [[time, wavelength], ...]."""
+    """GP mean and variance (flux units) at new points.
+
+    Parameters
+    ----------
+    fit : dict
+        From :func:`fit_gp`.
+    xq : numpy.ndarray
+        [[time, wavelength], ...].
+
+    Returns
+    -------
+    (mean, variance)
+    """
     k = _matern32(fit["x"], fit["x"], fit["amp"], fit["lt"])
     k[np.diag_indices_from(k)] += fit["e2"] + 1e-8
     c = np.linalg.cholesky(k)
@@ -315,7 +349,16 @@ def shared_time_scale(objs, pivot, jobs, n: int = 3000, seed: int = 0) -> float:
 def build_np(n_band: int = 2, width: int = 128) -> Any:
     """The attentive conditional neural process.
 
-    Called as ``net(ctx, cmask, qry)`` with ctx [B, L, 4 + n_band] (time, flux, error, S/N and
+    Parameters
+    ----------
+    n_band : int, default 2
+        Band features per point.
+    width : int, default 128
+
+    Returns
+    -------
+    torch.nn.Module
+        Called as ``net(ctx, cmask, qry)`` with ctx [B, L, 4 + n_band] (time, flux, error, S/N and
     band features of visible points), cmask [B, L] and qry [B, Q, 1 + n_band] (time and band of
     hidden points); returns mean and log standard deviation [B, Q] in units of the object's scale.
     """
@@ -396,8 +439,25 @@ def _np_loss(net, b):
     return (nll * w).sum() / w.sum().clamp(min=1)
 
 
-def train_np(train_objs, val_objs, bandf, seed: int, sc: dict, device: Any):
+def train_np(
+    train_objs: list[dict],
+    val_objs: list[dict],
+    bandf: np.ndarray,
+    seed: int,
+    sc: dict,
+    device: Any,
+) -> Any:
     """Train the neural process with random hiding (both tasks); early stopping on val.
+
+    Parameters
+    ----------
+    train_objs, val_objs : list of dict
+    bandf : numpy.ndarray
+        Band features per band index.
+    seed : int
+    sc : dict
+        ``interpolate`` settings (epochs, patience, batch size, learning rate).
+    device : torch.device
 
     Returns
     -------
