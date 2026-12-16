@@ -124,8 +124,46 @@ no TRUEGRID rows unless their file sets `truegrid: true`.
   overrides); `host_images` lists `add-host-images` runs (version, date, counts, seed); `real_host_images` lists
   `add-real-host-images` runs (version, date, survey, hosts).
 * **`A_HISTORY.TXT`**: human-readable run log, one `START` / `CMD` / `MODEL` / `END` line per event.
+* **`A_RECIPE.yaml`** and **`A_RECIPE_FILES/`**: the dataset's recipe, a record of every step that made it,
+  complete enough to repeat it (see [Recipes](#recipes) below).
 * **`A_MODEL_SUMMARY.TXT/.json`**: per model, the run that wrote it (`RUN_ID`, `RUN_DATE`) and
   `APPENDED` (1 if added to the dataset by a later `--append` run).
+
+(recipes)=
+## Recipes: rebuilding a dataset later
+
+Every command that changes a dataset (`generate`, including `--resume` and `--append`; `add-survey`;
+`subset`; `add-host-images`; `add-real-host-images`) adds a step to `A_RECIPE.yaml`. A dataset that has been
+deleted to free disk space can then be made again in the same way. (This is unrelated to the survey
+recipes that `elynx make-surveys` draws randomized surveys from.) Each step records:
+
+- **What was run:** the command line and the fully resolved settings or options, plus the objects requested
+  and made per class.
+- **The code:** git commit, elynx version, and whether there were uncommitted changes. If there were, the
+  changes themselves are saved as a patch.
+- **Copies of the inputs that may change later**, in `A_RECIPE_FILES/`. Each file is named by a hash of its
+  content, so steps with the same inputs share one file:
+  - `configs-*.tar.gz`: the whole `configs/` folder (every class and survey file) as it was, about 0.5 MB;
+  - `packages-*.txt`: every installed Python package and its version;
+  - `data-*.tsv.gz`: name, size and SHA-256 checksum of every input data file under `$ELYNX_DATA_DIR`.
+    ELAsTiCC, host-image sources, exports and benchmarks are left out. The data files themselves are not
+    copied; the checksums show whether the files are still the same.
+  - `diff-*.patch`: the uncommitted changes, if any.
+
+The first run on a machine computes the data checksums once (about 20 seconds for 22 GB on an NVMe drive).
+Later runs reuse them from `$ELYNX_DATA_DIR/cache/elynx_checksums.json` and only re-check files whose size or
+date changed.
+
+```bash
+elynx recipe show $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev          # the steps, in plain words
+elynx recipe reconstruct $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03       # for datasets made before recipes
+```
+
+`reconstruct` builds a recipe from `A_DATASET.json`. Each step's configs come from git at the commit the step
+recorded. The data checksums describe the files as they are now, which may differ from when the dataset was
+made, and package versions are unknown. The recipe is marked `reconstructed: true`. A subset copies its source's
+recipe and adds a `subset` step, so it records the whole history. Replaying a recipe (`elynx rebuild`) is the
+next step (#108).
 
 ## Provenance inside the data files
 

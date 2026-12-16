@@ -40,7 +40,7 @@ import numpy as np
 import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
-from elynx import __version__
+from elynx import __version__, recipe
 from elynx.config import load_class_config
 from elynx.host_noise import host_info
 from elynx.io import (
@@ -878,5 +878,21 @@ def add_surveys(
     _history(
         ddir,
         f"RUN {run_id:03d} END   {_now()} add_survey {','.join(labels)} classes={len(classes)}",
+    )
+    recipe.record_done(
+        ddir,
+        "add_survey",
+        {
+            "config": cfg,
+            "surveys": survey_names,
+            "labels": labels,
+            "classes": classes,
+            "verify": verify,
+            "force": force,
+            "overwrite_survey": overwrite_survey,
+            "run_id": run_id,
+        },
+        made={c: v["objects"] for c, v in summary.items()},
+        log=log,
     )
     return {"run_id": run_id, "labels": labels, "classes": summary, "missing": []}

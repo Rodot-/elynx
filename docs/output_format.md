@@ -13,6 +13,7 @@ name (e.g. `SNIa-SALT3`).
 ├── A_MODEL_SUMMARY.json            same, machine readable (merged across runs)
 ├── A_DATASET.json                  creation date, config fingerprint, SNID blocks, list of runs
 ├── A_HISTORY.TXT                   run log (create / overwrite / append / resume)
+├── A_RECIPE.yaml, A_RECIPE_FILES/  every step that made the dataset, to repeat it (see Datasets)
 ├── classid_gentype_map.csv         MODEL -> GENTYPE -> ELAsTiCC2 classId
 ├── A_SURVEYS/<LABEL>.yaml          made-up surveys only: the exact survey file used
 ├── A_CARDS/<LABEL>.{yaml,curves.csv}  made-up surveys only: their survey cards (read by elynx_data)

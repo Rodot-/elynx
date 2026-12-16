@@ -24,6 +24,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
+from elynx import recipe
+
 BATCH_ROWS = 1_000_000
 TABLES = ("HEAD", "PHOT", "TRUEGRID")
 TOP_FILES = (
@@ -345,5 +347,21 @@ def subset_dataset(
         f"up to {per_class} per class, seed {seed}; Parquet only; no values changed\n"
     )
     (out / "A_HISTORY.TXT").write_text(history)
+    recipe.copy_recipe(src, out)
+    recipe.record_done(
+        out,
+        "subset",
+        {
+            "source": src_gen,
+            "per_class": per_class,
+            "seed": seed,
+            "classes": classes,
+            "genversion": gen,
+            "host_images": host_images,
+        },
+        made={m: s["objects"] for m, s in summary.items()},
+        data=False,
+        log=log,
+    )
     log(f"{gen}: {n_kept} objects in {len(models)} classes")
     return {"classes": summary, "host_images": hostimg}

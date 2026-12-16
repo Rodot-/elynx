@@ -35,7 +35,7 @@ import numpy as np
 import yaml
 from astropy.cosmology import FlatLambdaCDM
 
-from elynx import DATA_DIR, PROJECT_ROOT, __version__
+from elynx import DATA_DIR, PROJECT_ROOT, __version__, recipe
 from elynx.config import available_classes, load_class_config
 from elynx.hosts import HostLibrary, MWDust
 from elynx.io import ModelWriter, write_top_level
@@ -937,6 +937,14 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
     log("  class sizes: " + ", ".join(f"{c}={sizes[c]}" for c in classes))
     meta["runs"][-1]["class_sizes"] = sizes
     _save_meta(ddir, meta)
+    recipe_step = recipe.record_step(
+        ddir,
+        {"create": "generate", "overwrite": "generate"}.get(mode, mode),
+        {"config": cfg, "run_id": run["run_id"], "mode": mode, "todo": todo},
+        classes={c: sizes[c] for c in todo},
+        log=log,
+    )
+    made: dict[str, int] = {}
 
     prov = {
         "RUN_ID": run["run_id"],
@@ -1053,7 +1061,9 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
             ddir,
             f"RUN {run['run_id']:03d} MODEL {_now()} {prefix} n={n_written} gen={res['n_sim']}",
         )
+        made[cname] = n_written
         write_top_level(ddir, genversion, summary, cfg)
     _history(ddir, f"RUN {run['run_id']:03d} END   {_now()} models={len(summary)}")
     write_top_level(ddir, genversion, summary, cfg)
+    recipe.finish_step(ddir, recipe_step, made)
     return summary

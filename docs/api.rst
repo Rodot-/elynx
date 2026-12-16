@@ -79,6 +79,10 @@ API reference
 .. automodule:: elynx.zenodo
    :members:
 
+.. automodule:: elynx.recipe
+   :members: record_step, finish_step, record_done, copy_recipe, read_recipe, show, reconstruct,
+             code_state, package_versions, configs_archive, data_manifest
+
 Training data (``elynx_data``)
 ------------------------------
 
