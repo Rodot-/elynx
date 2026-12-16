@@ -802,6 +802,42 @@ def package_zenodo_cmd(
     )
 
 
+recipe_app = typer.Typer(
+    add_completion=False,
+    help="Dataset recipes: the record of every step that made a dataset (A_RECIPE.yaml).",
+)
+app.add_typer(recipe_app, name="recipe")
+
+
+@recipe_app.command("show")
+def recipe_show(
+    dataset: Path = typer.Argument(..., help="Dataset folder."),
+) -> None:
+    """Print the steps that made a dataset, in plain words."""
+    from elynx import recipe
+
+    typer.echo(recipe.show(dataset))
+
+
+@recipe_app.command("reconstruct")
+def recipe_reconstruct(
+    dataset: Path = typer.Argument(..., help="Dataset folder."),
+    overwrite: bool = typer.Option(False, help="Replace an existing recipe."),
+) -> None:
+    """Write a best-effort recipe for a dataset made before recipes existed.
+
+    The steps come from A_DATASET.json, each step's configs from git at the commit it records,
+    and the data checksums from the data files as they are now. Marked reconstructed: true.
+    """
+    from elynx import recipe
+
+    try:
+        path = recipe.reconstruct(dataset, overwrite=overwrite, log=typer.echo)
+    except FileExistsError as err:
+        raise typer.BadParameter(str(err)) from err
+    typer.echo(f"wrote {path}")
+
+
 bench_app = typer.Typer(
     add_completion=False,
     help="Benchmarks: do models trained on elynx data work on other data? (needs elynx_data)",

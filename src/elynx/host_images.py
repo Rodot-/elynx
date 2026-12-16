@@ -49,7 +49,7 @@ import numpy as np
 import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
-from elynx import DATA_DIR
+from elynx import DATA_DIR, recipe
 from elynx.hosts import COSMOS_PIXEL_SCALE
 from elynx.io import chunk_stems
 
@@ -560,6 +560,12 @@ def add_host_images(
     log(
         f"  done in {summary['seconds']:.0f} s; median light at the object: "
         f"{summary['median_fit_hst']:.2f} (HST), {summary['median_fit_sersic']:.2f} (smooth)"
+    )
+    recipe.record_done(
+        ddir,
+        "host_images",
+        {"classes": classes, "seed": seed, "overwrite": overwrite, "version": VERSION},
+        log=log,
     )
     return summary
 

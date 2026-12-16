@@ -35,6 +35,8 @@ from astropy.io import fits
 from astropy.wcs import WCS, FITSFixedWarning
 from scipy import ndimage
 
+from elynx import recipe
+
 NJY_PER_NANOMAGGY = 3631.0  # 1 nanomaggy = 3.631 microJy
 VERSION = 1
 
@@ -767,6 +769,17 @@ def add_real_host_images(
     )
     if errors:
         log(f"  {len(errors)} tiles could not be read: {errors[:3]}")
+    recipe.record_done(
+        dataset,
+        "real_host_images",
+        {
+            "source": source,
+            "images": images,
+            "overwrite": overwrite,
+            "hosts_with_image": summary["hosts_with_image"],
+        },  # fmt: skip
+        log=log,
+    )
     return summary
 
 

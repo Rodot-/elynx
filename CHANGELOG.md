@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Dataset recipes (#108): every command that changes a dataset adds a step to `A_RECIPE.yaml`. A step holds the
+  resolved settings, the code version (and any uncommitted changes), a copy of the `configs/` folder, the package
+  versions and checksums of the input data files, so a deleted dataset can be made again. New commands
+  `elynx recipe show` and `elynx recipe reconstruct` (for older datasets).
 - Benchmarks T4 (#83): `elynx bench sequence` trains a GRU and a small transformer on the light-curve points
   (band given by its wavelength and width from the survey card) and compares them with T3's feature-based
   classifiers on ELAsTiCC.
