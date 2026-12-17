@@ -93,6 +93,7 @@ surveys_nn:               # T8 with networks (issue #107; the split is T8's)
   models: [gru]           # the transformer is about 5x slower here
   in_memory: cuda         # the export on the GPU (2.4 GB for TRAIN_03_dev); true: in CPU memory
   levels: [fine, broad]
+  redshift: true          # also a redshift network per training set (fine level only), as T8's trees
   seeds: [0, 1, 2]
   max_points: 400         # points per (object, survey); longer curves are thinned evenly
   export_max_points: 20000   # points per object in the export (all surveys together)

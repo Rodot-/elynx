@@ -237,7 +237,7 @@ def train_regressor(
     opt = torch.optim.AdamW(net.parameters(), lr=float(sc.get("lr", 1e-3)), weight_decay=1e-4)
     tr = make_loader(train_dir, "train", batch_size=int(sc.get("batch_size", 256)),
                      in_memory=True, seed=seed)  # fmt: skip
-    va = make_loader(train_dir, "val", batch_size=1024, in_memory=True)
+    va = make_loader(train_dir, "val", batch_size=256, in_memory=True)
 
     def run(loader, ys, train):
         net.train(train)
@@ -280,7 +280,7 @@ def train_regressor(
     return net, enc, mean, std
 
 
-def gaussian_nll(out: Any, y: Any, ok: Any) -> Any:
+def gaussian_nll(out: Any, y: Any, ok: Any, per_object: bool = False) -> Any:
     """Mean Gaussian negative log-likelihood over the targets present.
 
     Parameters
@@ -291,11 +291,13 @@ def gaussian_nll(out: Any, y: Any, ok: Any) -> Any:
         [B, T] scaled targets (NaN where missing).
     ok : Tensor
         [B, T] bool, True where a target is present.
+    per_object : bool
+        Return one value per object (summed over its targets) instead of the mean.
 
     Returns
     -------
     Tensor
-        A scalar.
+        A scalar, or [B] with ``per_object``.
     """
     import torch
 
@@ -303,6 +305,8 @@ def gaussian_nll(out: Any, y: Any, ok: Any) -> Any:
     mu, logs = out[:, :n_t], out[:, n_t:].clamp(-7.0, 5.0)
     r = (torch.nan_to_num(y) - mu) * torch.exp(-logs)
     nll = 0.5 * r**2 + logs
+    if per_object:
+        return (nll * ok).sum(1)
     return (nll * ok).sum() / ok.sum().clamp(min=1)
 
 
@@ -338,7 +342,7 @@ def predict_regressor(
     from ..torch_data import make_loader
 
     enc = enc or _Encoder(test_dir, device)
-    te = make_loader(test_dir, "test", batch_size=1024, in_memory=True)
+    te = make_loader(test_dir, "test", batch_size=256, in_memory=True)
     n_t = len(TARGETS)
     mu = np.zeros((len(te.dataset), n_t))
     sd = np.zeros((len(te.dataset), n_t))
@@ -556,6 +560,39 @@ def survey_export(cfg: dict, cmap: BenchClassMap, force: bool = False) -> Path:
     return folder
 
 
+def survey_redshifts(export_dir: Path, table: pd.DataFrame) -> dict[str, np.ndarray]:
+    """The true redshift of each object of each split of the T8 export, in the split's order.
+
+    Parameters
+    ----------
+    export_dir : Path
+        The T8 export.
+    table : DataFrame
+        T8's feature rows, with ``MODEL``, ``SNID`` and ``SIM_REDSHIFT_CMB``.
+
+    Returns
+    -------
+    dict
+        Split name -> ndarray of redshifts (NaN where unknown).
+    """
+    from ..torch_data import make_loader
+
+    labels = json.loads((Path(export_dir) / "manifest.json").read_text())["class_map"]["labels"]
+    t = table.assign(SNID=table["SNID"].astype(str)).drop_duplicates(["MODEL", "SNID"])
+    look = t.set_index(["MODEL", "SNID"])["SIM_REDSHIFT_CMB"]
+    out = {}
+    for name in ("train", "val", "test"):
+        loader = make_loader(export_dir, name, batch_size=4096)
+        z = np.full(len(loader.dataset), np.nan)
+        for b in loader:
+            idx = b["index"].numpy()
+            models = np.asarray(labels)[b["class"].numpy()]
+            snid = [str(k[1]) for k in loader.dataset.keys(idx)]
+            z[idx] = look.reindex(pd.MultiIndex.from_arrays([models, snid])).to_numpy(float)
+        out[name] = z
+    return out
+
+
 def one_survey(
     b: dict, allowed: Any, gen: Any, max_points: int, random: bool = True
 ) -> tuple[dict, Any] | None:
@@ -633,6 +670,7 @@ def train_survey_classifier(
     device: Any,
     enc: Any,
     loaders: dict,
+    z: dict | None = None,
 ) -> Any:
     """Train one network on the given surveys of the training objects.
 
@@ -654,11 +692,16 @@ def train_survey_classifier(
         The export's encoder.
     loaders : dict
         ``train`` and ``val`` loaders of the export.
+    z : dict, optional
+        Split name -> true redshifts (from :func:`survey_redshifts`). If given, the network
+        estimates redshift (a mean and a width, Gaussian likelihood, each object weighted like
+        the classes) instead of the class, and keeps the epoch with the lowest validation
+        NMAD; its training mean and spread are kept as ``net.z_scale``.
 
     Returns
     -------
     torch.nn.Module
-        The network with the best validation balanced accuracy.
+        The network with the best validation score.
     """
     import torch
 
@@ -673,11 +716,16 @@ def train_survey_classifier(
         y = lab[b["class"].long().to(device)]
         counts += torch.bincount(y[y >= 0], minlength=n_classes).float()
     weight = (counts.sum() / counts.clamp(min=1) / n_classes).clamp(max=50)
-    net = build_network(kind, 6, 0, n_classes).to(device)
+    net = build_network(kind, 6, 0, 2 if z is not None else n_classes).to(device)
     opt = torch.optim.AdamW(net.parameters(), lr=float(nc.get("lr", 1e-3)), weight_decay=1e-4)
     lossf = torch.nn.CrossEntropyLoss(weight=weight)
+    zt: dict[str, Any] = {}
+    if z is not None:
+        zm, zs = float(np.nanmean(z["train"])), float(np.nanstd(z["train"]))
+        net.z_scale = (zm, zs)
+        zt = {k: torch.as_tensor(v, dtype=torch.float32, device=device) for k, v in z.items()}
 
-    def run(loader, train, g):
+    def run(loader, train, g, split_name):
         net.train(train)
         ys, ps = [], []
         for b in loader:
@@ -688,29 +736,46 @@ def train_survey_classifier(
             bb, _ = got
             y = lab[bb["class"].long()]
             ok = y >= 0
+            if z is not None:
+                zz = zt[split_name][bb["index"].long()]
+                ok = ok & torch.isfinite(zz)
             if not ok.any():
                 continue
             x, mask, _ = enc(bb, False)
             with torch.set_grad_enabled(train):
                 out = net(x[ok], mask[ok])
                 if train:
-                    loss = lossf(out, y[ok])
+                    if z is None:
+                        loss = lossf(out, y[ok])
+                    else:
+                        w = weight[y[ok]]
+                        nll = gaussian_nll(out, ((zz[ok] - zm) / zs)[:, None],
+                                           torch.ones_like(w, dtype=torch.bool)[:, None],
+                                           per_object=True)  # fmt: skip
+                        loss = (nll * w).sum() / w.sum()
                     opt.zero_grad()
                     loss.backward()
                     torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
                     opt.step()
-            ys.append(y[ok].cpu().numpy())
-            ps.append(out.argmax(-1).detach().cpu().numpy())
+            if z is None:
+                ys.append(y[ok].cpu().numpy())
+                ps.append(out.argmax(-1).detach().cpu().numpy())
+            else:
+                ys.append(zz[ok].cpu().numpy())
+                ps.append(out[:, 0].detach().cpu().numpy() * zs + zm)
         return np.concatenate(ys), np.concatenate(ps)
 
-    best, best_state, bad, epoch = -1.0, None, 0, 0
+    best, best_state, bad, epoch = -math.inf, None, 0, 0
     for epoch in range(int(nc.get("epochs", 100))):
         loaders["train"].set_epoch(epoch)
-        run(loaders["train"], True, gen)
+        run(loaders["train"], True, gen, "train")
         gv = torch.Generator(device=device)
         gv.manual_seed(12345)  # the same validation views every epoch
-        yv, pv = run(loaders["val"], False, gv)
-        ba = scores(yv, pv)["balanced_accuracy"]
+        yv, pv = run(loaders["val"], False, gv, "val")
+        if z is None:
+            ba = scores(yv, pv)["balanced_accuracy"]
+        else:
+            ba = -metrics(yv, pv, "z")["nmad"]
         if ba > best:
             best, bad = ba, 0
             best_state = {k: v.detach().clone() for k, v in net.state_dict().items()}
@@ -719,14 +784,15 @@ def train_survey_classifier(
             if bad >= int(nc.get("patience", 8)):
                 break
     net.load_state_dict(best_state)
-    logger.info("T8nn %s seed %d: best val %.3f, %d epochs", kind, seed, best, epoch + 1)
+    logger.info("T8nn %s%s seed %d: best val %.3f, %d epochs", kind,
+                " redshift" if z is not None else "", seed, best, epoch + 1)  # fmt: skip
     return net
 
 
 def test_survey_classifier(
     net: Any, loader: Any, survey: int, n_surveys: int, labels: np.ndarray, nc: dict,
-    device: Any, enc: Any,
-) -> tuple[np.ndarray, np.ndarray]:  # fmt: skip
+    device: Any, enc: Any, z: np.ndarray | None = None,
+) -> tuple[np.ndarray, ...]:  # fmt: skip
     """Predict the test objects from one survey's points only.
 
     Parameters
@@ -742,18 +808,22 @@ def test_survey_classifier(
     nc : dict
     device : torch.device
     enc : _Encoder
+    z : ndarray, optional
+        The test objects' true redshifts, for a network trained with ``z``.
 
     Returns
     -------
     tuple of ndarray
-        (true, predicted) label numbers of the test objects that the survey detected.
+        (true, predicted) label numbers of the test objects that the survey detected; with
+        ``z``: (true, predicted, width) redshifts.
     """
     import torch
 
     allow = torch.zeros(n_surveys, dtype=torch.bool, device=device)
     allow[survey] = True
     lab = torch.as_tensor(labels, device=device)
-    ys, ps = [], []
+    ys, ps, ws = [], [], []
+    zt = None if z is None else torch.as_tensor(z, dtype=torch.float32, device=device)
     net.eval()
     with torch.no_grad():
         for b in loader:
@@ -764,14 +834,27 @@ def test_survey_classifier(
             bb, _ = got
             y = lab[bb["class"].long()]
             ok = y >= 0
+            if zt is not None:
+                zz = zt[bb["index"].long()]
+                ok = ok & torch.isfinite(zz)
             if not ok.any():
                 continue
             x, mask, _ = enc(bb, False)
-            ys.append(y[ok].cpu().numpy())
-            ps.append(net(x[ok], mask[ok]).argmax(-1).cpu().numpy())
+            out = net(x[ok], mask[ok])
+            if zt is None:
+                ys.append(y[ok].cpu().numpy())
+                ps.append(out.argmax(-1).cpu().numpy())
+            else:
+                zm, zs = net.z_scale
+                ys.append(zz[ok].cpu().numpy())
+                ps.append(out[:, 0].cpu().numpy() * zs + zm)
+                ws.append(np.exp(np.clip(out[:, 1].cpu().numpy(), -7.0, 5.0)) * zs)
     if not ys:
-        return np.array([], int), np.array([], int)
-    return np.concatenate(ys), np.concatenate(ps)
+        empty = np.array([], int if zt is None else float)
+        return (empty, empty) if zt is None else (empty, empty, empty)
+    if zt is None:
+        return np.concatenate(ys), np.concatenate(ps)
+    return np.concatenate(ys), np.concatenate(ps), np.concatenate(ws)
 
 
 def run_surveys_nn(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
@@ -795,6 +878,13 @@ def run_surveys_nn(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
     sc, nc = cfg.get("surveys") or {}, cfg.get("surveys_nn") or {}
     dev = _device(nc)
     ex = survey_export(cfg, cmap)
+    zs_ = None
+    if bool(nc.get("redshift", True)):
+        from .survey_transfer import survey_features
+
+        feats = pd.read_parquet(survey_features(cfg, cmap),
+                                columns=["MODEL", "SNID", "SIM_REDSHIFT_CMB"])  # fmt: skip
+        zs_ = survey_redshifts(ex, feats)
     mem = nc.get("in_memory", "cuda") if dev.type == "cuda" else True
     loaders = {
         "train": make_loader(
@@ -822,6 +912,8 @@ def run_surveys_nn(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
         for kind in nc.get("models", ["gru"]):
             for seed in [int(s) for s in nc.get("seeds", [0, 1, 2])]:
                 fixed: dict[str, Any] = {}
+                fixed_z: dict[str, Any] = {}
+                do_z = zs_ is not None and level == "fine"
                 for held in held_out:
                     x = surveys.index(held)
                     at_x = np.arange(n_s) == x
@@ -854,6 +946,21 @@ def run_surveys_nn(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
                         ):
                             counts.append({"survey": held, "test_objects": len(yt)})
                         sc_ = scores(np.array(names)[yt], np.array(names)[yp])
+                        if do_z and zs_ is not None:
+                            if name in ("a", "c") and name in fixed_z:
+                                nz = fixed_z[name]
+                            else:
+                                nz = train_survey_classifier(ex, allowed, tab, len(names), kind,
+                                                             seed, nc, dev, enc, loaders,
+                                                             z=zs_)  # fmt: skip
+                                if name in ("a", "c"):
+                                    fixed_z[name] = nz
+                            zt_, zp_, zw_ = test_survey_classifier(
+                                nz, loaders["test"], x, n_s, tab, nc, dev, enc, z=zs_["test"]
+                            )
+                            mz = metrics(zt_, zp_, "z")
+                            mz.update(calibration(zt_, zp_, zw_, nz.z_scale[1]))
+                            sc_.update({f"z_{k}": v for k, v in mz.items() if k != "n"})
                         rows.append({"level": level, "model": kind, "held_out": held,
                                      "train": name, "seed": seed, **sc_})  # fmt: skip
                     logger.info("T8nn %s %s seed %d %s done", level, kind, seed, held)
@@ -889,12 +996,26 @@ def write_surveys_report(cfg: dict, rows: list[dict], counts: list[dict]) -> Pat
         "(`held_out`), trained on `a` LSST only, `b` the other real surveys, `c` the randomized "
         "surveys, `d` b + c, or `self` the held-out survey (the best case). During training each "
         "object is shown through one of the training set's surveys at a time, drawn at random. "
-        "The test objects are T8's (first seed). Means over seeds.",
+        "The test objects are T8's (first seed). Means over seeds. Redshift (fine level only): "
+        "a second network per training set estimates redshift and its uncertainty; `z_nmad` is "
+        "the NMAD of dz / (1 + z), `z_outliers` the share with |dz| / (1 + z) > 0.15, "
+        "`z_cover68` the share of true values within the stated 1-sigma width (0.68 if honest).",
     )
     for (level, kind), t in summ.groupby(["level", "model"]):
         rep.section(f"Balanced accuracy, {level} labels, {kind}")
         rep.table(t.pivot_table(index="held_out", columns="train",
                                 values="balanced_accuracy_mean"))  # fmt: skip
+    for kind, t in summ[summ["level"] == "fine"].groupby("model"):
+        z_tables = [
+            ("z_nmad", "Redshift scatter (NMAD of dz / (1 + z))"),
+            ("z_outliers", "Redshift outlier share"),
+            ("z_cover68", "Redshift 1-sigma coverage (0.68 if honest)"),
+        ]
+        for col, title in z_tables:
+            if f"{col}_mean" in t:
+                rep.section(f"{title}, {kind!s}")
+                rep.table(t.pivot_table(index="held_out", columns="train",
+                                        values=f"{col}_mean"))  # fmt: skip
     if counts:
         rep.section("Test objects per held-out survey")
         rep.table(pd.DataFrame(counts).set_index("survey"))
