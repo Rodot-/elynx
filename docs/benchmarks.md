@@ -254,7 +254,7 @@ Regressors are trained on elynx features and tested on ELAsTiCC's held-out objec
 - **Scores:** bias (median of predicted − true) and NMAD, the typical scatter (1.4826 × the median absolute deviation
   from the median). For redshift both use (predicted − true)/(1 + z), plus the outlier share, |Δz|/(1 + z) > 0.15.
   The same scores are given in bins of true redshift and of peak signal-to-noise.
-- **Not here:** neural regressors (an MLP and a recurrent network with uncertainties, from #84) come with T4.
+- **Networks:** `elynx bench regress-nn` runs the same test with T4's networks (below).
 
 **First results (TRAIN_03_dev, random forest; full run 11 min on 16 cores).** NMAD on ELAsTiCC's held-out objects:
 
@@ -275,6 +275,41 @@ Regressors are trained on elynx features and tested on ELAsTiCC's held-out objec
   elynx (41%): the two host libraries differ (COSMOS2020 against cosmoDC2), as T1 and T2 also find.
 - **Peak time, x1 and c are barely better than the mean** with these simple features, whichever side trains. They need
   the whole light curve (T4) or a model fit, not a test of elynx.
+
+### T5 with networks
+
+```bash
+elynx bench regress-nn         # T4's exports; report in <out>/<name>/T5nn/
+```
+
+T4's networks (GRU and transformer) read the LSST points and give, for every target at once, an estimate and a
+width (its 1-sigma uncertainty). They are trained by Gaussian likelihood and stopped early on the validation split.
+
+- **Data:** T4's exports and split; targets and the common-range rule from T5.
+- **Runs:** `transfer` (trained on elynx, tested on ELAsTiCC), `upper` (trained and tested on ELAsTiCC), `elynx`
+  (trained and tested on elynx) and `mean`; 3 seeds (`regress_nn` in the run file).
+- **Variants:** light curve only (`lc`) and with the host photo-z (`lc+photoz`, redshift not scored).
+- **Scores:** T5's, plus whether the widths are honest: the share of true values within 1 and 1.96 widths (ideal
+  0.68 and 0.95) and the typical error in widths (ideal 1).
+
+**First results (TRAIN_03_dev, GRU, light curve only; 70 minutes on one GPU for both networks).** NMAD on ELAsTiCC's held-out
+objects, with T5's random forest for comparison:
+
+| Target | Trained on elynx | Trained on ELAsTiCC | Random forest, elynx / ELAsTiCC | Training mean |
+|---|---|---|---|---|
+| `z` (Δz/(1+z)) | 0.20 (47% outliers) | 0.13 (29%) | 0.19 / 0.17 | 0.23 |
+| `peakmag_r` (mag) | 0.33 | 0.23 | 0.33 / 0.27 | 1.01 |
+| `tpeak` (days) | 9.5 | 6.5 | 9.6 / 8.3 | 12.0 |
+| `x1` | 0.81 | 0.80 | 0.83 / 0.80 | 0.82 |
+| `c` | 0.066 | 0.063 | 0.068 / 0.065 | 0.063 |
+
+- **Networks use the light curve better, but only when trained on ELAsTiCC:** redshift outliers fall from 42% to 29%
+  and peak-time scatter from 8.3 to 6.5 days. Trained on elynx, they score about the same as the random forest, so
+  the gap between the two simulations is larger for networks.
+- **The widths are honest on the side the network was trained on** (68% coverage 0.67-0.76), **but too small after
+  transfer for redshift:** only 51% of ELAsTiCC's true redshifts fall within one width (errors 1.3 widths). Peak
+  magnitude and time transfer with nearly honest widths (0.65-0.70).
+- **x1 and c stay at the mean** even with the whole light curve. The transformer is no better than the GRU here.
 
 ## T6: interpolation
 
@@ -484,6 +519,50 @@ the two held-out surveys with large test sets (scores vary by at most 0.02 betwe
   earlier test with a small network.
 - **The shallow surveys** (ZTF, PS1, ATLAS, SkyMapper, BlackGEM, DECam, Euclid) have 21-236 test objects each in
   TRAIN_03_dev, and scores vary by up to 0.13 between seeds. Their rows in the report should wait for TRAIN_04.
+
+### T8 with networks
+
+```bash
+elynx bench surveys-nn         # report in <out>/<name>/T8nn/
+```
+
+The same test with T4's GRU reading the points directly. One export holds T8's objects with every survey; T8's
+first-seed test objects are the test split.
+
+- **Training:** each time an object is shown, one survey of the training set that detected it is drawn at random,
+  and only that survey's points are used (times from its first detection, at most 400 points). Testing uses the
+  held-out survey's points only. Classes are weighted equally.
+- **Redshift:** a second network per training set estimates redshift and its width (`surveys_nn.redshift`).
+- **Held out:** Roman and JWST by default (`surveys_nn.held_out`), the two with large test sets; `null` runs all of
+  T8's (about 3.5 times longer). The transformer is an option (`surveys_nn.models`), about 5 times slower.
+
+**First results (TRAIN_03_dev, 2 hours on one GPU).** Broad groups, balanced accuracy (spread over 3 seeds in brackets),
+with T8's trees for comparison:
+
+| Held out | a: LSST | b: other real | c: randomized | d: b + c | self |
+|---|---|---|---|---|---|
+| Roman, network | 0.18 | 0.38 | 0.58 (± 0.18) | 0.67 | 0.92 |
+| Roman, trees | 0.13 | 0.16 | 0.37 | 0.36 | 0.83 |
+| JWST, network | 0.13 | 0.15 | 0.18 | 0.20 | 0.93 |
+| JWST, trees | 0.08 | 0.17 | 0.20 | 0.22 | 0.74 |
+
+Redshift scatter (NMAD of Δz/(1+z)) and outlier share:
+
+| Held out | a | b | c | d | self |
+|---|---|---|---|---|---|
+| Roman, network | 0.15 (41%) | 0.16 (39%) | 0.13 (28%) | 0.15 (31%) | 0.05 (7%) |
+| Roman, trees | 0.22 | 0.19 | 0.19 | 0.18 | 0.08 |
+| JWST, network | 0.14 (45%) | 0.14 (39%) | 0.14 (33%) | 0.15 (37%) | 0.05 (5%) |
+| JWST, trees | 0.18 | 0.16 | 0.27 | 0.28 | 0.07 |
+
+- **For Roman the networks transfer much better than the trees,** and randomized surveys help most: 0.67 with real
+  and randomized together, against 0.38 with real surveys only. One seed of `c` scored much lower than the others,
+  so that cell is uncertain.
+- **For JWST nothing transfers well** (0.20 at best against 0.93 on JWST itself). Its infrared bands are far from the
+  other surveys', and the randomized ones don't fill the gap at JWST's depth.
+- **Redshift:** training on randomized surveys gives the fewest outliers for both, and the networks beat the trees in
+  every cell. The widths are honest (68% coverage 0.66-0.73) when the randomized surveys are in training, and too small
+  (0.52-0.61) without them.
 
 ## Reports
 
