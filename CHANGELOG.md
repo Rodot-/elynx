@@ -27,6 +27,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   resolved settings, the code version (and any uncommitted changes), a copy of the `configs/` folder, the package
   versions and checksums of the input data files, so a deleted dataset can be made again. New commands
   `elynx recipe show` and `elynx recipe reconstruct` (for older datasets).
+- Benchmarks with networks (#107): `elynx bench regress-nn` (T5 with T4's GRU and transformer, each estimate with
+  an honest-or-not width: 68% and 95% coverage, pulls, likelihood) and `elynx bench surveys-nn` (T8 with the GRU,
+  shown one survey at a time; classes, broad groups and redshift with widths; Roman and JWST held out by default).
 - Benchmarks T4 (#83): `elynx bench sequence` trains a GRU and a small transformer on the light-curve points
   (band given by its wavelength and width from the survey card) and compares them with T3's feature-based
   classifiers on ELAsTiCC.

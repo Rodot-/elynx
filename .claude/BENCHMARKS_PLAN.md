@@ -58,6 +58,9 @@ redshift and S/N, inside the redshift range both sides cover per class. Neural r
 First run (TRAIN_03_dev, 11 min): peak magnitude transfers well (NMAD 0.33 vs 0.27); redshift from light curves
 hard for both (>40% outliers); host features help ELAsTiCC-trained much more (host libraries differ); tpeak, x1, c
 barely better than the mean with simple features.
+Networks (#107, PR #113): `bench regress-nn`, T4's exports and networks, Gaussian NLL (mean + log width per
+target). TRAIN_03_dev GRU lc, 70 min for both nets: z transfer 0.20 (47% out) / upper 0.13 (29%); peakmag 0.33 / 0.23;
+tpeak 9.5 / 6.5 d; x1, c at the mean. Widths honest in-domain (cover68 .67-.75); z after transfer too narrow (.51).
 
 ## T8: survey transfer within elynx (#87), built (PR #105)
 Wavelength-based features per (object, survey): per-band peak, rise, decline, S/N placed at each band's pivot
@@ -67,6 +70,10 @@ held-out survey X: (a) LSST, (b) real surveys except X, (c) randomized A + B, (d
 object; objects weighted equally. Trees (LightGBM) now; the neural version with T4.
 First run (TRAIN_03_dev, ~1 h, deterministic LightGBM): Roman broad c 0.37 vs b 0.16 (self 0.83); JWST c 0.20, b 0.17, d 0.22 (self
 0.74). Shallow surveys have 21-236 test objects; seed spread up to 0.13: wait for TRAIN_04.
+Networks (#107, PR #113): `bench surveys-nn`, export exports_t8 (all surveys + detected, on GPU), one random
+detecting survey per object view, GRU, held out Roman + JWST (null: all). TRAIN_03_dev, 2.1 h: broad Roman
+a .18 b .38 c .57 (+-.15) d .67 self .92; JWST .13 .15 .18 .20 self .93. z NMAD ~0.13-0.15 (self 0.05), c fewest
+outliers (Roman 28%, JWST 33%); widths honest with randomized in training (cover68 .66-.73), too small without.
 
 ## T4: classification from light curves (#83), done (PR #106)
 Exports of the T3 subsample (elynx and ELAsTiCC, LSST only, same objects as T3) with elynx_data's prepare, so
