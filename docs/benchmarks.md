@@ -306,7 +306,7 @@ objects, with T5's random forest for comparison:
 - **Networks use the light curve better, but only when trained on ELAsTiCC:** redshift outliers fall from 42% to 29%
   and peak-time scatter from 8.3 to 6.5 days. Trained on elynx, they score about the same as the random forest, so
   the gap between the two simulations is larger for networks.
-- **The widths are honest on the side the network was trained on** (68% coverage 0.67-0.76), **but too small after
+- **The widths are honest on the side the network was trained on** (68% coverage 0.67-0.75), **but too small after
   transfer for redshift:** only 51% of ELAsTiCC's true redshifts fall within one width (errors 1.3 widths). Peak
   magnitude and time transfer with nearly honest widths (0.65-0.70).
 - **x1 and c stay at the mean** even with the whole light curve. The transformer is no better than the GRU here.
@@ -541,7 +541,7 @@ with T8's trees for comparison:
 
 | Held out | a: LSST | b: other real | c: randomized | d: b + c | self |
 |---|---|---|---|---|---|
-| Roman, network | 0.18 | 0.38 | 0.58 (± 0.18) | 0.67 | 0.92 |
+| Roman, network | 0.18 | 0.38 | 0.57 (± 0.15) | 0.67 | 0.92 |
 | Roman, trees | 0.13 | 0.16 | 0.37 | 0.36 | 0.83 |
 | JWST, network | 0.13 | 0.15 | 0.18 | 0.20 | 0.93 |
 | JWST, trees | 0.08 | 0.17 | 0.20 | 0.22 | 0.74 |
