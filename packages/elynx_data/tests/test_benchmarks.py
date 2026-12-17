@@ -619,3 +619,58 @@ def test_forecast_gru_shapes_padding_and_training():
         assert (s is None) == (pr is None)
         if pr is not None:
             assert len(pr[0]) == int(s[1].sum()) and (pr[1] > 0).all()
+
+
+def test_neural_calibration_and_nll():
+    """Calibration of honest widths is near ideal; the loss skips missing targets."""
+    torch = pytest.importorskip("torch")
+    from elynx_data.benchmarks.neural import calibration, gaussian_nll
+
+    rng = np.random.default_rng(0)
+    true = rng.normal(0, 2.0, 20000)
+    c = calibration(true, np.zeros_like(true), np.full_like(true, 2.0), 2.0)
+    assert abs(c["cover68"] - 0.683) < 0.01 and abs(c["cover95"] - 0.95) < 0.01
+    assert abs(c["pull_nmad"] - 1.0) < 0.03
+    small = calibration(true, np.zeros_like(true), np.full_like(true, 0.5), 2.0)
+    assert small["cover68"] < 0.3 and small["pull_nmad"] > 3 and small["nll"] > c["nll"]
+    y = torch.tensor([[0.0, float("nan")], [1.0, 2.0]])
+    ok = torch.isfinite(y)
+    out = torch.zeros(2, 4)  # means 0, log widths 0
+    assert torch.isclose(gaussian_nll(out, y, ok), torch.tensor((0 + 0.5 + 2.0) / 3))
+
+
+def test_neural_one_survey_view():
+    """Each object is shown through one survey that detected it, timed from its first detection."""
+    torch = pytest.importorskip("torch")
+    from elynx_data.benchmarks.neural import one_survey
+
+    # object 0: survey 0 at t=0..2 (detected from t=1), survey 1 at t=5,6 (detected)
+    # object 1: survey 1 only, no detections -> dropped
+    b = {
+        "time": torch.tensor([[0.0, 1.0, 2.0, 5.0, 6.0], [3.0, 4.0, 0.0, 0.0, 0.0]]),
+        "flux": torch.arange(10.0).reshape(2, 5),
+        "flux_err": torch.ones(2, 5),
+        "band": torch.tensor([[0, 0, 1, 2, 2], [2, 2, 0, 0, 0]]),
+        "detected": torch.tensor([[0, 1, 1, 1, 1], [0, 0, 0, 0, 0]]),
+        "survey": torch.tensor([[0, 0, 0, 1, 1], [1, 1, 0, 0, 0]]),
+        "mask": torch.tensor([[1, 1, 1, 1, 1], [1, 1, 0, 0, 0]]).bool(),
+        "class": torch.tensor([3, 4]),
+        "index": torch.tensor([10, 11]),
+    }
+    only0 = torch.tensor([True, False])
+    out, kept = one_survey(b, only0, None, 400, random=False)
+    assert kept.tolist() == [True, False]
+    assert out["time"][0].tolist() == [-1.0, 0.0, 1.0] and out["mask"].all()
+    assert out["flux"][0].tolist() == [0.0, 1.0, 2.0] and out["index"].tolist() == [10]
+    only1 = torch.tensor([False, True])
+    out, _ = one_survey(b, only1, None, 400, random=False)
+    assert out["time"][0].tolist() == [0.0, 1.0] and out["flux"][0].tolist() == [3.0, 4.0]
+    gen = torch.Generator().manual_seed(0)
+    seen = set()
+    for _ in range(40):
+        out, _ = one_survey(b, torch.tensor([True, True]), gen, 400)
+        seen.add(int(out["mask"][0].sum()))
+    assert seen == {3, 2}  # both surveys get drawn
+    out, _ = one_survey(b, only0, None, 2, random=False)  # thinned evenly to at most 2 points
+    assert int(out["mask"][0].sum()) == 2 and out["flux"][0].tolist() == [0.0, 2.0]
+    assert one_survey(b, torch.tensor([False, False]), None, 400, random=False) is None

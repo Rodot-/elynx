@@ -993,6 +993,50 @@ def bench_regress(
     typer.echo(run_regress(cfg, run_features(cfg)))
 
 
+@bench_app.command("regress-nn")
+def bench_regress_nn(
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file (default: the one shipped with elynx_data)."
+    ),
+    name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """T5 with networks: redshift, peak time and brightness with uncertainties; report in .../T5nn."""
+    import logging
+
+    from elynx_data.benchmarks.config import load_config
+    from elynx_data.benchmarks.neural import run_regress_nn
+    from elynx_data.benchmarks.run_features import run_features
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    cfg = load_config(config, name=name)
+    typer.echo(run_regress_nn(cfg, run_features(cfg)))
+
+
+@bench_app.command("surveys-nn")
+def bench_surveys_nn(
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file (default: the one shipped with elynx_data)."
+    ),
+    name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """T8 with networks: survey transfer within elynx; report in .../T8nn."""
+    import logging
+
+    from elynx_data.benchmarks.config import load_config
+    from elynx_data.benchmarks.neural import run_surveys_nn
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    typer.echo(run_surveys_nn(load_config(config, name=name)))
+
+
 @bench_app.command("domain")
 def bench_domain(
     config: Path | None = typer.Option(

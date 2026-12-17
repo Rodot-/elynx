@@ -79,3 +79,26 @@ surveys:                  # T8: survey transfer within elynx (the training datas
   rounds: 300             # LightGBM boosting rounds
   redshift: true          # also a redshift regressor per run (T5 scores)
   jobs: 16
+regress_nn:               # T5 with networks (issue #107; uses T4's exports)
+  models: [gru, transformer]
+  seeds: [0, 1, 2]
+  host_features: true     # also a variant with the host photo-z (redshift is then not scored)
+  epochs: 100             # upper limit; early stopping usually ends sooner
+  patience: 8
+  batch_size: 256
+  lr: 0.001
+  gpu_memory_gb: 8
+surveys_nn:               # T8 with networks (issue #107; the split is T8's)
+  held_out: [ROMAN, JWST] # the surveys with large test sets; null: all of T8's (about 3.5x longer)
+  models: [gru]           # the transformer is about 5x slower here
+  in_memory: cuda         # the export on the GPU (2.4 GB for TRAIN_03_dev); true: in CPU memory
+  levels: [fine, broad]
+  seeds: [0, 1, 2]
+  max_points: 400         # points per (object, survey); longer curves are thinned evenly
+  export_max_points: 20000   # points per object in the export (all surveys together)
+  split_seed: 0           # which training objects are the validation split (1/8 of them)
+  epochs: 100
+  patience: 8
+  batch_size: 256
+  lr: 0.001
+  gpu_memory_gb: 8
