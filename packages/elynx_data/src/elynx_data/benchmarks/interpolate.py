@@ -4,10 +4,12 @@
   test 20% per class), LSST points only, with each point's detection flag; elynx's export also
   has the noiseless flux. At most ``test_per_class`` test objects per class are scored.
 - **Hiding points:** two tasks, with the same hidden points for every model (fixed seed):
-  ``points`` hides 20% of each object's detected points at random (objects with at least 5
-  detections); ``band`` hides every point of one band that has at least 2 detections (objects
-  with at least 2 such bands). The rest of the light curve, non-detections included, is what the
-  model sees. Only hidden *detected* points are scored.
+  ``points`` hides 20% of each object's detected points and 20% of its non-detections at random
+  (objects with at least 5 detections); ``band`` hides every point of one band that has at least
+  2 detections (objects with at least 2 such bands). The rest of the light curve is what the
+  model sees. Scored twice: at the hidden *detected* points only (``scored`` = ``detected``), and
+  at every hidden point, non-detections included (``all``), which also rewards predicting that a
+  source is too faint to detect.
 - **Models:**
 
   - ``linear``: straight lines between the neighbouring points of the same band (for a hidden
@@ -21,7 +23,7 @@
   - ``np``: an attentive conditional neural process (point encoder 3 x 128, cross-attention from
     the hidden points to the visible ones, decoder 3 x 128; about 200,000 parameters), trained
     on the training side with random hiding of both kinds; early stopping on the validation
-    split's likelihood.
+    split's likelihood. Its loss uses every hidden point, non-detections included.
 
 - **Scores** (against the observed, noisy value, as ELAsTiCC has no noiseless flux): ``z`` =
   (predicted - observed) / sqrt(predicted variance + observed error²), which should have spread
@@ -54,6 +56,7 @@ from .sequence import SIDES, make_exports
 logger = logging.getLogger(__name__)
 
 TASKS = ("points", "band")
+POINTS = ("detected", "all")  # which hidden points are scored
 LAMBDA_SCALE = 6000.0  # Angstrom, fixed wavelength length scale (AVOCADO)
 NP_SEED_OFFSET = 1000
 
@@ -148,6 +151,10 @@ def hide(obj: dict, task: str, rng: np.random.Generator) -> np.ndarray | None:
         k = max(1, int(round(0.2 * len(idx))))
         out = np.zeros(n, bool)
         out[rng.choice(idx, k, replace=False)] = True
+        nd = np.flatnonzero(~det)
+        kn = int(round(0.2 * len(nd)))
+        if kn:
+            out[rng.choice(nd, kn, replace=False)] = True
         return out
     bands, counts = np.unique(obj["band"][det], return_counts=True)
     good = bands[counts >= 2]
@@ -423,7 +430,7 @@ def _np_batch(objs, hids, idx, bandf, device):
         qry[r, :nh, 1:] = bandf[o["band"][h]]
         y[r, :nh] = o["f"][h] / s
         ye[r, :nh] = o["e"][h] / s
-        qm[r, :nh] = o["det"][h]
+        qm[r, :nh] = True
     t = {k: torch.as_tensor(v, device=device) for k, v in
          dict(ctx=ctx, cm=cm, qry=qry, y=y, ye=ye, qm=qm, scale=scale).items()}  # fmt: skip
     return t
@@ -534,8 +541,22 @@ def predict_np(net, objs, hids, bandf, device):
 # --------------------------------------------------------------------------------- scoring
 
 
-def score(objs, hids, preds, groups: dict[int, str] | None = None) -> pd.DataFrame:
-    """Scores of predictions at the hidden detected points (one row overall, one per group).
+def score(
+    objs, hids, preds, groups: dict[int, str] | None = None, points: str = "detected"
+) -> pd.DataFrame:
+    """Scores of predictions at the hidden points (one row overall, one per group).
+
+    Parameters
+    ----------
+    objs : list of dict
+    hids : list
+        Boolean array of hidden (or target) points per object, or None.
+    preds : list
+        (mean, variance) at those points per object, or None.
+    groups : dict, optional
+        Export class index -> class group.
+    points : {"detected", "all"}
+        Score only the detected points, or every point (non-detections included).
 
     Returns
     -------
@@ -550,7 +571,7 @@ def score(objs, hids, preds, groups: dict[int, str] | None = None) -> pd.DataFra
         if h is None or p is None:
             continue
         mu, var = p
-        d = o["det"][h]
+        d = o["det"][h] if points == "detected" else np.ones(int(h.sum()), bool)
         if not d.any():
             continue
         f, e = o["f"][h][d], o["e"][h][d]
@@ -649,15 +670,17 @@ def run_interpolate(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None
     rows: list[dict] = []
     by_group: list[pd.DataFrame] = []
 
-    def add(model, run, task, seed, df):
-        if df.empty:
-            return
-        meta = {"model": model, "run": run, "task": task, "seed": seed}
-        for which in ("all", "shared"):
-            hit = df[df["group"] == which]
-            if len(hit):
-                rows.append({**meta, "objects": which, **hit.iloc[0].drop("group").to_dict()})
-        by_group.append(df.assign(**meta))
+    def add(model, run, task, seed, objs, h, p, g):
+        for pts in POINTS:
+            df = score(objs, h, p, g, pts)
+            if df.empty:
+                continue
+            meta = {"model": model, "run": run, "task": task, "seed": seed, "scored": pts}
+            for which in ("all", "shared"):
+                hit = df[df["group"] == which]
+                if len(hit):
+                    rows.append({**meta, "objects": which, **hit.iloc[0].drop("group").to_dict()})
+            by_group.append(df.assign(**meta))
 
     def runs_for(train_side):
         return [("elynx", "elynx"), ("transfer", "elasticc")] if train_side == "elynx" else [
@@ -676,10 +699,9 @@ def run_interpolate(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None
                     logger.info("T6 gp: %s %s (%d objects)", s, t, len(test[s]))
                     preds["gp"] = run_gp(test[s], h, pivot[s][0], None, jobs)
                 for m, p in preds.items():
-                    df = score(test[s], h, p, groups[s])
                     runs = ["elynx"] if s == "elynx" else ["transfer", "upper"]
                     for rn in runs:
-                        add(m, rn, t, 0, df)
+                        add(m, rn, t, 0, test[s], h, p, groups[s])
     train_cache: dict[str, list[dict]] = {}
 
     def train_objs(side):
@@ -696,7 +718,7 @@ def run_interpolate(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None
             for rn, ts in runs_for(side):
                 for t in TASKS:
                     p = run_gp(test[ts], hids[(ts, t)], pivot[ts][0], lt, jobs)
-                    add("gp_shared", rn, t, 0, score(test[ts], hids[(ts, t)], p, groups[ts]))
+                    add("gp_shared", rn, t, 0, test[ts], hids[(ts, t)], p, groups[ts])
     if "np" in models:
         for side in SIDES:
             val = load_objects(ex[side], "val", sc.get("val_per_class"), 0)
@@ -707,7 +729,7 @@ def run_interpolate(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None
                     bt = _np_bands(pivot[ts])
                     for t in TASKS:
                         p = predict_np(net, test[ts], hids[(ts, t)], bt, dev)
-                        add("np", rn, t, seed, score(test[ts], hids[(ts, t)], p, groups[ts]))
+                        add("np", rn, t, seed, test[ts], hids[(ts, t)], p, groups[ts])
             del val
     return write_report(cfg, rows, pd.concat(by_group, ignore_index=True) if by_group else None)
 
@@ -735,16 +757,21 @@ def write_report(cfg: dict, rows: list[dict], by_group: pd.DataFrame | None) -> 
     res = pd.DataFrame(rows)
     scales = res[res["run"].str.startswith("time_scale")]
     res = res[~res["run"].str.startswith("time_scale")].drop(columns=["lt_days"], errors="ignore")
-    keys = ["objects", "task", "model", "run"]
+    if "scored" not in res:
+        res["scored"] = "detected"
+    keys = ["scored", "objects", "task", "model", "run"]
     summ = res.drop(columns="seed").groupby(keys).agg(["mean", "std"])
     summ.columns = ["_".join(map(str, c)) for c in summ.columns]
     summ = summ.reset_index()
-    main = summ[summ["objects"] == "shared"] if (summ["objects"] == "shared").any() else summ
+    det = summ[summ["scored"] == "detected"]
+    main = det[det["objects"] == "shared"] if (det["objects"] == "shared").any() else det
     nll = main.pivot_table(index=["task", "model"], columns="run", values="nll_mean")
     cov = main.pivot_table(index=["task", "model"], columns="run", values="cover68_mean")
-    nll_all = summ[summ["objects"] == "all"].pivot_table(
+    nll_all = det[det["objects"] == "all"].pivot_table(
         index=["task", "model"], columns="run", values="nll_mean"
     )
+    alp = summ[summ["scored"] == "all"]
+    alp = alp[alp["objects"] == "shared"] if (alp["objects"] == "shared").any() else alp
     rep = Report(Path(cfg["run_dir"]) / "T6", "T6: interpolation", cfg)
     rep.section(
         "How to read this",
@@ -757,19 +784,29 @@ def write_report(cfg: dict, rows: list[dict], by_group: pd.DataFrame | None) -> 
         "errors are right. Means over seeds (the neural process); other models are run once. "
         "The main tables use only objects of class groups both sides have (`shared`); "
         "ELAsTiCC's classes that elynx does not simulate (variable stars, AGN, microlensing) "
-        "are in the `all objects` table and `by_group.csv` (group `other`).",
+        "are in the `all objects` table and `by_group.csv` (group `other`). The main tables "
+        "score the hidden detected points; the `all points` tables also score hidden "
+        "non-detections (column `scored` in the full table).",
     )
-    rep.section("Negative log-likelihood (lower is better)")
+    rep.section("Negative log-likelihood, detected points (lower is better)")
     rep.table(nll.reset_index().set_index("task"))
-    rep.section("Share inside the 68% interval (0.68 is right)")
+    rep.section("Share inside the 68% interval, detected points (0.68 is right)")
     rep.table(cov.reset_index().set_index("task"))
-    rep.section("Negative log-likelihood, all objects (including classes elynx lacks)")
+    if not alp.empty:
+        for metric, title in (("nll", "Negative log-likelihood"),
+                              ("cover68", "Share inside the 68% interval")):  # fmt: skip
+            tab = alp.pivot_table(index=["task", "model"], columns="run", values=f"{metric}_mean")
+            rep.section(f"{title}, all points (non-detections included)")
+            rep.table(tab.reset_index().set_index("task"))
+    rep.section(
+        "Negative log-likelihood, detected points, all objects (incl. classes elynx lacks)"
+    )
     rep.table(nll_all.reset_index().set_index("task"))
     if not scales.empty:
         rep.section("Shared GP time scale", "Median fitted time length scale per training side.")
         rep.table(scales.set_index("run")[["lt_days"]])
     rep.section("All runs")
-    rep.table(summ.set_index("objects"))
+    rep.table(summ.set_index("scored"))
     rep.add_numbers("runs", rows)
     if by_group is not None:
         folder = Path(cfg["run_dir"]) / "T6"

@@ -290,12 +290,14 @@ whether a model trained on elynx predicts ELAsTiCC's points as well as one train
   `<out>/<name>/exports_t6/`, with each point's detection flag; elynx's export also has the noiseless
   flux. At most `interpolate.test_per_class` (300) test objects per class are scored on each side.
 - **Two tasks**, with the same hidden points for every model:
-  - `points`: 20% of each object's detected points, chosen at random (objects with at least 5
-    detections).
+  - `points`: 20% of each object's detected points and 20% of its non-detections, chosen at random
+    (objects with at least 5 detections).
   - `band`: every point of one band that has at least 2 detections (objects with at least two such
     bands), so the model must work out the missing colour.
 
-  Models see everything else, non-detections included. Only hidden detected points are scored.
+  Models see everything else. Every score is given twice: at the hidden detected points only
+  (`scored` = `detected`), and at every hidden point, non-detections included (`all`). The second also
+  rewards a model for knowing when a source is too faint to detect.
 - **Models:**
   - `linear`: straight lines between the neighbouring points of the same band. For a hidden band it
     copies the nearest band in wavelength. No training.
@@ -306,8 +308,8 @@ whether a model trained on elynx predicts ELAsTiCC's points as well as one train
     side's objects. Only the size is fit per object, so this version can transfer (or fail to).
   - `np`: a neural process trained on the training side: it encodes the visible points (3 layers of 128),
     lets each hidden point attend to them, and predicts a value and an error (3 layers of 128; about
-    200,000 parameters). Trained with random hiding of both kinds, stopping on the validation split; 3
-    seeds.
+    200,000 parameters). Trained with random hiding of both kinds, on every hidden point, stopping on the
+    validation split; 3 seeds.
 - **Scores**, against the measured (noisy) value, since ELAsTiCC has no noiseless flux:
   - `z` = (predicted − measured) / √(predicted variance + measured error²). If the predicted errors are
     right, `z` has spread 1 (`z_std`, and `z_nmad`, which ignores outliers) and 68% of points have
@@ -323,31 +325,124 @@ whether a model trained on elynx predicts ELAsTiCC's points as well as one train
 
 **First results (TRAIN_03_dev, 12 minutes: GPs on 16 cores, the neural process on one GPU).** Negative
 log-likelihood per hidden point (lower is better) and the share inside the 68% interval (0.68 is right),
-on ELAsTiCC's test objects of the shared class groups:
+on ELAsTiCC's test objects of the shared class groups. Hidden detected points only:
 
 | Task | Model | trained on elynx (`transfer`) | trained on ELAsTiCC (`upper`) | inside 68%: transfer / upper |
 |---|---|---|---|---|
-| points | linear | 17.1 | 17.1 | 0.55 / 0.55 |
-| points | GP, per object | 2.17 | 2.17 | 0.64 / 0.64 |
-| points | GP, shared time scale | 2.31 | 2.31 | 0.65 / 0.65 |
-| points | neural process | 2.44 ± 0.07 | 2.28 ± 0.15 | 0.75 / 0.69 |
+| points | linear | 17.8 | 17.8 | 0.55 / 0.55 |
+| points | GP, per object | 2.17 | 2.17 | 0.65 / 0.65 |
+| points | GP, shared time scale | 2.29 | 2.28 | 0.66 / 0.66 |
+| points | neural process | 2.50 ± 0.15 | 2.40 ± 0.09 | 0.76 / 0.79 |
 | band | linear | 22.7 | 22.7 | 0.33 / 0.33 |
 | band | GP, per object | 2.62 | 2.62 | 0.62 / 0.62 |
 | band | GP, shared time scale | 2.69 | 2.70 | 0.61 / 0.61 |
-| band | neural process | 2.46 ± 0.05 | 2.33 ± 0.07 | 0.69 / 0.66 |
+| band | neural process | 2.56 ± 0.15 | 2.46 ± 0.08 | 0.71 / 0.73 |
+
+Every hidden point, non-detections included:
+
+| Task | Model | trained on elynx (`transfer`) | trained on ELAsTiCC (`upper`) | inside 68%: transfer / upper |
+|---|---|---|---|---|
+| points | linear | 5.66 | 5.66 | 0.64 / 0.64 |
+| points | GP, per object | 1.71 | 1.71 | 0.71 / 0.71 |
+| points | GP, shared time scale | 1.76 | 1.76 | 0.72 / 0.72 |
+| points | neural process | 1.68 ± 0.02 | 1.65 ± 0.03 | 0.70 / 0.71 |
+| band | linear | 6.13 | 6.13 | 0.58 / 0.58 |
+| band | GP, per object | 1.86 | 1.86 | 0.73 / 0.73 |
+| band | GP, shared time scale | 1.90 | 1.90 | 0.73 / 0.73 |
+| band | neural process | 1.74 ± 0.02 | 1.70 ± 0.03 | 0.69 / 0.70 |
 
 (± is the spread over 3 seeds.) What this shows:
 
-- **Shared classes transfer well.** The neural process trained on elynx scores within about 0.15 of one
-  trained on ELAsTiCC, about twice the seed spread. Its errors are a little too cautious on ELAsTiCC
-  (75% inside the 68% interval).
+- **Shared classes transfer well.** The neural process trained on elynx scores within about 0.1 of one
+  trained on ELAsTiCC, about the seed spread. On detected points its errors are a little too cautious
+  (76% inside the 68% interval).
 - **The shared GP time scale is nearly the same on both sides** (35.2 days from elynx, 33.3 from
   ELAsTiCC), so it transfers with no loss.
-- **The GP fit per object is best at filling single points; the neural process is best at a missing
-  band**, where it has learned typical colours.
+- **The GP fit per object is best at filling single detected points; the neural process is best at a
+  missing band**, where it has learned typical colours, and best overall once non-detections count: it
+  knows when a source is too faint to see.
 - **Classes elynx lacks don't transfer.** On ELAsTiCC's variable stars, AGN and microlensing events, the
-  elynx-trained neural process is badly overconfident (mean log-likelihood in the thousands, against 4
+  elynx-trained neural process is badly overconfident (mean log-likelihood in the thousands, against 5
   for the ELAsTiCC-trained one). The GP fit per object doesn't depend on training, so it is unaffected.
+
+
+## T7: forecasting and early classification
+
+```bash
+elynx bench forecast           # uses T6's exports (made first if needed); report in <out>/<name>/T7/
+```
+
+Alert brokers have to act on a transient after only a few detections: guess what it is, and how it
+will change. T7 cuts each test light curve 3, 5, 10, 20 and 30 days after its first detection and keeps
+every point up to the cut, non-detections included, as a broker would have seen it.
+
+- **Data:** T6's exports (the T3 objects; same train, validation and test split; times counted from the
+  first detection).
+- **Forecasting:** predict the points of the 30 days after the cut. At most `forecast.test_per_class`
+  (300) test objects per class are scored on each side, with T6's scores (`nll`, `cover68`, `z_std`,
+  `abs_err`), per cut and per 0–3, 3–7, 7–14 and 14–30 days ahead. As in T6, every score is given twice:
+  at the detected points only, and at every point, so that predicting a fade below the detection limit
+  also counts.
+  - `last`: the last point of the same band (or the nearest band in wavelength), with its error.
+  - `trend`: a weighted straight line through the last three points of that band, extended forward, with
+    the line's own uncertainty.
+  - `gp` and `gp_shared`: T6's Gaussian processes, fit to the points before the cut and extended forward.
+  - `gru`: a GRU like T4's (2 layers of 64) reading the points before the cut, with two heads: class
+    probabilities, and a predicted value and error for any later time and band. It is trained on curves
+    cut at random times (0–45 days after the first detection, or left whole), with both losses (the
+    forecast loss uses every later point, non-detections included); 3 seeds.
+- **Early classification:** classify every test object from its points up to each cut, and from the
+  whole curve (`inf`). Balanced accuracy, macro F1 and the gap closed (as T3) per cut, at the 21 shared
+  classes and the 11 groups.
+  - `gru`: the two-headed GRU above.
+  - `gru_full`: the same network trained on whole light curves only, as in T4, to show what training on
+    cut curves adds.
+- **Runs:** `elynx`, `transfer` and `upper`, as in T4. Models without training have the same `transfer`
+  and `upper` numbers. Forecast tables use only the class groups both sides have, as in T6.
+- **Not included:** fitting class templates (SALT3, Nugent) and evolving them forward. They cover only
+  some classes and need a redshift for each object; the Gaussian process already gives a forecast with no
+  training.
+
+**First results (TRAIN_03_dev, 55 minutes: Gaussian processes on 16 cores, the GRUs on one GPU).**
+Forecasts on ELAsTiCC's test objects of the shared class groups, all cuts together: negative
+log-likelihood per point (lower is better), at the detected points / at every point:
+
+| Model | 0–3 days ahead | 3–7 | 7–14 | 14–30 |
+|---|---|---|---|---|
+| GRU, trained on elynx (`transfer`) | 3.16 / 2.30 | 3.37 / 2.34 | 3.79 / 2.42 | 4.40 / 2.54 |
+| GRU, trained on ELAsTiCC (`upper`) | 3.26 / 2.29 | 3.50 / 2.36 | 3.93 / 2.45 | 4.53 / 2.63 |
+| GP, time scale from elynx | 11.9 / 4.96 | 20.8 / 7.12 | 23.4 / 7.19 | 15.0 / 4.90 |
+| GP, per object | 9.69 / 4.26 | 17.4 / 6.16 | 23.0 / 7.05 | 16.6 / 5.20 |
+| straight line | 39.1 / 15.3 | 50.9 / 18.3 | 68.2 / 22.2 | 82.8 / 25.4 |
+| last value | 57.9 / 19.9 | 81.6 / 25.5 | 105 / 29.5 | 121 / 31.0 |
+
+Early classification of ELAsTiCC's test objects, balanced accuracy trained on elynx / trained on ELAsTiCC
+(guessing: 0.05 for 21 classes, 0.09 for 11 groups):
+
+| Level | GRU trained on | 3 days | 10 days | 30 days | whole curve |
+|---|---|---|---|---|---|
+| 21 classes | cut curves | 0.16 / 0.24 | 0.20 / 0.29 | 0.25 / 0.37 | 0.30 / 0.42 |
+| 21 classes | whole curves | 0.12 / 0.20 | 0.14 / 0.24 | 0.18 / 0.34 | 0.26 / 0.50 |
+| 11 groups | cut curves | 0.27 / 0.41 | 0.33 / 0.47 | 0.42 / 0.58 | 0.48 / 0.64 |
+| 11 groups | whole curves | 0.23 / 0.36 | 0.26 / 0.42 | 0.35 / 0.55 | 0.46 / 0.70 |
+
+(Means over 3 seeds; the spread is at most 0.03 in balanced accuracy, and 0.42 in log-likelihood at the
+detected points, 0.16 at every point.) What this shows:
+
+- **Forecasting transfers fully.** The GRU trained on elynx forecasts ELAsTiCC as well as one trained on
+  ELAsTiCC, at every horizon, both ways of scoring. At detected points its errors are a little too
+  cautious close to the cut and a little too confident weeks ahead (81% to 65% inside the 68% interval).
+- **Gaussian processes need the peak.** Fit to a few early points, they don't know a transient will rise
+  and fall (log-likelihood 28 three days after the first detection, 9.3 at every point); by 30 days they
+  reach 3.3 (2.3). The last value and a straight line are far worse.
+- **Counting non-detections narrows the gaps but changes no ranking.** Predicting that a source stays
+  faint is easier than predicting its flux, so every model scores better at every point.
+- **Early classification transfers about as well as late.** The elynx-trained GRU closes 58% of the gap to
+  an ELAsTiCC-trained one three days after the first detection (56% for the 11 groups), and 67% with
+  whole curves.
+- **Training on cut curves matters.** The network trained on whole curves is better on whole curves but
+  much worse early (0.12 against 0.16 at three days, 21 classes). On whole curves it matches T4 (0.50 when
+  trained on ELAsTiCC).
 
 ## T8: survey transfer within elynx
 

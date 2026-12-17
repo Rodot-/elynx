@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Benchmarks T7 (#86): `elynx bench forecast` cuts light curves 3-30 days after the first detection,
+  forecasts the next 30 days (last value, straight line, T6's Gaussian processes, a GRU) and classifies
+  from the cut curve (a GRU trained on cut curves, and one trained on whole curves), elynx to ELAsTiCC.
+  T6 and T7 now score twice: at the detected points only, and at every point (non-detections included);
+  T6's `points` task also hides 20% of each object's non-detections.
 - Benchmarks T6 (#85): `elynx bench interpolate` hides 20% of the detected points (or a whole band) and
   predicts them with straight lines, a Gaussian process (as AVOCADO; fit per object, or with a time scale
   learned on one side) and a neural process trained on elynx or ELAsTiCC. Scores check whether the

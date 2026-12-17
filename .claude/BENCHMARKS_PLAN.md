@@ -77,11 +77,25 @@ validation split. Same runs, labels and metrics as T3. Main machine GPU (<= 8 GB
 First run (TRAIN_03_dev, 3.3 h, up to 100 epochs): fine lc transfer 0.25 / upper 0.50 (gap 0.45, T3 LightGBM 0.54); broad lc GRU gap 0.52 (T3 0.44).
 
 ## T6: interpolation (#85), built (PR #111)
-Own exports (exports_t6: + detected flag, elynx + true_flux). Tasks: hide 20% of detected points (>= 5 det) or
-one band with >= 2 det (>= 2 such bands); score hidden detected points vs noisy values (z, cover68, nll in units
+Own exports (exports_t6: + detected flag, elynx + true_flux). Tasks: hide 20% of detected + 20% of non-detected points (>= 5 det) or
+one band with >= 2 det (>= 2 such bands); score hidden points twice (scored = detected / all) vs noisy values (z, cover68, nll in units
 of the point error, abs_err), truth_* on elynx. Models: linear, gp (numpy Matern 3/2 in t and lambda, l_lambda
 6000 A fixed, amp + l_t per object; no george/celerite needed), gp_shared (median l_t of train fits), np
 (attentive CNP, ~200k params). band_table standardizes by default: use standardize=False for real wavelengths.
 Main tables: shared class groups only (group != "other"); ELAsTiCC-only classes (variables, AGN, uLens) apart.
 First run (TRAIN_03_dev, 12 min): points NLL gp 2.17, np transfer 2.44+-0.07 / upper 2.28+-0.15; band np 2.46 / 2.33,
 gp 2.62; shared l_t 35.2 d (elynx) vs 33.3 d (ELAsTiCC); np on ELAsTiCC-only classes NLL ~1e4 (elynx lacks them).
+
+## T7: forecasting and early classification (#86), built (PR #112)
+Reuses exports_t6 (times from first detection). Cuts 3/5/10/20/30 d; visible = t <= cut (non-detections too);
+forecast targets = all points in (cut, cut + 30], scored twice (detected / all). Forecast models: last, trend (WLS on last 3 points of the
+band or nearest band), gp / gp_shared (T6), gru (2 x 64; heads: class + mean/log-sd at query [dt/30, t/100, band];
+trained on random cuts U(0, 45) or whole (20%), CE + NLL). Classification: gru and gru_full (whole curves only),
+fine + broad, full test split, per cut + inf. Forecast scored at <= 300 test objects per class, per cut and per
+horizon bin (0-3, 3-7, 7-14, 14-30 d, all cuts pooled). Template fits (SALT3/Nugent) left out (Rodot-: leave them out).
+First run (TRAIN_03_dev, 47 min): forecast NLL (shared, all cuts) gru transfer 3.08-3.78 vs upper 3.17-3.87 by horizon;
+gp 9.7-23, gp_shared 12-23; early BA fine gru transfer/upper 0.17/0.24 at 3 d (gap 0.63), gru_full 0.12/0.20.
+Rerun with both scorings (2026-12-16, Rodot- on PR #112 "Do both and update T6 accordingly"): T6 detected
+np transfer 2.50+-0.15 / upper 2.40 (points), 2.56 / 2.46 (band); all points np 1.68 / 1.65, gp 1.71. T7 gru
+detected 3.16-4.40 vs upper 3.26-4.53, all points 2.30-2.54 vs 2.29-2.63; early BA fine gru 0.16/0.24 at 3 d
+(gap 0.58), whole 0.30/0.42 (gap 0.67).
