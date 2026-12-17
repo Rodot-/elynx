@@ -853,9 +853,9 @@ def run_surveys_nn(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
                             and kind == nc.get("models", ["gru"])[0]
                         ):
                             counts.append({"survey": held, "test_objects": len(yt)})
+                        sc_ = scores(np.array(names)[yt], np.array(names)[yp])
                         rows.append({"level": level, "model": kind, "held_out": held,
-                                     "train": name, "seed": seed,
-                                     **scores(np.array(names)[yt], np.array(names)[yp])})  # fmt: skip
+                                     "train": name, "seed": seed, **sc_})  # fmt: skip
                     logger.info("T8nn %s %s seed %d %s done", level, kind, seed, held)
     return write_surveys_report(cfg, rows, counts)
 

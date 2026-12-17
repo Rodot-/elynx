@@ -1001,7 +1001,7 @@ def bench_regress_nn(
     name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
     niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
 ) -> None:
-    """T5 with networks: redshift, peak time and brightness with uncertainties; report in .../T5nn."""
+    """T5 with networks: redshift, peak time and brightness, with widths; report in .../T5nn."""
     import logging
 
     from elynx_data.benchmarks.config import load_config
