@@ -528,10 +528,10 @@ def survey_export(cfg: dict, cmap: BenchClassMap, force: bool = False) -> Path:
     test = split(obj["MODEL"], float(sc.get("test_fraction", 0.2)), seeds[0])
     rng = np.random.default_rng(int(nc.get("split_seed", 0)))
     lab = np.where(test, "test", "train").astype(object)
-    for _, idx in obj[~test].groupby("MODEL").groups.items():
-        idx = np.asarray(idx)
-        k = int(round(len(idx) / 8))
-        lab[rng.choice(idx, k, replace=False)] = "val"
+    for _, members in obj[~test].groupby("MODEL").groups.items():
+        rows = np.asarray(members)
+        k = int(round(len(rows) / 8))
+        lab[rng.choice(rows, k, replace=False)] = "val"
     obj = obj.assign(split=lab)
     cat = Catalog.open(cfg["train"])
     keys = cat.table[["DATASET", "MODEL", "SNID"]].astype({"SNID": str})
