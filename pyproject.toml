@@ -74,7 +74,8 @@ warn_redundant_casts = true
 module = ["lightcurvelynx.*", "sncosmo.*", "redback.*", "afterglowpy.*", "dustmaps.*",
           "safetensors.*", "pyarrow.*", "astropy.*", "scipy.*", "matplotlib.*", "healpy.*",
           "typer.*", "yaml", "astroquery.*", "galsim.*", "lsdb.*", "hats.*",
-          "hats_import.*", "dask.*", "distributed.*", "sklearn.*", "lightgbm.*"]
+          "hats_import.*", "dask.*", "distributed.*", "sklearn.*", "lightgbm.*",
+          "synphot.*"]
 ignore_missing_imports = true
 
 # Fully typed modules: every function, private ones too, has type hints (issue #43). The

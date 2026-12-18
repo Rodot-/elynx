@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Host spectra (#78): each host galaxy's spectrum, from EAZY's 13 `corr_sfhz_13` templates fitted to its COSMOS2020
+  photometry in up to 37 bands (`scripts/fetch_cosmos2020_photometry.py`, `scripts/fit_host_seds.py`; option
+  `--bands stored` fits only the 10 stored magnitudes). With `hosts: {sed: true}` (on in the training run file) or
+  `elynx add-host-seds` for an existing dataset, every object gets `SIM_HOSTSED_C00`..`C12` and `SIM_HOSTSED_ZTEMPL`
+  in HEAD and the DUMP, and `parquet/<stem>_HOSTSED.parquet` with its host's observed spectrum (250 wavelengths,
+  1000 Å to 5 µm). `elynx.hostsed.host_sed` rebuilds a spectrum on any wavelength grid. Truth only for now.
 - Benchmarks T7 (#86): `elynx bench forecast` cuts light curves 3-30 days after the first detection,
   forecasts the next 30 days (last value, straight line, T6's Gaussian processes, a GRU) and classifies
   from the cut curve (a GRU trained on cut curves, and one trained on whole curves), elynx to ELAsTiCC.

@@ -1122,6 +1122,12 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             else:
                 r["head"]["REDSHIFT_HELIO_ERR"] = zerr
             r["head"]["REDSHIFT_FINAL_ERR"] = r["head"]["REDSHIFT_HELIO_ERR"]
+        if cfg["hosts"].get("sed"):  # host spectra: 13 template weights per object (#78)
+            from .hostsed import object_columns
+
+            sed = object_columns(pd.DataFrame([r["head"] for r in records]), ctx.hosts.cosmo)
+            for j, r in enumerate(records):
+                r["head"].update(sed.iloc[j].to_dict())
     else:
         for r in records:
             r["head"]["REDSHIFT_HELIO_ERR"] = r["head"]["REDSHIFT_FINAL_ERR"] = 0.0

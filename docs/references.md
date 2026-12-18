@@ -502,6 +502,17 @@ AT2018cow-like Transients*, ApJ 949, 120, [arXiv:2105.08811](https://arxiv.org/a
 catalogs*, ApJS 258, 11, [arXiv:2110.13923](https://arxiv.org/abs/2110.13923).
 *Used in:* the host-galaxy catalogue ({doc}`data`, `elynx.hosts`).
 
+(ref-brammer2008)=
+**Brammer, G. B., van Dokkum, P. G., & Coppi, P. 2008**, *EAZY: A Fast, Public Photometric Redshift Code*,
+ApJ 686, 1503, [arXiv:0807.1533](https://arxiv.org/abs/0807.1533). Templates: `corr_sfhz_13` from
+[github.com/gbrammer/eazy-photoz](https://github.com/gbrammer/eazy-photoz).
+*Used in:* host spectra ({doc}`hosts`, `elynx.hostsed`).
+
+(ref-madau1995)=
+**Madau, P. 1995**, *Radiative Transfer in a Clumpy Universe: The Colors of High-Redshift Galaxies*, ApJ 441,
+18, [doi:10.1086/175332](https://doi.org/10.1086/175332).
+*Used in:* intergalactic absorption of host spectra ({doc}`hosts`, `elynx.hostsed`).
+
 (ref-sullivan2006)=
 **Sullivan, M., et al. 2006**, *Rates and Properties of Type Ia Supernovae as a Function of Mass and Star
 Formation in Their Host Galaxies*, ApJ 648, 868, [arXiv:astro-ph/0605455](https://arxiv.org/abs/astro-ph/0605455).

@@ -338,6 +338,10 @@ def write_frames(
         _write_parquet(phot[phot["MJD"] > -700], pdir / f"{stem}_PHOT.parquet", provenance)
         if grid is not None:
             _write_parquet(grid, pdir / f"{stem}_TRUEGRID.parquet", provenance)
+    if "SIM_HOSTSED_C00" in head:  # host spectra (hosts.sed / add-host-seds), Parquet only
+        from .hostsed import write_spectra
+
+        write_spectra(head, out_dir / "parquet" / f"{stem}_HOSTSED.parquet")
     return written
 
 

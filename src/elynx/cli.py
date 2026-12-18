@@ -517,6 +517,38 @@ def add_host_images_cmd(
     )
 
 
+@app.command("add-host-seds")
+def add_host_seds_cmd(
+    dataset: Path = typer.Option(..., "--dataset", "-d", help="Existing dataset directory."),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="Only these classes (default: all)."
+    ),
+    fit: Path | None = typer.Option(
+        None,
+        "--fit",
+        help="Fitted weights (default: $ELYNX_DATA_DIR/hosts/cosmos2020_seds.parquet).",
+    ),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """Add each object's host-galaxy spectrum (13 template weights and a spectrum file)."""
+    from elynx.config import apply_niceness
+    from elynx.hostsed import add_host_seds
+
+    warnings.filterwarnings("ignore")
+    try:
+        apply_niceness(niceness)
+        out = add_host_seds(
+            dataset, classes=list(classes) if classes else None, fit_path=fit, log=typer.echo
+        )
+    except (FileNotFoundError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+    typer.echo(
+        f"added host spectra: {out['n_with_host']} of {out['n_objects']} objects have a host "
+        f"({out['seconds']:.0f} s)"
+    )
+
+
 @app.command("add-real-host-images")
 def add_real_host_images_cmd(
     dataset: Path = typer.Option(..., "--dataset", "-d", help="Dataset with HOSTIMG/."),

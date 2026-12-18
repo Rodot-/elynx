@@ -1,8 +1,8 @@
 """Dataset recipes: a record of every step that made a dataset, complete enough to repeat it.
 
 Every command that changes a dataset (``generate``, ``add-survey``, ``subset``,
-``add-host-images``, ``add-real-host-images``) appends a step to ``A_RECIPE.yaml`` in the
-dataset folder. A step holds:
+``add-host-images``, ``add-real-host-images``, ``add-host-seds``) appends a step to
+``A_RECIPE.yaml`` in the dataset folder. A step holds:
 
 - ``kind``, ``date``, ``command`` (the command line) and ``options`` (the fully resolved settings
   or arguments);
@@ -296,8 +296,8 @@ def record_step(
     ddir : path
         Dataset folder.
     kind : str
-        ``generate``, ``resume``, ``append``, ``add_survey``, ``subset``, ``host_images`` or
-        ``real_host_images``.
+        ``generate``, ``resume``, ``append``, ``add_survey``, ``subset``, ``host_images``,
+        ``real_host_images`` or ``host_seds``.
     options : dict
         The resolved settings or arguments of the step.
     classes : dict, optional
