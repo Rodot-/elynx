@@ -16,10 +16,16 @@ Photometry (``--bands``):
 
 Fluxes are corrected for Milky Way dust (``ebv_mw``, Fitzpatrick 1999, R_V = 3.1, at each
 filter's pivot wavelength), and a fractional error (``--sys-err``) is added in quadrature to
-every band, as photo-z codes do for template mismatch.  Optionally (``--zp-iterations N``, off by
-default), each band's zero point is corrected by the median ratio of fitted to measured flux
-(galaxies at S/N > 10 in it), keeping the median correction over all bands at zero, and the fit
-is repeated N times.
+every band, as photo-z codes do for template mismatch.
+
+Zero-point corrections (issue #117): the templates never match every band exactly, so, as
+photo-z codes do, each band's zero point is corrected by the median ratio of fitted to measured
+flux (galaxies at S/N > 10 in it) and the fit is repeated until no correction changes by more
+than ``--zp-tol`` (at most ``--zp-iterations`` passes; 0 turns the corrections off).  Each pass
+keeps only the band-to-band part: a smooth curve in log wavelength (``--zp-smooth-degree``) is
+taken out, because the templates can follow any smooth change and that part would drift
+without settling.  The corrections are anchored so the HSC bands average zero, keeping the
+spectra on the flux scale of the host library's ``HOSTGAL_MAG_*``.
 
 Output: ``$ELYNX_DATA_DIR/hosts/cosmos2020_seds.parquet`` (``cosmos2020_seds_stored.parquet``
 for ``--bands stored``): ``id``, ``z``, the 13 weights ``c00``..``c12``, ``chi2``,
@@ -138,6 +144,24 @@ def band_ratios(model, flux, err):
     return out
 
 
+def zero_points(
+    zp: np.ndarray, logpiv: np.ndarray, bands: list[str], degree: int = 3
+) -> np.ndarray:
+    """Keep only the band-to-band part of the corrections, anchored to the HSC bands.
+
+    A smooth curve (a polynomial of ``degree`` in log wavelength) is taken out of the
+    corrections: the 13 templates can bend the spectrum to follow any smooth change, so a
+    smooth part is never pinned down and drifts from pass to pass instead of settling.  The
+    constant is then set so the HSC bands average zero, which keeps the spectra on the flux
+    scale of the host library's ``HOSTGAL_MAG_*`` (HSC magnitudes).
+    """
+    dm = -2.5 * np.log10(zp)
+    dm = dm - np.polyval(np.polyfit(logpiv, dm, degree), logpiv)
+    hsc = [k for k, b in enumerate(bands) if b.startswith("hsc_")]
+    dm = dm - (dm[hsc].mean() if hsc else np.median(dm))
+    return 10 ** (-0.4 * dm)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
@@ -150,8 +174,20 @@ def main() -> None:
     ap.add_argument(
         "--zp-iterations",
         type=int,
-        default=0,
-        help="passes of per-band zero-point corrections (default 0: none)",
+        default=30,
+        help="most passes of per-band zero-point corrections (0: none; default 30)",
+    )
+    ap.add_argument(
+        "--zp-tol",
+        type=float,
+        default=0.002,
+        help="stop when no correction changes by more than this many mag (default 0.002)",
+    )
+    ap.add_argument(
+        "--zp-smooth-degree",
+        type=int,
+        default=3,
+        help="degree of the smooth curve (in log wavelength) taken out of the corrections",
     )
     a = ap.parse_args()
 
@@ -174,21 +210,26 @@ def main() -> None:
     mats = np.stack([hostsed.band_matrix(zz, filters) for zz in zgrid])  # (nz, nb, nt)
     print(f"band fluxes on {len(zgrid)} redshifts: {time.time() - t0:.0f}s", flush=True)
 
-    # per-band zero-point corrections (as photo-z codes do); their median over the bands is
-    # kept at zero, so they only change the bands relative to each other
-    zp = np.ones(len(bands))
+    # per-band zero-point corrections (as photo-z codes do), repeated until they settle
+    logpiv = np.log10([pivot(w, t) for w, t in filters.values()])
+    zp, converged = np.ones(len(bands)), a.zp_iterations == 0
     for it in range(a.zp_iterations + 1):
         coef, chi2, nb, model, n_fail = fit_all(flux * zp, err * zp, z, zgrid, mats, a.zstep)
-        ratio = band_ratios(model, flux * zp, err * zp)
-        if it == a.zp_iterations:
+        if it == a.zp_iterations or converged:
             break
-        zp = zp * np.where(np.isfinite(ratio), ratio, 1.0)
-        zp = zp / np.median(zp)
+        ratio = band_ratios(model, flux * zp, err * zp)
+        new = zero_points(
+            zp * np.where(np.isfinite(ratio), ratio, 1.0), logpiv, bands, a.zp_smooth_degree
+        )
+        change = float(np.max(np.abs(2.5 * np.log10(new / zp))))
+        zp, converged = new, change < a.zp_tol
         print(
-            f"  zero points after pass {it + 1}: "
+            f"  zero points after pass {it + 1} (largest change {change:.4f} mag): "
             + ", ".join(f"{b} {-2.5 * np.log10(v):+.3f}" for b, v in zip(bands, zp, strict=True)),
             flush=True,
         )
+    if a.zp_iterations and not converged:
+        print(f"  WARNING: zero points still changing after {a.zp_iterations} passes", flush=True)
     print(
         f"fitted {np.isfinite(chi2).sum()}/{len(z)} galaxies ({n_fail} did not converge)",
         flush=True,
@@ -207,6 +248,8 @@ def main() -> None:
         "mode": a.bands,
         "sys_err": a.sys_err,
         "zstep": a.zstep,
+        "zero_point_passes": it,
+        "zero_point_smooth_degree": a.zp_smooth_degree,
         "zero_point_corrections_mag": {
             b: float(-2.5 * np.log10(v)) for b, v in zip(bands, zp, strict=True)
         },
