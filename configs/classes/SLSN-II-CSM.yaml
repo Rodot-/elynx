@@ -1,0 +1,40 @@
+# Hydrogen-rich superluminous SNe (SLSNe II) powered by ejecta-CSM interaction (redback csm_interaction).
+# Not an ELAsTiCC2 class; classid 2247 (free in the ELAsTiCC "long" group, next to SLSN-I 2242). Why each
+# value: docs/models/luminous_fast.md.
+name: SLSN-II-CSM
+gentype: 141
+classid: 2247
+category: transient
+host_weighting: sfr
+window_rest: [-20, 600]
+model:
+  kind: redback
+  redback_model: csm_interaction
+  n_templates: 400
+  seed: 141
+  phase_range: [0.1, 800]
+  # Peaks brighter than -20 in rest-frame B: the SNIIn classes stop at -20 (peak_absmag_max) and this class
+  # takes over. Pessi et al. 2025 select SLSNe II at <= -19.9 in any ZTF band.
+  peak_absmag_range: [-23.0, -20.0]
+  # Line blanketing, our choice: the same cut as SNIbn-CSM and SLSN-I-Magnetar; not energy-conserving.
+  uv_cutoff: {wavelength: 3000, index: 1.0}
+  # Our choices, tuned so the templates match the 107 ZTF SLSNe II of Pessi et al. 2025 (rest-frame r band):
+  # peak M_r -20.3 (16-84%: -20.7 to -20.0) vs -20.4 (-20.8 to -19.9); 7% brighter than -21 vs 6%;
+  # decline to 1/e 84 d (46-168) vs 89 d (60-172); rise from 1/e 48 d (32-76) vs 37 d (24-63).
+  # kappa up to 0.34 cm^2/g: electron scattering in hydrogen-rich gas.
+  priors:
+    mej: {lognormal: {median: 10, sigma_dex: 0.3, range: [2, 60]}}
+    csm_mass: {lognormal: {median: 6, sigma_dex: 0.45, range: [0.5, 60]}}
+    vej: {lognormal: {median: 4000, sigma_dex: 0.12}}
+    eta: {uniform: [0.0, 2.0]}
+    rho: {loguniform: [3.0e-13, 3.0e-11]}
+    r0: {loguniform: [10, 300]}
+    kappa: {uniform: [0.2, 0.34]}
+    temperature_floor: {uniform: [5000, 8000]}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}   # as for the other core-collapse classes
+# Quimby et al. 2013: 151 SLSNe II per Gpc^3 per yr at z = 0.15 -> 1.04e-7 Mpc^-3 yr^-1 at z = 0 on the md14
+# shape (their SLSN-I value converts to 2.1e-8, close to our SLSN-I rate from ELAsTiCC2, 2.0e-8). This class takes 80% (most SLSNe II show interaction); SLSN-II-Magnetar the rest.
+rate: {model: md14, r0: 8.3e-8}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md): the core-collapse formula
+# (SCOTCH SN II), as for the SNIIn classes; no dust_mass (SNANA libraries only).
+host_model: {base: sfr, mass_power: 0.16, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

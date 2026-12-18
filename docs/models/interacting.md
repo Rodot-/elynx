@@ -26,6 +26,9 @@ Type Ibn helium, Type Icn neither.
 **Choices and why.** WV07 host dust and the rate from ELAsTiCC2. Phase 0 is the explosion, so `window_rest`
 starts 100 days before it. With per-class host models on, host dust is scaled with host mass (`dust_mass`).
 
+**Brightness cap.** Peaks brighter than M_B = −20 are drawn again (`peak_absmag_max`); those objects are
+simulated as SLSN-II instead ({ref}`model-slsn-ii-csm`), and the rate is lowered by the same share (0.4%).
+
 ```{class-settings} SNIIn-MOSFIT
 ```
 
@@ -37,6 +40,9 @@ hosts' dust, as in ELAsTiCC2.
 
 **Choices and why.** ELAsTiCC2's template list, offsets, scatter, weights and rate; no extra host dust. Mean peak
 M_B ≈ −18.7, matching {ref}`Richardson et al. (2014) <ref-richardson2014>`.
+
+**Brightness cap.** Peaks brighter than M_B = −20 are drawn again (`peak_absmag_max`); those objects are
+simulated as SLSN-II instead ({ref}`model-slsn-ii-csm`), and the rate is lowered by the same share (16.6%).
 
 ```{class-settings} SNIIn+HostXT_V19
 ```
@@ -50,6 +56,9 @@ model variant.
 **Choices and why.** Peak brightness N(−18.5, 1.0), close to the {ref}`Richardson et al. (2014)
 <ref-richardson2014>` luminosity function; WV07 host dust;
 the IIn rate.
+
+**Brightness cap.** Peaks brighter than M_B = −20 are drawn again (`peak_absmag_max`); those objects are
+simulated as SLSN-II instead ({ref}`model-slsn-ii-csm`), and the rate is lowered by the same share (6.5%).
 
 **Limits.** One template, where real SNe IIn vary a lot in shape and duration.
 

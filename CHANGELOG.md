@@ -11,6 +11,15 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- SLSN-II classes (#121): SLSN-II-CSM (gentype 141, redback `csm_interaction`) and SLSN-II-Magnetar (142,
+  `basic_magnetar_powered`), classid 2247 (new; not an ELAsTiCC class). Priors tuned to the 107 ZTF SLSNe II of
+  Pessi et al. 2025; rate from Quimby et al. 2013 (1.04e-7 Mpc^-3 yr^-1 at z = 0), 80% CSM, 20% magnetar.
+  The `broad` class map puts 2247 with SLSN-I under `SLSN`; the benchmark map has a separate `SLSN-II` group.
+- New template-model option `peak_absmag_max` (SNANA libraries, sncosmo templates, redback): objects brighter
+  than this peak M_B are drawn again. The three SNIIn classes now stop at −20 (SLSN-II takes over) and their
+  rates are lowered by the share removed (SNIIn-MOSFIT 0.4%, SNIIn-Nugent 6.5%, SNIIn+HostXT_V19 16.6%).
+  **Changes the SNIIn draws**: datasets made before this differ for those classes.
+
 - Hosts matched to GHOST (#67): new host-model option `grid: ghost_snia | ghost_snii | ghost_snibc` (with
   `base: uniform`) weights each galaxy by how much more often a galaxy of its rest-frame brightness and colour
   (M_r, g − r, from its host spectrum) hosts that class in GHOST (Gagliano et al. 2021), compared with the

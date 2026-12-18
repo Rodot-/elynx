@@ -2,13 +2,15 @@
 
 Two groups powered, in these models, by a newborn magnetar (a fast-spinning, strongly magnetised neutron star)
 that heats the ejecta. With a lot of ejecta the light is slow and very bright: Type I superluminous supernovae
-(SLSNe-I). With little ejecta it is fast and blue: fast blue optical transients (FBOTs), and their luminous,
+(SLSNe-I). Hydrogen-rich superluminous supernovae (SLSNe II) are here too, powered mostly by the ejecta running
+into dense circumstellar material (CSM), and in a few cases by a magnetar. With little ejecta it is fast and blue: fast blue optical transients (FBOTs), and their luminous,
 AT2018cow-like cousins (LFBOTs).
 
 **Shared choices.**
 
 - **Hosts:** SLSNe-I favour small, star-forming, metal-poor galaxies; with per-class host models on, SCOTCH's
-  SLSN formula (`preset: slsn`). FBOT and LFBOT hosts use the same formula as a stand-in.
+  SLSN formula (`preset: slsn`). FBOT and LFBOT hosts use the same formula as a stand-in. SLSN-II hosts use the
+  core-collapse formula, as the SNIIn classes do.
 - **The redback classes** compute 400 light curves each with redback's `basic_magnetar_powered` model
   ({ref}`redback <ref-sarin2024>`) from the priors in the file (spin period `p0`, magnetic field `bp`, ejecta
   mass and speed, opacities), and reject draws whose peak falls outside `peak_absmag_range`.
@@ -44,6 +46,57 @@ from ELAsTiCC2. With per-class host models on, host dust is scaled with host mas
 - Rate: the full SLSN-I rate (the model-variant convention).
 
 ```{class-settings} SLSN-I-Magnetar
+```
+
+(model-slsn-ii-csm)=
+## SLSN-II-CSM
+
+**What it is.** Hydrogen-rich superluminous supernovae powered by interaction with several solar masses of CSM,
+computed with redback's `csm_interaction` model. Not an ELAsTiCC class: class ID 2247, shared with
+SLSN-II-Magnetar.
+
+**Choices and why.**
+
+- Priors (ejecta and CSM mass, ejecta speed, CSM density and radius, opacity) are our choices, tuned so the
+  templates match the 107 ZTF SLSNe II of {ref}`Pessi et al. (2025) <ref-pessi2025>` in rest-frame r
+  (timescales from peak to 1/e of the peak flux):
+
+  | | elynx templates (median, 16–84%) | Pessi et al. 2025 |
+  |---|---|---|
+  | Peak M_r | −20.3 (−20.7 to −20.0) | −20.4 (−20.8 to −19.9) |
+  | Brighter than −21 in r | 7% | 6% |
+  | Decline | 84 d (46–168) | 89 d (60–172) |
+  | Rise | 48 d (32–76) | 37 d (24–63) |
+
+- `peak_absmag_range` −23 to −20 (M_B): the SNIIn classes stop at −20 and this class takes over. Pessi et al.
+  select SLSNe II at −19.9 or brighter in any ZTF band.
+- Opacity 0.2–0.34 cm²/g: electron scattering in hydrogen-rich gas. `uv_cutoff` as SNIbn-CSM (our choice).
+- Rate: {ref}`Quimby et al. (2013) <ref-quimby2013>` measured 151 SLSNe II per Gpc³ per year at z = 0.15, which
+  is 1.04 × 10⁻⁷ per Mpc³ per year at z = 0 on the Madau & Dickinson shape. The same conversion of their SLSN-I
+  value gives 2.1 × 10⁻⁸, close to our SLSN-I rate from ELAsTiCC2 (2.0 × 10⁻⁸). This class takes 80%, since most SLSNe II show interaction.
+
+**Limits.** Rises are about 10 days longer than observed: no prior set we tried brought them closer while
+keeping the peaks and declines. Quimby et al.'s rate rests on few objects (+100%/−54%). Double peaks, seen in about 6.5% of the
+real sample, are not modelled.
+
+```{class-settings} SLSN-II-CSM
+```
+
+(model-slsn-ii-magnetar)=
+## SLSN-II-Magnetar
+
+**What it is.** SLSNe II powered by a magnetar, for the few without signs of interaction (SN 2008es-like),
+computed with `basic_magnetar_powered`.
+
+**Choices and why.** Slower spins (median 9 ms) and weaker fields (0.5 × 10¹⁴ G) than SLSN-I-Magnetar, so the
+peaks are fainter; 7 solar masses of hydrogen-rich ejecta (opacity 0.2–0.34 cm²/g) at 7,000 km/s. All are our
+choices, tuned to the same Pessi et al. sample: peak M_r −20.7 (−21.2 to −20.3), decline 74 days (46–129), rise
+44 days (29–59). 20% of the SLSN-II rate.
+
+**Limits.** Peaks are about 0.3 mag brighter and declines a little faster than the observed sample. The share
+of magnetar-powered SLSNe II is not measured; 20% is our choice.
+
+```{class-settings} SLSN-II-Magnetar
 ```
 
 (model-fbot-magnetar)=

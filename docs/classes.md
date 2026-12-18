@@ -105,6 +105,8 @@ choice", is written next to it in the class file; all can be edited. Each object
 | SNIb-CSMShock | 124 | 2223 | csm_shock_and_arnett | 0.54% of CC SNe (from the Ib rate) | yes |
 | SNIIb-ShockCooling | 133 | 2224 | shockcooling_morag_and_arnett | 4.4% of CC SNe (from the IIb rate) | yes |
 | SLSN-I-Magnetar | 140 | 2242 | basic_magnetar_powered | full SLSN-I rate (halved with SLSN-I in TRAIN_03 via `rate_factors`) | yes |
+| SLSN-II-CSM | 141 | 2247 | csm_interaction | 80% of the SLSN-II rate (8.3e-8 x MD14) | yes |
+| SLSN-II-Magnetar | 142 | 2247 | basic_magnetar_powered | 20% of the SLSN-II rate (2.1e-8 x MD14) | yes |
 | FBOT-Magnetar | 160 | 2230 | basic_magnetar_powered | 5.5% of CC SNe | no |
 | LFBOT-Magnetar | 161 | 2230 | basic_magnetar_powered | 0.005% of CC SNe | no |
 | GRB-Afterglow | 170 | 2230 | tophat (afterglowpy), viewing angle < 0.4 rad | 2e-8 x MD14 | no |
@@ -126,6 +128,7 @@ model:
   path: sed_models/<library>   # relative to data/
   weights: {PARAM: {mean: 0.0, sigma: 1.0, range: [-2, 2]}}   # optional SIMSED weights
   normalize: {mean: -17.0, sigma: 1.0}   # optional: rescale to a peak-M_B Gaussian
+  peak_absmag_max: -20.0                 # optional: objects with a brighter peak M_B are drawn again
 host_dust: {tau: 0.3, rv: 3.1}           # optional host extinction
 time_extrapolation: {after_mag_per_day: 0.025}   # before_mag_per_day: 0 (= zero flux before the model)
 rate: {model: cc_s15, scale: 0.05}       # volumetric rate (see Rates); group: ... to share
@@ -135,6 +138,11 @@ lensing: {enabled: false}                # optional strong lensing
 `kind: sncosmo_templates` takes `sources: [name, ...]` (any sncosmo `TimeSeriesSource`, e.g. the
 SNANA, s11 or v19 template sets) and draws one per object; `normalize` sets the luminosity
 function because these templates have arbitrary amplitudes.
+
+`peak_absmag_max` (any template kind: `simsed`, `non1a`, `sncosmo_templates`, `redback`) draws again every
+object whose peak rest-frame M_B, after `normalize`, offsets and scatter, is brighter than the limit. Objects
+already fainter are unchanged. The SNIIn classes use −20, where the SLSN-II classes start ({doc}`models/luminous_fast`).
+Class ID 2247 (SLSN-II) is not an ELAsTiCC class; to compare with ELAsTiCC labels, map it to 2242 (SLSN).
 
 Still to come: non-transient classes.  New model *kinds* (e.g. PyLIMA or LCLIB light-curve
 libraries for non-transient classes) are added by registering a builder in

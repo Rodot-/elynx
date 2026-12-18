@@ -57,6 +57,9 @@ groups:
   SLSN:
     elynx: [SLSN-I, SLSN-I-Magnetar]
     elasticc: [SLSN-I+host, SLSN-I_no_host]
+  SLSN-II:
+    elynx: [SLSN-II-CSM, SLSN-II-Magnetar]
+    elasticc: []
   TDE:
     elynx: [TDE]
     elasticc: [TDE]

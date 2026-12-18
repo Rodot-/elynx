@@ -8,6 +8,7 @@ host_weighting: sfr
 window_rest: [-50, 300]
 model:
   kind: non1a
+  peak_absmag_max: -20.0   # brighter peaks (rest-frame B) are drawn again; SLSN-II-CSM/-Magnetar cover them
   path: sed_models/sndata_root/models/NON1ASED/NON1ASED.V19_CC+HostXT
   # Vincenzi+2019 templates (host-extinction corrected); ELAsTiCC2 NON1A keys
   # INDEX: [MAGOFF, MAGSMEAR, WGT]; templates not listed are not used.
@@ -24,7 +25,7 @@ model:
 # To add host dust, e.g.:  host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
 
 # expected-rate model (ELAsTiCC2 DNDZ / DNDZ_ALLSCALE); used for rate-based z and class sizes
-rate: {model: cc_s15, scale: 0.0235}
+rate: {model: cc_s15, scale: 0.0196}   # ELAsTiCC2 0.0235 x 0.834: the share brighter than -20 is SLSN-II now
 # Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
 # SCOTCH, Lokken et al. 2023). Existing run files leave it off.
 host_model: {base: sfr, mass_power: 0.16, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

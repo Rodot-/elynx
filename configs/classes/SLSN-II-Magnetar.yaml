@@ -1,0 +1,33 @@
+# Hydrogen-rich superluminous SNe (SLSNe II) powered by a magnetar (redback basic_magnetar_powered), for the
+# few SLSNe II without signs of interaction (SN 2008es-like). Not an ELAsTiCC2 class; classid 2247 as
+# SLSN-II-CSM. Why each value: docs/models/luminous_fast.md.
+name: SLSN-II-Magnetar
+gentype: 142
+classid: 2247
+category: transient
+host_weighting: sfr
+window_rest: [-20, 600]
+model:
+  kind: redback
+  redback_model: basic_magnetar_powered
+  n_templates: 400
+  seed: 142
+  phase_range: [0.1, 800]
+  peak_absmag_range: [-23.0, -20.0]   # as SLSN-II-CSM
+  uv_cutoff: {wavelength: 3000, index: 1.0}   # as SLSN-I-Magnetar (our choice)
+  # Our choices: slower spins and weaker fields than SLSN-I-Magnetar (Nicholl et al. 2017), and hydrogen-rich
+  # opacities, tuned to the same Pessi et al. 2025 sample (rest-frame r): peak M_r -20.7 (-21.2 to -20.3) vs
+  # -20.4 (-20.8 to -19.9); decline to 1/e 74 d (46-129) vs 89 d (60-172); rise 44 d (29-59) vs 37 d (24-63).
+  priors:
+    p0: {lognormal: {median: 9.0, sigma_dex: 0.26, range: [0.7, 20.0]}}
+    bp: {lognormal: {median: 0.5, sigma_dex: 0.48, range: [0.03, 10.0]}}
+    mass_ns: {uniform: [1.2, 2.0]}
+    theta_pb: {cosuniform: [0.1, 1.5708]}
+    mej: {lognormal: {median: 7.0, sigma_dex: 0.38, range: [1.0, 60]}}
+    vej: {lognormal: {median: 7000, sigma_dex: 0.1}}
+    kappa: {uniform: [0.2, 0.34]}
+    kappa_gamma: {loguniform: [0.01, 1.0]}
+    temperature_floor: {uniform: [5000, 8000]}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+rate: {model: md14, r0: 2.1e-8}   # 20% of the SLSN-II rate (see SLSN-II-CSM)
+host_model: {base: sfr, mass_power: 0.16, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}
