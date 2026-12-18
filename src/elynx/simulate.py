@@ -825,6 +825,15 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         )
         if host_model is not None:
             apply_host_effects(class_par, hosts_first, host_model)
+    # host light for host noise from the host's spectrum (#116): the same weights the HEAD gets
+    sed_first = None
+    if host_noise and hosts_first is not None and cfg["hosts"].get("sed"):
+        from .hostsed import REDSHIFT_COLUMN, object_columns
+
+        ids = pd.DataFrame(
+            {"HOSTGAL_OBJID": hosts_first["HOSTGAL_OBJID"].to_numpy(), REDSHIFT_COLUMN: z_cos}
+        )
+        sed_first = pd.concat([object_columns(ids, ctx.hosts.cosmo), ids], axis=1)
 
     # time shifts and location-free field groups
     tshift = {}
@@ -877,7 +886,14 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         params_i = {k: (v[i] if np.ndim(v) else v) for k, v in class_par.items()}
         wr = spec.wave_range(params_i)
         host_i = (
-            host_info(hosts_first.iloc[i].to_dict(), ctx.hosts)
+            host_info(
+                {
+                    **hosts_first.iloc[i].to_dict(),
+                    **(sed_first.iloc[i].to_dict() if sed_first is not None else {}),
+                },
+                ctx.hosts,
+                use_spectrum=sed_first is not None,
+            )
             if host_noise and hosts_first is not None
             else None
         )

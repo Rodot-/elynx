@@ -372,7 +372,11 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
         if "SIM_WINDOW_LO" in h:  # same span for every class (window.baseline_days)
             w_lo, w_hi = float(h["SIM_WINDOW_LO"]), float(h["SIM_WINDOW_HI"])
         tg = _object_grid(grid, snid)
-        host_i = host_info(h, ctx["hosts"]) if ctx.get("hosts") is not None else None
+        host_i = (
+            host_info(h, ctx["hosts"], use_spectrum=bool(cfg.get("hosts", {}).get("sed")))
+            if ctx.get("hosts") is not None
+            else None
+        )
         det_key = (int(cfg.get("seed", 0)), cname, "addsurvey", int(snid))
         for s in new_surveys:
             rng = _seed(cfg.get("seed", 0), cname, s.name, snid)
