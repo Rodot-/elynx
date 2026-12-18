@@ -9,7 +9,8 @@ here for every survey, user decision on PR #76):
 - its surface brightness at the transient's offset r is F / (2 pi h^2) exp(-r / h), with
   h = r_e / 1.678, where F is the host's flux in the band: its COSMOS2020 u..Ks magnitudes
   (shifted to the transient's distance as ``HOSTGAL_MAG_*`` are) interpolated in log wavelength
-  at the band's mean wavelength (until host spectra exist, issue #78);
+  at the band's mean wavelength; or, when the run makes host spectra (``hosts: {sed: true}``,
+  issues #78 and #116), the host's spectrum passed through the band's filter curve;
 - the light inside the PSF is that brightness times the PSF's effective area (``psf_footprint``,
   in pixels, times the pixel scale squared), at most F;
 - converted to electrons with the visit's zero point; its square root is added in quadrature to
@@ -23,6 +24,10 @@ from __future__ import annotations
 import numpy as np
 
 from elynx.host_images import HOST_SED_BANDS
+
+#: Wavelengths [Angstrom] the host spectrum is evaluated on for host noise: 912 A to 6 um,
+#: 4000 points evenly spaced in log wavelength (0.05% apart).
+SPECTRUM_GRID = np.geomspace(912.0, 60000.0, 4000)
 
 
 def band_wavelengths(passbands, filters) -> dict:
@@ -67,6 +72,36 @@ def host_band_mag(sed_mags: np.ndarray, wave: float) -> float:
     if not ok.any():
         return float("nan")
     return float(np.interp(np.log(wave), lam[ok], m[ok]))
+
+
+def host_band_mag_sed(spectrum: np.ndarray, passband) -> float:
+    """Host AB magnitude in a band from its spectrum, through the band's filter curve.
+
+    The photon-weighted mean f_nu over the band: integral of f_nu T / lambda over integral of
+    T / lambda.
+
+    Parameters
+    ----------
+    spectrum : numpy.ndarray
+        Observed f_nu [microjansky] on :data:`SPECTRUM_GRID` (:func:`host_info`).
+    passband : lightcurvelynx Passband
+        The band (its ``transmission_table``: wavelength [Angstrom], transmission).
+
+    Returns
+    -------
+    float
+        NaN if the band reaches outside :data:`SPECTRUM_GRID` or the flux is not positive.
+    """
+    tab = np.asarray(passband.transmission_table, float)
+    w, t = tab[:, 0], np.clip(tab[:, 1], 0.0, None)
+    use = t > 0
+    if not use.any() or w[use].min() < SPECTRUM_GRID[0] or w[use].max() > SPECTRUM_GRID[-1]:
+        return float("nan")
+    w, t = w[use], t[use]
+    fnu = np.interp(np.log(w), np.log(SPECTRUM_GRID), spectrum)
+    k = t / w
+    f = float(np.trapezoid(fnu * k, w) / np.trapezoid(k, w))  # microjansky
+    return 23.9 - 2.5 * np.log10(f) if f > 0 else float("nan")
 
 
 def host_psf_flux_njy(
@@ -146,20 +181,26 @@ def psf_area_arcsec2(s, idx: np.ndarray, filt: np.ndarray) -> np.ndarray:
     return np.asarray(npix, float) * pixel_scale_per_row(s, idx, filt) ** 2
 
 
-def host_info(head: dict, library) -> dict | None:
+def host_info(head: dict, library, use_spectrum: bool = False) -> dict | None:
     """What host noise needs for one object, from its HEAD values and the host library.
 
     Parameters
     ----------
     head : dict
-        ``HOSTGAL_OBJID``, ``HOSTGAL_SNSEP``, ``HOSTGAL_DDLR`` and ``HOSTGAL_MAG_r``.
+        ``HOSTGAL_OBJID``, ``HOSTGAL_SNSEP``, ``HOSTGAL_DDLR`` and ``HOSTGAL_MAG_r``; with
+        ``use_spectrum`` also ``SIM_HOSTSED_C00``..``C12``, ``SIM_HOSTSED_ZTEMPL`` and
+        ``SIM_REDSHIFT_CMB``.
     library : elynx.hosts.HostLibrary
+    use_spectrum : bool, default False
+        Take the host's band fluxes from its spectrum (runs with ``hosts: {sed: true}``).
 
     Returns
     -------
     dict or None
-        ``sed`` (u..Ks magnitudes at the transient's distance), ``r`` and ``r_e`` [arcsec];
-        None for hostless objects.
+        ``sed`` (u..Ks magnitudes at the transient's distance), ``r`` and ``r_e`` [arcsec],
+        and with ``use_spectrum`` ``spectrum`` (observed f_nu [microjansky] on
+        :data:`SPECTRUM_GRID`; None if the host has no fitted spectrum); None for hostless
+        objects.
     """
     objid = int(head.get("HOSTGAL_OBJID", -9))
     ddlr, sep = float(head.get("HOSTGAL_DDLR", -9)), float(head.get("HOSTGAL_SNSEP", -9))
@@ -171,7 +212,18 @@ def host_info(head: dict, library) -> dict | None:
         return None
     lib = np.array([row[c] for c in HOST_SED_BANDS], float)
     dm = mag_r - float(row["hsc_r_mag_auto"])  # HOSTGAL_MAG_* = library + distance shift
-    return {"sed": lib + dm, "r": sep, "r_e": sep / ddlr}
+    out = {"sed": lib + dm, "r": sep, "r_e": sep / ddlr}
+    if use_spectrum:
+        from elynx import hostsed
+
+        zt = float(head.get(hostsed.ZTEMPLATE_COLUMN, -999))
+        w = np.array([float(head.get(c, -999)) for c in hostsed.WEIGHT_COLUMNS])
+        out["spectrum"] = (
+            hostsed.host_sed(w, float(head[hostsed.REDSHIFT_COLUMN]), SPECTRUM_GRID, z_template=zt)
+            if zt > -900 and np.all(w > -900)
+            else None
+        )
+    return out
 
 
 def apply_host_noise(
@@ -202,11 +254,13 @@ def apply_host_noise(
     area = psf_area_arcsec2(s, idx, filt)
     waves = band_wavelengths(s.passbands, np.unique(filt))
     hflux = np.zeros(len(flux))
+    spec = host.get("spectrum")
     for b in np.unique(filt):
         m = filt == b
-        hflux[m] = host_psf_flux_njy(
-            host_band_mag(host["sed"], waves[b]), host["r"], host["r_e"], area[m]
-        )
+        mag = host_band_mag_sed(spec, s.passbands[b]) if spec is not None else float("nan")
+        if not np.isfinite(mag):  # no spectrum, or the band is outside it
+            mag = host_band_mag(host["sed"], waves[b])
+        hflux[m] = host_psf_flux_njy(mag, host["r"], host["r_e"], area[m])
     njy_per_e = 10 ** (-0.4 * (np.asarray(zeropt, float) - 31.4))
     sigma = np.sqrt(np.clip(hflux / njy_per_e, 0.0, None)) * njy_per_e
     sigma = np.nan_to_num(sigma)

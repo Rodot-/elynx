@@ -72,10 +72,23 @@ Turning the picture another 90° drops it to about 0.02.
 2. **Turn and resample** it onto the survey's pixels, centred on the object (default) or on the host
    (`centre="host"`). Row index grows to the north, column index to the east (`object_pixel` gives where the object
    is).
-3. **Brightness:** the host's magnitude in the band, read off its u…Ks magnitudes at the band's pivot wavelength
-   (linear in log wavelength; flat beyond u and Ks), shifted to the object's redshift as for `HOSTGAL_MAG_*`.
+3. **Brightness:** the host's magnitude in the band. When the dataset has host spectra ({doc}`hosts`, `*_HOSTSED.parquet`),
+   it is the object's host spectrum through the card's filter curve (photon-weighted mean f_nu). Otherwise it is
+   read off the host's u…Ks magnitudes at the band's pivot wavelength (linear in log wavelength; flat beyond u and
+   Ks), shifted to the object's redshift as for `HOSTGAL_MAG_*`. `band_flux=` (in `draw`, `draw_surveys` and
+   `HostImageLoader`) picks: `"auto"` (default: the spectrum when there is one), `"spectrum"` or `"catalogue"`
+   (the old way). Bands with more than 2% of their weight outside the spectra (1000 Å to 5 µm), and objects
+   without a spectrum, use the magnitudes.
 4. **Sky noise** of a reference image `extra_depth` deeper than one visit (default 1.25 mag): the noise per pixel
    that gives the card's 5-sigma depth for a point source.
+
+Spectrum against magnitudes, on TRAIN_03_dev (all objects with a host; median difference / scatter, mag): LSST
+and ZTF -0.05 to +0.02 / 0.06-0.14; Euclid and Roman -0.12 to -0.01 / 0.05-0.08; JWST F115W-F200W -0.11 to
+-0.04 / 0.05-0.06. The spectra matter most where the magnitudes must be stretched: Swift UVW2, UVM2 and UVW1 come
+out 0.77, 0.54 and 0.38 mag fainter (the old way held the u magnitude flat into the UV, while the spectra are
+fitted to GALEX), and JWST F356W and F444W 0.28 and 0.44 mag fainter (the old way held Ks flat; the spectra are
+fitted to Spitzer IRAC). Through the catalogue's own filters the spectra match `HOSTGAL_MAG_*` to -0.03 to +0.02
+mag (u to y).
 
 Checks (`packages/elynx_data/tests/test_host_images.py` and the pilot): total light matches the host magnitude to
 0.2% for all 7 surveys; galaxy centres land at the stored offsets (within 0.03"); the size is the galaxy's size plus

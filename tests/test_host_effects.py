@@ -64,6 +64,57 @@ def test_host_info_hostless():
     assert host_info({"HOSTGAL_OBJID": -9, "HOSTGAL_DDLR": -9, "HOSTGAL_SNSEP": -9}, None) is None
 
 
+class _Band:
+    """A stand-in passband: just a transmission table."""
+
+    def __init__(self, lo, hi):
+        w = np.linspace(lo - 100, hi + 100, 400)
+        self.transmission_table = np.c_[w, ((w >= lo) & (w <= hi)).astype(float)]
+
+
+def test_host_band_mag_from_spectrum():
+    """A flat f_nu spectrum gives its AB magnitude in any band; outside the grid gives NaN."""
+    from elynx.host_noise import SPECTRUM_GRID, host_band_mag_sed
+
+    flat = np.full(len(SPECTRUM_GRID), 10 ** (-0.4 * (21.0 - 23.9)))  # 21 mag in uJy
+    assert np.isclose(host_band_mag_sed(flat, _Band(4000, 5500)), 21.0)
+    # f_nu rising as lambda: the photon-weighted mean of f_nu over the band
+    slope = flat * SPECTRUM_GRID / 5000.0
+    w = np.linspace(4000, 6000, 2001)
+    k = 1 / w
+    expect = 21.0 - 2.5 * np.log10(np.trapezoid(w / 5000.0 * k, w) / np.trapezoid(k, w))
+    assert np.isclose(host_band_mag_sed(slope, _Band(4000, 6000)), expect, atol=1e-4)
+    assert np.isnan(host_band_mag_sed(flat, _Band(500, 800)))
+    assert np.isnan(host_band_mag_sed(flat, _Band(70000, 90000)))
+    assert np.isnan(host_band_mag_sed(np.zeros(len(SPECTRUM_GRID)), _Band(4000, 5500)))
+
+
+def test_host_noise_uses_spectrum_and_falls_back(monkeypatch):
+    """With a spectrum, the band's host light comes from it; without, from the magnitudes."""
+    import elynx.host_noise as hn
+    from elynx.host_images import HOST_SED_BANDS
+
+    class _S:
+        passbands = {"a": _Band(4000, 5500), "b": _Band(70000, 90000)}
+
+    area = np.full(4, 0.5)
+    monkeypatch.setattr(hn, "psf_area_arcsec2", lambda s, idx, filt: area)
+    sed = np.full(len(HOST_SED_BANDS), 22.0)
+    flat = np.full(len(hn.SPECTRUM_GRID), 10 ** (-0.4 * (20.0 - 23.9)))
+    host = {"sed": sed, "r": 0.0, "r_e": 1.0, "spectrum": flat}
+    filt = np.array(["a", "a", "b", "b"])
+    zero = np.zeros(4)
+    rng = np.random.default_rng(0)
+    _, _, hpsf = hn.apply_host_noise(_S(), host, zero, zero, filt, np.arange(4), zero + 30, rng)
+    ref20 = hn.host_psf_flux_njy(20.0, 0.0, 1.0, area[:1])[0]
+    ref22 = hn.host_psf_flux_njy(22.0, 0.0, 1.0, area[:1])[0]
+    assert np.allclose(hpsf[:2], ref20)  # band a: from the spectrum (20 mag)
+    assert np.allclose(hpsf[2:], ref22)  # band b is outside the spectrum: magnitudes (22)
+    host["spectrum"] = None
+    _, _, hpsf = hn.apply_host_noise(_S(), host, zero, zero, filt, np.arange(4), zero + 30, rng)
+    assert np.allclose(hpsf, ref22)
+
+
 def _toy_map(path):
     """Two redshifts, each a narrow box: z 0.5 at -0.1..-0.05 mag, z 1.0 at 0.05..0.1 mag."""
     lines = ["DOCUMENTATION:", "  NOTE: toy", "DOCUMENTATION_END:", ""]

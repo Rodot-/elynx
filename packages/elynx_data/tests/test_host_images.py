@@ -335,3 +335,69 @@ def test_loader_adds_real_images_only(hostimg):
     assert b["has_host"].tolist() == [True, True, False]
     with pytest.raises(ValueError):
         HostImageLoader(ld, h, surveys=[], real=["nope"])
+
+
+def _write_hostsed(tmp_path, snids, mags, wave):
+    """A HOSTSED file with flat f_nu spectra (one AB magnitude each; NaN: no host)."""
+    import json
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    fnu = np.array([np.full(len(wave), 10 ** (-0.4 * (m - 23.9))) for m in mags], np.float32)
+    table = pa.table(
+        {
+            "SNID": pa.array(snids),
+            "FNU_UJY": pa.FixedSizeListArray.from_arrays(
+                pa.array(fnu.reshape(-1), type=pa.float32()), len(wave)
+            ),
+        }
+    )
+    meta = {"wave_angstrom": [float(x) for x in wave]}
+    table = table.replace_schema_metadata({b"elynx_hostsed": json.dumps(meta).encode()})
+    d = tmp_path / "X_A" / "parquet"
+    d.mkdir(parents=True)
+    pq.write_table(table, d / "X_A-0001_HOSTSED.parquet")
+
+
+def test_spectrum_band_magnitudes_flat_and_limits():
+    from elynx_data.host_images import spectrum_band_magnitudes
+
+    wave = np.geomspace(1000.0, 50000.0, 250)
+    fnu = np.full((2, len(wave)), 10 ** (-0.4 * (20.0 - 23.9)))
+    fnu[1] = np.nan
+    w = np.linspace(4000, 5500, 200)
+    curve = np.c_[w, np.ones_like(w)]
+    m = spectrum_band_magnitudes(fnu, wave, curve)
+    assert np.isclose(m[0], 20.0, atol=1e-6) and np.isnan(m[1])
+    # f_nu proportional to wavelength: the photon-weighted mean over the band
+    slope = (wave / 5000.0)[None, :] * 10 ** (-0.4 * (20.0 - 23.9))
+    k = 1 / w
+    expect = 20.0 - 2.5 * np.log10(np.trapezoid(w / 5000.0 * k, w) / np.trapezoid(k, w))
+    assert np.isclose(spectrum_band_magnitudes(slope, wave, curve)[0], expect, atol=2e-3)
+    # half the band past the end: no magnitude; a sliver past it: allowed
+    far = np.c_[np.linspace(40000, 60000, 200), np.ones(200)]
+    assert np.isnan(spectrum_band_magnitudes(fnu[:1], wave, far)[0])
+    edge = np.c_[np.linspace(40000, 50100, 200), np.ones(200)]
+    assert np.isclose(spectrum_band_magnitudes(fnu[:1], wave, edge)[0], 20.0, atol=1e-6)
+
+
+def test_brightness_from_spectra(hostimg, tmp_path):
+    """With HOSTSED files, totals follow the spectra; 'catalogue' gives the old values."""
+    # no spectra yet: "auto" is the catalogue, "spectrum" says what to run
+    assert not hostimg.has_spectra
+    with pytest.raises(FileNotFoundError):
+        hostimg.draw([0], "LSST", band_flux="spectrum")
+    wave = np.geomspace(1000.0, 50000.0, 250)
+    # object 1 has no spectrum (left out), object 3 has a NaN spectrum: both use the catalogue
+    _write_hostsed(tmp_path, ["2", "3"], [19.0, np.nan], wave)
+    hi = HostImages(tmp_path)
+    assert hi.has_spectra
+    old = 10 ** (-0.4 * (np.array([22.0, 22.5, 21.0]) - 31.4))
+    new = 10 ** (-0.4 * (np.array([22.0, 19.0, 21.0]) - 31.4))
+    for how, want in (("auto", new), ("spectrum", new), ("catalogue", old)):
+        out = hi.draw([0, 1, 2], "LSST", pixels=128, centre="host", noise=False, band_flux=how)
+        tot = out["noiseless"].sum((-1, -2)).numpy()
+        np.testing.assert_allclose(tot, want[:, None] * np.ones_like(tot), rtol=2e-3)
+    with pytest.raises(ValueError):
+        hi.draw([0], "LSST", band_flux="sed")

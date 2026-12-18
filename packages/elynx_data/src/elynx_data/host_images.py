@@ -10,8 +10,10 @@ fainter. This module turns those into the picture a survey would see before the 
    space; the stamp's own PSF is taken out of the width);
 2. turn it and resample it onto the survey's pixels, centred on the object (default) or the
    host;
-3. scale it to the host's brightness in that band (the host's u..Ks magnitudes, read off at the
-   band's pivot wavelength);
+3. scale it to the host's brightness in that band: its spectrum (``*_HOSTSED.parquet``, made
+   with ``hosts: {sed: true}`` or ``elynx add-host-seds``) through the band's filter curve; for
+   datasets without spectra, and bands outside them, the host's u..Ks magnitudes read off at
+   the band's pivot wavelength;
 4. add Gaussian sky noise for a reference image ``extra_depth`` magnitudes deeper than one
    visit (card depth, default +1.25 mag).
 
@@ -26,6 +28,7 @@ HST stamps keep the HST noise (about mag 27 deep), also in the "noiseless" image
 from __future__ import annotations
 
 import math
+import warnings
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -84,6 +87,97 @@ def band_magnitudes(sed_mags: np.ndarray, dmag: np.ndarray, wavelengths: np.ndar
         ok = np.isfinite(m) & (m > 0)
         if ok.any():
             out[i] = np.interp(x, lw[ok], m[ok]) + dmag[i]
+    return out
+
+
+#: Largest share of a band's weight (throughput / wavelength) that may lie outside the host
+#: spectra's wavelengths for the band to still use them.
+OUTSIDE_TOLERANCE = 0.02
+
+
+def read_host_spectra(dataset: str | Path) -> tuple[np.ndarray, pd.Series, np.ndarray] | None:
+    """All host spectra of a dataset (its ``*/parquet/*_HOSTSED.parquet`` files).
+
+    Parameters
+    ----------
+    dataset : str or Path
+        The dataset folder.
+
+    Returns
+    -------
+    (wave, snid, fnu) or None
+        Observed wavelengths [Angstrom]; object IDs; f_nu [microjansky], float32,
+        (n_objects, n_wave), NaN for objects without a host. None if the dataset has no
+        host spectra.
+    """
+    import json
+
+    import pyarrow.parquet as pq
+
+    files = sorted(Path(dataset).glob("*/parquet/*_HOSTSED.parquet"))
+    if not files:
+        return None
+    wave, ids, parts = None, [], []
+    for f in files:
+        t = pq.read_table(f)
+        w = np.asarray(json.loads(t.schema.metadata[b"elynx_hostsed"])["wave_angstrom"], float)
+        if wave is None:
+            wave = w
+        elif not np.array_equal(w, wave):
+            raise ValueError(f"{f}: different wavelengths from the other HOSTSED files")
+        fnu = np.asarray(t.column("FNU_UJY").combine_chunks().flatten(), np.float32)
+        parts.append(fnu.reshape(len(t), len(w)))
+        ids.append(t.column("SNID").to_pandas().astype(str))
+    assert wave is not None
+    return wave, pd.concat(ids, ignore_index=True), np.concatenate(parts)
+
+
+def spectrum_band_magnitudes(fnu: np.ndarray, wave: np.ndarray, curve: np.ndarray) -> np.ndarray:
+    """AB magnitudes of spectra through one filter curve.
+
+    The photon-weighted mean f_nu over the band (integral of f_nu T / lambda over integral of
+    T / lambda), with the spectra interpolated in log wavelength onto the curve's wavelengths.
+
+    Parameters
+    ----------
+    fnu : numpy.ndarray
+        (n, n_wave) f_nu [microjansky].
+    wave : numpy.ndarray
+        (n_wave,) wavelengths [Angstrom], increasing.
+    curve : numpy.ndarray
+        (m, 2) wavelength [Angstrom] and throughput.
+
+    Returns
+    -------
+    numpy.ndarray
+        (n,) magnitudes; NaN where more than :data:`OUTSIDE_TOLERANCE` of the band lies
+        outside ``wave``, the spectrum is missing, or its flux is not positive.
+    """
+    w, t = np.asarray(curve[:, 0], float), np.clip(np.asarray(curve[:, 1], float), 0, None)
+    out = np.full(len(fnu), np.nan)
+    if not (t > 0).any():
+        return out
+    # a band may reach a little past the spectra (e.g. JWST F444W past 5 um): allowed if that
+    # part holds less than OUTSIDE_TOLERANCE of the band's weight, which is then left out
+    kw = t / w * np.gradient(w)
+    inside = (w >= wave[0]) & (w <= wave[-1])
+    if kw[~inside].sum() > OUTSIDE_TOLERANCE * kw.sum():
+        return out
+    use = inside & (t > 0)
+    w, t = w[use], t[use]
+    lw = np.log(np.asarray(wave, float))
+    # interpolation weights: one matrix (m, n_wave), applied to every spectrum at once
+    j = np.clip(np.searchsorted(lw, np.log(w)) - 1, 0, len(lw) - 2)
+    a = (np.log(w) - lw[j]) / (lw[j + 1] - lw[j])
+    k = t / w
+    dw = np.gradient(w)
+    wk = k * dw / np.sum(k * dw)
+    mat = np.zeros((len(w), len(lw)))
+    np.add.at(mat, (np.arange(len(w)), j), 1 - a)
+    np.add.at(mat, (np.arange(len(w)), j + 1), a)
+    f = np.asarray(fnu, float) @ (mat.T @ wk)
+    ok = np.isfinite(f) & (f > 0)
+    out[ok] = 23.9 - 2.5 * np.log10(f[ok])
     return out
 
 
@@ -295,6 +389,9 @@ class HostImages:
             )
         }
         self._sed = h[list(SED_BANDS)].to_numpy(np.float64)
+        self._spec: tuple | None = None  # host spectra per object row, read when first needed
+        self._spec_mags: dict = {}
+        self._has_spec: bool | None = None
         self._on_device: dict = {}
         self._real: dict = {}
 
@@ -508,6 +605,41 @@ class HostImages:
         g = self.hosts.GALSIM_INDEX.to_numpy()
         return np.where(h >= 0, g[np.clip(h, 0, None)], -1)
 
+    @property
+    def has_spectra(self) -> bool:
+        """Whether the dataset has host spectra (``*_HOSTSED.parquet`` files)."""
+        if self._has_spec is None:
+            self._has_spec = any(self.path.parent.glob("*/parquet/*_HOSTSED.parquet"))
+        return self._has_spec
+
+    def _spectrum_mags(self, card: SurveyCard, band: str) -> np.ndarray:
+        """Each object's host magnitude in one band from its spectrum (NaN: none)."""
+        key = (card.survey, band)
+        if key not in self._spec_mags:
+            if self._spec is None:
+                got = read_host_spectra(self.path.parent)
+                if got is None:
+                    raise FileNotFoundError(
+                        f"{self.path.parent} has no host spectra; run `elynx add-host-seds`"
+                    )
+                wave, snid, fnu = got
+                pos = pd.Series(np.arange(len(snid)), index=snid.to_numpy())
+                row = pos.reindex(self.objects.SNID.astype(str).to_numpy()).to_numpy()
+                ok = np.isfinite(row)
+                spec = np.full((len(self.objects), len(wave)), np.nan, np.float32)
+                spec[ok] = fnu[row[ok].astype(np.int64)]
+                self._spec = (wave, spec)
+            wave, spec = self._spec
+            mags = spectrum_band_magnitudes(spec, wave, card.curves[band])
+            if not np.isfinite(mags).any():
+                warnings.warn(
+                    f"{card.survey} {band}: outside the host spectra "
+                    f"({wave[0]:.0f}-{wave[-1]:.0f} A); using the catalogue magnitudes",
+                    stacklevel=3,
+                )
+            self._spec_mags[key] = mags
+        return self._spec_mags[key]
+
     def draw(
         self,
         rows: Sequence[int] | np.ndarray,
@@ -520,6 +652,7 @@ class HostImages:
         noise: bool = True,
         device: str | torch.device | None = None,
         generator: torch.Generator | None = None,
+        band_flux: str = "auto",
     ) -> dict:
         """Reference images of some objects' hosts, as a survey would see them.
 
@@ -544,6 +677,12 @@ class HostImages:
         device : torch.device or str, optional
         generator : torch.Generator, optional
             For the noise.
+        band_flux : {"auto", "spectrum", "catalogue"}, default "auto"
+            The host's brightness in each band: its spectrum through the band's filter curve
+            (``"spectrum"``), or its u..Ks catalogue magnitudes read off at the band's pivot
+            wavelength (``"catalogue"``). ``"auto"``: the spectrum when the dataset has host
+            spectra. Bands outside the spectra (1000 A to 5 um) and objects without one use
+            the catalogue magnitudes.
 
         Returns
         -------
@@ -563,6 +702,7 @@ class HostImages:
             noise=noise,
             device=device,
             generator=generator,
+            band_flux=band_flux,
         )
         return out[card.survey]
 
@@ -577,6 +717,7 @@ class HostImages:
         noise: bool = True,
         device: str | torch.device | None = None,
         generator: torch.Generator | None = None,
+        band_flux: str = "auto",
     ) -> dict:
         """:meth:`draw` for several surveys at once (each stamp is transformed only once).
 
@@ -585,7 +726,7 @@ class HostImages:
         rows : array-like
         surveys : dict
             Label -> (SurveyCard, list of bands).
-        pixels, source, centre, extra_depth, noise, device, generator
+        pixels, source, centre, extra_depth, noise, device, generator, band_flux
             As in :meth:`draw`.
 
         Returns
@@ -599,6 +740,9 @@ class HostImages:
             raise ValueError(f"source must be one of {SOURCES}")
         if centre not in ("object", "host"):
             raise ValueError("centre must be 'object' or 'host'")
+        if band_flux not in ("auto", "spectrum", "catalogue"):
+            raise ValueError("band_flux must be 'auto', 'spectrum' or 'catalogue'")
+        use_spec = band_flux == "spectrum" or (band_flux == "auto" and self.has_spectra)
         rows = np.asarray(rows, np.int64)
         has = rows >= 0
         r = np.clip(rows, 0, None)
@@ -644,6 +788,10 @@ class HostImages:
         for label, (card, bands) in surveys.items():
             piv = np.array([card.curve_summary(b)["pivot_A"] for b in bands])
             mags = band_magnitudes(self._sed[hh], dmag, piv)
+            if use_spec:
+                for bi, b in enumerate(bands):
+                    sm = self._spectrum_mags(card, b)[r]
+                    mags[:, bi] = np.where(np.isfinite(sm), sm, mags[:, bi])
             flux = np.where(has[:, None] & np.isfinite(mags), 10 ** (-0.4 * (mags - NJY_ZP)), 0.0)
             imgs, sigmas, pix0 = [], [], None
             for bi, b in enumerate(bands):
@@ -754,6 +902,8 @@ class HostImageLoader:
     noise : bool, default True
     augment : bool, default True
         Random 90-degree turns and mirror flips, the same for all surveys of an object.
+    band_flux : {"auto", "spectrum", "catalogue"}, default "auto"
+        Host brightness per band, as in :meth:`HostImages.draw`.
     seed : int, default 0
         For the noise and the augmentations (also changes with the epoch and batch).
     """
@@ -773,6 +923,7 @@ class HostImageLoader:
         noise: bool = True,
         augment: bool = True,
         seed: int = 0,
+        band_flux: str = "auto",
     ):
         self.base = loader
         self.images = _as_images(images)
@@ -800,6 +951,7 @@ class HostImageLoader:
             "centre": centre,
             "extra_depth": extra_depth,
             "noise": noise,
+            "band_flux": band_flux,
         }
         self.augment, self.seed = bool(augment), int(seed)
         self.real = list(real or [])
