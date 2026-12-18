@@ -7,8 +7,10 @@ Mannucci et al. 2010, 2011 relation), a link between SN Ia stretch and host mass
 host the transient sits, and hostless events. See ``docs/hosts.md``.
 
 Host galaxies are drawn from the public COSMOS2020 Classic catalogue (fetched with
-``scripts/fetch_cosmos2020_hosts.py``) in a narrow redshift window around the transient,
-weighted by a class-dependent rate proxy (stellar mass and/or star-formation rate).
+``scripts/fetch_cosmos2020_hosts.py``; galaxies above z = 4.6 in a second file) in a narrow
+redshift window around the transient, weighted by a class-dependent rate proxy (stellar mass
+and/or star-formation rate). With ``hosts.nearby: nsa``, nearby galaxies from the NASA-Sloan
+Atlas join them (:func:`read_library`, :meth:`HostLibrary.nearby_factor`; issue #67).
 Host photo-z errors are taken from the LSST photo-z library of Graham et al. (2018)
 (``LSST_photoz_G18.HOSTLIB``, PLAsTiCC Zenodo record), by applying the
 ``ZPHOT - ZTRUE`` offset and ``ZPHOTERR`` of a G18 galaxy at the same true redshift.
@@ -186,7 +188,8 @@ def host_model_weights(
         ({center, width}: a Gaussian in 12 + log(O/H)); ``ssfr_peak`` ({center, width}: a
         Gaussian in log sSFR, e.g. to favour green-valley galaxies); ``psb_boost`` ({factor}:
         multiply post-starburst hosts, flagged by ``psb``, by this factor); ``preset`` ("slsn" or
-        "tde"); ``x1_mass`` (the Vincenzi et al. 2021 stretch-mass link).
+        "tde"); ``x1_mass`` (the Vincenzi et al. 2021 stretch-mass link).  The ``grid`` key
+        (hosts matched to GHOST, issue #67) is applied by :meth:`HostLibrary.draw`, not here.
     base : numpy.ndarray
         Weights from ``base`` (computed by the caller).
     x1 : float, optional
@@ -241,6 +244,73 @@ def host_model_weights(
     return w
 
 
+#: Default files of the host library (under ``$ELYNX_DATA_DIR``).
+LIBRARY = "hosts/cosmos2020_hostlib.parquet"
+HIGHZ_LIBRARY = "hosts/cosmos2020_hostlib_highz.parquet"
+NEARBY_LIBRARY = "hosts/nsa_hostlib.parquet"
+
+
+def _clean_sorted(df: pd.DataFrame) -> pd.DataFrame:
+    """Rows with a redshift, an i magnitude and a size, sorted by redshift.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Library rows.
+
+    Returns
+    -------
+    pandas.DataFrame
+    """
+    df = df[
+        np.isfinite(df["lp_zpdf"]) & np.isfinite(df["hsc_i_mag_auto"]) & (df["flux_radius"] > 0)
+    ]
+    return df.sort_values("lp_zpdf").reset_index(drop=True)
+
+
+def read_library(cfg: dict) -> pd.DataFrame:
+    """The host-galaxy library of a run, sorted by redshift.
+
+    COSMOS2020 galaxies below z = 4.6 (``library``), then those above it (``highz_library``,
+    used if the file exists; issue #67). Each part is sorted on its own, so adding the high-z
+    file leaves the order of the others, and so seeded runs below z of about 4.4, unchanged.
+    With ``nearby: nsa`` the NSA galaxies (``nearby_library``) are added and the whole table is
+    sorted again (stable sort); the column ``source`` is 0 for COSMOS2020 and 1 for NSA.
+
+    Parameters
+    ----------
+    cfg : dict
+        The ``hosts`` section of the run configuration.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per galaxy, with the COSMOS2020 host-library columns.
+    """
+    parts = [_clean_sorted(pd.read_parquet(DATA_DIR / cfg.get("library", LIBRARY)))]
+    highz = cfg.get("highz_library", HIGHZ_LIBRARY)
+    if highz and (DATA_DIR / highz).exists():
+        parts.append(_clean_sorted(pd.read_parquet(DATA_DIR / highz)))
+    df = pd.concat(parts, ignore_index=True) if len(parts) > 1 else parts[0]
+    nearby = cfg.get("nearby")
+    if nearby:
+        if nearby != "nsa":
+            raise ValueError(f"Unknown hosts.nearby {nearby!r} (use 'nsa')")
+        path = DATA_DIR / cfg.get("nearby_library", NEARBY_LIBRARY)
+        if not path.exists():
+            raise FileNotFoundError(
+                f"hosts.nearby: nsa needs {path}: run scripts/fetch_ghost.py --only nsa and "
+                "scripts/build_nsa_hosts.py"
+            )
+        near = _clean_sorted(pd.read_parquet(path))
+        df = pd.concat(
+            [df.assign(source=0), near[[c for c in df.columns if c in near]].assign(source=1)],
+            ignore_index=True,
+        )
+        df = df.sort_values("lp_zpdf", kind="stable").reset_index(drop=True)
+    return df
+
+
 class HostLibrary:
     """Host galaxies from the COSMOS2020 catalogue, with photo-z errors from the G18 library.
 
@@ -254,14 +324,7 @@ class HostLibrary:
     def __init__(self, cfg: dict, cosmology: FlatLambdaCDM):
         self.cfg = cfg
         self.cosmo = cosmology
-        path = DATA_DIR / cfg.get("library", "hosts/cosmos2020_hostlib.parquet")
-        df = pd.read_parquet(path)
-        df = df[
-            np.isfinite(df["lp_zpdf"])
-            & np.isfinite(df["hsc_i_mag_auto"])
-            & (df["flux_radius"] > 0)
-        ]
-        df = df.sort_values("lp_zpdf").reset_index(drop=True)
+        df = read_library(cfg)
         self.df = df
         self._row_of_id = {int(v): k for k, v in enumerate(df["id"].to_numpy())}
         self.z = df["lp_zpdf"].to_numpy()
@@ -279,13 +342,64 @@ class HostLibrary:
             self.psb = post_starburst(
                 c["rest_uv"].to_numpy(float), c["rest_vj"].to_numpy(float), self.logm
             )
+        # nearby hosts from the NSA (issue #67): bright galaxies from the NSA, faint ones
+        # from COSMOS2020, each counted per unit of its catalogue's sky area
+        self.nearby = None
+        if "source" in df:
+            src = df["source"].to_numpy(int)
+            near = DATA_DIR / cfg.get("nearby_library", NEARBY_LIBRARY)
+            from elynx.nsa import library_info
+
+            meta = library_info(near)
+            area = np.where(src == 1, meta["area_deg2"], meta["cosmos_area_deg2"])
+            self.nearby = {
+                "src": src,
+                "r": df["hsc_r_mag_auto"].to_numpy(float),
+                "dl": self.cosmo.luminosity_distance(np.clip(self.z, 1e-4, None)).value,
+                "per_area": 1.0 / area,
+                "zmax": float(cfg.get("nearby_zmax", meta["zmax_use"])),
+                "rlim": float(meta["r_limit"]),
+            }
         # photo-z library
         self.pz = self._load_g18(
             DATA_DIR / cfg.get("photoz_library", "hosts/LSST_photoz_G18.HOSTLIB.gz")
         )
+        n_nsa = int((df["source"] == 1).sum()) if "source" in df else 0
         logger.info(
-            f"Host library: {len(df)} COSMOS2020 galaxies, {len(self.pz)} G18 photo-z entries"
+            f"Host library: {len(df) - n_nsa} COSMOS2020 and {n_nsa} NSA galaxies, "
+            f"{0 if self.pz is None else len(self.pz)} G18 photo-z entries"
         )
+
+    def ghost_weights(self, name: str, cand: np.ndarray) -> np.ndarray:
+        """GHOST grid weights (issue #67) of some library galaxies.
+
+        Parameters
+        ----------
+        name : str
+            Grid name, e.g. ``"ghost_snia"`` (see :func:`elynx.ghost.load_grids`).
+        cand : numpy.ndarray
+            Row numbers in the library.
+
+        Returns
+        -------
+        numpy.ndarray
+            0 for galaxies without a host spectrum (no rest-frame M_r, g - r).
+        """
+        from elynx import ghost, hostsed
+
+        if not hasattr(self, "_ghost"):
+            grids = ghost.load_grids()
+            fit = hostsed.load_fit()
+            w = fit[[f"c{k:02d}" for k in range(hostsed.N_TEMPLATES)]].to_numpy(float)
+            z = fit["z"].to_numpy(float)
+            rf = ghost.restframe_from_weights(w, z, z, self.cosmo)
+            rf.index = fit.index.to_numpy()
+            rf = rf.reindex(self.df["id"].to_numpy())
+            self._ghost = (grids, rf["M_r"].to_numpy(float), rf["g_r"].to_numpy(float))
+        grids, mr, gr = self._ghost
+        if name not in grids:
+            raise ValueError(f"Unknown host_model grid {name!r} (use one of {sorted(grids)})")
+        return ghost.grid_weight(grids[name], mr[cand], gr[cand])
 
     def row_by_id(self, objid: int) -> pd.Series | None:
         """The library row of a COSMOS2020 id.
@@ -316,6 +430,38 @@ class HostLibrary:
         a = np.array(rows)
         a = a[np.argsort(a[:, 0])]
         return a  # ztrue, zphot, zphoterr
+
+    def nearby_factor(self, z: float, cand: np.ndarray) -> np.ndarray | None:
+        """Weights that combine NSA and COSMOS2020 galaxies into one nearby library.
+
+        Below ``nearby_zmax``, a galaxy counts from the NSA if it would be brighter than the
+        NSA's limit (r = 17.77) at the transient's redshift, and from COSMOS2020 if it would be
+        fainter, so no galaxy is counted twice. Each counts as 1 / (its catalogue's sky area).
+        Above ``nearby_zmax`` NSA galaxies get weight 0.
+
+        Parameters
+        ----------
+        z : float
+            The transient's redshift.
+        cand : numpy.ndarray
+            Row numbers in the library.
+
+        Returns
+        -------
+        numpy.ndarray or None
+            None without ``hosts.nearby``.
+        """
+        nb = self.nearby
+        if nb is None:
+            return None
+        src = nb["src"][cand]
+        if z >= nb["zmax"]:
+            return np.where(src == 1, 0.0, 1.0)
+        d = float(self.cosmo.luminosity_distance(max(z, 1e-4)).value)
+        r_at_z = nb["r"][cand] + 5 * np.log10(d / nb["dl"][cand])
+        seen = r_at_z < nb["rlim"]
+        keep = np.where(src == 1, seen, ~seen)
+        return np.where(keep, nb["per_area"][cand], 0.0)
 
     def rate_weights(self, idx: np.ndarray, weighting: str) -> np.ndarray:
         """How likely each galaxy is to host the transient.
@@ -413,7 +559,14 @@ class HostLibrary:
             cand = np.arange(lo, hi)
             if len(cand) == 0:
                 continue
+            near = self.nearby_factor(float(z[i]), cand)
+            if near is not None:
+                cand, near = cand[near > 0], near[near > 0]
+                if len(cand) == 0:
+                    continue
             w = self.rate_weights(cand, hm.get("base", weighting) if hm else weighting)
+            if near is not None:
+                w = w * near
             if hm is not None:
                 w = host_model_weights(
                     self.logm[cand],
@@ -424,8 +577,12 @@ class HostLibrary:
                     None if x1 is None else float(x1[i]),
                     None if self.psb is None else self.psb[cand],
                 )
+                if hm.get("grid"):  # hosts matched to GHOST (issue #67)
+                    w = w * self.ghost_weights(str(hm["grid"]), cand)
                 if not w.sum() > 0:  # no allowed galaxy nearby: fall back to the base rule
                     w = self.rate_weights(cand, hm.get("base", weighting))
+                    if near is not None:
+                        w = w * near
             k = rng.choice(cand, p=w / w.sum())
             row = self.df.iloc[k]
             zlib = max(self.z[k], 1e-4)
@@ -449,7 +606,10 @@ class HostLibrary:
             if hm is None:
                 r = rng.gamma(2.0, h)
             else:  # Hubble size by default; HOSTGAL_DDLR stays in ground-based radii
-                r_place = float(hst_half_light_radius(r_e)) if hubble else r_e
+                # NSA sizes are kept: big nearby galaxies are well resolved from the ground,
+                # and the ground-to-Hubble relation was fitted only up to about 5 arcsec
+                is_nsa = self.nearby is not None and self.nearby["src"][k] == 1
+                r_place = float(hst_half_light_radius(r_e)) if hubble and not is_nsa else r_e
                 out["SIM_HOST_RE_PLACE"][i] = r_place
                 r = r_place / 1.678 * float(light_fraction_radius(rng.uniform(flo, fhi)))
             ang = rng.uniform(0, 2 * np.pi)

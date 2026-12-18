@@ -350,16 +350,35 @@ def load_filters(bands: tuple[str, ...] | list[str]) -> dict[str, tuple[np.ndarr
     dict of str to (numpy.ndarray, numpy.ndarray)
         Band -> (wavelength [Angstrom], transmission), with zero-transmission ends trimmed.
     """
+    return svo_filters({b: COSMOS2020_FILTERS[b] for b in bands}, "COSMOS2020")
+
+
+def svo_filters(
+    ids: dict[str, str], label: str = "SVO"
+) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """Any filter curves from SVO, cached like the survey passbands.
+
+    Parameters
+    ----------
+    ids : dict of str to str
+        Band name -> SVO filter ID, e.g. ``{"r": "PAN-STARRS/PS1.r"}``.
+    label : str, default "SVO"
+        Label passed to the downloader (only used in its messages).
+
+    Returns
+    -------
+    dict of str to (numpy.ndarray, numpy.ndarray)
+        Band -> (wavelength [Angstrom], transmission), with zero-transmission ends trimmed.
+    """
     from astropy.table import Table
 
     from elynx import DATA_DIR
     from elynx.surveys.base import svo_passbands
 
     # downloads and caches any missing curve
-    svo_passbands("COSMOS2020", {b: COSMOS2020_FILTERS[b] for b in bands}, None, None)
+    svo_passbands(label, dict(ids), None, None)
     out = {}
-    for b in bands:
-        svo_id = COSMOS2020_FILTERS[b]
+    for b, svo_id in ids.items():
         t = Table.read(DATA_DIR / "passbands" / "svo" / f"{svo_id.replace('/', '__')}.ecsv")
         w = np.asarray(t["wavelength_AA"], float)
         tr = np.asarray(t["transmission"], float)
@@ -383,6 +402,8 @@ ZTEMPLATE_COLUMN = "SIM_HOSTSED_ZTEMPL"
 REDSHIFT_COLUMN = "SIM_REDSHIFT_CMB"
 #: Fit file in ``$ELYNX_DATA_DIR/hosts`` (``scripts/fit_host_seds.py``).
 FIT_FILE = "cosmos2020_seds.parquet"
+#: Template weights of the NSA host galaxies (``scripts/build_nsa_hosts.py``).
+NSA_FIT_FILE = "nsa_seds.parquet"
 #: Version of the HOSTSED columns and files.
 VERSION = 1
 
@@ -418,8 +439,9 @@ def load_fit(path: str | None = None) -> pd.DataFrame:
     Returns
     -------
     pandas.DataFrame
-        Indexed by COSMOS2020 ``id``: ``z`` (fit redshift), ``c00``..``c12``, ``chi2``,
-        ``nbands``.
+        Indexed by host-library ``id``: ``z`` (fit redshift), ``c00``..``c12``, ``chi2``,
+        ``nbands``. With the default path, the NSA galaxies' weights (``nsa_seds.parquet``,
+        from ``scripts/build_nsa_hosts.py``) are added when that file exists.
     """
     import pandas as pd
 
@@ -431,7 +453,12 @@ def load_fit(path: str | None = None) -> pd.DataFrame:
             f"{p} not found: run scripts/fetch_cosmos2020_photometry.py and "
             "scripts/fit_host_seds.py first (docs/hosts.md)"
         )
-    return pd.read_parquet(p).set_index("id")
+    fit = pd.read_parquet(p)
+    near = DATA_DIR / "hosts" / NSA_FIT_FILE
+    if path is None and near.exists():
+        nsa = pd.read_parquet(near)
+        fit = pd.concat([fit, nsa[[c for c in fit.columns if c in nsa]]], ignore_index=True)
+    return fit.set_index("id")
 
 
 def fit_info(path: str | None = None) -> dict:

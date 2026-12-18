@@ -25,7 +25,7 @@ version = {attr = "elynx.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-elynx = ["output_format.txt"]
+elynx = ["output_format.txt", "ghost_grids.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -75,7 +75,7 @@ module = ["lightcurvelynx.*", "sncosmo.*", "redback.*", "afterglowpy.*", "dustma
           "safetensors.*", "pyarrow.*", "astropy.*", "scipy.*", "matplotlib.*", "healpy.*",
           "typer.*", "yaml", "astroquery.*", "galsim.*", "lsdb.*", "hats.*",
           "hats_import.*", "dask.*", "distributed.*", "sklearn.*", "lightgbm.*",
-          "synphot.*"]
+          "synphot.*", "extinction"]
 ignore_missing_imports = true
 
 # Fully typed modules: every function, private ones too, has type hints (issue #43). The
