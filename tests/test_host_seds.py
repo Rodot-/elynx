@@ -138,3 +138,40 @@ def test_spectra_file_round_trip(fake_templates, tmp_path):
     )
     assert np.allclose(fnu[0], expect, rtol=1e-5)
     assert np.isnan(fnu[1]).all()
+
+
+def test_fit_info(tmp_path):
+    import json
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    table = pa.table({"id": [1], "z": [0.1]})
+    pq.write_table(table, tmp_path / "plain.parquet")
+    assert hostsed.fit_info(str(tmp_path / "plain.parquet")) == {}
+    meta = {"zero_point_passes": 5, "zero_point_corrections_mag": {"hsc_g": 0.01}}
+    table = table.replace_schema_metadata({b"elynx_hostsed": json.dumps(meta).encode()})
+    pq.write_table(table, tmp_path / "meta.parquet")
+    assert hostsed.fit_info(str(tmp_path / "meta.parquet")) == meta
+
+
+def test_zero_points_keep_band_to_band_part():
+    """The smooth part of the corrections is taken out; the HSC bands average zero."""
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "fit_host_seds.py"
+    spec = importlib.util.spec_from_file_location("fit_host_seds", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    rng = np.random.default_rng(1)
+    bands = [f"b{k}" for k in range(12)] + ["hsc_g", "hsc_r", "hsc_i"]
+    logpiv = np.linspace(3.2, 4.6, len(bands))
+    jitter = rng.normal(0, 0.05, len(bands))
+    jitter -= np.polyval(np.polyfit(logpiv, jitter, 3), logpiv)
+    smooth = 0.3 - 0.2 * logpiv + 0.05 * logpiv**3
+    dm = -2.5 * np.log10(mod.zero_points(10 ** (-0.4 * (jitter + smooth)), logpiv, bands))
+    expect = jitter - jitter[-3:].mean()
+    assert np.allclose(dm, expect, atol=1e-9)
+    assert abs(dm[-3:].mean()) < 1e-12

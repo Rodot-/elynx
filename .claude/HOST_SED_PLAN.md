@@ -38,6 +38,12 @@ already stored) as an option.
   37-band ones by 0.17 mag NMAD (rest UV/optical), 0.48 mag at 1.6 um.
 - Zero-point iterations tried: they drift slowly between passes (HSC +0.05 -> +0.11 over 3 passes, median-zero
   normalization; worse when anchored to HSC i), so off by default (`--zp-iterations`). Asked on PR #114.
+- #117 (user: "Apply the corrections"), PR #118: the drift is the smooth part (templates follow any smooth
+  change). Taking out a line still drifted (curvature: IRAC -0.33 after 30 passes); taking out a cubic in log
+  wavelength settles in 5 passes (degree 5 gives the same). HSC-anchored. All hosts: HSC mean offset
+  0.066 -> 0.016, all bands mean |offset| 0.040 -> 0.013, scatter unchanged. TRAIN_03_dev (|z - z_lib| < 0.01,
+  9,649 objects): LSST r/i minus HOSTGAL_MAG +0.044/+0.077 -> -0.028/+0.009. Old fit kept as
+  `cosmos2020_seds_nozp.parquet` on the NVMe drive. The `_stored` fit was not redone (still uncorrected).
 - Objects: weights scaled from z_lib to SIM_REDSHIFT_CMB by (D_lib/D)^2 (1+z)/(1+z_lib); templates taken at z_lib.
   Spectra: 250 log-spaced wavelengths 1000 A - 5 um, observed f_nu uJy, float32, Madau IGM.
 - `hosts.sed: true` (training.yaml) and `elynx add-host-seds` give identical values; sed on/off changes no other value.

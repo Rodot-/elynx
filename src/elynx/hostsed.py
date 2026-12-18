@@ -434,6 +434,31 @@ def load_fit(path: str | None = None) -> pd.DataFrame:
     return pd.read_parquet(p).set_index("id")
 
 
+def fit_info(path: str | None = None) -> dict:
+    """How the fit file was made: bands, error floor and zero-point corrections.
+
+    Parameters
+    ----------
+    path : str or None, default None
+        Fit file; None: ``$ELYNX_DATA_DIR/hosts/cosmos2020_seds.parquet``.
+
+    Returns
+    -------
+    dict
+        The ``elynx_hostsed`` metadata written by ``scripts/fit_host_seds.py`` (empty if
+        the file has none).
+    """
+    import json
+
+    import pyarrow.parquet as pq
+
+    from elynx import DATA_DIR
+
+    p = Path(path) if path is not None else DATA_DIR / "hosts" / FIT_FILE
+    raw = (pq.read_schema(p).metadata or {}).get(b"elynx_hostsed")
+    return json.loads(raw) if raw else {}
+
+
 def object_columns(
     head: pd.DataFrame, cosmo: object, fit: pd.DataFrame | None = None
 ) -> pd.DataFrame:
@@ -713,6 +738,11 @@ def add_host_seds(
         "made": made,
         "template_set": TEMPLATE_SET,
         "fit_file": FIT_FILE if fit_path is None else str(Path(fit_path).name),
+        "fit": {
+            k: v
+            for k, v in fit_info(str(fit_path) if fit_path is not None else None).items()
+            if k != "units"
+        },
         "n_objects": n_obj,
         "n_with_host": n_host,
         "classes": sorted(done),

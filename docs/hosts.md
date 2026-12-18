@@ -183,14 +183,23 @@ intermediate and narrow bands, UltraVISTA YJHKs and NB118, Spitzer IRAC 3.6 and 
 fluxes are corrected for Milky Way dust and 5% is added to every error, as photo-z codes do for template
 mismatch. Light bluer than Lyman alpha is dimmed by intergalactic gas ({ref}`Madau 1995 <ref-madau1995>`).
 
+**Zero-point corrections.** The templates never match every band exactly, so, as photo-z codes do, each band's
+flux is shifted by the median mismatch between the fitted spectra and the photometry (galaxies at S/N above 10
+in that band), and the fit is repeated until no shift changes by more than 0.002 mag. Only the band-to-band
+part is kept: a smooth curve across wavelength (a cubic in log wavelength) is taken out each time, because the
+templates can bend to follow any smooth change, so that part never settles and drifts from pass to pass. The
+shifts are anchored so the HSC bands average zero, which keeps the spectra on the flux scale of
+`HOSTGAL_MAG_*`. They settled after 5 passes; most bands moved by 0.05-0.15 mag against HSC (the largest:
+Suprime-Cam B, -0.19 mag). Each band's shift is stored in the fit file's metadata and in the dataset's
+`A_DATASET.json`. `fit_host_seds.py --zp-iterations 0` turns them off.
+
 All 579,676 host galaxies were fitted (3 have fewer than 3 good bands and get no spectrum), with a median of
 35 bands each, in under a minute. How well the spectra match:
 
 - **Bands used in the fit:** for galaxies detected at S/N above 10 in a band, the spectrum's flux in that band
-  matches the measured flux with a scatter of 0.05-0.07 mag (0.09 in IRAC). Offsets per band are up to 0.1 mag
-  (0.16 in the IA679 band); the HSC bands are 0.05-0.08 mag brighter than the spectra. Photo-z codes correct
-  such offsets with zero-point shifts; `fit_host_seds.py --zp-iterations N` does that (off by default: the
-  spectra are fitted to the photometry as published).
+  matches the (shifted) measured flux with a scatter of 0.05-0.07 mag (0.09 in IRAC) and offsets of at most
+  0.03 mag (0.016 on average over the HSC bands). Without the zero-point corrections the offsets reached
+  0.16 mag (IA679), and the HSC bands were 0.07 mag brighter than the spectra on average.
 - **The host library's own magnitudes** (`mag_auto`, measured separately from the fitted photometry), for 486
   galaxies brighter than i = 24: offsets of -0.05 to +0.07 mag and a scatter of 0.05-0.10 mag in u to Ks.
 - **The 10-magnitude option** matches those 10 magnitudes more closely (they are its inputs), but its spectra
@@ -208,10 +217,11 @@ fnu = host_sed(row[list(WEIGHT_COLUMNS)].to_numpy(float), row.SIM_REDSHIFT_CMB,
 ```
 
 gives the spectrum the object's host would have. `HOSTGAL_MAG_*` are the catalogue's HSC and UltraVISTA
-magnitudes shifted by distance only (no k-correction, no Milky Way dust correction), so they differ from
-magnitudes measured on this spectrum. In a test on 60 TRAIN_03_dev objects (hosts are chosen within a few
-percent of the object's redshift), LSST r and i measured on the spectra were 0.09 mag fainter than
-`HOSTGAL_MAG_r/i` (scatter 0.07 mag), mostly from the HSC offset above.
+magnitudes shifted by distance only (no k-correction, no Milky Way dust correction), so they differ a little
+from magnitudes measured on this spectrum. For the 9,649 TRAIN_03_dev objects within 0.01 of their library
+galaxy's redshift, LSST r measured on the spectra is 0.03 mag brighter than `HOSTGAL_MAG_r` and LSST i 0.01 mag
+fainter than `HOSTGAL_MAG_i` (scatter 0.08 and 0.07 mag). Without the zero-point corrections the spectra were
+0.04 (r) and 0.08 mag (i) fainter.
 
 **What is stored.**
 
