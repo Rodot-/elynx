@@ -41,3 +41,13 @@ function of the galaxy's own rest-frame properties, applied at any redshift (lik
 - Mass check vs NSA: GHOST SN Ia hosts 0.1–0.2 mag fainter below log M 10.5, 0.3–0.9 above (PS1 Kron
   likely misses light in big galaxies). Against COSMOS the gap was 0.5 mag, mostly evolution.
 - Details in docs/hosts.md, "Matching GHOST".
+
+## Added on PR #120 (Rodot-: "Let's do all of it")
+- COSMOS2020 above z = 4.6: 11,505 galaxies (i < 27 or y < 27) in cosmos2020_hostlib_highz.parquet,
+  appended after the sorted main file, so seeded draws below z 4.3 are identical (checked).
+- NSA nearby hosts (`hosts: {nearby: nsa}`): 555,424 galaxies in 8,584 deg^2; bright-from-NSA /
+  faint-from-COSMOS partition at r = 17.77, per-area weights. Mass/SFR from 50 nearest COSMOS
+  neighbours in (g-r, r-i, i-z, M_r); NSA u band dropped (0.3 mag too blue in u-g); B300 SFRs unusable.
+- GHOST grids: faint rows (M_r > -15.25) follow light; without it COSMOS dwarfs dominated.
+- With both: drawn SN Ia hosts at z 0.005-0.1 match GHOST within 0.1 mag (M_r median) and 0.03 (g-r).
+- Open: step at z = 0.12-0.2 (COSMOS still short of massive galaxies); NSA hosts have no real images.

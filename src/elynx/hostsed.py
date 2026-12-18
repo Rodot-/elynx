@@ -402,6 +402,8 @@ ZTEMPLATE_COLUMN = "SIM_HOSTSED_ZTEMPL"
 REDSHIFT_COLUMN = "SIM_REDSHIFT_CMB"
 #: Fit file in ``$ELYNX_DATA_DIR/hosts`` (``scripts/fit_host_seds.py``).
 FIT_FILE = "cosmos2020_seds.parquet"
+#: Template weights of the NSA host galaxies (``scripts/build_nsa_hosts.py``).
+NSA_FIT_FILE = "nsa_seds.parquet"
 #: Version of the HOSTSED columns and files.
 VERSION = 1
 
@@ -437,8 +439,9 @@ def load_fit(path: str | None = None) -> pd.DataFrame:
     Returns
     -------
     pandas.DataFrame
-        Indexed by COSMOS2020 ``id``: ``z`` (fit redshift), ``c00``..``c12``, ``chi2``,
-        ``nbands``.
+        Indexed by host-library ``id``: ``z`` (fit redshift), ``c00``..``c12``, ``chi2``,
+        ``nbands``. With the default path, the NSA galaxies' weights (``nsa_seds.parquet``,
+        from ``scripts/build_nsa_hosts.py``) are added when that file exists.
     """
     import pandas as pd
 
@@ -450,7 +453,12 @@ def load_fit(path: str | None = None) -> pd.DataFrame:
             f"{p} not found: run scripts/fetch_cosmos2020_photometry.py and "
             "scripts/fit_host_seds.py first (docs/hosts.md)"
         )
-    return pd.read_parquet(p).set_index("id")
+    fit = pd.read_parquet(p)
+    near = DATA_DIR / "hosts" / NSA_FIT_FILE
+    if path is None and near.exists():
+        nsa = pd.read_parquet(near)
+        fit = pd.concat([fit, nsa[[c for c in fit.columns if c in nsa]]], ignore_index=True)
+    return fit.set_index("id")
 
 
 def fit_info(path: str | None = None) -> dict:

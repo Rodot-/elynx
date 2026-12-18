@@ -189,14 +189,36 @@ def main() -> None:
         default=3,
         help="degree of the smooth curve (in log wavelength) taken out of the corrections",
     )
+    ap.add_argument(
+        "--append",
+        action="store_true",
+        help="fit only galaxies missing from the existing fit file, with its zero-point "
+        "corrections, and add them to it (existing rows are kept as they are)",
+    )
     a = ap.parse_args()
 
     hdir = Path(a.hostsdir)
     bands = list(hostsed.COSMOS2020_FILTERS) if a.bands == "all" else list(hostsed.STORED_BANDS)
     cols = ["id", "lp_zpdf"] + ([f"{b}_mag_auto" for b in bands] if a.bands == "stored" else [])
-    hosts = pd.read_parquet(hdir / "cosmos2020_hostlib.parquet", columns=cols)
+    libs = [hdir / f"cosmos2020_hostlib{s}.parquet" for s in ("", "_highz")]
+    hosts = pd.concat(
+        [pd.read_parquet(f, columns=cols) for f in libs if f.exists()], ignore_index=True
+    )
     if a.limit:
         hosts = hosts.iloc[: a.limit].reset_index(drop=True)
+    suffix = "" if a.bands == "all" else "_stored"
+    path = hdir / f"cosmos2020_seds{suffix}.parquet"
+    old, old_meta = None, None
+    if a.append:
+        old = pd.read_parquet(path)
+        old_meta = hostsed.fit_info(str(path))
+        if old_meta.get("bands") != bands:
+            raise SystemExit(f"--append: {path} was fitted with other bands")
+        hosts = hosts[~hosts["id"].isin(old["id"])].reset_index(drop=True)
+        print(f"--append: {len(hosts)} galaxies not yet fitted", flush=True)
+        if hosts.empty:
+            return
+        a.zp_iterations = 0
     z = hosts["lp_zpdf"].to_numpy(float)
 
     filters = hostsed.load_filters(bands)
@@ -213,6 +235,9 @@ def main() -> None:
     # per-band zero-point corrections (as photo-z codes do), repeated until they settle
     logpiv = np.log10([pivot(w, t) for w, t in filters.values()])
     zp, converged = np.ones(len(bands)), a.zp_iterations == 0
+    if old_meta is not None:  # keep the existing fit's corrections
+        dm = old_meta.get("zero_point_corrections_mag") or {}
+        zp = np.array([10 ** (-0.4 * dm.get(b, 0.0)) for b in bands])
     for it in range(a.zp_iterations + 1):
         coef, chi2, nb, model, n_fail = fit_all(flux * zp, err * zp, z, zgrid, mats, a.zstep)
         if it == a.zp_iterations or converged:
@@ -236,7 +261,6 @@ def main() -> None:
     )
     flux, err = flux * zp, err * zp
 
-    suffix = "" if a.bands == "all" else "_stored"
     out = pd.DataFrame({"id": hosts["id"].to_numpy(), "z": z})
     for k in range(hostsed.N_TEMPLATES):
         out[f"c{k:02d}"] = coef[:, k]
@@ -255,7 +279,10 @@ def main() -> None:
         },
         "units": "weights multiply elynx.hostsed.template_fnu to give observed f_nu in uJy",
     }
-    path = hdir / f"cosmos2020_seds{suffix}.parquet"
+    if old is not None and old_meta is not None:
+        out = pd.concat([old, out[old.columns]], ignore_index=True)
+        added = {"n": int(len(hosts)), "date": time.strftime("%Y-%m-%d")}
+        meta = {**old_meta, "appended": [*old_meta.get("appended", []), added]}
     import pyarrow as pa
     import pyarrow.parquet as pq
 
@@ -264,6 +291,9 @@ def main() -> None:
         {**(table.schema.metadata or {}), b"elynx_hostsed": json.dumps(meta).encode()}
     )
     pq.write_table(table, path)
+    if old is not None:
+        print(f"Added {len(hosts)} galaxies to {path} (residuals file not rewritten)")
+        return
 
     # residuals per band, for galaxies detected at S/N > 10 in that band
     rows = []

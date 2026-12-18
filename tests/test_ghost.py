@@ -54,7 +54,18 @@ def test_grid_weight_missing_and_edges():
     w = ghost.grid_weight(grid, np.array([np.nan, -40.0, 5.0]), np.array([0.5, -9.0, 9.0]))
     assert w[0] == 0.0
     assert w[1] == grid[0, 0]
-    assert w[2] == grid[-1, -1]
+    # fainter than the grid: the faintest row, scaled by the galaxy's light
+    last = 0.5 * (ghost.MR_EDGES[-2] + ghost.MR_EDGES[-1])
+    assert w[2] == pytest.approx(grid[-1, -1] * 10 ** (-0.4 * (5.0 - last)))
+
+
+def test_faint_rows_follow_light():
+    rng = np.random.default_rng(4)
+    mr, gr = rng.uniform(-23, -13, 50_000), rng.uniform(0.0, 1.0, 50_000)
+    host = rng.choice(50_000, 20_000)
+    grid = ghost.build_grid(mr[host], gr[host], mr, gr, sigma=0.5, faint_mr=-16.0)
+    w = ghost.grid_weight(grid, np.array([-15.75, -13.75]), np.array([0.5, 0.5]))
+    assert w[1] / w[0] == pytest.approx(10 ** (-0.4 * 2.0))
 
 
 def test_load_grids_checks_edges(tmp_path):
@@ -78,4 +89,6 @@ def test_packaged_grids():
     assert set(grids) == {"ghost_snia", "ghost_snii", "ghost_snibc"}
     for g in grids.values():
         assert g.shape == (len(ghost.MR_EDGES) - 1, len(ghost.GR_EDGES) - 1)
+        # SN hosts favour bright galaxies; the faint end follows light
+        assert g[4:10].mean() > 10 * g[-6:].mean()
         assert np.all(np.isfinite(g)) and np.all(g >= 0)

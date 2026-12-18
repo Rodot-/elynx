@@ -79,3 +79,5 @@ hosts:
                                  # safe_columns: true -> SIM_HOST_ZLIB / SIM_HOST_OBJID, REDSHIFT_FINAL_SOURCE
                                  # class_models: true -> each class's host_model section (SCOTCH-style hosts, placement, hostless; docs/hosts.md)
                                  # sed: true -> each host's spectrum: SIM_HOSTSED_* columns and a HOSTSED file per chunk (needs scripts/fit_host_seds.py; docs/hosts.md)
+                                 # highz_library: hosts/cosmos2020_hostlib_highz.parquet (default; COSMOS2020 above z = 4.6, used if the file exists)
+                                 # nearby: nsa -> NSA galaxies as hosts below z = nearby_zmax (0.12) (needs scripts/build_nsa_hosts.py; docs/hosts.md)

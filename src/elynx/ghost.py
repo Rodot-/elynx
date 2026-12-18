@@ -137,8 +137,11 @@ def restframe_from_weights(
     z: np.ndarray,
     z_template: np.ndarray,
     cosmology,
+    rest_bands: dict[str, str] | None = None,
 ) -> pd.DataFrame:
-    """Rest-frame ``M_g``, ``M_r`` and ``g - r`` of galaxies from their 13 template weights.
+    """Rest-frame absolute magnitudes (by default ``M_g``, ``M_r``) and ``g - r`` of galaxies.
+
+    From their 13 template weights.
 
     Parameters
     ----------
@@ -150,16 +153,19 @@ def restframe_from_weights(
         Redshift at which its templates were taken (the fit's), shape (n,).
     cosmology : astropy.cosmology.FLRW
         For the distance modulus.
+    rest_bands : dict of str to str or None, default None
+        Rest-frame filters (band name to SVO ID); None: SDSS g and r (``REST_SVO``).
 
     Returns
     -------
     pandas.DataFrame
-        ``M_g``, ``M_r``, ``g_r``; NaN where the weights are missing or the flux is not positive.
+        ``M_<band>`` for each band, and ``g_r`` when both g and r are included; NaN where the
+        weights are missing or the flux is not positive.
     """
     weights = np.asarray(weights, float)
     z = np.asarray(z, float)
     zt = np.asarray(z_template, float)
-    rest = hostsed.svo_filters(REST_SVO, "SDSS")
+    rest = hostsed.svo_filters(rest_bands or REST_SVO, "SDSS")
     grid = np.arange(0.0, np.nanmax(zt) + 2 * ZSTEP, ZSTEP)
     mats = np.stack([_rest_matrix(zz, rest) for zz in grid])  # (nz, 2, nt)
     j = np.clip((zt / ZSTEP).astype(int), 0, len(grid) - 2)
@@ -170,7 +176,71 @@ def restframe_from_weights(
         m = np.where(flux > 0, 23.9 - 2.5 * np.log10(flux), np.nan)
     dm = np.asarray(cosmology.distmod(np.clip(z, 1e-5, None)).value)
     absm = m - dm[:, None] + 2.5 * np.log10(1 + z)[:, None]
-    return pd.DataFrame({"M_g": absm[:, 0], "M_r": absm[:, 1], "g_r": absm[:, 0] - absm[:, 1]})
+    out = pd.DataFrame({f"M_{b}": absm[:, k] for k, b in enumerate(rest)})
+    if "M_g" in out and "M_r" in out:
+        out["g_r"] = out["M_g"] - out["M_r"]
+    return out
+
+
+def fit_fluxes(
+    flux: np.ndarray,
+    err: np.ndarray,
+    z: np.ndarray,
+    filters: dict,
+    zstep: float = ZSTEP,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Fit fluxes at known redshifts with the 13 templates (non-negative least squares).
+
+    Parameters
+    ----------
+    flux, err : numpy.ndarray
+        Fluxes and errors [uJy], shape (n, n_bands); NaN where missing.
+    z : numpy.ndarray
+        Redshifts, shape (n,).
+    filters : dict
+        Filter curves, in the order of the flux columns (:func:`elynx.hostsed.svo_filters`).
+    zstep : float, default ZSTEP
+        Redshift step of the precomputed band fluxes (interpolated linearly in between).
+
+    Returns
+    -------
+    coef : numpy.ndarray
+        Template weights, shape (n, 13); NaN when fewer than 3 bands or the fit failed.
+    chi2 : numpy.ndarray
+        Chi-squared of each fit.
+    nbands : numpy.ndarray
+        Bands used.
+    grid : numpy.ndarray
+        The redshift grid.
+    mats : numpy.ndarray
+        Band flux of each template on the grid, shape (len(grid), n_bands, 13).
+    """
+    from scipy.optimize import nnls
+
+    z = np.asarray(z, float)
+    grid = np.arange(0.0, np.nanmax(z) + 2 * zstep, zstep)
+    mats = np.stack([hostsed.band_matrix(zz, filters) for zz in grid])
+    n = len(z)
+    coef = np.full((n, hostsed.N_TEMPLATES), np.nan)
+    chi2 = np.full(n, np.nan)
+    nb = np.zeros(n, int)
+    for i in range(n):
+        j = min(int(z[i] / zstep), len(grid) - 2)
+        frac = (z[i] - grid[j]) / zstep
+        amat = (1 - frac) * mats[j] + frac * mats[j + 1]
+        ok = np.isfinite(flux[i]) & np.isfinite(err[i]) & (err[i] > 0)
+        nb[i] = ok.sum()
+        if nb[i] < 3:
+            continue
+        s = np.abs(amat[ok]).max(axis=0)
+        s[s == 0] = 1.0
+        try:
+            c, _ = nnls(amat[ok] / s / err[i, ok, None], flux[i, ok] / err[i, ok], maxiter=5000)
+        except RuntimeError:
+            continue
+        coef[i] = c / s
+        chi2[i] = float(np.sum(((amat[ok] @ coef[i] - flux[i, ok]) / err[i, ok]) ** 2))
+    return coef, chi2, nb, grid, mats
 
 
 def fit_ghost(hosts: pd.DataFrame, ebv: np.ndarray, sys_err: float = SYS_ERR) -> pd.DataFrame:
@@ -190,8 +260,6 @@ def fit_ghost(hosts: pd.DataFrame, ebv: np.ndarray, sys_err: float = SYS_ERR) ->
     pandas.DataFrame
         ``c00`` .. ``c12`` (weights, NaN when fewer than 3 bands), ``chi2`` and ``nbands``.
     """
-    from scipy.optimize import nnls
-
     filters = hostsed.svo_filters(PS1_SVO, "PS1")
     piv = np.array(
         [np.sqrt(np.trapezoid(t * w, w) / np.trapezoid(t / w, w)) for w, t in filters.values()]
@@ -203,29 +271,7 @@ def fit_ghost(hosts: pd.DataFrame, ebv: np.ndarray, sys_err: float = SYS_ERR) ->
     merr = hosts[[f"err_{b}" for b in PS1_SVO]].to_numpy(float)
     flux = 10 ** (-0.4 * (mag - 23.9))
     err = np.sqrt((0.4 * np.log(10) * merr * flux) ** 2 + (sys_err * flux) ** 2)
-    z = hosts["z"].to_numpy(float)
-    grid = np.arange(0.0, z.max() + 2 * ZSTEP, ZSTEP)
-    mats = np.stack([hostsed.band_matrix(zz, filters) for zz in grid])
-    n = len(z)
-    coef = np.full((n, hostsed.N_TEMPLATES), np.nan)
-    chi2 = np.full(n, np.nan)
-    nb = np.zeros(n, int)
-    for i in range(n):
-        j = min(int(z[i] / ZSTEP), len(grid) - 2)
-        frac = (z[i] - grid[j]) / ZSTEP
-        amat = (1 - frac) * mats[j] + frac * mats[j + 1]
-        ok = np.isfinite(flux[i]) & np.isfinite(err[i])
-        nb[i] = ok.sum()
-        if nb[i] < 3:
-            continue
-        s = np.abs(amat[ok]).max(axis=0)
-        s[s == 0] = 1.0
-        try:
-            c, _ = nnls(amat[ok] / s / err[i, ok, None], flux[i, ok] / err[i, ok], maxiter=5000)
-        except RuntimeError:
-            continue
-        coef[i] = c / s
-        chi2[i] = float(np.sum(((amat[ok] @ coef[i] - flux[i, ok]) / err[i, ok]) ** 2))
+    coef, chi2, nb = fit_fluxes(flux, err, hosts["z"].to_numpy(float), filters)[:3]
     out = pd.DataFrame(coef, columns=[f"c{k:02d}" for k in range(hostsed.N_TEMPLATES)])
     out["chi2"] = chi2
     out["nbands"] = nb
@@ -260,6 +306,7 @@ def build_grid(
     sigma: float = 1.0,
     min_field: float = 1e-4,
     max_weight: float = 100.0,
+    faint_mr: float | None = None,
 ) -> np.ndarray:
     """A weight grid: how much more often a galaxy hosts the class than galaxies in general.
 
@@ -277,6 +324,11 @@ def build_grid(
         Cells where the field share is below this get the weight of the nearest cell above it.
     max_weight : float, default 100.0
         Upper limit, relative to the field-weighted mean (which is set to 1).
+    faint_mr : float or None, default None
+        Faintest ``M_r`` where the field sample is well measured. Fainter rows take that row's
+        weight times the galaxy's light relative to it (10^(-0.4 dM)): a galaxy's chance of
+        hosting a supernova follows its size, and too few field galaxies are seen there to say
+        more. None: no change.
 
     Returns
     -------
@@ -303,12 +355,21 @@ def build_grid(
     # cells with too few field galaxies take the nearest well-measured cell's weight
     idx = distance_transform_edt(~good, return_distances=False, return_indices=True)
     ratio = ratio[tuple(idx)]
+    if faint_mr is not None:
+        centres = 0.5 * (MR_EDGES[:-1] + MR_EDGES[1:])
+        k = int(np.clip(np.searchsorted(MR_EDGES, faint_mr, "right") - 1, 0, len(centres) - 1))
+        fainter = np.arange(len(centres)) > k
+        ratio[fainter] = ratio[k] * 10 ** (-0.4 * (centres[fainter] - centres[k]))[:, None]
     ratio /= float(np.sum(ratio * field))  # field-weighted mean = 1
     return np.clip(ratio, 0.0, max_weight)
 
 
 def grid_weight(grid: np.ndarray, mr: np.ndarray, gr: np.ndarray) -> np.ndarray:
-    """Look up a weight grid at galaxies' ``M_r`` and ``g - r`` (clipped to the grid's edges).
+    """Look up a weight grid at galaxies' ``M_r`` and ``g - r``.
+
+    Colours outside the grid take the edge column. Galaxies fainter than the grid take the
+    faintest row times their light relative to it (10^(-0.4 dM)), as :func:`build_grid` does
+    below ``faint_mr``; brighter ones take the brightest row.
 
     Parameters
     ----------
@@ -330,7 +391,9 @@ def grid_weight(grid: np.ndarray, mr: np.ndarray, gr: np.ndarray) -> np.ndarray:
     j = np.clip(
         np.searchsorted(GR_EDGES, np.where(ok, gr, 0.0), "right") - 1, 0, grid.shape[1] - 1
     )
-    return np.where(ok, grid[i, j], 0.0)
+    last = 0.5 * (MR_EDGES[-2] + MR_EDGES[-1])
+    fade = np.where(ok & (mr > MR_EDGES[-1]), 10 ** (-0.4 * (np.where(ok, mr, last) - last)), 1.0)
+    return np.where(ok, grid[i, j] * fade, 0.0)
 
 
 def load_grids(path: str | Path | None = None) -> dict[str, np.ndarray]:

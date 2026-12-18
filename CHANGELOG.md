@@ -14,10 +14,18 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - Hosts matched to GHOST (#67): new host-model option `grid: ghost_snia | ghost_snii | ghost_snibc` (with
   `base: uniform`) weights each galaxy by how much more often a galaxy of its rest-frame brightness and colour
   (M_r, g − r, from its host spectrum) hosts that class in GHOST (Gagliano et al. 2021), compared with the
-  NASA-Sloan Atlas at z < 0.1. Grids ship in `src/elynx/ghost_grids.json`; rebuilt with
-  `scripts/fetch_ghost.py` and `scripts/build_ghost_grids.py`. New module `elynx.ghost`; new
-  `elynx.hostsed.svo_filters`. No class file uses the option yet, so existing runs are unchanged.
-
+  NASA-Sloan Atlas at z < 0.1; galaxies fainter than M_r = −15.25 are weighted by their light. Grids ship in
+  `src/elynx/ghost_grids.json`; rebuilt with `scripts/fetch_ghost.py` and `scripts/build_ghost_grids.py`. New
+  modules `elynx.ghost`, `elynx.nsa`; new `elynx.hostsed.svo_filters`. No class file uses the option yet.
+- Nearby hosts (#67): `hosts: {nearby: nsa}` (on in the training run file) adds 555,424 NSA galaxies (z < 0.15,
+  r < 17.77) to the host library; below z = 0.12 bright galaxies come from the NSA and faint ones from
+  COSMOS2020, each counted per unit sky area. Masses and SFRs are put on the COSMOS2020 scale from rest-frame
+  colours and M_r. Built by `scripts/build_nsa_hosts.py` (`hosts/nsa_hostlib.parquet`, `hosts/nsa_seds.parquet`).
+  Median mass of mass-weighted hosts at z = 0.03–0.06 goes from 10^7.9 to 10^10.7. Off by default.
+- Host library above z = 4.6 (#67): 11,505 COSMOS2020 galaxies at z = 4.6–9.8 (i < 27 or y < 27) in
+  `hosts/cosmos2020_hostlib_highz.parquet`, used when present (`hosts.highz_library`). Hosts below z ≈ 4.4
+  are drawn exactly as before. `scripts/fit_host_seds.py --append` fits only new galaxies. The start-up log
+  no longer fails when the G18 photo-z file is missing.
 - Host spectra in host noise and host pictures (#116). Host noise (`host_noise: true`) takes each band's host light
   from the host's spectrum through that survey's filter curve when the run makes spectra (`hosts: {sed: true}`, on
   in the training run file); runs without spectra are unchanged, seeded runs identical. Host pictures
