@@ -290,6 +290,7 @@ def zmax(
 
     from elynx.config import load_class_config, load_config
     from elynx.models.factory import build_model
+    from elynx.models.sed_extension import apply_sed_extension
     from elynx.pipeline import build_surveys, resolve_classes, trigger_surveys, zmax_cache_key
     from elynx.zmax import estimate_zmax
 
@@ -301,6 +302,7 @@ def zmax(
     surveys = trigger_surveys(cfg, surveys)
     for c in resolve_classes(cfg.get("classes")):
         spec = build_model(load_class_config(c))
+        apply_sed_extension(spec, cfg)
         z_max = estimate_zmax(spec, surveys, cfg, cosmo, cache_key=f"{c}|{key}")
         typer.echo(f"{c:<24} z_max = {z_max:.3f}")
 

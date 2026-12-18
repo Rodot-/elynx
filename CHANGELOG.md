@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- New run option `sed_extension` (#32, step 2): spectra continue past each model's red edge as a power law in
+  f_nu (index 2, the Rayleigh-Jeans tail, by default) matched to the model's last 100 Angstrom, so infrared
+  bands are kept for every class. PHOT gets `SIM_SEDEXT`, the share of the band past the model's edge. Off by
+  default (runs without it are unchanged); a compatibility key for `add-survey` and appended runs.
 - SLSN-II classes (#121): SLSN-II-CSM (gentype 141, redback `csm_interaction`) and SLSN-II-Magnetar (142,
   `basic_magnetar_powered`), classid 2247 (new; not an ELAsTiCC class). Priors tuned to the 107 ZTF SLSNe II of
   Pessi et al. 2025; rate from Quimby et al. 2013 (1.04e-7 Mpc^-3 yr^-1 at z = 0), 80% CSM, 20% magnetar.

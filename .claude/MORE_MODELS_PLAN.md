@@ -44,3 +44,12 @@ reach there. 6. OK, considering 5 where possible. 7. OK.
   Inside 3305-8586 A identical to SNEMO; outside SALT3-NIR (x1=0, c=0) scaled per phase to the mean over the 100 A
   next to each edge. Red edge meets within a few %, blue edge up to ~50% at some phases (fast UV changes). Peak
   B-J (AB) = -1.74. Trial: all bands of all surveys get data; detection 12.5% (SALT3 12.5%).
+- Step 2 (2026-12-18, branch ir-extension): run option `sed_extension` (elynx/models/sed_extension.py):
+  RedPowerLawTail (f_nu ~ lambda^-index, default 2, anchored to the mean of the last 11 points = 100 A, clipped
+  >= 0) set as the model's `_wave_extrap_after`; `spec.wave_range` widened to max_wavelength (default inf),
+  `spec.model_wave_range` keeps the model's own; PHOT `SIM_SEDEXT` = band transmission share past the red edge.
+  Compatibility key (fingerprint), z_max and pilot cache keys unchanged when off. Trial (rubin+ztf+roman+euclid,
+  LSST trigger, 100 each of SNIa-SALT3 / SNII-s11 / TDE, seed 11): off == master (HEAD and PHOT equal); on: SALT3
+  unchanged (edge 2 micron), s11 +396 points (Roman F158/F184, Euclid H), TDE +5992 (Roman F129-F184, Euclid J/H);
+  add-survey PS1 verify error 0; add-survey with a run file without the option refused.
+

@@ -49,6 +49,11 @@ class ModelSpec:
         Strong-lensing settings (unresolved multiple images).
     clip_negative : bool, default False
         Set negative band fluxes to zero (run setting ``negative_flux: zero``).
+    sed_extension : dict, optional
+        Red-tail settings when the run has ``sed_extension`` (see
+        :mod:`elynx.models.sed_extension`); None: off.
+    model_wave_range : callable, optional
+        The model's own wavelength range when ``sed_extension`` widened ``wave_range``.
     """
 
     name: str
@@ -61,6 +66,9 @@ class ModelSpec:
     lens: dict | None = None  # strong-lensing configuration (unresolved multiple images)
     # set negative band fluxes to zero (run setting ``negative_flux: zero``)
     clip_negative: bool = False
+    # run setting ``sed_extension``: red tail past the model's range (issue #32)
+    sed_extension: dict | None = None
+    model_wave_range: Callable | None = None
 
     def flux(
         self,

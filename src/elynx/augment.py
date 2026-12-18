@@ -54,6 +54,7 @@ from elynx.io import (
     write_frames,
 )
 from elynx.models.factory import LABEL, ModelSpec, build_model
+from elynx.models.sed_extension import apply_sed_extension
 from elynx.pipeline import (
     COMPAT_KEYS,
     MAX_JOBS,
@@ -732,6 +733,7 @@ def add_surveys(
         spec = build_model(ccfg)
         # as the dataset was made, also with --force
         spec.clip_negative = negative_flux(fp) == "zero"
+        apply_sed_extension(spec, fp)
         if verify > 0:
             v = verify_class(
                 spec,
