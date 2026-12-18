@@ -830,10 +830,13 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     if host_noise and hosts_first is not None and cfg["hosts"].get("sed"):
         from .hostsed import REDSHIFT_COLUMN, object_columns
 
+        assert ctx.hosts is not None
+
         ids = pd.DataFrame(
             {"HOSTGAL_OBJID": hosts_first["HOSTGAL_OBJID"].to_numpy(), REDSHIFT_COLUMN: z_cos}
         )
-        sed_first = pd.concat([object_columns(ids, ctx.hosts.cosmo), ids], axis=1)
+        sed_first = object_columns(ids, ctx.hosts.cosmo)
+        sed_first[REDSHIFT_COLUMN] = z_cos
 
     # time shifts and location-free field groups
     tshift = {}

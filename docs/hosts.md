@@ -152,8 +152,11 @@ A transient sitting on a bright galaxy is measured on top of that galaxy's light
 
 - the host is a round exponential disk with its catalogue half-light radius (the size `HOSTGAL_DDLR` is
   measured in), centred `HOSTGAL_SNSEP` from the transient;
-- its brightness in each band comes from its COSMOS2020 u to Ks magnitudes, moved to the transient's
-  distance like `HOSTGAL_MAG_*`, read off at the band's mean wavelength (proper host spectra: issue #78);
+- its brightness in each band: with host spectra on (`hosts: {sed: true}`, as in the training run file), its
+  spectrum (see Host spectra, below) through the band's own filter curve; otherwise its COSMOS2020 u
+  to Ks magnitudes, moved to the transient's distance like `HOSTGAL_MAG_*`, read off at the band's mean
+  wavelength (straight line in log wavelength, flat beyond u and Ks). Bands outside 912 Å to 6 µm, and hosts
+  without a fitted spectrum, use the magnitudes. `elynx add-survey` follows the dataset's own setting;
 - the light inside the visit's PSF (its effective area: `psf_footprint` pixels times the pixel size
   squared) is turned into electrons with the visit's zero point, and its square root is added to the
   flux error. The flux gets matching random noise, from its own random numbers.
@@ -232,9 +235,18 @@ fainter than `HOSTGAL_MAG_i` (scatter 0.08 and 0.07 mag). Without the zero-point
 | `parquet/<stem>_HOSTSED.parquet` | per object (`SNID`), `FNU_UJY`: the observed spectrum, f_nu in µJy, at 250 wavelengths evenly spaced in log from 1000 Å to 5 µm (listed in the file's metadata); NaN without a host |
 
 Hostless objects get the spectrum of their true host (`SIM_HOST_TRUE_OBJID`), since a hostless object has a host
-that just isn't matched. The spectrum is truth only for now: host pictures and host noise still use the
-catalogue magnitudes ([issue #116](https://github.com/Rodot-/elynx/issues/116)). Rebuilding LePhare's own
-best fit instead is [issue #115](https://github.com/Rodot-/elynx/issues/115).
+that just isn't matched. Rebuilding LePhare's own best fit instead is
+[issue #115](https://github.com/Rodot-/elynx/issues/115).
+
+**Where the spectra are used** ([issue #116](https://github.com/Rodot-/elynx/issues/116)):
+
+- **Host noise** (above), when the run makes spectra. In a test run (20 SN Ia and 20 TDE, LSST and ZTF), the
+  host light under the object moved per object by a median of 0.00-0.05 mag in r to y against the magnitude
+  interpolation, and by -0.01 to +0.14 mag (scatter 0.16-0.29 mag) in u and g, where the straight line between
+  the catalogue magnitudes is roughest. Nothing else changed for the same objects. As with turning host noise on,
+  the extra noise changes which objects pass the trigger, so a seeded run keeps a slightly different set.
+- **Host pictures** ({doc}`host_images`): each band's brightness comes from the spectrum through the survey
+  card's filter curve when the dataset has spectra (`band_flux="auto"`, the default).
 
 **Making the fit.** Once, after the host library:
 

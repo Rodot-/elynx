@@ -11,6 +11,14 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Host spectra in host noise and host pictures (#116). Host noise (`host_noise: true`) takes each band's host light
+  from the host's spectrum through that survey's filter curve when the run makes spectra (`hosts: {sed: true}`, on
+  in the training run file); runs without spectra are unchanged, seeded runs identical. Host pictures
+  (`elynx_data.host_images`) take each band's brightness from the dataset's `*_HOSTSED.parquet` files, new option
+  `band_flux="auto" | "spectrum" | "catalogue"` (default `"auto"`: the spectrum when the dataset has one) in
+  `draw`, `draw_surveys` and `HostImageLoader`; new `read_host_spectra` and `spectrum_band_magnitudes`. Biggest
+  changes in the UV (Swift UVW2 0.77 mag fainter) and past Ks (JWST F444W 0.44 mag fainter), where the catalogue
+  magnitudes had to be held flat. TRAIN_03_dev's host pictures now use its spectra (no files rewritten).
 - Host spectra: per-band zero-point corrections (#117), on by default in `scripts/fit_host_seds.py`. Each pass
   keeps only the band-to-band part (a smooth cubic in log wavelength is taken out, since it never settled) and
   anchors the HSC bands at zero; passes repeat until nothing moves by more than 0.002 mag (5 passes). The spectra
