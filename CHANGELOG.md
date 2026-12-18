@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Host spectra: per-band zero-point corrections (#117), on by default in `scripts/fit_host_seds.py`. Each pass
+  keeps only the band-to-band part (a smooth cubic in log wavelength is taken out, since it never settled) and
+  anchors the HSC bands at zero; passes repeat until nothing moves by more than 0.002 mag (5 passes). The spectra
+  now match the HSC photometry to 0.016 mag (was 0.066) and `HOSTGAL_MAG_r/i` to 0.03 mag. Options
+  `--zp-iterations` (0 turns them off), `--zp-tol`, `--zp-smooth-degree`. `A_DATASET.json["host_seds"]` records
+  the fit's settings and shifts (`elynx.hostsed.fit_info`). TRAIN_03_dev's host spectra were redone.
 - Host spectra (#78): each host galaxy's spectrum, from EAZY's 13 `corr_sfhz_13` templates fitted to its COSMOS2020
   photometry in up to 37 bands (`scripts/fetch_cosmos2020_photometry.py`, `scripts/fit_host_seds.py`; option
   `--bands stored` fits only the 10 stored magnitudes). With `hosts: {sed: true}` (on in the training run file) or
