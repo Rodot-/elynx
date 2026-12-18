@@ -27,7 +27,8 @@ name (e.g. `SNIa-SALT3`).
     ├── <GENVERSION>_<MODEL>.LIST                    list of HEAD files
     ├── <GENVERSION>_<MODEL>.README                  model, inputs and full run configuration (JSON)
     └── parquet/
-        └── <GENVERSION>_<MODEL>-0001_{HEAD,PHOT,TRUEGRID}.parquet
+        ├── <GENVERSION>_<MODEL>-0001_{HEAD,PHOT,TRUEGRID}.parquet
+        └── <GENVERSION>_<MODEL>-0001_HOSTSED.parquet    only with host spectra: each object's host spectrum
 ```
 
 Made-up surveys (see {doc}`madeup_surveys`) appear like any other survey: their label in `SURVEY`, their bands in

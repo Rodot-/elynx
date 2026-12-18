@@ -34,6 +34,9 @@ HEAD columns
   SIM_RATE_WEIGHT     p_rate(z) / p_generated(z)  (1 for rate-based redshifts)
   SIM_RUN_ID          run that produced the object (A_HISTORY.TXT, A_DATASET.json)
   SIM_lens_*          lensed classes: image count, magnifications, time delays [days]
+  SIM_HOSTSED_C00..C12, SIM_HOSTSED_ZTEMPL
+                      host spectrum (hosts.sed / add-host-seds): template weights and template
+                      redshift; spectra in parquet/<stem>_HOSTSED.parquet (docs: hosts)
 
 PHOT columns
   MJD                 common (reference-survey) time axis

@@ -52,6 +52,9 @@ API reference
 .. automodule:: elynx.hosts
    :members:
 
+.. automodule:: elynx.hostsed
+   :members:
+
 .. automodule:: elynx.io
    :members:
 

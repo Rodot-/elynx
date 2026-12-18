@@ -36,7 +36,8 @@ import yaml
 
 from . import recipe
 
-KINDS = ("generate", "resume", "append", "add_survey", "subset", "host_images", "real_host_images")
+KINDS = ("generate", "resume", "append", "add_survey", "subset", "host_images", "real_host_images",
+         "host_seds")  # fmt: skip
 
 
 def _read_manifest(path: Path) -> dict[str, tuple[str, str]]:
@@ -338,6 +339,10 @@ def replay(task: dict) -> None:
         images = opts.get("images")
         add_real_host_images(folder, opts["source"], images=Path(images) if images else None,
                              jobs=jobs or 1, overwrite=True)  # fmt: skip
+    elif kind == "host_seds":
+        from .hostsed import add_host_seds
+
+        add_host_seds(folder, classes=opts.get("classes"))
     else:
         raise RuntimeError(f"unknown step kind {kind!r}")
 

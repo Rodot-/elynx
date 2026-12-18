@@ -168,6 +168,75 @@ was a median of 52 FLUXCAL in LSST (about r = 23.2 mag) and above 470 for a tent
 median LSST flux error rose from 7.99 to 8.16. The noise matters most for faint transients on bright,
 nearby hosts.
 
+## Host spectra
+
+With `hosts: {sed: true}` in a run file (on in the training run file), or `elynx add-host-seds -d DIR` for a
+dataset that already exists, every object also gets its host galaxy's spectrum, from the far UV to the
+near-infrared ([issue #78](https://github.com/Rodot-/elynx/issues/78)).
+
+**How the spectra are made.** Each COSMOS2020 host galaxy is fitted with the 13 EAZY templates
+`corr_sfhz_13` ({ref}`Brammer et al. 2008 <ref-brammer2008>`), the set COSMOS2020 used for its EAZY fits:
+star-forming and quiescent stellar populations with dust, whose star-formation histories depend on redshift.
+The fit is a non-negative sum of the 13 templates at the galaxy's catalogue redshift that best matches its
+photometry in up to 37 bands (GALEX FUV and NUV, CFHT u and u\*, Subaru HSC grizy and Suprime-Cam broad,
+intermediate and narrow bands, UltraVISTA YJHKs and NB118, Spitzer IRAC 3.6 and 4.5 µm). Before the fit,
+fluxes are corrected for Milky Way dust and 5% is added to every error, as photo-z codes do for template
+mismatch. Light bluer than Lyman alpha is dimmed by intergalactic gas ({ref}`Madau 1995 <ref-madau1995>`).
+
+All 579,676 host galaxies were fitted (3 have fewer than 3 good bands and get no spectrum), with a median of
+35 bands each, in under a minute. How well the spectra match:
+
+- **Bands used in the fit:** for galaxies detected at S/N above 10 in a band, the spectrum's flux in that band
+  matches the measured flux with a scatter of 0.05-0.07 mag (0.09 in IRAC). Offsets per band are up to 0.1 mag
+  (0.16 in the IA679 band); the HSC bands are 0.05-0.08 mag brighter than the spectra. Photo-z codes correct
+  such offsets with zero-point shifts; `fit_host_seds.py --zp-iterations N` does that (off by default: the
+  spectra are fitted to the photometry as published).
+- **The host library's own magnitudes** (`mag_auto`, measured separately from the fitted photometry), for 486
+  galaxies brighter than i = 24: offsets of -0.05 to +0.07 mag and a scatter of 0.05-0.10 mag in u to Ks.
+- **The 10-magnitude option** matches those 10 magnitudes more closely (they are its inputs), but its spectra
+  differ from the 37-band ones by about 0.17 mag (scatter) in the rest-frame UV and optical and 0.48 mag at
+  1.6 µm, where the 10 bands don't reach for distant galaxies. Use the 37-band fit when you can.
+
+**From galaxy to object.** The host is the library galaxy moved to the object's true redshift
+(`SIM_REDSHIFT_CMB`): its rest-frame spectrum is kept and its brightness changes with the distance. The 13
+weights stored for each object already include that change, so
+
+```python
+from elynx.hostsed import host_sed, WEIGHT_COLUMNS
+fnu = host_sed(row[list(WEIGHT_COLUMNS)].to_numpy(float), row.SIM_REDSHIFT_CMB,
+               wave, z_template=row.SIM_HOSTSED_ZTEMPL)   # observed f_nu [µJy] at wave [Å]
+```
+
+gives the spectrum the object's host would have. `HOSTGAL_MAG_*` are the catalogue's HSC and UltraVISTA
+magnitudes shifted by distance only (no k-correction, no Milky Way dust correction), so they differ from
+magnitudes measured on this spectrum. In a test on 60 TRAIN_03_dev objects (hosts are chosen within a few
+percent of the object's redshift), LSST r and i measured on the spectra were 0.09 mag fainter than
+`HOSTGAL_MAG_r/i` (scatter 0.07 mag), mostly from the HSC offset above.
+
+**What is stored.**
+
+| Where | What |
+|---|---|
+| HEAD and DUMP: `SIM_HOSTSED_C00` … `C12` | the 13 template weights, for the object's redshift (-999: no host) |
+| HEAD and DUMP: `SIM_HOSTSED_ZTEMPL` | redshift at which to take the templates (the library galaxy's own) |
+| `parquet/<stem>_HOSTSED.parquet` | per object (`SNID`), `FNU_UJY`: the observed spectrum, f_nu in µJy, at 250 wavelengths evenly spaced in log from 1000 Å to 5 µm (listed in the file's metadata); NaN without a host |
+
+Hostless objects get the spectrum of their true host (`SIM_HOST_TRUE_OBJID`), since a hostless object has a host
+that just isn't matched. The spectrum is truth only for now: host pictures and host noise still use the
+catalogue magnitudes ([issue #116](https://github.com/Rodot-/elynx/issues/116)). Rebuilding LePhare's own
+best fit instead is [issue #115](https://github.com/Rodot-/elynx/issues/115).
+
+**Making the fit.** Once, after the host library:
+
+```bash
+python scripts/fetch_cosmos2020_photometry.py   # 37 bands for the host library, about 60 MB
+python scripts/fit_host_seds.py                 # writes hosts/cosmos2020_seds.parquet
+```
+
+`fit_host_seds.py --bands stored` fits only the 10 magnitudes already in the host library (an assumed 0.05
+mag error each), when the 37-band photometry isn't available; it writes `cosmos2020_seds_stored.parquet`,
+which `elynx add-host-seds --fit` can use.
+
 ## New columns
 
 With `class_models` on, every object also has:
