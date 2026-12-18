@@ -52,6 +52,11 @@ surveys make the chunks large), so use machines with at least 10 GB per worker. 
 for one worker. In every class the rebuilt noiseless curves of the check objects matched the stored ones exactly,
 and no existing value changed. The dataset stays at about 18 GB.
 
+**Host spectra in TRAIN_03_dev** (December 2026, `elynx add-host-seds`, issue #78): all 28,554 objects got their
+host's spectrum (`SIM_HOSTSED_*` columns in HEAD and the DUMP, and `parquet/*_HOSTSED.parquet`; see {doc}`hosts`),
+in about a minute, adding 50 MB. Apart from the new columns, every HEAD value and every PHOT and TRUEGRID file is
+unchanged (checked against an untouched copy).
+
 The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
 (see {doc}`installation`). See {doc}`known_bugs` before using them.
 

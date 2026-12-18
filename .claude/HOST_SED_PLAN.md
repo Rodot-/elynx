@@ -25,3 +25,20 @@ already stored) as an option.
 4. Checks: synthetic magnitudes from the fitted SEDs against the catalogue (bands used and the stored ones);
    residual scatter per band; comparison with LePhare's rest-frame colours.
 5. Docs (hosts page, output columns), CHANGELOG, tests.
+
+## Decisions (Rodot-, PR #114, 2026-12-17)
+1. (a) EAZY templates; LePhare BC03 rebuild later: #115. 2. Store the spectrum as well as the weights.
+3. Truth tables only; host stamps / host noise from the spectra: #116. 4. Add to TRAIN_03_dev and the TRAIN_04 run file.
+
+## Done (2026-12-17)
+- Photometry: 579,676 of 579,676 host-library galaxies, 37 bands, 59 MB (`cosmos2020_photometry.parquet`).
+- Fit: 579,673 fitted (3 have < 3 bands), median 35 bands, 25 s. Residuals at S/N > 10: scatter 0.05-0.07 mag
+  (IRAC 0.09), offsets up to 0.16 (IA679); HSC bands 0.05-0.08 brighter than the fit. Against mag_auto (486
+  random galaxies, i < 24): offsets -0.05..+0.07, scatter 0.05-0.10. Stored-10 option: spectra differ from the
+  37-band ones by 0.17 mag NMAD (rest UV/optical), 0.48 mag at 1.6 um.
+- Zero-point iterations tried: they drift slowly between passes (HSC +0.05 -> +0.11 over 3 passes, median-zero
+  normalization; worse when anchored to HSC i), so off by default (`--zp-iterations`). Asked on PR #114.
+- Objects: weights scaled from z_lib to SIM_REDSHIFT_CMB by (D_lib/D)^2 (1+z)/(1+z_lib); templates taken at z_lib.
+  Spectra: 250 log-spaced wavelengths 1000 A - 5 um, observed f_nu uJy, float32, Madau IGM.
+- `hosts.sed: true` (training.yaml) and `elynx add-host-seds` give identical values; sed on/off changes no other value.
+- TRAIN_03_dev (NVMe and babybunny): all 28,554 objects, +50 MB; HEAD/PHOT/TRUEGRID hashes match the untouched copy.
