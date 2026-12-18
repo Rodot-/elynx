@@ -70,7 +70,8 @@ ELYNX_TO_SELDON: dict[str, str] = {
     "SNIc-Templates": "SNIb/c", "SNIcBL+HostXT_V19": "SNIb/c", "SNIcBL-Nugent": "SNIb/c",
     "SNIbc-Nugent": "SNIb/c", "SNIb-CSMShock": "SNIb/c", "SNIbn-CSM": "SNIb/c",
     "SNIcn-CSM": "SNIb/c",
-    "SLSN-I": "SLSN", "SLSN-I-Magnetar": "SLSN", "PISN": "PISN",
+    "SLSN-I": "SLSN", "SLSN-I-Magnetar": "SLSN", "SLSN-II-CSM": "SLSN", "SLSN-II-Magnetar": "SLSN",
+    "PISN": "PISN",
     "KN_B19": "KN", "KN_K17": "KN", "TDE": "TDE", "ILOT": "ILOT", "CART": "CART",
     "GRB-Afterglow": "GRB", "FBOT-Magnetar": "FBOT", "LFBOT-Magnetar": "FBOT",
 }  # fmt: skip

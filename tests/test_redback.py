@@ -10,6 +10,8 @@ CLASSES = [
     "SNIbn-CSM",
     "SNIcn-CSM",
     "SLSN-I-Magnetar",
+    "SLSN-II-CSM",
+    "SLSN-II-Magnetar",
     "FBOT-Magnetar",
     "LFBOT-Magnetar",
     "SNIIb-ShockCooling",

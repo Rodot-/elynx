@@ -33,7 +33,7 @@ rare
 | {doc}`stripped_envelope` | SNIb-Templates, SNIc-Templates, SNIb+HostXT_V19, SNIc+HostXT_V19, SNIcBL+HostXT_V19, SNIbc-Nugent, SNIcBL-Nugent, SNIbc-s11 |
 | {doc}`hydrogen_rich` | SNII-NMF, SNII-Templates, SNII+HostXT_V19, SNIIb+HostXT_V19, SNIIP-Nugent, SNIIL-Nugent, SNII-s11, SNIIb-ShockCooling |
 | {doc}`interacting` | SNIIn-MOSFIT, SNIIn+HostXT_V19, SNIIn-Nugent, SNIbn-CSM, SNIcn-CSM, SNIb-CSMShock |
-| {doc}`luminous_fast` | SLSN-I, SLSN-I-Magnetar, FBOT-Magnetar, LFBOT-Magnetar |
+| {doc}`luminous_fast` | SLSN-I, SLSN-I-Magnetar, SLSN-II-CSM, SLSN-II-Magnetar, FBOT-Magnetar, LFBOT-Magnetar |
 | {doc}`tde` | TDE |
 | {doc}`mergers_jets` | KN_K17, KN_B19, GRB-Afterglow |
 | {doc}`rare` | ILOT, CART, PISN |

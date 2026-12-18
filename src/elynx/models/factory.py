@@ -528,7 +528,10 @@ def build_library(cfg: dict, lib: TemplateLibrary | None = None) -> ModelSpec:
     smear = mcfg.get("mag_smear", 0.0)
     subtype_norm = mcfg.get("normalize_by_subtype") or {}
 
-    def sample(n, z, rng, distmod):
+    # Brightest allowed peak (rest-frame Bessell-B AB abs mag); brighter objects are drawn again.
+    peak_max = mcfg.get("peak_absmag_max")
+
+    def draw_templates(n, rng):
         idx = rng.choice(len(lib), size=n, p=weights)
         offset = np.zeros(n)
         target = np.full(n, np.nan)
@@ -541,6 +544,19 @@ def build_library(cfg: dict, lib: TemplateLibrary | None = None) -> ModelSpec:
             offset = offset + magoff[idx] + rng.normal(0, 1, n) * magsmear[idx]
         if smear > 0:
             offset = offset + rng.normal(0, smear, n)
+        return idx, offset
+
+    def sample(n, z, rng, distmod):
+        idx, offset = draw_templates(n, rng)
+        if peak_max is not None:
+            peaks = cast(np.ndarray, lib.peak_absmag_b)
+            for _ in range(1000):
+                bad = np.flatnonzero(peaks[idx] + offset < float(peak_max))
+                if bad.size == 0:
+                    break
+                idx[bad], offset[bad] = draw_templates(bad.size, rng)
+            else:
+                raise RuntimeError(f"{cfg['name']}: could not draw peaks fainter than {peak_max}")
         out = {
             "selected_template": idx,
             "mag_offset": offset,

@@ -388,6 +388,16 @@ Curves*, ApJ 746, 121, [arXiv:1111.5237](https://arxiv.org/abs/1111.5237).
 Maximum Light*, ApJ 836, 158, [doi:10.3847/1538-4357/836/2/158](https://doi.org/10.3847/1538-4357/836/2/158).
 *Used in:* the peak-brightness range of SNIbn-CSM ({doc}`models/interacting`).
 
+(ref-pessi2025)=
+**Pessi, P. J., et al. 2025**, *Sample of hydrogen-rich superluminous supernovae from the Zwicky Transient
+Facility*, A&A 695, A142, [doi:10.1051/0004-6361/202452014](https://doi.org/10.1051/0004-6361/202452014).
+*Used in:* tuning the SLSN-II-CSM and SLSN-II-Magnetar priors ({doc}`models/luminous_fast`).
+
+(ref-quimby2013)=
+**Quimby, R. M., et al. 2013**, *Rates of superluminous supernovae at z ∼ 0.2*, MNRAS 431, 912,
+[doi:10.1093/mnras/stt213](https://doi.org/10.1093/mnras/stt213).
+*Used in:* the SLSN-II rate ({doc}`models/luminous_fast`).
+
 (ref-perley2022)=
 **Perley, D. A., et al. 2022**, *The Type Icn SN 2021csp: Implications for the Origins of the Fastest Supernovae
 and the Fates of Wolf-Rayet Stars*, ApJ 927, 180, [doi:10.3847/1538-4357/ac478e](https://doi.org/10.3847/1538-4357/ac478e).

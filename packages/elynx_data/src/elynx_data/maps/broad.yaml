@@ -1,4 +1,4 @@
-# 12 broad classes, by class ID (SIM_CLASSID, ELAsTiCC numbering).
+# 12 broad classes, by class ID (SIM_CLASSID, ELAsTiCC numbering; 2247 = SLSN-II, not in ELAsTiCC).
 name: broad
 unlisted: drop
 classes:
@@ -9,7 +9,7 @@ classes:
   SNIa-91bg: [2226]
   Fast: [2230]         # FBOT, LFBOT, GRB afterglows
   KN: [2232]
-  SLSN: [2242]
+  SLSN: [2242, 2247]  # SLSN-I (ELAsTiCC) and SLSN-II (2247, elynx only)
   TDE: [2243]
   ILOT: [2244]
   CART: [2245]
