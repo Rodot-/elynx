@@ -50,8 +50,9 @@ import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
 from elynx import DATA_DIR, recipe
-from elynx.hosts import COSMOS_PIXEL_SCALE
+from elynx.hosts import COSMOS_PIXEL_SCALE, read_library
 from elynx.io import chunk_stems
+from elynx.nsa import ID_OFFSET as NSA_ID_OFFSET
 
 #: COSMOS2020 magnitude columns stored per host, and their effective wavelengths [Angstrom].
 HOST_SED_BANDS = {
@@ -174,6 +175,14 @@ def match_hosts(hosts: pd.DataFrame, gal: pd.DataFrame) -> pd.DataFrame:
     )
     coef = np.polyfit(lg, lh, 2) if exact.sum() > 50 else np.array([0.0, 1.0, np.log10(0.52)])
     r_hst = 10 ** np.polyval(coef, np.log10(r_ground))
+    # NSA hosts (issue #67): big nearby galaxies, sized as measured (the ground-to-HST relation
+    # is fitted on COSMOS2020 galaxies up to about 5 arcsec)
+    is_nsa = (
+        hosts["id"].to_numpy(np.int64) >= NSA_ID_OFFSET
+        if "id" in hosts
+        else np.zeros(len(hosts), bool)
+    )
+    r_hst = np.where(is_nsa, r_ground, r_hst)
 
     def feat(mag, r, z):
         return np.c_[mag / 0.25, np.log10(np.clip(r, 1e-3, None)) / 0.05, z / 0.05]
@@ -390,15 +399,14 @@ def add_host_images(
         raise FileExistsError(f"{out_dir} exists; pass --overwrite to replace it")
     cfg = meta.get("config") or meta["fingerprint"]
     cosmo = FlatLambdaCDM(H0=cfg["cosmology"]["H0"], Om0=cfg["cosmology"]["Om0"])
-    lib_path = DATA_DIR / cfg["hosts"]["library"]
 
     obj = _read_heads(ddir, classes, meta["genversion"])
     log(f"  {len(obj)} objects in {obj.CLASS.nunique()} classes")
     has_host = obj.HOSTGAL_OBJID.to_numpy() >= 0
     ids = np.unique(obj.HOSTGAL_OBJID.to_numpy()[has_host].astype(np.int64))
-    lib = pd.read_parquet(
-        lib_path, columns=["id", "ra", "dec", "flux_radius", "lp_zpdf"] + list(HOST_SED_BANDS)
-    )
+    lib = read_library(cfg["hosts"])[
+        ["id", "ra", "dec", "flux_radius", "lp_zpdf"] + list(HOST_SED_BANDS)
+    ]
     lib = lib.set_index("id").loc[ids].reset_index()
     gdir = galsim_dir()
     gal = galsim_table(gdir)

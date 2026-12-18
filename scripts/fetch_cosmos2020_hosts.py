@@ -30,6 +30,12 @@ WHERE = (
     "flag_combined = 0 AND lp_type = 0 AND lp_zpdf > 0.001 AND lp_zpdf < 4.6 "
     "AND lp_mass_med > 6.5 AND hsc_i_mag_auto < {imax} AND ra >= {ra0} AND ra < {ra1}"
 )
+# Above z = 4.6 (issue #67): galaxies fade in i (the Lyman break moves past it), so a galaxy
+# counts if it is brighter than imax in i or in y. Fetched in one query, in its own chunk file.
+HIGHZ_WHERE = (
+    "flag_combined = 0 AND lp_type = 0 AND lp_zpdf >= 4.6 AND lp_zpdf < {zmax} "
+    "AND lp_mass_med > 6.5 AND (hsc_i_mag_auto < {imax} OR hsc_y_mag_auto < {imax})"
+)
 
 
 def data_dir() -> Path:
@@ -37,8 +43,9 @@ def data_dir() -> Path:
     return Path(os.environ.get("ELYNX_DATA_DIR", Path(__file__).resolve().parents[1] / "data"))
 
 
-def fetch(ra0, ra1, imax, retries=4):
-    q = f"SELECT {COLS} FROM cosmos2020c WHERE " + WHERE.format(ra0=ra0, ra1=ra1, imax=imax)
+def fetch(ra0, ra1, imax, retries=4, where=None):
+    cond = where or WHERE.format(ra0=ra0, ra1=ra1, imax=imax)
+    q = f"SELECT {COLS} FROM cosmos2020c WHERE " + cond
     data = urllib.parse.urlencode({"QUERY": q, "FORMAT": "csv"}).encode()
     for attempt in range(retries):
         try:
@@ -56,6 +63,12 @@ def fetch(ra0, ra1, imax, retries=4):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--imax", type=float, default=27.0)
+    p.add_argument(
+        "--zmax",
+        type=float,
+        default=10.0,
+        help="also fetch galaxies from z = 4.6 up to this (4.6: none)",
+    )
     p.add_argument("--stripe", type=float, default=0.1)
     p.add_argument("--pause", type=float, default=10.0)
     p.add_argument(
@@ -74,10 +87,25 @@ def main():
         df.to_csv(f, index=False)
         print(f"RA {ra0:.2f}: {len(df)} galaxies ({time.time() - t:.0f}s)", flush=True)
         time.sleep(a.pause)
-    df = pd.concat([pd.read_csv(f) for f in sorted(chunks.glob("*.csv"))], ignore_index=True)
-    df = df.drop_duplicates("id").reset_index(drop=True)
-    df.to_parquet(out / "cosmos2020_hostlib.parquet")
-    print(f"Wrote {len(df)} galaxies")
+    f = chunks / f"highz_{a.zmax:g}.csv"
+    if a.zmax > 4.6 and not f.exists():
+        t = time.time()
+        df = fetch(0, 0, a.imax, where=HIGHZ_WHERE.format(zmax=a.zmax, imax=a.imax))
+        df.to_csv(f, index=False)
+        print(f"z 4.6-{a.zmax:g}: {len(df)} galaxies ({time.time() - t:.0f}s)", flush=True)
+    # Below z = 4.6 and above it go to separate files, so adding the high-z galaxies leaves the
+    # main file (and the order of its rows after sorting, hence seeded runs) unchanged.
+    for pattern, name in (
+        ("ra_*.csv", "cosmos2020_hostlib"),
+        ("highz_*.csv", "cosmos2020_hostlib_highz"),
+    ):
+        files = sorted(chunks.glob(pattern))
+        if not files:
+            continue
+        df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+        df = df.drop_duplicates("id").reset_index(drop=True)
+        df.to_parquet(out / f"{name}.parquet")
+        print(f"Wrote {len(df)} galaxies to {name}.parquet")
 
 
 if __name__ == "__main__":
