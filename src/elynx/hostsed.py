@@ -350,16 +350,35 @@ def load_filters(bands: tuple[str, ...] | list[str]) -> dict[str, tuple[np.ndarr
     dict of str to (numpy.ndarray, numpy.ndarray)
         Band -> (wavelength [Angstrom], transmission), with zero-transmission ends trimmed.
     """
+    return svo_filters({b: COSMOS2020_FILTERS[b] for b in bands}, "COSMOS2020")
+
+
+def svo_filters(
+    ids: dict[str, str], label: str = "SVO"
+) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """Any filter curves from SVO, cached like the survey passbands.
+
+    Parameters
+    ----------
+    ids : dict of str to str
+        Band name -> SVO filter ID, e.g. ``{"r": "PAN-STARRS/PS1.r"}``.
+    label : str, default "SVO"
+        Label passed to the downloader (only used in its messages).
+
+    Returns
+    -------
+    dict of str to (numpy.ndarray, numpy.ndarray)
+        Band -> (wavelength [Angstrom], transmission), with zero-transmission ends trimmed.
+    """
     from astropy.table import Table
 
     from elynx import DATA_DIR
     from elynx.surveys.base import svo_passbands
 
     # downloads and caches any missing curve
-    svo_passbands("COSMOS2020", {b: COSMOS2020_FILTERS[b] for b in bands}, None, None)
+    svo_passbands(label, dict(ids), None, None)
     out = {}
-    for b in bands:
-        svo_id = COSMOS2020_FILTERS[b]
+    for b, svo_id in ids.items():
         t = Table.read(DATA_DIR / "passbands" / "svo" / f"{svo_id.replace('/', '__')}.ecsv")
         w = np.asarray(t["wavelength_AA"], float)
         tr = np.asarray(t["transmission"], float)

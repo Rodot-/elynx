@@ -186,7 +186,8 @@ def host_model_weights(
         ({center, width}: a Gaussian in 12 + log(O/H)); ``ssfr_peak`` ({center, width}: a
         Gaussian in log sSFR, e.g. to favour green-valley galaxies); ``psb_boost`` ({factor}:
         multiply post-starburst hosts, flagged by ``psb``, by this factor); ``preset`` ("slsn" or
-        "tde"); ``x1_mass`` (the Vincenzi et al. 2021 stretch-mass link).
+        "tde"); ``x1_mass`` (the Vincenzi et al. 2021 stretch-mass link).  The ``grid`` key
+        (hosts matched to GHOST, issue #67) is applied by :meth:`HostLibrary.draw`, not here.
     base : numpy.ndarray
         Weights from ``base`` (computed by the caller).
     x1 : float, optional
@@ -286,6 +287,37 @@ class HostLibrary:
         logger.info(
             f"Host library: {len(df)} COSMOS2020 galaxies, {len(self.pz)} G18 photo-z entries"
         )
+
+    def ghost_weights(self, name: str, cand: np.ndarray) -> np.ndarray:
+        """GHOST grid weights (issue #67) of some library galaxies.
+
+        Parameters
+        ----------
+        name : str
+            Grid name, e.g. ``"ghost_snia"`` (see :func:`elynx.ghost.load_grids`).
+        cand : numpy.ndarray
+            Row numbers in the library.
+
+        Returns
+        -------
+        numpy.ndarray
+            0 for galaxies without a host spectrum (no rest-frame M_r, g - r).
+        """
+        from elynx import ghost, hostsed
+
+        if not hasattr(self, "_ghost"):
+            grids = ghost.load_grids()
+            fit = hostsed.load_fit()
+            w = fit[[f"c{k:02d}" for k in range(hostsed.N_TEMPLATES)]].to_numpy(float)
+            z = fit["z"].to_numpy(float)
+            rf = ghost.restframe_from_weights(w, z, z, self.cosmo)
+            rf.index = fit.index.to_numpy()
+            rf = rf.reindex(self.df["id"].to_numpy())
+            self._ghost = (grids, rf["M_r"].to_numpy(float), rf["g_r"].to_numpy(float))
+        grids, mr, gr = self._ghost
+        if name not in grids:
+            raise ValueError(f"Unknown host_model grid {name!r} (use one of {sorted(grids)})")
+        return ghost.grid_weight(grids[name], mr[cand], gr[cand])
 
     def row_by_id(self, objid: int) -> pd.Series | None:
         """The library row of a COSMOS2020 id.
@@ -424,6 +456,8 @@ class HostLibrary:
                     None if x1 is None else float(x1[i]),
                     None if self.psb is None else self.psb[cand],
                 )
+                if hm.get("grid"):  # hosts matched to GHOST (issue #67)
+                    w = w * self.ghost_weights(str(hm["grid"]), cand)
                 if not w.sum() > 0:  # no allowed galaxy nearby: fall back to the base rule
                     w = self.rate_weights(cand, hm.get("base", weighting))
             k = rng.choice(cand, p=w / w.sum())

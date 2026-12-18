@@ -37,6 +37,7 @@ weight is the product of these optional pieces:
 | `metallicity: {center, width}` | a Gaussian in gas metallicity 12 + log(O/H) |
 | `preset: slsn` or `tde` | SCOTCH's formulas for superluminous supernovae and tidal disruption events |
 | `x1_mass: true` | SNe Ia with negative stretch (x1 < 0) avoid hosts below 10^10 solar masses, by exp(−x1²) |
+| `grid: ghost_snia`, `ghost_snii` or `ghost_snibc` | multiply by how much more often a galaxy of that brightness and colour hosts the class in the GHOST catalogue (use with `base: uniform`; see [Matching GHOST](#matching-ghost)) |
 
 Metallicity isn't in COSMOS2020, so it comes from each galaxy's mass and star formation with the
 fundamental metallicity relation of {ref}`Mannucci et al. 2010 <ref-mannucci2010>`, with the low-mass form
@@ -269,6 +270,63 @@ With `class_models` on, every object also has:
 | `SIM_HOST_TRUE_OBJID` | the true host's COSMOS2020 id, also for hostless objects |
 | `SIM_HOST_LOGMASS`, `SIM_HOST_LOGSSFR`, `SIM_HOST_LOGOH` | the true host's log stellar mass, log sSFR [per year] and 12 + log(O/H) |
 | `SIM_HOST_RE_PLACE` | the half-light radius [arcsec] the offset was drawn with |
+
+## Matching GHOST
+
+GHOST ({ref}`Gagliano et al. 2021 <ref-gagliano2021>`) lists the host galaxies of 16,228 real transients with
+their Pan-STARRS1 photometry. The option `grid: ghost_snia` (or `ghost_snii`, `ghost_snibc`) weights each
+galaxy by how much more often a galaxy of its brightness and colour hosts that class:
+
+```yaml
+host_model: {base: uniform, grid: ghost_snia}
+```
+
+How the weights were made (`scripts/build_ghost_grids.py`, stored in `src/elynx/ghost_grids.json`):
+
+1. **GHOST hosts:** the 6,185 hosts with a transient redshift below 0.1, fitted with the same 13 templates as
+   our host spectra (see [Host spectra](#host-spectra)) to get each one's rest-frame brightness (M_r) and
+   colour (g − r). 5,891 fit well: 4,024 SN Ia, 1,508 SN II (II, IIP, IIn, IIb) and 359 SN Ib/c hosts.
+   Classes marked uncertain in GHOST are left out.
+2. **Galaxies in general:** 372,206 galaxies from the NASA-Sloan Atlas ({ref}`Blanton et al. 2011
+   <ref-blanton2011>`) between z = 0.005 and 0.1, fitted the same way. Each counts as 1/V_max (the volume in
+   which it would still be brighter than r = 17.77), so faint galaxies count as often as they really occur.
+3. **The weight:** hosts ÷ galaxies in cells of 0.5 mag in M_r and 0.1 mag in g − r, smoothed by one cell,
+   scaled so the average galaxy has weight 1, and capped at 100. Cells with almost no NSA galaxies take the
+   value of the nearest filled cell.
+
+Our galaxies get M_r and g − r from their own host spectra, so the option needs the host-spectrum fit
+(`scripts/fit_host_seds.py`); galaxies without one get weight 0. The weight of an SN Ia host rises about
+100 times from M_r = −15 to −22; SN II and Ib/c hosts lean less to bright galaxies and more to blue ones.
+
+**Checks:**
+
+| Class | GHOST hosts: M_r (10%, 50%, 90%) | NSA weighted by the grid | GHOST g − r (10%, 50%, 90%) | NSA weighted |
+|---|---|---|---|---|
+| SN Ia | −21.81, −20.34, −17.33 | −21.86, −20.30, −17.41 | 0.19, 0.53, 0.77 | 0.22, 0.53, 0.74 |
+| SN II | −21.36, −19.47, −16.56 | −21.39, −19.43, −16.60 | 0.06, 0.41, 0.84 | 0.14, 0.41, 0.71 |
+| SN Ib/c | −21.46, −19.74, −16.70 | −21.49, −19.68, −16.84 | 0.11, 0.42, 0.77 | 0.16, 0.43, 0.71 |
+
+Smoothing trims the reddest 10% of SN II and Ib/c hosts (by about 0.1 mag).
+
+Hosts drawn from COSMOS2020 with the grids, median M_r and g − r:
+
+| Redshift | Mass model (`base: mass`) | `ghost_snia` | `ghost_snii` |
+|---|---|---|---|
+| 0.02–0.1 | −17.4, 0.40 | −12.1, 0.53 | −12.0, 0.58 |
+| 0.1–0.3 | −20.4, 0.66 | −19.1, 0.41 | −18.1, 0.36 |
+| 0.3–0.6 | −21.7, 0.70 | −20.2, 0.38 | −19.3, 0.24 |
+| 1–2 | −22.3, 0.54 | −20.5, 0.14 | −20.1, 0.09 |
+
+**Limits:**
+
+- **Below z ≈ 0.1** COSMOS covers too little volume to hold bright galaxies, so drawn hosts there are dwarfs
+  whatever the weights (the mass model too). Adding nearby galaxies to the host catalogue is a separate step.
+- **Higher redshift:** the grid is measured at z < 0.1 and used unchanged at all redshifts. Galaxies were
+  brighter and bluer in the past, so drawn hosts at z > 0.3 are bluer than GHOST's (median g − r 0.38 for
+  SN Ia at z 0.3–0.6, against 0.53).
+- **Bright hosts:** at the same stellar mass, GHOST SN Ia hosts are 0.1–0.2 mag fainter than NSA galaxies
+  below 10^10.5 solar masses, and 0.3–0.9 mag fainter above it. Pan-STARRS's Kron magnitudes likely miss
+  light in large nearby galaxies, which makes the grid slightly underweight the brightest galaxies.
 
 ## A trial
 

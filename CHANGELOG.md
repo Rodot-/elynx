@@ -11,6 +11,13 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Hosts matched to GHOST (#67): new host-model option `grid: ghost_snia | ghost_snii | ghost_snibc` (with
+  `base: uniform`) weights each galaxy by how much more often a galaxy of its rest-frame brightness and colour
+  (M_r, g − r, from its host spectrum) hosts that class in GHOST (Gagliano et al. 2021), compared with the
+  NASA-Sloan Atlas at z < 0.1. Grids ship in `src/elynx/ghost_grids.json`; rebuilt with
+  `scripts/fetch_ghost.py` and `scripts/build_ghost_grids.py`. New module `elynx.ghost`; new
+  `elynx.hostsed.svo_filters`. No class file uses the option yet, so existing runs are unchanged.
+
 - Host spectra in host noise and host pictures (#116). Host noise (`host_noise: true`) takes each band's host light
   from the host's spectrum through that survey's filter curve when the run makes spectra (`hosts: {sed: true}`, on
   in the training run file); runs without spectra are unchanged, seeded runs identical. Host pictures

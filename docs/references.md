@@ -502,6 +502,19 @@ AT2018cow-like Transients*, ApJ 949, 120, [arXiv:2105.08811](https://arxiv.org/a
 catalogs*, ApJS 258, 11, [arXiv:2110.13923](https://arxiv.org/abs/2110.13923).
 *Used in:* the host-galaxy catalogue ({doc}`data`, `elynx.hosts`).
 
+(ref-gagliano2021)=
+**Gagliano, A., Narayan, G., Engel, A., Carrasco Kind, M., & LSST Dark Energy Science Collaboration 2021**,
+*GHOST: Using Only Host Galaxy Information to Accurately Associate and Distinguish Supernovae*, ApJ 908, 170,
+[arXiv:2008.09630](https://arxiv.org/abs/2008.09630).
+*Used in:* the GHOST host weights ({doc}`hosts`, `elynx.ghost`).
+
+(ref-blanton2011)=
+**Blanton, M. R., Kazin, E., Muna, D., Weaver, B. A., & Price-Whelan, A. 2011**, *Improved Background
+Subtraction for the Sloan Digital Sky Survey Images*, AJ 142, 31,
+[arXiv:1105.1960](https://arxiv.org/abs/1105.1960). The NASA-Sloan Atlas, v1.0.1 from
+[data.sdss.org](https://data.sdss.org/sas/dr17/sdss/atlas/v1/).
+*Used in:* the comparison galaxies for the GHOST host weights ({doc}`hosts`).
+
 (ref-brammer2008)=
 **Brammer, G. B., van Dokkum, P. G., & Coppi, P. 2008**, *EAZY: A Fast, Public Photometric Redshift Code*,
 ApJ 686, 1503, [arXiv:0807.1533](https://arxiv.org/abs/0807.1533). Templates: `corr_sfhz_13` from

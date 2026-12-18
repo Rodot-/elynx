@@ -24,10 +24,20 @@ COSMOS covers 2 deg², so it has almost no massive galaxies at z < 0.1, where mo
 that compares GHOST hosts to COSMOS galaxies at the same redshift can't be built. The weight has to be a
 function of the galaxy's own rest-frame properties, applied at any redshift (like today's formula weights).
 
-## Proposed method (pending answers on the PR)
+## Method (agreed on PR #120)
 1. Fit each GHOST host's PS1 grizy at its transient redshift with the same 13 templates used for our host
    spectra (`scripts/fit_host_seds.py`), giving rest-frame M_r and g−r. The COSMOS spectra give the same two
    numbers for our galaxies, so both catalogues are measured the same way.
 2. Per class group, weight grid w(M_r, g−r) = (GHOST hosts) ÷ (all galaxies), smoothed, stored in `data/`.
 3. New `host_model` option `grid: ghost_<class>` used instead of the formula weights.
 4. Check: our hosts' M_r, g−r (and SN Ia masses) against GHOST's, per class.
+
+## Results (2026-12-18)
+- NSA v1.0.1 downloaded (2.5 GB); 372,206 galaxies at 0.005 < z < 0.1, r < 17.77, used with 1/Vmax.
+- Grids: 4,024 SN Ia, 1,508 SN II, 359 SN Ib/c hosts. NSA weighted by the grid matches GHOST's M_r
+  quantiles within 0.15 mag and g − r within 0.08 (SN II, Ib/c red tails trimmed by smoothing).
+- COSMOS draws: right brightness at z 0.3–0.6 (SN Ia median M_r −20.2 vs −20.3), bluer at high z
+  (evolution), dwarfs only at z < 0.1 (COSMOS volume; separate step).
+- Mass check vs NSA: GHOST SN Ia hosts 0.1–0.2 mag fainter below log M 10.5, 0.3–0.9 above (PS1 Kron
+  likely misses light in big galaxies). Against COSMOS the gap was 0.5 mag, mostly evolution.
+- Details in docs/hosts.md, "Matching GHOST".
