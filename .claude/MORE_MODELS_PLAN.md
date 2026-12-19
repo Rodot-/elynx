@@ -53,3 +53,5 @@ reach there. 6. OK, considering 5 where possible. 7. OK.
   unchanged (edge 2 micron), s11 +396 points (Roman F158/F184, Euclid H), TDE +5992 (Roman F129-F184, Euclid J/H);
   add-survey PS1 verify error 0; add-survey with a run file without the option refused.
 
+  Answers on #123 (2026-12-18): keep the lambda^-2 tail; on in training.yaml; no max_wavelength (far-IR models:
+  issue #124); no PHOTFLAG bit.
