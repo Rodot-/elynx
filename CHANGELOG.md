@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Docs (review of code, docs and paper): References lists the ATLAS (Tonry et al. 2018, Smith et al. 2020) and
+  SkyMapper (Onken et al. 2024, Bessell et al. 2011) papers, linked from the Surveys page; Limitations names every
+  synthetic schedule (PS1, Roman, DECam, ATLAS, BlackGEM) and says `host_noise` adds the host's noise.
 - Two new classes (#32, step 3b; docs/models/rare.md), both with ELAsTiCC's ILOT classid (2244):
   - **LRN** (luminous red novae, stellar mergers; gentype 190): new model kind `lrn`, the Matsumoto & Metzger
     (2022) shell model (`elynx.models.lrn`): H/He recombination in expanding ejecta, blackbody spectra.

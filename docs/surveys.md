@@ -173,7 +173,7 @@ that pass the LSST trigger** (`configs/surveys/swift.yaml`; not in TRAIN_01-03; 
 
 ## ATLAS (made-up schedule)
 
-ATLAS (Tonry et al. 2018) watches the whole night sky with small (0.5 m) wide-field telescopes, about 19.5 mag deep.
+ATLAS ([Tonry et al. 2018](#ref-tonry2018)) watches the whole night sky with small (0.5 m) wide-field telescopes, about 19.5 mag deep.
 It publishes no list of its exposures, so, as for Pan-STARRS1, the **schedule is made up from published numbers**
 (`src/elynx/surveys/atlas.py`, `configs/surveys/atlas.yaml`); the **filter curves are real** (SVO `Misc/Atlas.cyan`
 and `Misc/Atlas.orange`, total throughput including the atmosphere).
@@ -184,7 +184,7 @@ and `Misc/Atlas.orange`, total throughput including the atmosphere).
   15 minutes apart. About 750 exposures per telescope per night (published: about 900); 30% of nights lost to weather.
 - **Filters:** Haleakala uses cyan (c, 420-650 nm) within 7 days of new moon and orange (o, 560-820 nm) otherwise;
   Mauna Loa stays in o.
-- **Depth:** median 5-sigma 19.5 in c and 19.0 in o per exposure (Smith et al. 2020), spread 0.35 mag, at most 19.8.
+- **Depth:** median 5-sigma 19.5 in c and 19.0 in o per exposure ([Smith et al. 2020](#ref-smith2020atlas)), spread 0.35 mag, at most 19.8.
 - **Camera:** 1.86 arcsec pixels, read noise 11 e-, seeing about 3.7-5 arcsec.
 - **Every exposure is kept** by default (about 600 points per object over a 2-year window), as ATLAS's own forced
   photometry reports them. `nightly_stack: true` combines each night's 4 exposures of a field into one point: a
@@ -194,7 +194,7 @@ It never decides which objects are kept (not a trigger). The schedule is cached 
 
 ## SkyMapper (real exposures)
 
-SkyMapper's Southern Survey (Onken et al. 2024) imaged the southern sky in six filters (u, v, g, r, i, z) from 2014
+SkyMapper's Southern Survey ([Onken et al. 2024](#ref-onken2024)) imaged the southern sky in six filters (u, v, g, r, i, z) from 2014
 to 2021 with a 1.35 m telescope. Its **real exposures** are used: the public DR4 image table, Main Survey (100 s) and
 Shallow Survey (5-40 s) images, about 400,000 exposures (`src/elynx/surveys/skymapper.py`,
 `configs/surveys/skymapper.yaml`).
@@ -203,7 +203,7 @@ Shallow Survey (5-40 s) images, about 400,000 exposures (`src/elynx/surveys/skym
   service, 10 s apart; saved in `$ELYNX_DATA_DIR/skymapper`).
 - **Depth of each exposure** comes from its measured zero point, sky level and seeing, with the DR4 camera gain
   (0.75 ADU per electron) and a read noise of 10 e-.
-- **Filter curves:** SVO (Bessell et al. 2011), including the atmosphere. They are **normalized to a peak of 1**, so
+- **Filter curves:** SVO ([Bessell et al. 2011](#ref-bessell2011)), including the atmosphere. They are **normalized to a peak of 1**, so
   their heights are not real throughputs; the survey card says so.
 - Few transients get many points: SkyMapper visited each field only a handful of times per filter over 7 years.
 

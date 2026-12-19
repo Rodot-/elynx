@@ -188,6 +188,31 @@ Survey Data Release 2*, ApJS 255, 20, [arXiv:2101.05765](https://arxiv.org/abs/2
 *Used in:* `elynx/surveys/swift.py`: the supernova filter mode's exposure split, the visit schedule, the
 saturation limit and the redshift option.
 
+### ATLAS
+
+(ref-tonry2018)=
+**Tonry, J. L., et al. 2018**, *ATLAS: A High-cadence All-sky Survey System*, PASP 130, 064505,
+[doi:10.1088/1538-3873/aabadf](https://doi.org/10.1088/1538-3873/aabadf).
+*Used in:* the ATLAS units, schedule, filters and camera (`elynx.surveys.atlas`, {doc}`surveys`).
+
+(ref-smith2020atlas)=
+**Smith, K. W., et al. 2020**, *Design and Operation of the ATLAS Transient Science Server*, PASP 132, 085002,
+[doi:10.1088/1538-3873/ab936e](https://doi.org/10.1088/1538-3873/ab936e).
+*Used in:* the ATLAS depths per exposure (`elynx.surveys.atlas`).
+
+### SkyMapper
+
+(ref-onken2024)=
+**Onken, C. A., et al. 2024**, *SkyMapper Southern Survey: Data Release 4*, PASA 41, e061,
+[doi:10.1017/pasa.2024.53](https://doi.org/10.1017/pasa.2024.53).
+*Used in:* the SkyMapper exposures, gain and read noise (`elynx.surveys.skymapper`,
+`scripts/fetch_skymapper_visits.py`).
+
+(ref-bessell2011)=
+**Bessell, M., et al. 2011**, *SkyMapper Filter Set: Design and Fabrication of Large-Scale Optical Filters*, PASP
+123, 789, [doi:10.1086/660849](https://doi.org/10.1086/660849).
+*Used in:* the SkyMapper filter curves (via the SVO filter service).
+
 ### Imaging surveys used for host images
 
 (ref-dey2019)=
