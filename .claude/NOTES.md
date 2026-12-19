@@ -30,7 +30,7 @@ Main machine (daytime use allowed by the user until 17:00), separate worktrees, 
   SNIa-Lensed, SNIa-BayeSN, SNIb-/SNIc-/SNII-Templates; KN_K17 not checked (over 3 GB to build).
 
 ## Environment
-- conda env at `./env` (python 3.12, lightcurvelynx 0.8.4 from conda-forge, since 2026-12-14; 0.8.3 from 2026-12-09, before that 0.8.1). `environment.yml` in repo.
+- conda env at `./env` (python 3.12, lightcurvelynx 0.8.5 from conda-forge, since 2026-12-19; 0.8.4 from 2026-12-14; 0.8.3 from 2026-12-09, before that 0.8.1). `environment.yml` in repo.
 - Library caches redirected into `data/cache` (set in `src/elynx/__init__.py` + conda env vars).
 - Resource caps: jobs <= 16 (MAX_JOBS in pipeline.py).
 
@@ -390,3 +390,14 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   exposure; checked: the implied sky brightness is plausible, r 20.7, z 18.5 mag/arcsec^2), background (ADU/pix),
   fwhm_mean, gain 0.75 ADU/e- (Onken+2024 sec 2.1), read noise 10 e- (LightCurveLynx).
 - SVO SkyMapper curves are normalized to peak 1 (Bessell+2011); cards now note that (CURVE_NORMALIZED).
+
+## 2026-12-19: LightCurveLynx 0.8.5 (issue #102, PR #129)
+
+- Seeded run (SNIa-SALT3, TDE, SLSN-I-Magnetar, SNIax, KN_B19; n 30; rubin, ztf, jwst; seed 7) on babybunny: master
+  + 0.8.4 vs this branch + 0.8.5: 15 Parquet files identical column by column (file bytes differ: metadata only).
+- Template building on babybunny, one process: SNIax (1,001 templates, 113 M cells) ours 3.9 s vs upstream
+  `from_components` 42 s; KN_K17 (329, 257 M) 9.9 s vs 136 s; peak RSS about equal; 40 random templates each give
+  identical SEDs. Profile (200 SNIax templates, 7.5 s): `np.unique` x3 in `_three_column_to_matrix` 5.1 s (69%),
+  the whole unpacking 6.6 s (88%), the spline fit 0.7 s.
+- Decision (user, PR #129): keep `grid_sed_template`; draft an upstream feature request (issue #130) for the user to post.
+

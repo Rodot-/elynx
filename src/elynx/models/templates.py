@@ -132,9 +132,12 @@ def grid_sed_template(phases: np.ndarray, waves: np.ndarray, flux: np.ndarray) -
 
     Gives exactly the template ``SEDTemplate.from_components(phases, waves, flux,
     interpolation_type="linear")`` gives, without its round trip through a three-column table.
-    In LightCurveLynx 0.8.3 and 0.8.4 that round trip looks up every grid cell's row and column one
-    at a time, which took 6-15 minutes for the largest libraries (KN_K17, SNIax; issue #41).
-    LightCurveLynx fixed this upstream (their PR #1112, after 0.8.4); see issue #100.
+    In LightCurveLynx 0.8.3 and 0.8.4 that round trip looked up every grid cell's row and column
+    one at a time, which took 6-15 minutes for the largest libraries (KN_K17, SNIax; issue #41).
+    0.8.5 vectorized it (their PR #1112) but still sorts every cell three times: building all
+    SNIax templates takes 42 s there against 3.9 s here, KN_K17 136 s against 9.9 s (issue #102).
+    This sets the attributes ``SEDTemplate.__init__`` sets (checked against ``from_components`` in
+    ``tests/test_fast_templates.py``, which fails if LightCurveLynx changes them).
 
     Parameters
     ----------
