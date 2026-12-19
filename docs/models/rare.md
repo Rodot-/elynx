@@ -59,7 +59,9 @@ in the ejecta.
 brighten in the infrared) is not modelled, as in the paper. The first peak comes from the hot outer ejecta only;
 the paper suggests a collision with gas lost before the merger can make it brighter and longer, which isn't
 included. The plateau temperature is often 2,000–3,000 K, below the 3,000–4,000 K the paper quotes for observed
-events.
+events. We keep the paper's definition; `model.emitting_radius_scale` (default 1) tunes it: it multiplies the
+emitting radius at fixed luminosity, so the temperature scales as its −½ power (0.43 turns 2,300 K into about
+3,500 K). A new value builds a new library.
 
 ```{class-settings} LRN
 ```

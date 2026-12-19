@@ -52,6 +52,16 @@ def test_lrn_plateau_matches_the_paper_scalings():
     assert lum[-1] == 0 or lum[-1] < 1e-3 * lum.max()  # dark at the end, no late rise
 
 
+def test_emitting_radius_scale_tunes_only_the_temperature():
+    t, lum, teff, r_lum = lrn_lightcurve(1.0, 300.0, 10.0)
+    t2, lum2, teff2, r2 = lrn_lightcurve(1.0, 300.0, 10.0, r_lum_scale=0.43)
+    assert np.array_equal(lum, lum2)
+    on = lum > 0
+    assert np.allclose(teff2[on], teff[on] * 0.43**-0.5)
+    with pytest.raises(ValueError):
+        lrn_lightcurve(1.0, 300.0, 10.0, r_lum_scale=0.0)
+
+
 def test_more_mass_means_a_longer_plateau():
     def end(m):
         t, lum, *_ = lrn_lightcurve(m, 300.0, 10.0)

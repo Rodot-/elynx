@@ -18,6 +18,10 @@ model:
     mej: {loguniform: [0.03, 100]}    # Msun
     vej: {loguniform: [200, 1500]}    # km/s, the mean (energy) velocity v_E
     r0: {loguniform: [3, 1000]}       # Rsun
+  # Blackbody temperature: 1.0 = the paper's (their Eq. 19; plateaus often 2,000-3,000 K). Values
+  # below 1 shrink the emitting radius and raise the temperature as scale^-0.5 (same luminosity);
+  # for example 0.43 turns 2,300 K into about 3,500 K, as quoted for observed LRNe.
+  emitting_radius_scale: 1.0
   # Karambelkar et al. (2023): dN/dL ~ L^(-2.5 +- 0.3) for -16 <= M_r <= -11.
   luminosity_function: {band: sdssr, slope: -2.5, range: [-16.0, -11.0]}
 host_dust: {wv07: true, av_max: 3.0, rv: 3.1}   # as for the other star-forming-host classes

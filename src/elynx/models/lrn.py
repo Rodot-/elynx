@@ -182,6 +182,7 @@ def lrn_lightcurve(
     t_end_days: float = 1000.0,
     n_shells: int = 60,
     n_steps: int = 4000,
+    r_lum_scale: float = 1.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Bolometric light curve of one LRN (Matsumoto & Metzger 2022 shell model).
 
@@ -196,6 +197,9 @@ def lrn_lightcurve(
     t_end_days : float, default 1000
     n_shells, n_steps : int
         Velocity shells and (log-spaced) time steps.
+    r_lum_scale : float, default 1.0
+        Multiplies the emitting radius used for the blackbody temperature (1 = the paper's Eq. 19).
+        The luminosity is unchanged, so the temperature scales as ``r_lum_scale ** -0.5``.
 
     Returns
     -------
@@ -245,6 +249,9 @@ def lrn_lightcurve(
         alive[idx[energy[idx] < e_floor[idx]]] = False
         lum[k] = l_shell.sum()
         r_lum[k] = rad[np.argmax(l_shell)]
+    if r_lum_scale <= 0:
+        raise ValueError(f"r_lum_scale must be > 0, got {r_lum_scale}")
+    r_lum = r_lum * r_lum_scale
     with np.errstate(divide="ignore", invalid="ignore"):
         t_eff = np.where(r_lum > 0, (lum / (4.0 * np.pi * SIGMA_SB * r_lum**2)) ** 0.25, 0.0)
     return t_grid / DAY, lum, t_eff, r_lum
@@ -317,7 +324,13 @@ def _build(mcfg: dict, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, p
             raise RuntimeError(f"{name}: only {len(fl)}/{n} LRN templates after {tried} draws")
         tried += 1
         pars = {k: float(draw_prior(p, 1, rng)[0]) for k, p in mcfg["priors"].items()}
-        t, lum, teff, _ = lrn_lightcurve(pars["mej"], pars["vej"], pars["r0"], t_end_days=hi)
+        t, lum, teff, _ = lrn_lightcurve(
+            pars["mej"],
+            pars["vej"],
+            pars["r0"],
+            t_end_days=hi,
+            r_lum_scale=float(mcfg.get("emitting_radius_scale", 1.0)),
+        )
         good = lum > 0
         lum_p = np.interp(ph, t[good], lum[good], left=0.0, right=0.0)
         teff_p = np.interp(ph, t[good], teff[good], left=0.0, right=0.0)
@@ -343,7 +356,7 @@ def library_from_lrn(mcfg: dict, name: str, use_cache: bool = True) -> TemplateL
     ----------
     mcfg : dict
         The class's ``model`` section (priors on ``mej`` [Msun], ``vej`` [km/s] and ``r0``
-        [Rsun], grids, accepted peak M_r range).
+        [Rsun], grids, accepted peak M_r range, ``emitting_radius_scale``).
     name : str
         Class name, used for the cache file.
     use_cache : bool, default True
