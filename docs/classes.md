@@ -149,6 +149,7 @@ object whose peak rest-frame M_B, after `normalize`, offsets and scatter, is bri
 already fainter are unchanged. The SNIIn classes use −20, where the SLSN-II classes start ({doc}`models/luminous_fast`).
 Class ID 2247 (SLSN-II) is not an ELAsTiCC class; to compare with ELAsTiCC labels, map it to 2242 (SLSN).
 
-Still to come: non-transient classes.  New model *kinds* (e.g. PyLIMA or LCLIB light-curve
+Still to come: non-transient classes, including microlensing
+([#33](https://github.com/Rodot-/elynx/issues/33)).  New model *kinds* (e.g. PyLIMA or LCLIB light-curve
 libraries for non-transient classes) are added by registering a builder in
 `elynx/models/factory.py`.

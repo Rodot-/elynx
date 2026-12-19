@@ -77,4 +77,7 @@ reach there. 6. OK, considering 5 where possible. 7. OK.
   PyLIMAWrapperModel, BagleWrapperModel and the Microlensing effect (VBMicrolensing), but none of mosfit, pyLIMA,
   BAGLE or VBMicrolensing is on conda-forge (checked with mamba search). PyPI has mosfit 1.3, pylima 1.9.8 and
   vbmicrolensing 5.7; BAGLE is not on PyPI. Microlensing overlaps issue #33 (non-transient classes). Questions
-  asked in the draft PR; no code until answered.
+  asked in the draft PR #131; no code until answered.
+  User 2026-12-19 (PR #131): yes to all three suggestions: conda-forge only (no pip installs); skip MOSFiT
+  (redback and the PLAsTiCC MOSFiT grids cover its models); microlensing moves to issue #33 with the other
+  non-transient classes. Step 4 is closed with no code; #32 is done apart from SUGAR (#77) and far-IR models (#124).

@@ -147,8 +147,8 @@ Each class YAML gets a `rate:` block (copied from ELAsTiCC2 `DNDZ`/`DNDZ_ALLSCAL
 | Model | Wrapper | Physics |
 |---|---|---|
 | **redback** library | `RedbackWrapperModel` | kilonovae (Metzger, Bulla-surrogate, two-component), magnetar-powered SLSNe, Arnett, CSM interaction (Ibn/Icn/IIn), shock cooling, TDE (MOSFiT/Mockler), GRB afterglows (afterglowpy), FBOT/LFBOT models |
-| **MOSFiT** | `MOSFiTWrapperModel` | regenerate MOSFiT models on the fly instead of fixed grids |
-| **microlensing** | `PyLIMAWrapperModel`, BAGLE, VBMicrolensing | ELAsTiCC uLens classes |
+| **MOSFiT** | `MOSFiTWrapperModel` | regenerate MOSFiT models on the fly instead of fixed grids. **Skipped** (user, PR #131, 2026-12-19): not on conda-forge, and redback plus the PLAsTiCC grids cover its models |
+| **microlensing** | `PyLIMAWrapperModel`, BAGLE, VBMicrolensing | ELAsTiCC uLens classes. **Moved to #33** (user, PR #131, 2026-12-19); the packages are not on conda-forge |
 
 ### Literature classes not in ELAsTiCC (candidates)
 * **Fast blue optical transients / LFBOTs** (AT2018cow-like) — redback FBOT/magnetar models.

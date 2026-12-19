@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **More models (#32), step 4 (PR #131):** no code. MOSFiT and the microlensing packages (pyLIMA, BAGLE,
+  VBMicrolensing) are not on conda-forge. MOSFiT is skipped, since redback and the PLAsTiCC MOSFiT grids already
+  cover its models; microlensing moves to the non-transient classes (#33).
+
 - LightCurveLynx 0.8.5 (issue #102). Simulated values are unchanged: a seeded run of 5 classes (SNIa-SALT3, TDE,
   SLSN-I-Magnetar, SNIax, KN_B19; 30 each; Rubin, ZTF and JWST; seed 7) gives identical values with 0.8.4 and 0.8.5.
   0.8.5 includes LightCurveLynx's faster template building (their PR #1112), but it is still 10-14 times slower than
