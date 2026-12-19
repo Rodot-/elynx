@@ -38,6 +38,36 @@ random. Converted to SIMSED format with `scripts/convert_possis.py`.
 ```{class-settings} KN_B19
 ```
 
+(model-kn-gw)=
+## KN-GW
+
+**What it is.** Kilonovae found after a gravitational-wave (GW) alert: the KN_B19 POSSIS grid, but an object is
+kept when the GW detectors see the merger, not by the optical trigger. Face-on binaries are louder in GWs, so the
+kept objects favour small viewing angles, and the kilonova's viewing angle is the binary's inclination.
+
+**Choices and why.**
+
+- **GW detection** (`gw_detection`, `elynx.gw`): signal-to-noise
+  8 × (d_horizon / d_L) × Θ / 4, with d_horizon = 2.264 × range and Θ (0–4) from a random sky position and
+  polarization and the inclination ({ref}`Finn & Chernoff 1993 <ref-finn1993>`;
+  {ref}`Schutz 2011 <ref-schutz2011>`). Kept when it reaches 8. The range is 280 Mpc, the O5 LIGO BNS range in
+  {ref}`Andreoni et al. (2024) <ref-andreoni2024>` (O4 is about 160 Mpc). The detector network is treated as one
+  detector with this range. Objects with no optical observation at all are dropped.
+- **Redshifts:** out to the GW horizon plus 5% (634 Mpc × 1.05, z ≈ 0.14), not the optical z_max.
+- **Follow-up:** the Rubin ToO survey (`rubin_too`, {doc}`../surveys`) observes about a third of them after the
+  alert. The alert time is the merger time: `MJD_TRIGGER` = `SIM_T0`, and `TRIGGER_GW` = 1.
+- **Rate:** 98 (+260 −85) BNS mergers per Gpc³ per year (GWTC-3, {ref}`Abbott et al. 2023 <ref-abbott2023>`),
+  flat in redshift. KN_B19 keeps ELAsTiCC's 320.
+- **Check:** in a 60-object trial, mean |cos θ| 0.79 (0.5 for random orientations), GW signal-to-noise 8 to 46
+  (median 11), and 13% detected by the normal LSST survey alone.
+- Host dust, hosts and placement as KN_B19. HEAD gets `SIM_GW_SNR`; the viewing angle is `SIM_COSTHETA`.
+
+**Limits.** One equivalent detector, no sky-localization area (every alert gets the same follow-up), and no
+neutron star–black hole mergers.
+
+```{class-settings} KN-GW
+```
+
 (model-grb-afterglow)=
 ## GRB-Afterglow
 

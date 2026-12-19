@@ -20,7 +20,7 @@ redshift estimators and foundation models that have to work across surveys.
 
 ## What it does
 
-- **43 classes of transients:** the 21 ELAsTiCC2 models, plus template and model variants and 8
+- **48 classes of transients:** the 21 ELAsTiCC2 models, plus template and model variants and 10
   [redback](https://redback.readthedocs.io/) classes. Each class has a documented model, with a reason for every
   setting ([Models](http://jackobrien.info/elynx/models/index.html)).
 - **Eleven real surveys:** Rubin (LSST), ZTF, Pan-STARRS1, DECam, ATLAS, SkyMapper, BlackGEM, Roman, Euclid, Swift
@@ -31,7 +31,8 @@ redshift estimators and foundation models that have to work across surveys.
 - **Add without changing:** `elynx add-survey` adds new surveys to a finished dataset. It observes the same objects,
   and every stored value stays the same.
 - **Realistic populations:** redshifts follow each class's volumetric rate, and class sizes follow the expected
-  observed rates (or set both by hand). Objects are kept when LSST detects them, as in ELAsTiCC.
+  observed rates (or set both by hand). Objects are kept when LSST detects them, as in ELAsTiCC (KN-GW: when
+  gravitational-wave detectors see the merger).
 - **Host galaxies:** hosts from real catalogues, with pictures of each host (HST images or look-alikes, and real
   stamps from Legacy Surveys, Pan-STARRS1, SDSS and ZTF).
 - **Truth stored:** the noiseless flux at every observation and on a half-day grid.

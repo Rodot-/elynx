@@ -37,6 +37,7 @@ from astropy.cosmology import FlatLambdaCDM
 
 from elynx import DATA_DIR, PROJECT_ROOT, __version__, recipe
 from elynx.config import available_classes, load_class_config
+from elynx.gw import gw_settings, horizon_mpc
 from elynx.hosts import HostLibrary, MWDust
 from elynx.io import ModelWriter, write_top_level
 from elynx.models.factory import build_model
@@ -50,7 +51,6 @@ from elynx.rates import (
 )
 from elynx.simulate import SimContext, run_class
 from elynx.surveys import build_survey
-from elynx.gw import gw_settings, horizon_mpc
 from elynx.zmax import estimate_zmax
 
 if TYPE_CHECKING:
@@ -434,7 +434,8 @@ def class_zrange(
     """Redshift range of one class.
 
     From the run and class settings, cut at the detectability z_max (unless
-    ``redshift.zmax_cut`` is False). Classes with ``gw_detection`` are cut at the GW horizon instead.
+    ``redshift.zmax_cut`` is False). Classes with ``gw_detection`` are cut at the GW horizon
+    instead.
 
     Parameters
     ----------
@@ -458,7 +459,9 @@ def class_zrange(
     zmin = max(ccfg.get("redshift", {}).get("min", cfg["redshift"]["min"]), 0.0)
     zmax = min(ccfg.get("redshift", {}).get("max", cfg["redshift"]["max"]), cfg["redshift"]["max"])
     gw = gw_settings(ccfg)
-    if gw is not None:  # GW-found classes: out to the GW horizon (5% margin), not the optical z_max
+    if (
+        gw is not None
+    ):  # GW-found classes: out to the GW horizon (5% margin), not the optical z_max
         from astropy import units as u
         from astropy.cosmology import z_at_value
 

@@ -477,7 +477,8 @@ def _epoch_followup(
 ) -> pd.DataFrame | None:
     """Follow-up with its own filters and exposure time per epoch (``followup.epochs``).
 
-    The first epoch starts ``U(start_days)`` after the trigger (the wait for night time); each epoch
+    The first epoch starts ``U(start_days)`` after the trigger (the wait for night time); each
+    epoch
     is ``delay_days`` after that start, with its filters 0.02 days apart. Random draws: the start,
     then the noise.
 
@@ -875,7 +876,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     t0 = rng.uniform(t_lo, t_hi, n)
     mwebv = ctx.dust.ebv(ra, dec) if ctx.dust is not None else np.zeros(n)
     class_par = spec.sample(n, z, rng, distmod)
-    # GW-found classes (gw_detection, e.g. KN-GW): kept when the GW detectors see the binary, not by
+    # GW-found classes (gw_detection, e.g. KN-GW): kept when the GW detectors see the binary, not
+    # by
     # the optical trigger. Own random numbers, so the other draws don't change.
     gw = gw_settings(ctx.class_cfg)
     gw_snr_all = None

@@ -3,16 +3,16 @@
 SNe Ia-CSM show a diluted SN Ia spectrum with SN IIn-like emission on top (Silverman et al. 2013;
 Sharma et al. 2023). Each template is the sum of
 
-* a SALT3 SN Ia (``model.ia``: x1, c and peak M_B drawn as for normal SNe Ia), continued after the end of
-  the SALT3 model with a fixed decline (``tail_mag_per_day``), and
+* a SALT3 SN Ia (``model.ia``: x1, c and peak M_B drawn as for normal SNe Ia), continued after the
+  end of the SALT3 model with a fixed decline (``tail_mag_per_day``), and
 * one template of an interaction library (``model.csm.path``, default the MOSFiT SN IIn library of
   PLAsTiCC/ELAsTiCC), scaled to a drawn peak magnitude and started near the SN Ia explosion.
 
 ``model.csm.select`` keeps only interaction templates whose rest-frame r-band decline from peak to
-+100 days (``decline_100d``, mag) and time above 20% of peak flux (``duration_20``, days) lie in the
-given ranges. Templates are evaluated at 10 pc in the rest frame, on the wavelengths both parts cover,
-and cached in ``data/derived/sedcache`` (seeded, so a library is reproducible). The result is an
-ordinary :class:`~elynx.models.templates.TemplateLibrary`.
++100 days (``decline_100d``, mag) and time above 20% of peak flux (``duration_20``, days) lie in
+the given ranges. Templates are evaluated at 10 pc in the rest frame, on the wavelengths both parts
+cover, and cached in ``data/derived/sedcache`` (seeded, so a library is reproducible). The result
+is an ordinary :class:`~elynx.models.templates.TemplateLibrary`.
 """
 
 from __future__ import annotations
@@ -47,7 +47,8 @@ def shape_stats(phases: np.ndarray, waves: np.ndarray, flux: np.ndarray) -> tupl
     Returns
     -------
     tuple of float
-        (decline_100d, duration_20); the decline is ``inf`` when the light curve ends before +100 d.
+        (decline_100d, duration_20); the decline is ``inf`` when the light curve ends before +100
+        d.
     """
     band = sncosmo.get_bandpass("sdssr")
     trans = np.interp(waves, band.wave, band.trans, left=0.0, right=0.0)
@@ -65,9 +66,7 @@ def shape_stats(phases: np.ndarray, waves: np.ndarray, flux: np.ndarray) -> tupl
     return dec, float(above[-1] - above[0])
 
 
-def _ia_flux(
-    src: Any, phases: np.ndarray, waves: np.ndarray, tail: float
-) -> np.ndarray:
+def _ia_flux(src: Any, phases: np.ndarray, waves: np.ndarray, tail: float) -> np.ndarray:
     """SALT3 flux on the grid; zero before the model starts, a fixed decline after it ends."""
     lo, hi = src.minphase(), src.maxphase()
     inside = np.clip(phases, lo, hi)
@@ -83,7 +82,9 @@ def _build(mcfg: dict, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, p
     rng = np.random.default_rng(int(mcfg.get("seed", 1)))
     n = int(mcfg.get("n_templates", 300))
     lo, hi = map(float, mcfg.get("phase_range", [-20.0, 600.0]))
-    phases = np.unique(np.concatenate([np.arange(lo, min(hi, 60.0), 1.0), np.arange(60.0, hi + 1, 5.0)]))
+    phases = np.unique(
+        np.concatenate([np.arange(lo, min(hi, 60.0), 1.0), np.arange(60.0, hi + 1, 5.0)])
+    )
 
     # interaction library, cut to the selected shapes
     lib = load_library(csm["path"], csm.get("library_kind", "simsed"))
@@ -102,7 +103,10 @@ def _build(mcfg: dict, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, p
     src = sncosmo.get_source(ia.get("source", "salt3-nir"))
     w_lo = max(float(src.minwave()), max(float(lib.waves[k][0]) for k in keep))
     w_hi = min(float(src.maxwave()), min(float(lib.waves[k][-1]) for k in keep))
-    w_lo, w_hi = max(w_lo, mcfg.get("wave_range", [0, np.inf])[0]), min(w_hi, mcfg.get("wave_range", [0, np.inf])[1])
+    w_lo, w_hi = (
+        max(w_lo, mcfg.get("wave_range", [0, np.inf])[0]),
+        min(w_hi, mcfg.get("wave_range", [0, np.inf])[1]),
+    )
     waves = np.geomspace(w_lo, w_hi, int(mcfg.get("n_waves", 200)))
     bright, faint = mcfg.get("peak_absmag_range", [-99.0, 99.0])  # accepted peak M_B of the sum
     tail = float(ia.get("tail_mag_per_day", 0.015))
@@ -112,7 +116,9 @@ def _build(mcfg: dict, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, p
     tried = 0
     while len(fl) < n:
         if tried >= 100 * n:
-            raise RuntimeError(f"{name}: only {len(fl)}/{n} templates accepted after {tried} draws")
+            raise RuntimeError(
+                f"{name}: only {len(fl)}/{n} templates accepted after {tried} draws"
+            )
         tried += 1
         x1 = float(draw_prior(ia.get("x1", 0.0), 1, rng)[0])
         c = float(draw_prior(ia.get("c", 0.0), 1, rng)[0])
@@ -145,9 +151,7 @@ def _build(mcfg: dict, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, p
                 "x1": x1,
                 "c": c,
                 "MB_ia": m_ia,
-                "csm_template": int(lib.params["index"].iloc[k])
-                if "index" in lib.params
-                else k,
+                "csm_template": int(lib.params["index"].iloc[k]) if "index" in lib.params else k,
                 "MB_csm": m_csm,
                 "csm_start": t_csm,
             }

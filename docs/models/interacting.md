@@ -114,6 +114,45 @@ found two groups, 6 of 14 below 1.5 and the rest above 2.4 solar masses; about 1
 ```{class-settings} SNIb-CSMShock
 ```
 
+(model-snia-csm)=
+## SNIa-CSM
+
+**What it is.** SNe Ia whose ejecta run into dense hydrogen-rich gas: a diluted SN Ia spectrum with SN IIn-like
+emission on top ({ref}`Silverman et al. 2013 <ref-silverman2013>`). Each of the 400 templates (model kind
+`ia_csm`, `elynx.models.ia_csm`) is the sum of a SALT3 SN Ia and one interaction template from the SNIIn-MOSFIT
+library, scaled to a drawn peak and started near the SN Ia explosion.
+
+**Choices and why.**
+
+- **Why a sum of two models:** a single CSM model (redback `csm_nickel`) can't be bright, rise in 20 days *and*
+  fade slowly: its power stops once the shock leaves the gas. Tried on about 1,000 settings, it faded about twice
+  as fast as observed (PR #125).
+- **Interaction part:** only slow, long MOSFiT IIn templates (34 of 839): r-band decline from peak to +100 days
+  ≤ 1.2 mag and ≥ 150 days above 20% of peak. Peak M_B of this part uniform from −19.5 to −18.0, start 15–20 days
+  before the SN Ia peak; our choices.
+- **SN Ia part:** a normal SN Ia (x1 ~ N(0, 1), c ~ N(0, 0.1), M_B ~ N(−19.365, 0.15)); after SALT3 ends at
+  +50 days it fades at 0.015 mag/day.
+- **Tuning:** against the 12 ZTF SNe Ia-CSM of {ref}`Sharma et al. (2023) <ref-sharma2023>` (rest-frame r,
+  median and 16–84%):
+
+  | | Sharma et al. 2023 | SNIa-CSM |
+  |---|---|---|
+  | Peak M_r | −19.1 to −20.7, median −20.0 | −20.0 (−20.8 to −19.7) |
+  | Explosion to peak | about 20 days | 20 days (19–39) |
+  | Decline, peak to +100 days | 0.5–2.0 mag, median 1.07 | 1.27 mag (0.97–1.67) |
+  | Time above 20% of peak | 130–458 days | 147 days (119–178) |
+
+- **Rate:** 29 per Gpc³ per year (0.02–0.2% of SNe Ia; Sharma et al. 2023), on the SNIa-SALT3 redshift shape.
+- **Hosts:** weighted by star formation (Sharma et al.: late-type hosts with recent star formation); WV07 host
+  dust, as the SNIIn classes.
+
+**Limits.** Objects stay bright for less time than the longest observed ones: the MOSFiT library has few longer
+templates. Spectra stop at 1.1 micron (the MOSFiT range; see {ref}`sed-extension`). The narrow Hα line isn't a
+separate component: it comes from the IIn templates' own spectra.
+
+```{class-settings} SNIa-CSM
+```
+
 ## Elsewhere: the other hydrogen-rich and stripped-envelope classes
 
 The non-interacting Type II and IIb classes are on {doc}`hydrogen_rich`, and the non-interacting Ib, Ic and

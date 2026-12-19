@@ -11,6 +11,16 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Three new classes (#32, step 3a; docs/models):
+  - **SNIa-03fg** (03fg-like / super-Chandrasekhar SNe Ia): SALT3-NIR with x1 from 0 to 3 and a brighter peak
+    (Ashall et al. 2021); rate 0.12% of SNe Ia (ASAS-SN). SALT3 classes accept `x1`/`c: {uniform: [lo, hi]}`.
+  - **SNIa-CSM**: new model kind `ia_csm`, a SALT3 SN Ia plus a slow MOSFiT SN IIn interaction template, tuned to
+    the ZTF sample of Sharma et al. 2023; rate 29 per Gpc³ per year.
+  - **KN-GW**: kilonovae kept by gravitational-wave detection (new class option `gw_detection`, `elynx.gw`), not
+    the optical trigger; out to the GW horizon. HEAD gets `TRIGGER_GW` and `SIM_GW_SNR`.
+- New follow-up survey `rubin_too` (Rubin target-of-opportunity sequence for GW alerts, Andreoni et al. 2024).
+  Follow-up surveys can set filters and exposure time per epoch (`epochs:`).
+
 - New run option `sed_extension` (#32, step 2): spectra continue past each model's red edge as a power law in
   f_nu (index 2, the Rayleigh-Jeans tail, by default) matched to the model's last 100 Angstrom, so infrared
   bands are kept for every class. PHOT gets `SIM_SEDEXT`, the share of the band past the model's edge. Off by

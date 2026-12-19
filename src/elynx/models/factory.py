@@ -124,7 +124,8 @@ def _salt_param(
     n : int
         Number of values.
     spec : dict
-        ``{uniform: [lo, hi]}``, or an asymmetric Gaussian ``{peak, sigma_minus, sigma_plus, range}``.
+        ``{uniform: [lo, hi]}``, or an asymmetric Gaussian ``{peak, sigma_minus, sigma_plus,
+        range}``.
     default_range : tuple of float
         Range of the Gaussian when ``spec`` has none.
 
@@ -136,7 +137,12 @@ def _salt_param(
         lo, hi = map(float, spec["uniform"])
         return rng.uniform(lo, hi, n)
     return asym_gauss(
-        rng, n, spec["peak"], spec["sigma_minus"], spec["sigma_plus"], *spec.get("range", default_range)
+        rng,
+        n,
+        spec["peak"],
+        spec["sigma_minus"],
+        spec["sigma_plus"],
+        *spec.get("range", default_range),
     )
 
 
@@ -677,7 +683,9 @@ def build_redback(cfg: dict) -> ModelSpec:
 
 
 def build_ia_csm(cfg: dict) -> ModelSpec:
-    """SN Ia-CSM template library: SALT3 SN Ia plus interaction templates (:mod:`elynx.models.ia_csm`).
+    """SN Ia-CSM template library: a SALT3 SN Ia plus an interaction template.
+
+    See :mod:`elynx.models.ia_csm`.
 
     Parameters
     ----------
@@ -1035,7 +1043,8 @@ def build_model(class_cfg: dict) -> ModelSpec:
     ----------
     class_cfg : dict
         Class configuration; ``model.kind`` chooses the builder (salt3, salt2, simsed, non1a,
-        sncosmo_templates, redback, ia_csm, bayesn, snemo). Lensing is added if the class asks for it.
+        sncosmo_templates, redback, ia_csm, bayesn, snemo). Lensing is added if the class asks
+        for it.
 
     Returns
     -------

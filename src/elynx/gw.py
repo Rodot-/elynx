@@ -1,19 +1,19 @@
-"""Gravitational-wave selection for classes found after a GW alert (``gw_detection`` in a class file).
+"""Gravitational-wave selection for classes found after a GW alert (``gw_detection``).
 
-Objects of such a class (for example KN-GW) don't need to pass the optical trigger: an object is kept
-when its binary would be detected by the GW detectors. The signal-to-noise ratio of a binary neutron
-star at luminosity distance ``d`` is (Finn & Chernoff 1993; Schutz 2011)::
+Objects of such a class (for example KN-GW) don't need to pass the optical trigger: an object is
+kept when its binary would be detected by the GW detectors. The signal-to-noise ratio of a binary
+neutron star at luminosity distance ``d`` is (Finn & Chernoff 1993; Schutz 2011)::
 
     SNR = 8 * (d_horizon / d) * Theta / 4,    d_horizon = 2.2643 * range,
 
-where ``range`` is the detector's sky- and orientation-averaged BNS range (the number observing runs
-quote, defined at SNR 8) and ``Theta`` (0 to 4) holds the antenna pattern for a random sky position
-and polarization and the binary's inclination::
+where ``range`` is the detector's sky- and orientation-averaged BNS range (the number observing
+runs quote, defined at SNR 8) and ``Theta`` (0 to 4) holds the antenna pattern for a random sky
+position and polarization and the binary's inclination::
 
     Theta = 2 * sqrt(F+^2 (1 + cos^2 i)^2 + 4 Fx^2 cos^2 i).
 
-Face-on binaries (cos i = +-1) are seen up to the horizon, edge-on ones about 2.8 times closer, so the
-kept objects favour small viewing angles. The detector network is treated as one equivalent
+Face-on binaries (cos i = +-1) are seen up to the horizon, edge-on ones about 2.8 times closer, so
+the kept objects favour small viewing angles. The detector network is treated as one equivalent
 detector with the given range. The inclination is the kilonova's viewing angle, so the light curve
 and the GW selection agree.
 """
@@ -52,12 +52,14 @@ def gw_settings(class_cfg: dict) -> dict | None:
     if not g:
         return None
     g = {} if g is True else dict(g)
+    rng_mpc = float(g.get("range_mpc", 280.0))
+    thr = float(g.get("snr_threshold", 8.0))
     out = {
-        "range_mpc": float(g.get("range_mpc", 280.0)),
-        "snr_threshold": float(g.get("snr_threshold", 8.0)),
+        "range_mpc": rng_mpc,
+        "snr_threshold": thr,
         "cos_inclination_param": str(g.get("cos_inclination_param", "COSTHETA")),
     }
-    if out["range_mpc"] <= 0 or out["snr_threshold"] <= 0:
+    if rng_mpc <= 0 or thr <= 0:
         raise ValueError(f"gw_detection: range_mpc and snr_threshold must be > 0, got {g}")
     return out
 
@@ -103,9 +105,7 @@ def antenna_theta(cos_i: Any, rng: np.random.Generator) -> np.ndarray:
     return 2.0 * np.sqrt(fp**2 * (1.0 + ci**2) ** 2 + 4.0 * fx**2 * ci**2)
 
 
-def gw_snr(
-    dist_mpc: Any, cos_i: Any, settings: dict, rng: np.random.Generator
-) -> np.ndarray:
+def gw_snr(dist_mpc: Any, cos_i: Any, settings: dict, rng: np.random.Generator) -> np.ndarray:
     """GW signal-to-noise ratio of binaries at the given distances and inclinations.
 
     Parameters

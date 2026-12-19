@@ -5,7 +5,7 @@ name: SNIa-03fg
 gentype: 116
 classid: 2222
 category: transient
-host_weighting: sfr        # our choice: found mostly in star-forming galaxies (Taubenberger 2017 review)
+host_weighting: sfr        # our choice
 window_rest: [-100, 300]   # as SNIa-SALT3
 model:
   kind: salt3
