@@ -113,6 +113,33 @@ class ModelSpec:
         return np.clip(flux, 0.0, None) if self.clip_negative else flux
 
 
+def _salt_param(
+    rng: np.random.Generator, n: int, spec: dict, default_range: tuple[float, float]
+) -> np.ndarray:
+    """Draw a SALT x1 or c value per object.
+
+    Parameters
+    ----------
+    rng : numpy.random.Generator
+    n : int
+        Number of values.
+    spec : dict
+        ``{uniform: [lo, hi]}``, or an asymmetric Gaussian ``{peak, sigma_minus, sigma_plus, range}``.
+    default_range : tuple of float
+        Range of the Gaussian when ``spec`` has none.
+
+    Returns
+    -------
+    numpy.ndarray
+    """
+    if "uniform" in spec:
+        lo, hi = map(float, spec["uniform"])
+        return rng.uniform(lo, hi, n)
+    return asym_gauss(
+        rng, n, spec["peak"], spec["sigma_minus"], spec["sigma_plus"], *spec.get("range", default_range)
+    )
+
+
 def asym_gauss(
     rng: np.random.Generator,
     n: int,
@@ -441,12 +468,8 @@ def build_salt3(cfg: dict) -> ModelSpec:
     wmin, wmax = model.source.minwave(), model.source.maxwave()
 
     def sample(n, z, rng, distmod):
-        x1 = asym_gauss(
-            rng, n, x1c["peak"], x1c["sigma_minus"], x1c["sigma_plus"], *x1c.get("range", [-3, 3])
-        )
-        c = asym_gauss(
-            rng, n, cc["peak"], cc["sigma_minus"], cc["sigma_plus"], *cc.get("range", [-0.3, 0.5])
-        )
+        x1 = _salt_param(rng, n, x1c, (-3.0, 3.0))
+        c = _salt_param(rng, n, cc, (-0.3, 0.5))
         dm_int = rng.normal(0.0, sig_int, n)
         mb = mb_abs + distmod - alpha * x1 + beta * c + dm_int
         x0 = 10 ** (-0.4 * (mb - 10.635))

@@ -30,6 +30,7 @@ from astropy.cosmology import FlatLambdaCDM
 
 import elynx
 from elynx.detection import detection_rng
+from elynx.gw import gw_settings, gw_snr
 from elynx.host_noise import apply_host_noise, host_info
 from elynx.lensing import WeakLensing
 from elynx.models.factory import LABEL, ModelSpec
@@ -449,6 +450,8 @@ def followup_observations(
         return None
     if not (fu.get("zmin", 0.0) <= z <= fu.get("zmax", np.inf)):
         return None
+    if "epochs" in fu:  # per-epoch filters and exposure times (e.g. the Rubin GW ToO sequence)
+        return _epoch_followup(s, spec, state, params_i, t_tr, valid, rng, det_key, host)
     fl = [f for f in fu["filters"] if valid.get(f)]
     if not fl:
         return None
@@ -459,6 +462,66 @@ def followup_observations(
     ff = np.tile(np.array(fl), len(delays))
     idx = np.array([s.meta["row_of_filter"][f] for f in ff], dtype=int)
     return observe(s, spec, state, params_i, tt, tt, ff, idx, rng, det_key, host)
+
+
+def _epoch_followup(
+    s: SurveySetup,
+    spec: ModelSpec,
+    state: Any,
+    params_i: dict,
+    t_tr: float,
+    valid: dict,
+    rng: np.random.Generator,
+    det_key: tuple | None,
+    host: dict | None,
+) -> pd.DataFrame | None:
+    """Follow-up with its own filters and exposure time per epoch (``followup.epochs``).
+
+    The first epoch starts ``U(start_days)`` after the trigger (the wait for night time); each epoch
+    is ``delay_days`` after that start, with its filters 0.02 days apart. Random draws: the start,
+    then the noise.
+
+    Parameters
+    ----------
+    s : SurveySetup
+        The survey; ``meta["row_of"]`` maps ``"<filter>|<exptime>"`` to its obstable row.
+    spec : ModelSpec
+        The class's model.
+    state : object
+        The model's sampled state.
+    params_i : dict
+        This object's parameters.
+    t_tr : float
+        Trigger time [MJD].
+    valid : dict of str to bool
+        Which filters the model covers at this redshift.
+    rng : numpy.random.Generator
+    det_key : tuple or None
+        Detection random-number key (see :func:`observe`).
+    host : dict or None
+        Host light for host noise.
+
+    Returns
+    -------
+    pandas.DataFrame or None
+        As :func:`observe`; None if no filter is valid.
+    """
+    fu = s.meta["followup"]
+    lo, hi = fu.get("start_days", [0.0, 0.0])
+    t_start = t_tr + rng.uniform(float(lo), float(hi))
+    tt, ff, idx = [], [], []
+    for ep in fu["epochs"]:
+        fl = [f for f in ep["filters"] if valid.get(f)]
+        for k, f in enumerate(fl):
+            tt.append(t_start + float(ep["delay_days"]) + 0.02 * k)
+            ff.append(f)
+            idx.append(s.meta["row_of"][f"{f}|{float(ep['exptime']):g}"])
+    if not tt:
+        return None
+    t = np.asarray(tt, float)
+    return observe(
+        s, spec, state, params_i, t, t, np.array(ff), np.asarray(idx, int), rng, det_key, host
+    )
 
 
 def peak_mag(
@@ -812,6 +875,13 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     t0 = rng.uniform(t_lo, t_hi, n)
     mwebv = ctx.dust.ebv(ra, dec) if ctx.dust is not None else np.zeros(n)
     class_par = spec.sample(n, z, rng, distmod)
+    # GW-found classes (gw_detection, e.g. KN-GW): kept when the GW detectors see the binary, not by
+    # the optical trigger. Own random numbers, so the other draws don't change.
+    gw = gw_settings(ctx.class_cfg)
+    gw_snr_all = None
+    if gw is not None:
+        cos_i = np.asarray(class_par[gw["cos_inclination_param"]], float)
+        gw_snr_all = gw_snr(dist_pc / 1e6, cos_i, gw, np.random.default_rng([int(seed), 4747]))
 
     # per-class host models (hosts.class_models); hosts are drawn first when the transient
     # depends on its host (SN Ia mass step, host dust that grows with host mass)
@@ -965,6 +1035,11 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         passed = [k for k in trig_times if k in eligible]
         need_all = trig.get("require", "any") == "all"
         accept = (len(passed) == len(eligible)) if need_all else (len(passed) > 0)
+        if gw is not None:  # the GW alert replaces the optical trigger; merger time = t0
+            assert gw_snr_all is not None
+            accept = bool(gw_snr_all[i] >= gw["snr_threshold"]) and len(phot) > 0
+            trig_times["GW"] = float(t0[i])
+            passed = ["GW"]
         if not accept:
             n_trig_fail += 1
             continue
@@ -992,8 +1067,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                 phot = pd.concat([phot, fphot], ignore_index=True)
 
         det_t = phot.loc[phot["DETECT"], "MJD"].to_numpy()
-        t_first, t_last = det_t.min(), det_t.max()
-        if pre is not None or post is not None:
+        # GW-found objects can have no optical detection at all
+        t_first, t_last = (det_t.min(), det_t.max()) if len(det_t) else (np.nan, np.nan)
+        if (pre is not None or post is not None) and np.isfinite(t_first):
             lo = t_first - (pre if pre is not None else np.inf)
             hi = t_last + (post if post is not None else np.inf)
             phot = phot[(phot["MJD"] >= lo) & (phot["MJD"] <= hi)].reset_index(drop=True)
@@ -1053,6 +1129,10 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             "NOBS": len(phot),
             "SIM_RATE_WEIGHT": float(rate_w[i]),
         }
+        if gw is not None:
+            assert gw_snr_all is not None
+            head["TRIGGER_GW"] = 1
+            head["SIM_GW_SNR"] = float(gw_snr_all[i])
         if win.get("baseline_days"):
             head["SIM_WINDOW_LO"], head["SIM_WINDOW_HI"] = float(w_lo[i]), float(w_hi[i])
         if truth_cfg.get("template_key"):

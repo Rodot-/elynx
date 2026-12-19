@@ -454,7 +454,11 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                 )
                 cols.setdefault(f"FOLLOWUP_{s.name}", []).append(int(ph is not None))
             if s.kind != "truth":
-                if ph is not None and (pre is not None or post is not None):
+                if (
+                    ph is not None
+                    and (pre is not None or post is not None)
+                    and np.isfinite(float(h["MJD_DETECT_FIRST"]))
+                ):
                     lo = float(h["MJD_DETECT_FIRST"]) - (pre if pre is not None else np.inf)
                     hi = float(h["MJD_DETECT_LAST"]) + (post if post is not None else np.inf)
                     ph = ph[(ph["MJD"] >= lo) & (ph["MJD"] <= hi)]

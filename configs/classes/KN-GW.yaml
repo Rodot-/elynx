@@ -1,0 +1,25 @@
+# Kilonovae found after a gravitational-wave (GW) alert. Not an ELAsTiCC2 class; classid 2232 (KN). Same
+# POSSIS model grid as KN_B19, but objects are kept when the GW detectors see the merger (gw_detection),
+# not by the optical trigger, so face-on binaries are favoured. Rubin target-of-opportunity follow-up:
+# survey rubin_too. Why each value: docs/models/mergers_jets.md. (issue #32, PR #125)
+name: KN-GW
+gentype: 180
+classid: 2232
+category: transient
+host_weighting: mass
+window_rest: [-100, 400]   # as KN_B19
+model:
+  kind: simsed
+  path: sed_models/possis/SIMSED.KN-B19-POSSIS   # the KN_B19 grid; 11 viewing angles in COSTHETA
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}    # as KN_B19
+time_extrapolation: {after_mag_per_day: 0.3}     # as KN_B19
+gw_detection:
+  # BNS range of the LIGO detectors in O5, 280 +- 40 Mpc (Andreoni et al. 2024, Rubin ToO 2024 report).
+  # O4 is about 160 Mpc. The network is treated as one detector with this range.
+  range_mpc: 280
+  snr_threshold: 8               # the SNR the range is defined at
+  cos_inclination_param: COSTHETA
+# GWTC-3 BNS merger rate, 98 (+260 -85) per Gpc^3 per yr (Abbott et al. 2023, binned Gaussian model, as used by
+# Andreoni et al. 2024), constant with redshift (only z < 0.15 matters here). KN_B19 uses ELAsTiCC's 3.2e-7.
+rate: {model: powerlaw, r0: 9.8e-8, alpha: 0.0}
+host_model: {base: mass, placement: {light_fraction: [0.2, 1.0], hostless_ddlr: 4.0}}   # as KN_B19
