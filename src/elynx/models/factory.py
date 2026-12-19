@@ -493,6 +493,37 @@ def build_salt3(cfg: dict) -> ModelSpec:
 
 
 # --------------------------------------------------------------------------- template libraries
+def luminosity_function_weights(lib: TemplateLibrary, lf: dict) -> np.ndarray:
+    """Template weights that give peak magnitudes the luminosity function dN/dL ~ L^slope.
+
+    ``lf`` holds ``band`` (sncosmo name, default ``sdssr``), ``slope`` (of dN/dL) and ``range``
+    ([bright, faint] peak absolute magnitudes; templates outside get weight 0). The library's own
+    spread of peak magnitudes is divided out (histogram in ``bin_mag`` bins, default 0.5 mag), so
+    the weighted templates follow dN/dM ~ 10^(-0.4 (slope + 1) M).
+
+    Parameters
+    ----------
+    lib : TemplateLibrary
+    lf : dict
+        The class's ``model.luminosity_function`` section.
+
+    Returns
+    -------
+    numpy.ndarray
+        One weight per template (not normalized).
+    """
+    mags, _ = lib.peak_absmag(lf.get("band", "sdssr"))
+    bright, faint = (float(x) for x in lf["range"])
+    width = float(lf.get("bin_mag", 0.5))
+    edges = np.arange(bright, faint + width, width)
+    inside = (mags >= bright) & (mags <= faint)
+    counts, _ = np.histogram(mags[inside], bins=edges)
+    idx = np.clip(np.searchsorted(edges, mags, side="right") - 1, 0, len(counts) - 1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        w = 10.0 ** (-0.4 * (float(lf["slope"]) + 1.0) * (mags - faint)) / counts[idx]
+    return np.where(inside & np.isfinite(w), w, 0.0)
+
+
 def build_library(cfg: dict, lib: TemplateLibrary | None = None) -> ModelSpec:
     """SNANA SED template library (SIMSED or NON1A); one template is drawn per object.
 
@@ -526,6 +557,9 @@ def build_library(cfg: dict, lib: TemplateLibrary | None = None) -> ModelSpec:
         weights *= np.exp(-0.5 * ((x - wcfg["mean"]) / wcfg["sigma"]) ** 2)
         if "range" in wcfg:
             weights *= (x >= wcfg["range"][0]) & (x <= wcfg["range"][1])
+    lf = mcfg.get("luminosity_function")
+    if lf:
+        weights *= luminosity_function_weights(lib, lf)
     non1a = mcfg.get("non1a_offsets") or {}
     magoff = np.zeros(len(lib))
     magsmear = np.zeros(len(lib))
@@ -701,6 +735,25 @@ def build_ia_csm(cfg: dict) -> ModelSpec:
     spec = build_library(cfg, lib=library_from_ia_csm(cfg["model"], cfg["name"]))
     spec.meta["composite"] = "ia_csm"
     return spec
+
+
+def build_lrn(cfg: dict) -> ModelSpec:
+    """Luminous red nova template library (Matsumoto & Metzger 2022 shell model).
+
+    See :mod:`elynx.models.lrn`.
+
+    Parameters
+    ----------
+    cfg : dict
+        Class configuration (see ``configs/classes``); its ``model`` section sets the model.
+
+    Returns
+    -------
+    ModelSpec
+    """
+    from elynx.models.lrn import library_from_lrn
+
+    return build_library(cfg, lib=library_from_lrn(cfg["model"], cfg["name"]))
 
 
 # --------------------------------------------------------------------------- BayeSN
@@ -1031,6 +1084,7 @@ _BUILDERS = {
     "sncosmo_templates": build_sncosmo_templates,
     "redback": build_redback,
     "ia_csm": build_ia_csm,
+    "lrn": build_lrn,
     "bayesn": build_bayesn,
     "snemo": build_snemo,
 }
@@ -1043,7 +1097,7 @@ def build_model(class_cfg: dict) -> ModelSpec:
     ----------
     class_cfg : dict
         Class configuration; ``model.kind`` chooses the builder (salt3, salt2, simsed, non1a,
-        sncosmo_templates, redback, ia_csm, bayesn, snemo). Lensing is added if the class asks
+        sncosmo_templates, redback, ia_csm, lrn, bayesn, snemo). Lensing is added if the class asks
         for it.
 
     Returns

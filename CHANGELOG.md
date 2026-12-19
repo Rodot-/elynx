@@ -11,6 +11,15 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- Two new classes (#32, step 3b; docs/models/rare.md), both with ELAsTiCC's ILOT classid (2244):
+  - **LRN** (luminous red novae, stellar mergers; gentype 190): new model kind `lrn`, the Matsumoto & Metzger
+    (2022) shell model (`elynx.models.lrn`): H/He recombination in expanding ejecta, blackbody spectra.
+    Rate 7.8 × 10⁻⁵ per Mpc³ per year for −16 ≤ M_r ≤ −11 (Karambelkar et al. 2023).
+  - **ILRT** (intermediate-luminosity red transients; gentype 191): redback `csm_nickel`, a weak explosion into
+    dense gas with a little ⁵⁶Ni, tuned to Cai et al. 2021; rate 2 × 10⁻⁵ per Mpc³ per year for M_r ≤ −12.
+  - New library option `model.luminosity_function` ({band, slope, range}): weights templates so peak magnitudes
+    follow dN/dL ∝ L^slope. `TemplateLibrary.peak_absmag(band)` gives peak magnitudes in any band.
+
 - Three new classes (#32, step 3a; docs/models):
   - **SNIa-03fg** (03fg-like / super-Chandrasekhar SNe Ia): SALT3-NIR with x1 from 0 to 3 and a brighter peak
     (Ashall et al. 2021); rate 0.12% of SNe Ia (ASAS-SN). SALT3 classes accept `x1`/`c: {uniform: [lo, hi]}`.

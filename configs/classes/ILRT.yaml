@@ -1,0 +1,38 @@
+# Intermediate-luminosity red transients (SN 2008S-like; possibly electron-capture SNe): a weak
+# explosion inside dense circumstellar gas with a little 56Ni (redback csm_nickel), tuned to the
+# ILRTs of Cai et al. (2021). Why each value: docs/models/rare.md.
+name: ILRT
+gentype: 191
+classid: 2244                 # ELAsTiCC ILOT
+category: transient
+host_weighting: sfr           # ILRTs are found in star-forming galaxies (Karambelkar et al. 2023)
+window_rest: [-20, 500]       # rest-frame days relative to phase 0 (explosion)
+model:
+  kind: redback
+  redback_model: csm_nickel
+  n_templates: 400
+  seed: 191
+  phase_range: [0.1, 500]
+  peak_absmag_range: [-16.5, -11.0]   # accepted peak M_B
+  fixed: {kappa_gamma: 0.03}          # gamma-ray opacity for 56Ni/56Co decay (cm^2/g), the usual value
+  # Our choices, tuned so peak M_r, rise, time to half brightness and the 56Co-like tail match
+  # Cai et al. (2021); see the docs for the comparison. M_Ni = f_nickel * mej ~ 1e-4 - 3e-3 Msun
+  # (Cai et al.: 1e-4 - 5e-3); kinetic energy ~1e49 erg, below the ~1e50 erg of an electron-capture SN.
+  priors:
+    mej: {loguniform: [0.5, 1.5]}
+    f_nickel: {loguniform: [1.0e-4, 3.0e-3]}
+    csm_mass: {loguniform: [0.1, 0.5]}
+    ek: {loguniform: [1.0e+48, 1.5e+49]}
+    eta: {uniform: [0.0, 1.0]}
+    rho: {loguniform: [1.0e-11, 1.0e-10]}
+    r0: {loguniform: [2, 20]}
+    kappa: {uniform: [0.1, 0.34]}
+    temperature_floor: {uniform: [4000, 6000]}
+  # Karambelkar et al. (2023): dN/dL ~ L^(-2.5 +- 0.5); measured for M_r <= -13.5, extended to -12.
+  luminosity_function: {band: sdssr, slope: -2.5, range: [-15.7, -12.0]}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}   # as for the other core-collapse classes
+# Karambelkar et al. (2023): 2.6e-6 per Mpc^3 per yr for M_r <= -13.5; their extrapolation to
+# M_r <= -12 with the same luminosity function is ~2e-5 (about 20% of core-collapse SNe, as
+# Thompson et al. 2009 found). cc_s15 is 6.17e-5 at z = 0, so scale 0.32.
+rate: {model: cc_s15, scale: 0.32}
+host_model: {base: sfr, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

@@ -489,6 +489,30 @@ interferometer*, Phys. Rev. D 47, 2198, [doi:10.1103/PhysRevD.47.2198](https://d
 Grav. 28, 125023, [ADS 2011CQGra..28l5023S](https://ui.adsabs.harvard.edu/abs/2011CQGra..28l5023S).
 *Used in:* the GW horizon and range (`elynx.gw`; {doc}`models/mergers_jets`).
 
+### Luminous red novae and intermediate-luminosity red transients
+
+(ref-matsumoto2022)=
+**Matsumoto, T., & Metzger, B. D. 2022**, *Light-curve Model for Luminous Red Novae and Inferences about the Ejecta
+of Stellar Mergers*, ApJ 938, 5, [doi:10.3847/1538-4357/ac6269](https://doi.org/10.3847/1538-4357/ac6269).
+*Used in:* the LRN light-curve model (`elynx.models.lrn`) and its parameter ranges ({doc}`models/rare`).
+
+(ref-karambelkar2023)=
+**Karambelkar, V. R., et al. 2023**, *Volumetric Rates of Luminous Red Novae and Intermediate-luminosity Red
+Transients with the Zwicky Transient Facility*, ApJ 948, 137,
+[doi:10.3847/1538-4357/acc2b9](https://doi.org/10.3847/1538-4357/acc2b9).
+*Used in:* LRN and ILRT rates, luminosity functions, brightness ranges and hosts ({doc}`models/rare`).
+
+(ref-cai2021)=
+**Cai, Y.-Z., et al. 2021**, *Intermediate-luminosity red transients: Spectrophotometric properties and connection
+to electron-capture supernova explosions*, A&A 654, A157,
+[doi:10.1051/0004-6361/202141078](https://doi.org/10.1051/0004-6361/202141078).
+*Used in:* ILRT tuning (peak, rise, decline, late tail, colours, 56Ni mass) ({doc}`models/rare`).
+
+(ref-thompson2009)=
+**Thompson, T. A., et al. 2009**, *A New Class of Luminous Transients and a First Census of their Massive Stellar
+Progenitors*, ApJ 705, 1364, [doi:10.1088/0004-637X/705/2/1364](https://doi.org/10.1088/0004-637X/705/2/1364).
+*Used in:* the ILRT rate cross-check (about 20% of core-collapse SNe) ({doc}`models/rare`).
+
 ## Rates
 
 (ref-madau2014)=

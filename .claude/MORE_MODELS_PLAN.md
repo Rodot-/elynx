@@ -66,3 +66,9 @@ reach there. 6. OK, considering 5 where possible. 7. OK.
     z to the horizon; survey rubin_too (Andreoni 2024 gold sequence, fraction 0.33, per-epoch filters/exptime).
     60-object trial: mean |cos i| 0.79, SNR 8-46, 30% followed up and all detected.
   - Silicon/sulfur SNe (21yfj): issue #126. After this and the LRN/ILRT PR: run review-everything (user).
+- Step 3b (2026-12-19, branch lrn-ilrt): LRN = new kind lrn (src/elynx/models/lrn.py), Matsumoto & Metzger 2022
+  per-shell model (Saha H/He EOS table, -P dV/dt + diffusion leak, Eq. 7 opacity, blackbody at Eq. 19 T_eff).
+  Check: M=1, v=300, R0=10 -> plateau ~110 d at ~5e38 (paper scalings 140-150 d, 5-6e38). Plateau T 2000-3000 K
+  (paper quotes 3000-4000 K for observed events; not tuned). Priors log-U mej 0.03-100, vej 200-1500, r0 3-1000.
+  ILRT = redback csm_nickel, 14 tuning rounds (scratch ilrt/i1..i14); rise vs fade trade-off can't be fixed.
+  Both: luminosity_function weighting (L^-2.5, Karambelkar 2023); rates 7.8e-5 (LRN) and 2e-5 (ILRT, extrapolated).

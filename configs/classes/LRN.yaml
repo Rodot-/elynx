@@ -1,0 +1,27 @@
+# Luminous red novae: stellar-merger ejecta, the Matsumoto & Metzger (2022) shell model (kind lrn,
+# src/elynx/models/lrn.py). Why each value: docs/models/rare.md.
+name: LRN
+gentype: 190
+classid: 2244                 # ELAsTiCC ILOT
+category: transient
+host_weighting: sfr           # LRNe are found in star-forming galaxies (Karambelkar et al. 2023)
+window_rest: [-20, 800]       # rest-frame days relative to phase 0 (ejection)
+model:
+  kind: lrn
+  n_templates: 400
+  seed: 190
+  phase_range: [0.3, 800]
+  peak_absmag_range: [-16.5, -10.5]   # accepted peak M_r (rest-frame SDSS r)
+  # Ejecta mass, mean velocity and launch radius: our choices, spanning the events Matsumoto &
+  # Metzger (2022, Table 1) list (M_ej ~0.003-700 Msun, observed velocities 150-1200 km/s).
+  priors:
+    mej: {loguniform: [0.03, 100]}    # Msun
+    vej: {loguniform: [200, 1500]}    # km/s, the mean (energy) velocity v_E
+    r0: {loguniform: [3, 1000]}       # Rsun
+  # Karambelkar et al. (2023): dN/dL ~ L^(-2.5 +- 0.3) for -16 <= M_r <= -11.
+  luminosity_function: {band: sdssr, slope: -2.5, range: [-16.0, -11.0]}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}   # as for the other star-forming-host classes
+# 7.8e-5 per Mpc^3 per yr for -16 <= M_r <= -11 (Karambelkar et al. 2023); cc_s15 is
+# 6.17e-5 at z = 0, so scale 1.26 (the rate follows star formation).
+rate: {model: cc_s15, scale: 1.26}
+host_model: {base: sfr, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

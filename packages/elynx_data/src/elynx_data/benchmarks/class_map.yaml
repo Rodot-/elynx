@@ -65,7 +65,7 @@ groups:
     elynx: [TDE]
     elasticc: [TDE]
   ILOT:
-    elynx: [ILOT]
+    elynx: [ILOT, LRN, ILRT]
     elasticc: [ILOT]
   CART:
     elynx: [CART]

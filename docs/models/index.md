@@ -36,7 +36,7 @@ rare
 | {doc}`luminous_fast` | SLSN-I, SLSN-I-Magnetar, SLSN-II-CSM, SLSN-II-Magnetar, FBOT-Magnetar, LFBOT-Magnetar |
 | {doc}`tde` | TDE |
 | {doc}`mergers_jets` | KN_K17, KN_B19, KN-GW, GRB-Afterglow |
-| {doc}`rare` | ILOT, CART, PISN |
+| {doc}`rare` | ILOT, LRN, ILRT, CART, PISN |
 
 Some classes fit more than one family (for example SNe IIn are hydrogen-rich and interacting). Each is described
 once, and the other family's page has an "Elsewhere" section that links to it.
