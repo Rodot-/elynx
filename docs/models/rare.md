@@ -42,12 +42,16 @@ in the ejecta.
 - **Parameters:** log-uniform M_ej 0.03–100 M☉, v_E 200–1,500 km/s and R0 3–1,000 R☉; our choices, spanning the
   events in their Table 1. 400 templates with peak M_r between −16.5 and −10.5, built in about 6 minutes and
   cached.
+- **Simulation cost:** most simulated events are faint and seen only nearby, so about 1 in 280 simulated LRNs
+  (and 1 in 520 ILRTs) passes the trigger. The training run file allows 1,000 tries per wanted object
+  (`max_attempt_factor`); run files with the default 300 make fewer ILRTs than asked.
 - **Brightness spread:** templates are weighted so peak M_r follows the luminosity function measured by
   {ref}`Karambelkar et al. (2023) <ref-karambelkar2023>`, dN/dL ∝ L^−2.5, from M_r = −16 to −11
   (`luminosity_function` in the class file). Faint events are common, so the median simulated peak is about −11.5.
-- **Result (80-template test, rest-frame r):** peak M_r −16.2 to −10.6; the light stays within 2.5 mag of peak
-  for 74 days (12–308; ZTF LRNe last about 150 days); the plateau is 1.7 mag below the first peak; g − r is about
-  0 at the first peak and 1.2 on the plateau (red, as observed).
+- **Result (the 400 templates, rest-frame r, median and 16–84%):** peak M_r −16.4 to −10.5 (−11.5 after the
+  luminosity-function weights); the first peak comes 11 days (5–22) after the ejection; the light stays within
+  2.5 mag of peak for 73 days (28–173; ZTF LRNe last about 150 days); g − r is −0.06 at the first peak and 1.0
+  on the plateau (red, as observed).
 - **Rate:** 7.8 × 10⁻⁵ per Mpc³ per year for −16 ≤ M_r ≤ −11 (Karambelkar et al. 2023), following star formation
   (`cc_s15` × 1.26). Hosts weighted by star formation; WV07 host dust.
 
@@ -73,15 +77,15 @@ dust-enshrouded stars of about 8–15 M☉, possibly electron-capture supernovae
 - **Model:** redback `csm_nickel`: a weak explosion (kinetic energy 10⁴⁸–1.5 × 10⁴⁹ erg) into dense gas close to
   the star, plus 10⁻⁴–3 × 10⁻³ M☉ of ⁵⁶Ni (Cai et al. find 10⁻⁴ to 5 × 10⁻³ M☉) for the tail. The ranges are our
   choices, tuned in 14 rounds against Cai et al.
-- **Result (150-template test, rest-frame r, median and 16–84%):**
+- **Result (the 400 templates, rest-frame r, median and 16–84%):**
 
   | | Cai et al. 2021 | ILRT |
   |---|---|---|
-  | Peak M_r | −11.5 to −14.5 | −13.7 (−14.7 to −12.8) |
-  | Explosion to peak | about 14 days (24 for AT 2018aes) | 29 days (23–48) |
-  | Peak to half brightness | 20–50 days | 19 days (13–30) |
-  | Fading, 150–300 days after peak | about 1 mag per 100 days (⁵⁶Co) | 1.06 (1.03–1.37) |
-  | Colour | T 7,000–8,500 K at peak, about 5,000 K at 100 days | g − r 0.06 at peak, 0.71 at 100 days |
+  | Peak M_r | −11.5 to −14.5 | −13.7 (−14.8 to −12.8); −12.3 after the weights below |
+  | Explosion to peak | about 14 days (24 for AT 2018aes) | 29 days (21–51) |
+  | Peak to half brightness | 20–50 days | 19 days (12–28) |
+  | Fading, 150–300 days after peak | about 1 mag per 100 days (⁵⁶Co) | 1.06 (1.03–1.34) |
+  | Colour | T 7,000–8,500 K at peak, about 5,000 K at 100 days | g − r 0.06 at peak, about 0.65 later |
 
 - **Brightness spread:** dN/dL ∝ L^−2.5 from M_r = −15.7 to −12 (Karambelkar et al. 2023, measured for
   M_r ≤ −13.5).
