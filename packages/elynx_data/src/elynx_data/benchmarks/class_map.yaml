@@ -31,7 +31,8 @@ shared:
   TDE: [TDE]
 groups:
   SNIa:
-    elynx: [SNIa-SALT2, SNIa-SALT3, SNIa-BayeSN, SNIa-Hsiao, SNIa-91T-Nugent, SNIa-SNEMO, SNIa-Lensed]
+    elynx: [SNIa-SALT2, SNIa-SALT3, SNIa-BayeSN, SNIa-Hsiao, SNIa-91T-Nugent, SNIa-SNEMO, SNIa-Lensed,
+            SNIa-03fg, SNIa-CSM]
     elasticc: [SNIa-SALT2]
   SNIa-91bg:
     elynx: [SNIa-91bg, SNIa-91bg-Nugent]
@@ -52,7 +53,7 @@ groups:
     elynx: [FBOT-Magnetar, LFBOT-Magnetar, GRB-Afterglow]
     elasticc: []
   KN:
-    elynx: [KN_B19, KN_K17]
+    elynx: [KN_B19, KN_K17, KN-GW]
     elasticc: [KN_B19, KN_K17]
   SLSN:
     elynx: [SLSN-I, SLSN-I-Magnetar]

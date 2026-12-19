@@ -19,6 +19,7 @@ def _register() -> None:
     from elynx.surveys.ps1 import build_ps1
     from elynx.surveys.roman import build_roman
     from elynx.surveys.rubin import build_rubin
+    from elynx.surveys.rubin_too import build_rubin_too
     from elynx.surveys.skymapper import build_skymapper
     from elynx.surveys.swift import build_swift
     from elynx.surveys.ztf import build_ztf
@@ -26,6 +27,7 @@ def _register() -> None:
     _BUILDERS.update(
         {
             "rubin": build_rubin,
+            "rubin_too": build_rubin_too,
             "ztf": build_ztf,
             "ps1": build_ps1,
             "roman": build_roman,
@@ -49,7 +51,7 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
     ----------
     name : str
         ``rubin``, ``ztf``, ``ps1``, ``roman``, ``euclid``, ``jwst``, ``decam``, ``swift``,
-        ``atlas``, ``blackgem``, ``skymapper``, a
+        ``atlas``, ``blackgem``, ``skymapper``, ``rubin_too``, a
         truth-only band set, a made-up survey (e.g. ``madeup/set1/MU001``, a file in
         ``configs/surveys``), or the path of a survey YAML file.
     cfg : dict, optional

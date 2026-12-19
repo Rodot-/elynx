@@ -134,6 +134,33 @@ start (peak near +20 days), hence `window_rest` from −10 days.
 ```{class-settings} SNIa-91T-Nugent
 ```
 
+(model-snia-03fg)=
+## SNIa-03fg
+
+**What it is.** 03fg-like ("super-Chandrasekhar") SNe Ia: luminous SNe Ia with slowly declining light curves
+({ref}`Taubenberger 2017 <ref-taubenberger2017>`), made with SALT3-NIR.
+
+**Choices and why.**
+
+- **Brightness and shape:** {ref}`Ashall et al. (2021) <ref-ashall2021>` find peak −21 < M_B < −19 and
+  Δm15(B) < 1.3 mag in 13 such SNe. x1 is uniform from 0 to 3 (Δm15(B) about 1.1 to 0.7 by the
+  {ref}`Guy et al. (2007) <ref-guy2007>` relation; SALT3 stops at x1 = 3), and M_B = −19.7 with a 0.4 mag spread
+  before the x1 and c terms. That puts the median of the population at M_B ≈ −20.0. Objects that pass the trigger
+  are brighter (median −20.2 in a 60-object trial), because brighter objects are seen farther.
+- **Colour:** as normal SNe Ia (the SNIa-SALT3 distribution), since Ashall et al. find that in B and V they look
+  like normal SNe Ia.
+- **Rate:** 32 ± 12 per Gpc³ per year, 0.12% of SNe Ia, from ASAS-SN ({ref}`Desai et al. 2026 <ref-desai2026>`),
+  on the SNIa-SALT3 redshift shape. The ZTF volume-limited share is higher, 0.8 ± 0.2%
+  ({ref}`Dimitriadis et al. 2025 <ref-dimitriadis2025>`); scale the rate up to use it.
+- **Hosts:** weighted by star formation, our choice; no mass step.
+
+**Limits.** SALT3 wasn't trained on 03fg-like SNe. It gives a normal SN Ia's near infrared, but 03fg-like SNe
+have only one i-band peak and are at least 1 mag brighter in J and H, peaking later (Ashall et al. 2021). Their
+UV excess isn't modelled either.
+
+```{class-settings} SNIa-03fg
+```
+
 (model-snia-91bg)=
 ## SNIa-91bg
 

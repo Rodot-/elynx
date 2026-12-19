@@ -62,6 +62,9 @@ Alternative models of populations already covered, for model-systematics studies
 | SNIIn-Nugent | 132 | 2224 | Nugent `nugent-sn2n` | M_B ~ N(-18.5, 1.0) |
 | SNII-s11 | 134 | 2224 | [Sako et al. 2011](#ref-sako2011) SDSS templates (three II-P, one II-L/P; sncosmo `s11-*`) | as SNIIP-Nugent; Co-56 decline after +80 d |
 | SNIa-Lensed | 150 | 2222 | SALT3 + strong lensing (unresolved images) | see below |
+| SNIa-03fg | 116 | 2222 | SALT3-NIR, x1 0 to 3, brighter peak ({ref}`model-snia-03fg`) | median M_B ≈ −20.0; rate 0.12% of SN Ia |
+| SNIa-CSM | 117 | 2222 | SALT3 SN Ia + MOSFiT SN IIn interaction template (kind `ia_csm`, {ref}`model-snia-csm`) | peak M_B −21 to −19.1; 29 per Gpc³ per year |
+| KN-GW | 180 | 2232 | KN_B19 POSSIS grid, kept by GW detection (`gw_detection`, {ref}`model-kn-gw`) | 98 BNS mergers per Gpc³ per year |
 
 The luminosity functions follow [Richardson et al. (2014)](#ref-richardson2014)-like values (configurable via
 `normalize`).  BayeSN's amplitude is calibrated numerically against the model's own rest-frame

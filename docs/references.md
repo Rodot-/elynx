@@ -239,6 +239,12 @@ Pachón published by the
 [Gemini Observatory](https://www.gemini.edu/observing/telescopes-and-sites/sites#Transmission).
 *Used in:* the near-infrared atmosphere of made-up ground surveys ({doc}`madeup_surveys`, `elynx.atmosphere`).
 
+(ref-andreoni2024)=
+**Andreoni, I., et al. 2024**, *Rubin ToO 2024: Envisioning the Vera C. Rubin Observatory LSST Target of
+Opportunity program*, [arXiv:2411.04793](https://arxiv.org/abs/2411.04793).
+*Used in:* the Rubin ToO follow-up of GW alerts (`rubin_too`), the O5 BNS range used by KN-GW ({doc}`surveys`,
+{doc}`models/mergers_jets`).
+
 ## Transient models
 
 ### Type Ia supernovae
@@ -452,6 +458,37 @@ Elliptical Galaxies in Time-domain Imaging Surveys*, ApJS 243, 6, [arXiv:1809.10
 magnification 6 and longest delay 25 days for LSST, Goldstein et al.; `scripts/calibrate_lensing.py`); the
 velocity dispersion function in the `lensing` rate option is the one Oguri & Marshall use.
 
+(ref-ashall2021)=
+**Ashall, C., et al. 2021**, *Carnegie Supernova Project: The First Homogeneous Sample of
+Super-Chandrasekhar-mass/2003fg-like Type Ia Supernovae*, ApJ 922, 205,
+[doi:10.3847/1538-4357/ac19ac](https://doi.org/10.3847/1538-4357/ac19ac).
+*Used in:* SNIa-03fg peak brightness and decline ({doc}`models/sn_ia`).
+
+(ref-taubenberger2017)=
+**Taubenberger, S. 2017**, *The Extremes of Thermonuclear Supernovae*, in Handbook of Supernovae, p. 317,
+[ADS 2017hsn..book..317T](https://ui.adsabs.harvard.edu/abs/2017hsn..book..317T).
+*Used in:* SNIa-03fg background ({doc}`models/sn_ia`).
+
+(ref-silverman2013)=
+**Silverman, J. M., et al. 2013**, *Type Ia Supernovae Strongly Interacting with Their Circumstellar Medium*,
+ApJS 207, 3, [ADS 2013ApJS..207....3S](https://ui.adsabs.harvard.edu/abs/2013ApJS..207....3S).
+*Used in:* SNIa-CSM model (a diluted SN Ia spectrum plus SN IIn-like emission) ({doc}`models/interacting`).
+
+(ref-sharma2023)=
+**Sharma, Y., et al. 2023**, *A Systematic Study of Ia-CSM Supernovae from the ZTF Bright Transient Survey*,
+ApJ 948, 52, [doi:10.3847/1538-4357/acbc16](https://doi.org/10.3847/1538-4357/acbc16).
+*Used in:* SNIa-CSM tuning (peak, rise, decline, duration), rate and hosts ({doc}`models/interacting`).
+
+(ref-finn1993)=
+**Finn, L. S., & Chernoff, D. F. 1993**, *Observing binary inspiral in gravitational radiation: One
+interferometer*, Phys. Rev. D 47, 2198, [doi:10.1103/PhysRevD.47.2198](https://doi.org/10.1103/PhysRevD.47.2198).
+*Used in:* the GW signal-to-noise model of KN-GW (`elynx.gw`; {doc}`models/mergers_jets`).
+
+(ref-schutz2011)=
+**Schutz, B. F. 2011**, *Networks of gravitational wave detectors and three figures of merit*, Class. Quantum
+Grav. 28, 125023, [ADS 2011CQGra..28l5023S](https://ui.adsabs.harvard.edu/abs/2011CQGra..28l5023S).
+*Used in:* the GW horizon and range (`elynx.gw`; {doc}`models/mergers_jets`).
+
 ## Rates
 
 (ref-madau2014)=
@@ -504,6 +541,21 @@ constraints on progenitor systems*, A&A 701, A128, [arXiv:2503.05909](https://ar
 **Ho, A. Y. Q., et al. 2023**, *A Search for Extragalactic Fast Blue Optical Transients in ZTF and the Rate of
 AT2018cow-like Transients*, ApJ 949, 120, [arXiv:2105.08811](https://arxiv.org/abs/2105.08811).
 *Used in:* the FBOT-Magnetar and LFBOT-Magnetar rates.
+
+(ref-desai2026)=
+**Desai, D. D., et al. 2026**, *Supernova Rates and Luminosity Functions from ASAS-SN III: Over a Decade of Type
+Ia SNe and Their Subtypes*, [arXiv:2602.00223](https://arxiv.org/abs/2602.00223).
+*Used in:* the SNIa-03fg rate, 32 ± 12 per Gpc³ per year (0.12% of SNe Ia) ({doc}`models/sn_ia`).
+
+(ref-dimitriadis2025)=
+**Dimitriadis, G., et al. 2025**, *ZTF SN Ia DR2: The diversity and relative rates of the thermonuclear
+supernova population*, A&A 694, A10, [arXiv:2409.04200](https://arxiv.org/abs/2409.04200).
+*Used in:* the ZTF share of 03fg-like SNe Ia, 0.8 ± 0.2% ({doc}`models/sn_ia`).
+
+(ref-abbott2023)=
+**Abbott, R., et al. (LVK) 2023**, *Population of Merging Compact Binaries Inferred Using Gravitational Waves
+through GWTC-3*, Phys. Rev. X 13, 011048, [doi:10.1103/PhysRevX.13.011048](https://doi.org/10.1103/PhysRevX.13.011048).
+*Used in:* the KN-GW rate, 98 (+260 −85) BNS mergers per Gpc³ per year ({doc}`models/mergers_jets`).
 
 ## Host galaxies and dust
 

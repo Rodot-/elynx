@@ -1,0 +1,20 @@
+# Rubin target-of-opportunity follow-up of gravitational-wave alerts (src/elynx/surveys/rubin_too.py).
+# Only classes with gw_detection (KN-GW) are followed up: the trigger is the GW alert (merger time).
+# Sequence: the "gold" strategy (skymap < 100 sq deg, FAR < 1/yr) of the Rubin ToO 2024 report (Andreoni
+# et al. 2024): night 0 three scans in g, r, i at 120 s; nights 1-3 one scan in r and i at 180 s.
+label: LSST_TOO
+opsim_db: opsim/baseline_v5.3.7_10yrs.db   # for the median depths, seeing and sky per band
+trigger_survey: GW
+# About 1/3 of GW events are in Rubin's night sky and covered by templates (Andreoni et al. 2024).
+fraction: 0.33
+# Night 0 starts when the sky map is first observable: our choice, up to one day after the alert.
+start_days: [0.0, 1.0]
+epochs:
+  - {delay_days: 0.0, filters: [g, r, i], exptime: 120}
+  - {delay_days: 0.1, filters: [g, r, i], exptime: 120}    # our choice: scans 2.4 h apart (each takes ~95 min)
+  - {delay_days: 0.2, filters: [g, r, i], exptime: 120}
+  - {delay_days: 1.0, filters: [r, i], exptime: 180}
+  - {delay_days: 2.0, filters: [r, i], exptime: 180}
+  - {delay_days: 3.0, filters: [r, i], exptime: 180}
+snr_detect: 5.0
+delta_wave: 10.0

@@ -1,0 +1,31 @@
+# 03fg-like ("super-Chandrasekhar") SNe Ia: luminous, slowly declining SNe Ia. Not an ELAsTiCC2 class; classid
+# 2222 (closest ELAsTiCC node, SN Ia). Model: SALT3-NIR with slow light curves and a brighter peak (issue #32,
+# PR #125). Why each value: docs/models/sn_ia.md.
+name: SNIa-03fg
+gentype: 116
+classid: 2222
+category: transient
+host_weighting: sfr        # our choice
+window_rest: [-100, 300]   # as SNIa-SALT3
+model:
+  kind: salt3
+  source: salt3-nir
+  # Ashall et al. 2021 (13 03fg-like SNe Ia, CSP): peak -21 < M_B < -19, Delta m15(B) < 1.3 mag.
+  # Our choice: M_B = MB - alpha x1 + beta c has median -20.0 (16-84%: about -20.4 to -19.6) with these values.
+  MB: -19.7
+  alpha: 0.14
+  beta: 3.1
+  sigma_int: 0.4
+  # Slow light curves: x1 from 0 to 3 is Delta m15(B) of about 1.1 to 0.7 (Guy et al. 2007 relation), inside
+  # Ashall et al.'s < 1.3. SALT3 can't go past x1 = 3.
+  x1: {uniform: [0.0, 3.0]}
+  # Colour as normal SNe Ia (Scolnic & Kessler 2016): Ashall et al. find that in B and V they look like normal
+  # SNe Ia. Not modelled: the single i-band peak and the NIR excess (>= 1 mag brighter than normal SNe Ia in
+  # J/H, peaking after B max); SALT3 gives a normal SN Ia's NIR.
+  c:  {peak: -0.054, sigma_minus: 0.043, sigma_plus: 0.101, range: [-0.3, 0.5]}
+# ASAS-SN (Desai et al. 2026): 32 +- 12 per Gpc^3 per yr, 0.12% of SNe Ia (z < 0.08). The ZTF volume-limited
+# share is higher, 0.8 +- 0.2% (Dimitriadis et al. 2024, z <= 0.06). We use the ASAS-SN share on the SNIa-SALT3
+# redshift shape: 0.0012 x 2.5e-5 = 3.0e-8 Mpc^-3 yr^-1 at z = 0.
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], scale: 0.0012}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md): star-forming hosts, no mass step.
+host_model: {base: sfr, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

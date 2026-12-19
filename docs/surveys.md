@@ -119,6 +119,19 @@ estimated from published survey statistics ([Chambers et al. 2016](#ref-chambers
   10 ks) scaled to 1 ks: 27.5-28.5 mag.  All eight wide filters (F070W-F444W) are on the TRUEGRID.
 * Follow-up observations never affect the trigger; they count for `MJD_DETECT_LAST`.
 
+## Rubin target of opportunity (follow-up of GW alerts)
+
+* `rubin_too` (label `LSST_TOO`) observes objects of GW-found classes (KN-GW) after the alert, with the "gold"
+  sequence of the Rubin ToO plan ({ref}`Andreoni et al. 2024 <ref-andreoni2024>`): on night 0 three scans in g, r
+  and i at 120 s, then r and i at 180 s on nights 1, 2 and 3. Night 0 starts U(0, 1) days after the merger (our
+  choice); the scans are 0.1 days apart.
+* `fraction: 0.33`: about a third of GW events are in Rubin's night sky with templates (Andreoni et al. 2024).
+  Not in TRAIN_01-03; in the TRAIN_04 run file (`configs/runs/training.yaml`).
+* Depths: the median 30-second OpSim depth per band plus 1.25 log10(t / 30 s); seeing, sky and airmass are the
+  OpSim medians. Other classes are never followed up (they have no GW alert). `FOLLOWUP_LSST_TOO` in HEAD.
+* Survey files can give each follow-up epoch its own filters and exposure time (`epochs:` with `delay_days`,
+  `filters`, `exptime`, and `start_days` for the wait before the first one).
+
 ## Swift UVOT (follow-up)
 
 Swift's UV/optical telescope adds the **ultraviolet** (about 160-610 nm), which no other survey here covers. Swift

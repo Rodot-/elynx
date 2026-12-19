@@ -60,7 +60,7 @@ import yaml
 ELYNX_TO_SELDON: dict[str, str] = {
     "SNIa-SALT2": "SNIa", "SNIa-SALT3": "SNIa", "SNIa-BayeSN": "SNIa", "SNIa-Hsiao": "SNIa",
     "SNIa-Lensed": "SNIa", "SNIa-91T-Nugent": "SNIa", "SNIa-91bg": "SNIa",
-    "SNIa-91bg-Nugent": "SNIa",
+    "SNIa-91bg-Nugent": "SNIa", "SNIa-03fg": "SNIa", "SNIa-CSM": "SNIa",
     "SNIax": "SNIax",
     "SNII+HostXT_V19": "SNII", "SNII-NMF": "SNII", "SNII-Templates": "SNII",
     "SNIIP-Nugent": "SNII", "SNIIL-Nugent": "SNII",
@@ -72,7 +72,7 @@ ELYNX_TO_SELDON: dict[str, str] = {
     "SNIcn-CSM": "SNIb/c",
     "SLSN-I": "SLSN", "SLSN-I-Magnetar": "SLSN", "SLSN-II-CSM": "SLSN", "SLSN-II-Magnetar": "SLSN",
     "PISN": "PISN",
-    "KN_B19": "KN", "KN_K17": "KN", "TDE": "TDE", "ILOT": "ILOT", "CART": "CART",
+    "KN_B19": "KN", "KN_K17": "KN", "KN-GW": "KN", "TDE": "TDE", "ILOT": "ILOT", "CART": "CART",
     "GRB-Afterglow": "GRB", "FBOT-Magnetar": "FBOT", "LFBOT-Magnetar": "FBOT",
 }  # fmt: skip
 

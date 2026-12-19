@@ -1,0 +1,40 @@
+# SNe Ia-CSM: SNe Ia whose ejecta run into dense hydrogen-rich gas, so a diluted SN Ia spectrum with SN IIn-like
+# emission on top (Silverman et al. 2013). Not an ELAsTiCC2 class; classid 2222 (closest ELAsTiCC node, SN Ia).
+# Each template is a SALT3 SN Ia plus one MOSFiT SN IIn interaction template (kind ia_csm,
+# src/elynx/models/ia_csm.py; issue #32, PR #125). Why each value: docs/models/interacting.md.
+name: SNIa-CSM
+gentype: 117
+classid: 2222
+category: transient
+host_weighting: sfr   # Sharma et al. 2023: hosts are late-type galaxies with recent star formation
+window_rest: [-30, 700]
+model:
+  kind: ia_csm
+  n_templates: 400
+  seed: 117
+  phase_range: [-20, 700]   # rest-frame days from the SN Ia B-band peak
+  # Peak M_B of the sum, our choice around Sharma et al. 2023 (peak -19.1 to -21).
+  peak_absmag_range: [-21.0, -19.1]
+  ia:
+    source: salt3-nir
+    # A normal SN Ia, our choice: x1 and c roughly as SNIa-SALT3, M_B -19.365 +- 0.15.
+    x1: {normal: {mean: 0.0, sigma: 1.0, range: [-3, 3]}}
+    c: {normal: {mean: 0.0, sigma: 0.1, range: [-0.3, 0.3]}}
+    peak_absmag: {normal: {mean: -19.365, sigma: 0.15}}
+    tail_mag_per_day: 0.015   # after SALT3 ends (+50 d): about the Co-56 decline of SN Ia tails
+  csm:
+    path: sed_models/plasticc/SIMSED.SNIIn-MOSFIT   # the ELAsTiCC SNIIn-MOSFIT library (839 templates)
+    # Only slow, long interaction templates (34 of 839): r decline <= 1.2 mag from peak to +100 d and >= 150 d
+    # above 20% of peak.
+    select: {decline_100d: [0.0, 1.2], duration_20: [150, 10000]}
+    peak_absmag: {uniform: [-19.5, -18.0]}   # peak M_B of the interaction part, our choice
+    start_days: {uniform: [-20, -15]}        # interaction starts at about the SN Ia explosion (~18 d before peak)
+# Tuned against the 12 ZTF SNe Ia-CSM of Sharma et al. 2023 (rest-frame r; theirs vs ours, median [16-84%]):
+# peak M_r -19.1 to -20.7, median -20.0 vs -20.0 [-20.8, -19.7]; explosion to peak ~20 d vs 20 d [19, 39];
+# decline peak to +100 d 0.5-2.0, median 1.07 vs 1.27 [0.97, 1.67] mag; time above 20% of peak 130-458 d vs 147
+# [119, 178] d (ours is at the short end: the MOSFiT library has few longer templates).
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}   # our choice: as the SNIIn classes
+# Sharma et al. 2023: 29 (+27 -21) per Gpc^3 per yr, 0.02-0.2% of SNe Ia. On the SNIa-SALT3 redshift shape:
+# 2.9e-8 / 2.5e-5 = 0.00116.
+rate: {model: powerlaw2, terms: [[2.5e-5, 1.5, 0.0, 1.0], [9.7e-5, -0.5, 1.0, 9.9]], scale: 0.00116}
+host_model: {base: sfr, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

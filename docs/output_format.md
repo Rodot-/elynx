@@ -105,13 +105,14 @@ describes every column.
 | `SIM_T0` | model reference time (SALT3: B-band peak; templates: phase 0) |
 | `SIM_PEAKMJD` | rest-frame B-band peak MJD |
 | `SIM_<par>` | class-specific true parameters, e.g. `SIM_x1`, `SIM_c`, `SIM_x0`, `SIM_mB` (SALT3); `SIM_selected_template`, `SIM_mag_offset`, `SIM_peak_absmag_B`, `SIM_host_ebv` (and `SIM_host_rv` when $R_V$ is drawn per object) and the template's physical parameters (template classes) |
-| `MJD_TRIGGER` | MJD at which the trigger condition was met |
-| `MJD_DETECT_FIRST`, `MJD_DETECT_LAST` | first / last detection in any survey |
+| `MJD_TRIGGER` | MJD at which the trigger condition was met (GW-found classes such as KN-GW: the merger time) |
+| `MJD_DETECT_FIRST`, `MJD_DETECT_LAST` | first / last detection in any survey (NaN for a GW-found object with no optical detection) |
 | `NOBS` | number of observations in PHOT (all surveys) |
 | `NOBS_<S>`, `NDET_<S>` | observations and detections per survey `S` |
-| `TRIGGER_<S>` | 1 if survey `S` alone satisfies the trigger condition |
+| `TRIGGER_<S>` | 1 if survey `S` alone satisfies the trigger condition; `TRIGGER_GW` = 1 for GW-found classes (KN-GW) |
+| `SIM_GW_SNR` | GW-found classes: gravitational-wave signal-to-noise ratio of the merger ({ref}`model-kn-gw`) |
 | `SIM_TSHIFT_<S>` | time shift: `MJD_NATIVE = MJD + SIM_TSHIFT_<S>` |
-| `FOLLOWUP_<S>` | 1 if follow-up survey `S` (JWST) observed the object |
+| `FOLLOWUP_<S>` | 1 if follow-up survey `S` (JWST, Swift, LSST_TOO) observed the object |
 | `SIM_RATE_WEIGHT` | p_rate(z)/p_generated(z): 1 for rate-based z, the reweighting factor for uniform z |
 | `SIM_RUN_ID` | run that produced the object (see `A_HISTORY.TXT`) |
 | `SIM_lens_*` | lensed classes: number of images, total and per-image magnification, delays [d] |
