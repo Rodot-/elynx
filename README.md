@@ -20,7 +20,7 @@ redshift estimators and foundation models that have to work across surveys.
 
 ## What it does
 
-- **48 classes of transients:** the 21 ELAsTiCC2 models, plus template and model variants and 10
+- **50 classes of transients:** the 21 ELAsTiCC2 models, plus template and model variants and 11
   [redback](https://redback.readthedocs.io/) classes. Each class has a documented model, with a reason for every
   setting ([Models](http://jackobrien.info/elynx/models/index.html)).
 - **Eleven real surveys:** Rubin (LSST), ZTF, Pan-STARRS1, DECam, ATLAS, SkyMapper, BlackGEM, Roman, Euclid, Swift

@@ -98,6 +98,20 @@ class TemplateLibrary:
         band : str, default "bessellb"
             sncosmo band name.
         """
+        self.peak_absmag_b, self.peak_phase_b = self.peak_absmag(band)
+
+    def peak_absmag(self, band: str) -> tuple[np.ndarray, np.ndarray]:
+        """Peak rest-frame AB magnitude (at 10 pc) and its phase for each template, in any band.
+
+        Parameters
+        ----------
+        band : str
+            sncosmo band name.
+
+        Returns
+        -------
+        mags, phases : numpy.ndarray
+        """
         bp = sncosmo.get_bandpass(band)
         mags, phs = [], []
         for ph, wv, fl in zip(self.phases, self.waves, self.fluxes, strict=True):
@@ -110,8 +124,7 @@ class TemplateLibrary:
             k = int(np.argmin(m))
             mags.append(m[k])
             phs.append(ph[k])
-        self.peak_absmag_b = np.array(mags)
-        self.peak_phase_b = np.array(phs)
+        return np.array(mags), np.array(phs)
 
 
 def grid_sed_template(phases: np.ndarray, waves: np.ndarray, flux: np.ndarray) -> SEDTemplate:

@@ -65,6 +65,8 @@ Alternative models of populations already covered, for model-systematics studies
 | SNIa-03fg | 116 | 2222 | SALT3-NIR, x1 0 to 3, brighter peak ({ref}`model-snia-03fg`) | median M_B ≈ −20.0; rate 0.12% of SN Ia |
 | SNIa-CSM | 117 | 2222 | SALT3 SN Ia + MOSFiT SN IIn interaction template (kind `ia_csm`, {ref}`model-snia-csm`) | peak M_B −21 to −19.1; 29 per Gpc³ per year |
 | KN-GW | 180 | 2232 | KN_B19 POSSIS grid, kept by GW detection (`gw_detection`, {ref}`model-kn-gw`) | 98 BNS mergers per Gpc³ per year |
+| LRN | 190 | 2244 | Matsumoto & Metzger (2022) stellar-merger shell model (kind `lrn`, {ref}`model-lrn`) | peak M_r −16 to −11, dN/dL ∝ L^−2.5; 7.8 × 10⁴ per Gpc³ per year |
+| ILRT | 191 | 2244 | redback `csm_nickel`, faint and slow ({ref}`model-ilrt`) | peak M_r −15.7 to −12; 2 × 10⁴ per Gpc³ per year |
 
 The luminosity functions follow [Richardson et al. (2014)](#ref-richardson2014)-like values (configurable via
 `normalize`).  BayeSN's amplitude is calibrated numerically against the model's own rest-frame

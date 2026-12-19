@@ -72,7 +72,8 @@ ELYNX_TO_SELDON: dict[str, str] = {
     "SNIcn-CSM": "SNIb/c",
     "SLSN-I": "SLSN", "SLSN-I-Magnetar": "SLSN", "SLSN-II-CSM": "SLSN", "SLSN-II-Magnetar": "SLSN",
     "PISN": "PISN",
-    "KN_B19": "KN", "KN_K17": "KN", "KN-GW": "KN", "TDE": "TDE", "ILOT": "ILOT", "CART": "CART",
+    "KN_B19": "KN", "KN_K17": "KN", "KN-GW": "KN", "TDE": "TDE",
+    "ILOT": "ILOT", "LRN": "ILOT", "ILRT": "ILOT", "CART": "CART",
     "GRB-Afterglow": "GRB", "FBOT-Magnetar": "FBOT", "LFBOT-Magnetar": "FBOT",
 }  # fmt: skip
 
