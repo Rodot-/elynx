@@ -19,6 +19,8 @@ Version 0.1.0, released with elynx 0.4.0. The user guide is the docs page "Train
   forecasting; early-time data; augmentations
 - (phase 6, not yet released) views and masks for self-supervised (JEPA-style) training, more augmentations, and
   ready-made loaders by use case
+- (not yet released) LSST alerts in ELAsTiCC's Avro format and DIA tables for testing alert brokers
+  (`elynx_data.alerts`, command `elynx alerts`; needs `fastavro`)
 
 All planned phases are done. Next: docstrings, type hints and code style (plan H).
 

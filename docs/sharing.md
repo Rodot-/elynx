@@ -1,6 +1,6 @@
 # Sharing datasets and large-scale use
 
-Four commands help when a dataset leaves the machine it was made on. None of them changes
+Five commands help when a dataset leaves the machine it was made on. None of them changes
 the dataset folder unless it says so.
 
 | Command | What it does | Changes the dataset? |
@@ -9,6 +9,7 @@ the dataset folder unless it says so.
 | `elynx export-hats` | HATS catalogs for LSDB, for very large runs | no |
 | `elynx package-zenodo` | the files for a Zenodo record, uploaded by hand | no |
 | `elynx export-dozynki` | some objects as a database for the dozynki vetting tool | no |
+| `elynx alerts` | LSST alerts and DIA tables in ELAsTiCC's format, for testing alert brokers | no |
 
 ## Checking copies: `elynx checksums`
 
@@ -132,3 +133,46 @@ DOZYNKI_DATA_DIR=~/dozynki_sim python -m dozynki      # in a dozynki checkout
 - Written for dozynki's `master` of November 2026 (commit `f36c449`); a later dozynki may need an update here.
 - Size and time: 40 objects (one per class of TRAIN_03_dev) took 28 seconds, 1 GB of memory and 9.4 MB, so about
   0.25 MB per object, most of it cutouts.
+
+## Testing alert brokers: `elynx alerts`
+
+`elynx alerts` turns a dataset's LSST points into the alerts an LSST alert broker receives, in the format of the
+{ref}`ELAsTiCC <ref-elasticc>` challenge (Avro, schema `elasticc.v0_9_1`), plus the matching tables. It needs the
+optional package `fastavro`.
+
+```bash
+elynx alerts $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev --out output/alerts/TRAIN_03_dev
+elynx alerts $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev --out output/alerts/TDE --class TDE --flux-unit nJy
+```
+
+What it writes in `--out`:
+
+| Path | What it holds |
+|---|---|
+| `alerts/<night>.avro` | one alert per LSST detection, in time order, one file per night |
+| `DiaObject/` | one row per object with at least one LSST detection: position, Milky Way dust, redshift, host galaxy |
+| `DiaSource/` | every LSST detection |
+| `DiaForcedSource/` | every LSST observation of those objects, detected or not (forced photometry) |
+| `Truth/` | true class (ELAsTiCC class ID and elynx class), redshift and peak time, kept apart as in ELAsTiCC |
+| `manifest.json` | settings and counts |
+
+- **An alert** holds the new detection, the object's earlier detections and forced photometry from the last
+  `--history-days` (default 365, LSST's planned 12 months), and the object record. The schema is the same as
+  ELAsTiCC's (checked field by field; ELAsTiCC's own schema files read the alerts).
+- **Detections** are LSST points with the detection bit in `PHOTFLAG` (S/N of 5 or more, or drawn from the
+  detection efficiency). Other surveys are left out for now.
+- **Night:** `floor(MJD - 0.5)`, so a whole Chilean night is in one file. A night's alerts come from every class.
+- **IDs:** `diaObjectId` is the SNID. A point's `diaSourceId` (and `diaForcedSourceId`) is SNID × 100,000 plus its
+  number among the object's LSST points in time order; `alertId` is the detection's `diaSourceId`.
+- **Flux:** FLUXCAL (zero point 27.5, as in the dataset) by default; `--flux-unit nJy` gives nanojanskys (1 FLUXCAL
+  = 36.3 nJy).
+- **Missing values** (no spec-z, no host magnitude) are nulls. Fields elynx doesn't simulate are null too: host
+  shape and size, photo-z quantiles and a second host.
+- **Positions:** a detection has the object's position, without astrometric scatter.
+- `--tables-only` skips the alerts; `--overwrite` replaces earlier output (only the folders listed above).
+- Size and time, TRAIN_03_dev (28,554 objects): 325,478 alerts in 2,586 nights, carrying 65 million earlier
+  detections and 150 million earlier forced points in all. 3.4 GB of alerts (largest night 89 MB) and 126 MB of
+  tables; 1 hour on 2 CPU cores, with a 4.1 GB memory peak. Objects in deep-drilling fields, with thousands of LSST
+  points, make most of it: use `--history-days` for shorter histories. One class (SNIa-SALT3, 10,179 alerts) takes
+  11 seconds and 30 MB.
+

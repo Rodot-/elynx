@@ -401,3 +401,8 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   the whole unpacking 6.6 s (88%), the spline fit 0.7 s.
 - Decision (user, PR #129): keep `grid_sed_template`; draft an upstream feature request (issue #130) for the user to post.
 
+
+## 2026-12-19: alerts and DIA tables (issue #35, PR #132)
+- `elynx alerts DATASET --out DIR` (elynx_data.alerts): ELAsTiCC v0_9_1 Avro alerts (one per LSST detection, one
+  file per night = floor(MJD - 0.5), 365-day history) and DiaObject/DiaSource/DiaForcedSource/Truth Parquet tables.
+  Details, decisions and measurements: `.claude/ALERTS_PLAN.md`. fastavro 1.14.0 installed on both machines.
