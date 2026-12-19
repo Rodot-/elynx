@@ -55,3 +55,9 @@ reach there. 6. OK, considering 5 where possible. 7. OK.
 
   Answers on #123 (2026-12-18): keep the lambda^-2 tail; on in training.yaml; no max_wavelength (far-IR models:
   issue #124); no PHOTFLAG bit.
+
+- Step 3 (2026-12-18, branch literature-classes, plan only so far): SLSN-II already done in #122. Proposed
+  classes and sources in the draft PR: SNIa-CSM (redback csm_nickel), SNIa-03fg (SALT3 with slow x1 and a
+  brightness offset, or redback arnett), LRN (new parametric kind, Matsumoto & Metzger 2022), ILRT (ILOT
+  library or a faint csm_interaction class), KN-GW (POSSIS grid with GW-selected viewing angle and distance).
+  Waiting for answers on the PR before code.
