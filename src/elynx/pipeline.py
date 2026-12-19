@@ -40,6 +40,7 @@ from elynx.config import available_classes, load_class_config
 from elynx.hosts import HostLibrary, MWDust
 from elynx.io import ModelWriter, write_top_level
 from elynx.models.factory import build_model
+from elynx.models.sed_extension import apply_sed_extension, sed_extension_settings
 from elynx.rates import (
     RedshiftSampler,
     allocate_class_sizes,
@@ -76,6 +77,7 @@ COMPAT_KEYS = (
     "mw_dust",
     "negative_flux",
     "training",
+    "sed_extension",
 )
 
 
@@ -122,6 +124,8 @@ def compat_value(cfg: dict, key: str) -> object:
     """
     if key == "training":
         return training_settings(cfg)
+    if key == "sed_extension":
+        return sed_extension_settings(cfg)
     return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
 
 
@@ -265,19 +269,23 @@ def zmax_cache_key(cfg: dict) -> str:
     str
         10 hexadecimal characters.
     """
+    parts = [
+        cfg["surveys"],
+        cfg.get("survey_overrides"),
+        cfg["redshift"].get("min"),
+        cfg["redshift"].get("max"),
+        cfg["redshift"].get("zmax_margin_mag"),
+        cfg["redshift"].get("zmax_bright_quantile"),
+        cfg["redshift"].get("zmax_samples"),
+        cfg.get("min_band_coverage"),
+        cfg.get("trigger", {}).get("surveys", "any"),
+    ]
+    ext = sed_extension_settings(cfg)
+    if ext is not None:  # keys of runs without the option stay as before
+        parts.append({"sed_extension": ext})
     return hashlib.md5(
         json.dumps(
-            [
-                cfg["surveys"],
-                cfg.get("survey_overrides"),
-                cfg["redshift"].get("min"),
-                cfg["redshift"].get("max"),
-                cfg["redshift"].get("zmax_margin_mag"),
-                cfg["redshift"].get("zmax_bright_quantile"),
-                cfg["redshift"].get("zmax_samples"),
-                cfg.get("min_band_coverage"),
-                cfg.get("trigger", {}).get("surveys", "any"),
-            ],
+            parts,
             sort_keys=True,
             default=str,
         ).encode()
@@ -517,6 +525,8 @@ def _pilot_key(cname, ccfg, cfg) -> str:
         fp.pop("negative_flux")
     if fp["training"] is None:
         fp.pop("training")
+    if fp["sed_extension"] is None:  # same cache keys as before this setting existed
+        fp.pop("sed_extension")
     blob = json.dumps(
         [
             ccfg,
@@ -596,6 +606,7 @@ def estimate_yields(
         t = time.time()
         spec = build_model(ccfg)
         spec.clip_negative = negative_flux(cfg) == "zero"
+        apply_sed_extension(spec, cfg)
         ctx = make_context(cname, ccfg, spec, surveys, trig, cfg, cosmo, hosts, dust)
         zs = cast("RedshiftSampler", ctx.zsampler)  # make_context always sets it
         # rate weights of the accepted objects: the efficiency for the *rate* redshift distribution
@@ -909,6 +920,10 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
                 cols.append("SIM_HOSTGAL_PSFFLUXCAL")
             else:
                 log("  note: this dataset has no SIM_HOSTGAL_PSFFLUXCAL column; it isn't written")
+    if sed_extension_settings(cfg) is not None:  # a compatibility key: the same in every run
+        cols = meta.setdefault("phot_columns", [])
+        if "SIM_SEDEXT" not in cols:
+            cols.append("SIM_SEDEXT")
     write_madeup_files(ddir, surveys, log)
     dust = MWDust(cfg.get("mw_dust", {}))
     hosts = HostLibrary(cfg["hosts"], cosmo) if cfg.get("hosts", {}).get("enabled", True) else None
@@ -967,6 +982,7 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
             log(f"[{cname}] removed existing folder {mdir.name} ({mode})")
         spec = build_model(ccfg)
         spec.clip_negative = negative_flux(cfg) == "zero"
+        apply_sed_extension(spec, cfg)
         ctx = make_context(cname, ccfg, spec, surveys, trig_surveys, cfg, cosmo, hosts, dust)
         zs = cast("RedshiftSampler", ctx.zsampler)  # make_context always sets it
         zmin, zmax = ctx.zrange

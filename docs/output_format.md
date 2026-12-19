@@ -79,6 +79,7 @@ describes every column.
 | `REDSHIFT_FINAL`, `REDSHIFT_FINAL_ERR` | same as `REDSHIFT_HELIO` (no CMB correction) |
 | `VPEC` | peculiar-velocity correction for users (0: none given) |
 | `SIM_HOSTGAL_PSFFLUXCAL` (PHOT) | host light inside the PSF at the transient [FLUXCAL]; only in datasets made with `host_noise` ({doc}`hosts`) |
+| `SIM_SEDEXT` (PHOT) | share of the band past the model's red edge at the object's redshift (0: inside the model; 1: all from the tail); only in datasets made with `sed_extension` ({ref}`sed-extension`) |
 | `SIM_LENSDMU` | weak-lensing magnitude shift, −2.5 log10(magnification); only in datasets made with `weak_lensing` |
 | `SIM_VPEC` | true line-of-sight peculiar velocity [km/s]; only in datasets made with `peculiar_velocity` |
 | `HOSTGAL_OBJID` | COSMOS2020 id of the host (-999 if hostless) |

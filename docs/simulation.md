@@ -38,6 +38,8 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    rest-frame window `window_rest` (stretched by 1+z, widened by the pre/post-detection days) are
    found.  Filters whose rest-frame wavelength coverage lies outside the model's SED range (less
    than `min_band_coverage` = 95% of the transmission) are skipped for that object.
+   With `sed_extension` in the run file (off by default), the red limit is lifted: see
+   "Infrared bands past a model's range" below.
 4. **Fluxes.**  `model.evaluate_bandfluxes` gives the noiseless flux (`SIM_FLUXCAL_TRUE`),
    including host and Milky Way dust; the survey noise model adds noise; saturation is flagged.  Negative
    model fluxes are set to zero (`negative_flux: zero`, per image for lensed objects).  With `keep`, the noise is drawn for
@@ -70,3 +72,47 @@ Model time extrapolation: zero flux before the first template phase; a linear-in
 
 Parallelism: batches of objects are simulated in forked worker processes (copy-on-write sharing
 of survey tables and SED libraries), capped at 16 processes.
+
+(sed-extension)=
+## Infrared bands past a model's range
+
+Every model's spectrum stops at some wavelength (its red edge, in the rest frame). By default a band
+is skipped for an object when less than 95% of it lies inside the model's range at the object's
+redshift, so nearby objects get no Roman F129-F184, Euclid J/H or JWST points from models that stop at
+1.1 micron. The red edges of the classes are:
+
+| Red edge (rest frame) | Classes |
+|---|---|
+| 0.92 micron | SNIa-SALT2 |
+| 1.1 micron | most ELAsTiCC SNANA libraries (SLSN-I, TDE, PISN, ILOT, CART, SNIIn-MOSFIT, the `+HostXT_V19` classes) |
+| 1.15-1.2 micron | SNII-NMF, SNII/SNIb/SNIc-Templates, SNIa-91bg |
+| 1.49 micron | SNII-s11, SNIbc-s11 |
+| 1.85-2.0 micron | SNIa-BayeSN, SNIa-SALT3, SNIa-SNEMO, SNIa-Lensed |
+| 2.3-3.0 micron | KN_B19, SNIax, the Nugent and Hsiao templates, the redback classes, KN_K17 |
+
+With `sed_extension: true` the spectrum continues past the red edge as a falling power law in f_nu,
+matched to the model's mean flux over its last 100 Angstrom:
+
+    f_nu(lambda) = f_nu(edge) x (lambda / edge)^-index,   index = 2 by default
+
+An index of 2 is the Rayleigh-Jeans tail of a blackbody. Bands are then kept when 95% of them lies
+between the model's blue edge and `max_wavelength` (no limit by default); the blue edge is unchanged.
+Each PHOT point gets `SIM_SEDEXT`: the share of the band's transmission that lies past the model's
+red edge (0: the band is inside the model; 1: the flux is all from the tail).
+
+- **When to use it:** to get infrared points for every class, for example to train on Roman, Euclid
+  or JWST data. Filter on `SIM_SEDEXT` to drop or down-weight points that rely on the tail.
+- **How good the tail is:** it has no lines or second maxima (SNe Ia have one near 1.2 micron in the
+  J band, which SALT3 and BayeSN model but a 1.1-micron template does not). Just past a hot
+  photosphere's peak a blackbody falls more slowly than lambda^-2, so the tail tends to be too faint,
+  not too bright.
+- **Changes the sample:** a run with the option gives the trigger survey more bands (for example LSST
+  y for SALT2), so which objects pass the trigger and their random numbers can change. Runs without
+  the key give exactly the same results as before.
+- **The training run file** (`configs/runs/training.yaml`, TRAIN_04) turns it on, with the default
+  index and no wavelength limit. No PHOTFLAG bit is set; cut on `SIM_SEDEXT` instead.
+- **Past about 3 micron** real supernovae have strong lines and sometimes dust emission that the tail
+  doesn't have. Issue #124 collects infrared data and models to replace the tail there.
+- **Same setting for every run of a dataset:** it is a compatibility key, so `add-survey` and appended
+  runs use the dataset's setting (and refuse a run file with a different one).
+

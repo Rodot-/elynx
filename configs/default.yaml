@@ -62,6 +62,9 @@ window:
                                  # random_offset_days: 60 -> shift that span by up to +-60 d
 
 min_band_coverage: 0.95          # fraction of a passband that must lie in the model's rest-frame range
+sed_extension: null              # true or {index: 2, max_wavelength: null}: extend spectra past their red
+                                 # edge (f_nu ~ lambda^-index, 2 = Rayleigh-Jeans) so infrared bands are kept;
+                                 # PHOT gets SIM_SEDEXT, the band's share past the edge (issue #32; docs/simulation.md)
 
 truth:
   grid: true

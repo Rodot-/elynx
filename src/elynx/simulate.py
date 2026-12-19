@@ -33,6 +33,7 @@ from elynx.detection import detection_rng
 from elynx.host_noise import apply_host_noise, host_info
 from elynx.lensing import WeakLensing
 from elynx.models.factory import LABEL, ModelSpec
+from elynx.models.sed_extension import extended_share
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -303,11 +304,18 @@ def observe(
         ``SIM_DETECT_PROB``, each point's detection probability.
     """
     flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
+    extra: dict = {}
+    model_range = getattr(spec, "model_wave_range", None)
+    if getattr(spec, "sed_extension", None) is not None and model_range is not None:
+        # share of each band past the model's red edge (run option sed_extension, issue #32)
+        z_i = float(np.ravel(spec.model.get_param(state, "redshift"))[0])
+        red = float(model_range(params_i)[1])
+        share = {f: extended_share(s.passbands[f], z_i, red) for f in set(filt)}
+        extra["SIM_SEDEXT"] = np.array([share[f] for f in filt], float)
     # Some templates go negative in the UV: negative counts would give a negative Poisson variance
     # (NaN).
     # The noise is drawn for max(flux, 0) and the negative part is added back afterwards.
     flux_pos = np.clip(flux_true, 0.0, None)
-    extra: dict = {}
     if getattr(s.noise_model, "output_uncorrected_err", False):  # uncle-val, simple error kept
         flux, err, extras = s.noise_model.apply_noise_with_extras(
             flux_pos, obs_table=s.obstable, indices=idx, rng=rng

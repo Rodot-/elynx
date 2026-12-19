@@ -14,7 +14,9 @@ Bugs are listed separately in {doc}`known_bugs`.
   every object is assigned a Euclid tier independently of its sky position, and JWST follow-up
   is applied to all LSST-triggered objects by default (`fraction`).
 * **Model wavelength coverage** limits the red bands: NIRCam long-wave and MIRI bands are only
-  filled where the SED model covers them (no infrared extrapolation).
+  filled where the SED model covers them. The run option `sed_extension` extends spectra past their
+  red edge with a smooth power-law tail (no lines, no SN Ia second maximum), and flags those points
+  with `SIM_SEDEXT` ({ref}`sed-extension`).
 * **Lensed SNe** use simple parametric magnification / delay distributions (no lens galaxy light,
   no microlensing).
 * **redback classes** use blackbody-like spectra with approximate priors and rates, and a simple UV cutoff
