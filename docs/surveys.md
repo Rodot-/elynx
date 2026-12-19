@@ -126,6 +126,7 @@ estimated from published survey statistics ([Chambers et al. 2016](#ref-chambers
   and i at 120 s, then r and i at 180 s on nights 1, 2 and 3. Night 0 starts U(0, 1) days after the merger (our
   choice); the scans are 0.1 days apart.
 * `fraction: 0.33`: about a third of GW events are in Rubin's night sky with templates (Andreoni et al. 2024).
+  Not in TRAIN_01-03; in the TRAIN_04 run file (`configs/runs/training.yaml`).
 * Depths: the median 30-second OpSim depth per band plus 1.25 log10(t / 30 s); seeing, sky and airmass are the
   OpSim medians. Other classes are never followed up (they have no GW alert). `FOLLOWUP_LSST_TOO` in HEAD.
 * Survey files can give each follow-up epoch its own filters and exposure time (`epochs:` with `delay_days`,

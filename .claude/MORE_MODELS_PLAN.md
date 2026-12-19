@@ -56,8 +56,13 @@ reach there. 6. OK, considering 5 where possible. 7. OK.
   Answers on #123 (2026-12-18): keep the lambda^-2 tail; on in training.yaml; no max_wavelength (far-IR models:
   issue #124); no PHOTFLAG bit.
 
-- Step 3 (2026-12-18, branch literature-classes, plan only so far): SLSN-II already done in #122. Proposed
-  classes and sources in the draft PR: SNIa-CSM (redback csm_nickel), SNIa-03fg (SALT3 with slow x1 and a
-  brightness offset, or redback arnett), LRN (new parametric kind, Matsumoto & Metzger 2022), ILRT (ILOT
-  library or a faint csm_interaction class), KN-GW (POSSIS grid with GW-selected viewing angle and distance).
-  Waiting for answers on the PR before code.
+- Step 3a (2026-12-18/19, branch literature-classes, PR #125): user said yes to all suggestions (SALT3 for 03fg;
+  LRN own model and ILRT new class in a second PR; KN-GW skips the trigger with a follow-up schedule; two PRs).
+  - SNIa-CSM: redback csm_nickel tried on ~1,000 settings, fades ~2x too fast (decline 2.1 vs 1.07 mag/100 d);
+    user chose option 2: kind ia_csm (src/elynx/models/ia_csm.py) = SALT3 SN Ia + MOSFiT IIn template (34 of 839
+    pass decline <= 1.2, duration >= 150 d). vs Sharma 2023: M_r -20.0, rise 20 d, decline 1.27, duration 147 d.
+  - SNIa-03fg: SALT3, x1 U(0,3), MB -19.7, sigma 0.4; rate 0.12% of Ia (Desai 2026 ASAS-SN). NIR excess not modelled.
+  - KN-GW (gentype 180): elynx.gw (Finn & Chernoff SNR, single equivalent detector, range 280 Mpc O5, SNR 8),
+    z to the horizon; survey rubin_too (Andreoni 2024 gold sequence, fraction 0.33, per-epoch filters/exptime).
+    60-object trial: mean |cos i| 0.79, SNR 8-46, 30% followed up and all detected.
+  - Silicon/sulfur SNe (21yfj): issue #126. After this and the LRN/ILRT PR: run review-everything (user).
