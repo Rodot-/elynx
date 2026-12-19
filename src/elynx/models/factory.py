@@ -676,6 +676,25 @@ def build_redback(cfg: dict) -> ModelSpec:
     return spec
 
 
+def build_ia_csm(cfg: dict) -> ModelSpec:
+    """SN Ia-CSM template library: SALT3 SN Ia plus interaction templates (:mod:`elynx.models.ia_csm`).
+
+    Parameters
+    ----------
+    cfg : dict
+        Class configuration (see ``configs/classes``); its ``model`` section sets the model.
+
+    Returns
+    -------
+    ModelSpec
+    """
+    from elynx.models.ia_csm import library_from_ia_csm
+
+    spec = build_library(cfg, lib=library_from_ia_csm(cfg["model"], cfg["name"]))
+    spec.meta["composite"] = "ia_csm"
+    return spec
+
+
 # --------------------------------------------------------------------------- BayeSN
 def build_bayesn(cfg: dict) -> ModelSpec:
     """BayeSN SN Ia SED model (Mandel et al. 2022, M20 training) via LightCurveLynx.
@@ -1003,6 +1022,7 @@ _BUILDERS = {
     "non1a": build_library,
     "sncosmo_templates": build_sncosmo_templates,
     "redback": build_redback,
+    "ia_csm": build_ia_csm,
     "bayesn": build_bayesn,
     "snemo": build_snemo,
 }
@@ -1015,7 +1035,7 @@ def build_model(class_cfg: dict) -> ModelSpec:
     ----------
     class_cfg : dict
         Class configuration; ``model.kind`` chooses the builder (salt3, salt2, simsed, non1a,
-        sncosmo_templates, redback, bayesn, snemo). Lensing is added if the class asks for it.
+        sncosmo_templates, redback, ia_csm, bayesn, snemo). Lensing is added if the class asks for it.
 
     Returns
     -------
