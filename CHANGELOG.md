@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- LightCurveLynx 0.8.5 (issue #102). Simulated values are unchanged: a seeded run of 5 classes (SNIa-SALT3, TDE,
+  SLSN-I-Magnetar, SNIax, KN_B19; 30 each; Rubin, ZTF and JWST; seed 7) gives identical values with 0.8.4 and 0.8.5.
+  0.8.5 includes LightCurveLynx's faster template building (their PR #1112), but it is still 10-14 times slower than
+  elynx's own (all SNIax templates: 42 s against 3.9 s; KN_K17: 136 s against 9.9 s; same values), so elynx keeps
+  `grid_sed_template`. Most of the time goes to sorting every grid cell three times while unpacking a three-column
+  table; a request for a constructor that takes the grid directly is drafted in issue #130 for LightCurveLynx.
 - Docs (review of code, docs and paper): References lists the ATLAS (Tonry et al. 2018, Smith et al. 2020) and
   SkyMapper (Onken et al. 2024, Bessell et al. 2011) papers, linked from the Surveys page; Limitations names every
   synthetic schedule (PS1, Roman, DECam, ATLAS, BlackGEM) and says `host_noise` adds the host's noise.
