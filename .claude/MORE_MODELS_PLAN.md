@@ -72,3 +72,12 @@ reach there. 6. OK, considering 5 where possible. 7. OK.
   (paper quotes 3000-4000 K for observed events; not tuned). Priors log-U mej 0.03-100, vej 200-1500, r0 3-1000.
   ILRT = redback csm_nickel, 14 tuning rounds (scratch ilrt/i1..i14); rise vs fade trade-off can't be fixed.
   Both: luminosity_function weighting (L^-2.5, Karambelkar 2023); rates 7.8e-5 (LRN) and 2e-5 (ILRT, extrapolated).
+
+- Step 4 (2026-12-19, branch wrappers-step4, plan only): LightCurveLynx 0.8.5 has MOSFiTWrapperModel,
+  PyLIMAWrapperModel, BagleWrapperModel and the Microlensing effect (VBMicrolensing), but none of mosfit, pyLIMA,
+  BAGLE or VBMicrolensing is on conda-forge (checked with mamba search). PyPI has mosfit 1.3, pylima 1.9.8 and
+  vbmicrolensing 5.7; BAGLE is not on PyPI. Microlensing overlaps issue #33 (non-transient classes). Questions
+  asked in the draft PR #131; no code until answered.
+  User 2026-12-19 (PR #131): yes to all three suggestions: conda-forge only (no pip installs); skip MOSFiT
+  (redback and the PLAsTiCC MOSFiT grids cover its models); microlensing moves to issue #33 with the other
+  non-transient classes. Step 4 is closed with no code; #32 is done apart from SUGAR (#77) and far-IR models (#124).
