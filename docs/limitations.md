@@ -5,7 +5,8 @@ Bugs are listed separately in {doc}`known_bugs`.
 * **Public inputs only.**  ELAsTiCC's NERSC-only inputs are replaced: cosmoDC2 HOSTLIB -> COSMOS2020
   hosts; LSST `baseline_v2.0` SIMLIB -> OpSim `baseline_v5.3.7`; KN_B19 uses the public POSSIS
   2019 grid instead of ELAsTiCC's BNS-M2-2COMP grid.
-* **PS1 and Roman cadences are synthetic** (statistically realistic, not real pointing logs).
+* **PS1, Roman, DECam, ATLAS and BlackGEM schedules are synthetic** (statistically realistic, made from published
+  numbers, not real pointing logs). Rubin, ZTF and SkyMapper use real or planned pointings.
 * **Time shifting** makes the surveys observe each object simultaneously in the simulation even
   though they operate in different years.
 * **Redshifts**: TRAIN_01 is uniform in [0, z_max]; TRAIN_02 and TRAIN_03 follow the ELAsTiCC2 volumetric
@@ -22,7 +23,8 @@ Bugs are listed separately in {doc}`known_bugs`.
 * **redback classes** use blackbody-like spectra with approximate priors and rates, and a simple UV cutoff
   for the supernova-like ones (no spectral lines).
 * **Non-transient classes** are planned but not yet included.
-* **Host light** is not added to the photometry (difference imaging, as in ELAsTiCC).
+* **Host light** is not added to the fluxes (difference imaging, as in ELAsTiCC). The run option `host_noise: true`
+  adds only its Poisson noise ({doc}`hosts`).
 * **Where transients sit in their hosts (TRAIN_01–03)** is the same for every class: the offset follows an
   exponential disk in a random direction (median offset of 1 host half-light radius for all 40 classes on
   TRAIN_03). Real tidal disruption events sit at the centre, kilonovae are often far out, long GRBs and
