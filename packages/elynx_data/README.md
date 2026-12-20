@@ -203,8 +203,10 @@ batch["host_image"]["LSST"]                                 # (B, 6, 64, 64), nJ
 
 About 8,000 objects per second for 3 surveys (13 bands) on one GPU. After `elynx add-real-host-images`, real survey
 stamps of the same hosts can be added too: `HostImages.draw_real(rows, "legacysurveys")`, or
-`HostImageLoader(..., real=["legacysurveys", "ztf"])` (`batch["host_image_real"]`). See the docs page
-"Host-galaxy images".
+`HostImageLoader(..., real=["legacysurveys", "ztf"])` (`batch["host_image_real"]`). With bulge maps
+(`elynx add-host-images`), `gradients=True` gives colour gradients (bulges redder than disks), and
+`HostImages.draw_visits` / `HostImageLoader(..., visits=8)` give science, reference and difference images of
+single observations. See the docs page "Host-galaxy images".
 
 ## Benchmarks
 

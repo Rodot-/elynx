@@ -36,8 +36,8 @@ import yaml
 
 from . import recipe
 
-KINDS = ("generate", "resume", "append", "add_survey", "subset", "host_images", "real_host_images",
-         "host_seds")  # fmt: skip
+KINDS = ("generate", "resume", "append", "add_survey", "subset", "host_images", "host_bulges",
+         "real_host_images", "host_seds")  # fmt: skip
 
 
 def _read_manifest(path: Path) -> dict[str, tuple[str, str]]:
@@ -333,6 +333,10 @@ def replay(task: dict) -> None:
 
         add_host_images(folder, classes=opts.get("classes"), jobs=jobs or 1,
                         seed=int(opts.get("seed", 1)), overwrite=True)  # fmt: skip
+    elif kind == "host_bulges":
+        from .host_images import add_bulge_maps
+
+        add_bulge_maps(folder, jobs=jobs or 1, overwrite=True)
     elif kind == "real_host_images":
         from .real_host_images import add_real_host_images
 

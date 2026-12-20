@@ -36,8 +36,8 @@ Bugs are listed separately in {doc}`known_bugs`.
   galaxy sizes, which include the atmosphere's blur and are about twice the Hubble sizes. Objects therefore sit
   relatively far out on their galaxies (on TRAIN_03's host images, the median light at the object is 11% of the
   galaxy's peak).
-* **Host images** (TRAIN_03 only): one picture per galaxy (no colour gradients), Gaussian PSFs, HST noise kept in
-  the pictures, and look-alike pictures for the 69% of objects whose host isn't in the HST sample (see
+* **Host images** (TRAIN_03 and TRAIN_03_dev): one picture per galaxy, with colour gradients only for the 27% of
+  hosts with a usable bulge+disk fit (TRAIN_03_dev only), Gaussian PSFs, HST noise kept in the pictures, and look-alike pictures for the 69% of objects whose host isn't in the HST sample (see
   {doc}`host_images`). Real survey stamps show the host at its catalogue redshift (only its brightness is matched to
   the object's), include real neighbours, and agree with the catalogue to about ±0.15 mag.
 * **Atmosphere of made-up ground surveys** is fixed for the whole survey (one airmass and water vapour; per visit is

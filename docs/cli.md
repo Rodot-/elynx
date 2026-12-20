@@ -7,6 +7,7 @@
    elynx yields          Expected observed yields and rate-based class sizes (pilot runs)
    elynx add-survey      Observe the objects of an existing dataset with another survey
    elynx add-host-images Add host-galaxy pictures (HST and smooth models) to a dataset
+                         (--bulge-only: only the colour-gradient files)
    elynx add-host-seds   Add each object's host-galaxy spectrum to a dataset
    elynx add-real-host-images  Cut real survey stamps of each host (Legacy Surveys, PS1, SDSS, ZTF)
    elynx list-classes    List available classes
@@ -15,6 +16,7 @@
    elynx plot MODEL_DIR  Plot one object (data, true flux, half-day grid)
    elynx zmax            Compute/cache detectability limits
    elynx subset SRC OUT  A smaller dataset with the same objects (up to N per class; Parquet only)
+   elynx visit-stamps DS -o OUT  Per-visit host + transient images of chosen objects (FITS)
    elynx survey-cards    Write survey cards (facts about each survey) for elynx_data
    elynx make-surveys    Draw random made-up surveys from a recipe (one YAML file each)
    elynx paths           Show the folders in use and the variables that change them

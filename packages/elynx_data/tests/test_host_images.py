@@ -401,3 +401,187 @@ def test_brightness_from_spectra(hostimg, tmp_path):
         np.testing.assert_allclose(tot, want[:, None] * np.ones_like(tot), rtol=2e-3)
     with pytest.raises(ValueError):
         hi.draw([0], "LSST", band_flux="sed")
+
+
+def _add_bulge(tmp_path, wave, bulge_mag_blue, bulge_mag_red):
+    """A bulge+disk galaxy for host 1: a small round bulge in a wide disk, and bulge files.
+
+    Host 1's stamp becomes bulge (sigma 0.06") + disk (sigma 0.3"), half and half in the
+    stamp; its bulge spectrum runs from ``bulge_mag_blue`` at 1000 A to ``bulge_mag_red`` at
+    5 um (linear in log wavelength). Host 0 has no usable fit.
+    """
+    import json
+
+    d = tmp_path / "HOSTIMG"
+    bulge = gaussian_stamp(0.06, 0.06)
+    disk = gaussian_stamp(0.3, 0.3)
+    bulge *= disk.sum() / bulge.sum()
+    tot = bulge + disk
+    st = np.load(d / "stamps_hst.npy")
+    st[1] = (tot / tot.max()).astype(np.float16)
+    for k in ("hst", "sersic"):
+        np.save(d / f"stamps_{k}.npy", st)
+    share = np.zeros_like(st)
+    share[1] = (bulge / tot).astype(np.float16)
+    np.save(d / "bulge_share.npy", share)
+    hosts = pd.read_parquet(d / "hosts.parquet")
+    sums = st.astype(np.float64).sum((1, 2))
+    hosts["STAMP_SUM_HST"] = sums
+    hosts["STAMP_SUM_SERSIC"] = sums
+    hosts.to_parquet(d / "hosts.parquet")
+    bsum = (st.astype(np.float64) * share.astype(np.float64)).sum((1, 2))
+    pd.DataFrame(
+        {
+            "HOST_INDEX": [0, 1],
+            "HAS_BULGE": [False, True],
+            "BULGE_FRAC_F814W": [np.nan, 0.5],
+            "BULGE_SUM_HST": bsum,
+            "BULGE_SUM_SERSIC": bsum,
+        }
+    ).to_parquet(d / "bulge.parquet")
+    x = (np.log(wave) - np.log(wave[0])) / (np.log(wave[-1]) - np.log(wave[0]))
+    mag = bulge_mag_blue + (bulge_mag_red - bulge_mag_blue) * x
+    sed = np.full((4, len(wave)), np.nan, np.float32)
+    sed[2] = 10 ** (-0.4 * (mag - 23.9))  # object "3" uses host 1
+    np.save(d / "bulge_sed.npy", sed)
+    info = {"version": 1, "wave_angstrom": [float(w) for w in wave]}
+    (d / "BULGE.json").write_text(json.dumps(info))
+
+
+def test_colour_gradients_keep_totals_and_make_red_bands_concentrated(hostimg, tmp_path):
+    wave = np.geomspace(1000.0, 50000.0, 250)
+    # no bulge files yet
+    with pytest.raises(ValueError):
+        hostimg.draw([2], "LSST", gradients=True)
+    _write_hostsed(tmp_path, ["1", "2", "3"], [22.0, 22.5, 21.0], wave)
+    # flat host spectrum at 21; bulge 23.5 mag in the far UV and 20 at 5 um: a red bulge with
+    # about 36% of the g light and 65% of the y light (the plain picture has 50%)
+    _add_bulge(tmp_path, wave, 23.5, 20.0)
+    hi = HostImages(tmp_path)
+    assert hi.has_gradients
+    kw = {"pixels": 96, "centre": "host", "noise": False}
+    plain = hi.draw([0, 2], "LSST", **kw)
+    grad = hi.draw([0, 2], "LSST", gradients=True, **kw)
+    # totals: the host's brightness in each band, with or without gradients
+    np.testing.assert_allclose(
+        grad["noiseless"].sum((-1, -2)).numpy(),
+        plain["noiseless"].sum((-1, -2)).numpy(),
+        rtol=1e-4,
+    )
+    # host 0 has no usable fit: same picture
+    np.testing.assert_allclose(
+        grad["noiseless"][0].numpy(), plain["noiseless"][0].numpy(), rtol=1e-5
+    )
+    bf = grad["bulge_fraction"].numpy()
+    b = {x: i for i, x in enumerate(grad["bands"])}
+    assert bf[0].max() == 0 and 0 < bf[1, b["u"]] < bf[1, b["g"]] < 0.5 < bf[1, b["y"]] < 1
+    assert plain["bulge_fraction"].numpy().max() == 0
+
+    def var(im):
+        j = np.arange(im.shape[-1]) - (im.shape[-1] - 1) / 2
+        return float((im.sum(0) * j**2).sum() / im.sum())
+
+    g = grad["noiseless"][1].numpy()
+    # g (mostly disk) spreads out and y (more bulge) tightens, compared with the plain picture
+    p = plain["noiseless"][1].numpy()
+    assert var(g[b["g"]]) > 1.05 * var(p[b["g"]]) and var(g[b["y"]]) < 0.99 * var(p[b["y"]])
+    assert var(g[b["y"]]) / var(g[b["g"]]) < var(p[b["y"]]) / var(p[b["g"]]) - 0.02
+
+
+# ---------------------------------------------------------------- per-visit images
+def _visits(snids, bands, flux, psf_sig1=3.5, sky=40.0, zeropt=31.0, survey="LSST"):
+    n = len(snids)
+    return pd.DataFrame(
+        {
+            "SNID": snids,
+            "MJD": 60000.0 + np.arange(n),
+            "BAND": bands,
+            "SURVEY": [survey] * n,
+            "PHOTFLAG": [0] * n,
+            "PSF_SIG1": [psf_sig1] * n,
+            "SKY_SIG": [sky] * n,
+            "ZEROPT": [zeropt] * n,
+            "SIM_FLUXCAL_TRUE": flux,
+        }
+    )
+
+
+def test_draw_visits_adds_the_transient_and_the_visit_noise(hostimg):
+    from elynx_data.host_images import FLUXCAL_TO_NJY
+    from elynx_data.surveycard import njy_per_electron
+
+    card = SurveyCard.load("LSST")
+    v = _visits(["3", "4", "3"], ["r", "r", "i"], [100.0, 10000.0, 0.0])
+    kw = {"pixels": 64, "noise": False}
+    o = hostimg.draw_visits(v, card, **kw)
+    assert o["science"].shape == (3, 64, 64) and o["has_host"].tolist() == [True, False, True]
+    # transient: a point source with the true flux; none in the last visit
+    tot = o["transient"].sum((1, 2)).numpy()
+    np.testing.assert_allclose(tot, np.array([100.0, 10000.0, 0.0]) * FLUXCAL_TO_NJY, rtol=1e-3)
+    # science = host + transient; the host's total is its brightness (21 mag, SCALE 2)
+    host = o["science_noiseless"].sum((1, 2)).numpy() - tot
+    np.testing.assert_allclose(host, [10 ** (-0.4 * (21 - 31.4)), 0, 10 ** (-0.4 * (21 - 31.4))],
+                               rtol=3e-3, atol=1e-3)  # fmt: skip
+    # PSF from PSF_SIG1 (pixels) and the card's pixel size
+    pix = card.band_value("r", "pixel_scale_arcsec")
+    assert o["psf_fwhm"][0].item() == pytest.approx(3.5 * 2.3548 * pix, rel=1e-4)
+    # no host, so the difference is the transient (the reference is empty)
+    torch.testing.assert_close(o["difference_noiseless"][1], o["transient"][1])
+    # noise: sky (SKY_SIG electrons) plus photon noise of the light
+    g = torch.Generator().manual_seed(3)
+    on = hostimg.draw_visits(v, card, pixels=64, generator=g)
+    sky = 40.0 * float(njy_per_electron(31.0))
+    assert o["sky_sigma"][0].item() == pytest.approx(sky, rel=1e-5)
+    r = (on["science"] - on["science_noiseless"])[1, :10, :10]  # far from the source
+    assert float(r.std()) == pytest.approx(sky, rel=0.15)
+    peak = (on["science"] - on["science_noiseless"])[1, 30:34, 30:34]
+    assert float(peak.std()) > 1.5 * sky  # the bright transient adds photon noise
+    with pytest.raises(ValueError):
+        hostimg.draw_visits(_visits(["3"], ["VIS"], [1.0]), card)
+    with pytest.raises(ValueError):
+        hostimg.draw_visits(v.drop(columns="ZEROPT"), card)
+
+
+def _write_phot(tmp_path):
+    """A PHOT file with objects 1-3: LSST and ZTF rows."""
+    d = tmp_path / "X_A" / "parquet"
+    d.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for sn in ("1", "2", "3"):
+        for k in range(6):
+            rows.append((sn, 60000.0 + k, "r", "LSST", 10.0 * k if sn != "3" else 5.0))
+        rows.append((sn, 60010.0, "g", "ZTF", 1.0))
+    p = pd.DataFrame(rows, columns=["SNID", "MJD", "BAND", "SURVEY", "SIM_FLUXCAL_TRUE"])
+    p["PHOTFLAG"], p["PSF_SIG1"], p["SKY_SIG"], p["ZEROPT"] = 0, 3.0, 30.0, 31.0
+    p.to_parquet(d / "X_A-0001_PHOT.parquet", index=False)
+
+
+def test_read_visits_filters_and_keeps_the_brightest(hostimg, tmp_path):
+    from elynx_data.host_images import read_visits
+
+    _write_phot(tmp_path)
+    v = read_visits(tmp_path, "LSST")
+    assert len(v) == 18 and set(v.SURVEY) == {"LSST"} and set(v.CLASS) == {"A"}
+    assert len(read_visits(tmp_path, "ZTF", snids=["2"])) == 1
+    assert len(read_visits(tmp_path, "LSST", classes=["B"])) == 0
+    k = read_visits(tmp_path, "LSST", max_per_object=2, seed=4)
+    assert k.groupby("SNID").size().tolist() == [2, 2, 2]
+    # the brightest visit (50 at MJD 60005) is always kept
+    assert (k[k.SNID == "1"].SIM_FLUXCAL_TRUE == 50.0).any()
+    assert k.equals(read_visits(tmp_path, "LSST", max_per_object=2, seed=4))
+
+
+def test_loader_adds_visit_images(hostimg, tmp_path):
+    from elynx_data.host_images import HostImageLoader
+
+    _write_phot(tmp_path)
+    ld = _FakeLoader([{"index": torch.tensor([0, 2, 3])}])
+    loader = HostImageLoader(ld, {"D": hostimg}, pixels=32, seed=1, visits=4, visit_survey="LSST")
+    b = next(iter(loader))
+    assert b["visit_image"]["science"].shape == (3, 4, 32, 32)
+    # objects 1 and 3 have LSST visits; object 4 has none
+    assert b["visit_mask"].sum(1).tolist() == [4, 4, 0]
+    assert (b["visit_band"][2] == -1).all() and (b["visit_mjd"][0] >= 60000).all()
+    assert b["visit_image"]["science"][2].abs().sum() == 0
+    w = b["visit_image"]
+    torch.testing.assert_close(w["difference"], w["science"] - w["reference"])

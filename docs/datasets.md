@@ -57,6 +57,10 @@ host's spectrum (`SIM_HOSTSED_*` columns in HEAD and the DUMP, and `parquet/*_HO
 in about a minute, adding 50 MB. Apart from the new columns, every HEAD value and every PHOT and TRUEGRID file is
 unchanged (checked against an untouched copy).
 
+**Colour gradients in TRAIN_03_dev** (December 2026, `elynx add-host-images --bulge-only`, issue #30): bulge maps
+for the 4,671 of 17,533 hosts (27%) with a usable bulge+disk fit, and bulge spectra for their 8,187 objects (new
+`HOSTIMG/bulge*` files, 600 MB; 79 s with 2 CPU cores). No other file changed (see {doc}`host_images`).
+
 The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
 (see {doc}`installation`). See {doc}`known_bugs` before using them.
 

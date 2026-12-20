@@ -106,3 +106,42 @@ def test_add_host_images_end_to_end(tmp_path):
     # running again needs --overwrite
     r = subprocess.run(cmd + ["add-host-images", "-d", str(ddir)], capture_output=True)
     assert r.returncode == 2
+    # colour gradients (issue #30): bulge maps now; bulge spectra once there are host spectra
+    b = pd.read_parquet(hi / "bulge.parquet")
+    share = np.load(hi / "bulge_share.npy", mmap_mode="r")
+    assert share.shape == st.shape and len(b) == len(h)
+    assert float(np.asarray(share).min()) >= 0 and float(np.asarray(share).max()) <= 1
+    assert (np.asarray(share)[~b.HAS_BULGE.to_numpy()] == 0).all()
+    assert not (hi / "bulge_sed.npy").exists()
+    frac = (b.BULGE_SUM_HST / h.STAMP_SUM_HST)[b.HAS_BULGE]
+    assert np.allclose(frac, b.BULGE_FRAC_F814W[b.HAS_BULGE], atol=0.1)
+    subprocess.run(cmd + ["add-host-seds", "-d", str(ddir)], check=True, capture_output=True)
+    r = subprocess.run(
+        cmd + ["add-host-images", "-d", str(ddir), "--bulge-only"], capture_output=True
+    )
+    assert r.returncode == 2
+    subprocess.run(
+        cmd + ["add-host-images", "-d", str(ddir), "--bulge-only", "--overwrite"],
+        check=True,
+        capture_output=True,
+    )
+    sed = np.load(hi / "bulge_sed.npy")
+    hb = b.HAS_BULGE.to_numpy()[o.HOST_INDEX.to_numpy()]
+    assert sed.shape[0] == len(o) and np.isfinite(sed[hb]).all() and np.isnan(sed[~hb]).all()
+    # per-visit images to FITS
+    st_dir = tmp_path / "stamps"
+    subprocess.run(
+        cmd
+        + ["visit-stamps", str(ddir), "-o", str(st_dir), "--class", "TDE", "--visits", "3"]
+        + ["--max-objects", "2", "--gradients", "--pixels", "32"],
+        check=True,
+        capture_output=True,
+    )
+    from astropy.io import fits
+
+    files = sorted(st_dir.glob("*_LSST.fits"))
+    assert len(files) == 2
+    with fits.open(files[0]) as f:
+        assert f["SCIENCE"].data.shape[1:] == (32, 32)
+        assert len(f["VISITS"].data) == f["SCIENCE"].data.shape[0] <= 3
+        assert np.allclose(f["DIFFERENCE"].data, f["SCIENCE"].data - f["REFERENCE"].data)

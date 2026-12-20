@@ -493,13 +493,40 @@ def add_host_images_cmd(
     jobs: int = typer.Option(1, help="Worker processes for drawing the pictures (max 16)."),
     seed: int = typer.Option(1, help="Seed for the rotation tie-breaks and plain-disk shapes."),
     overwrite: bool = typer.Option(False, "--overwrite", help="Replace an existing HOSTIMG."),
+    bulge_only: bool = typer.Option(
+        False,
+        "--bulge-only",
+        help="Only add the colour-gradient files (bulge maps and spectra) to an existing HOSTIMG.",
+    ),
     niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
 ) -> None:
-    """Add host-galaxy pictures (HST and smooth models) to a dataset; no stored value changes."""
+    """Add host-galaxy pictures (HST and smooth models) to a dataset; no stored value changes.
+
+    Also adds colour gradients (bulge maps; bulge spectra when the dataset has host spectra).
+    """
+    from elynx import recipe
     from elynx.config import apply_niceness
-    from elynx.host_images import add_host_images
+    from elynx.host_images import BULGE_VERSION, add_bulge_maps, add_host_images
 
     warnings.filterwarnings("ignore")
+    if bulge_only:
+        try:
+            apply_niceness(niceness)
+            b = add_bulge_maps(
+                dataset, jobs=min(max(jobs, 1), 16), overwrite=overwrite, log=typer.echo
+            )
+        except (FileNotFoundError, FileExistsError, ValueError) as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(2) from e
+        recipe.record_done(
+            dataset, "host_bulges", {"overwrite": overwrite, "version": BULGE_VERSION},
+            log=typer.echo,
+        )  # fmt: skip
+        typer.echo(
+            f"added bulge maps: {b['n_hosts_with_bulge']} of {b['n_hosts']} hosts, "
+            f"bulge spectra for {b['n_objects_with_bulge_sed']} objects"
+        )
+        return
     try:
         apply_niceness(niceness)
         out = add_host_images(
@@ -863,6 +890,67 @@ def alerts_cmd(
         f"{c.get('objects', 0)} objects, {c.get('sources', 0)} detections, "
         f"{c.get('alerts', 0)} alerts in {m['nights']} nights -> {out}"
     )
+
+
+@app.command("visit-stamps")
+def visit_stamps_cmd(
+    dataset: Path = typer.Argument(..., help="Dataset folder with HOSTIMG (only read)."),
+    out: Path = typer.Option(..., "--out", "-o", help="Output folder for the FITS files."),
+    survey: str = typer.Option("LSST", "--survey", help="Survey of the visits."),
+    snids: list[str] | None = typer.Option(None, "--snid", help="Object ID (repeat)."),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="Class to include (repeat; default: all)."
+    ),
+    max_objects: int | None = typer.Option(
+        None, "--max-objects", help="At most this many objects."
+    ),
+    visits: int | None = typer.Option(
+        None, "--visits", help="At most this many visits per object (default: all)."
+    ),
+    pixels: int = typer.Option(64, "--pixels", help="Image size [pixels]."),
+    source: str = typer.Option("hst", "--source", help="Host picture: hst or sersic."),
+    gradients: bool = typer.Option(False, "--gradients", help="Colour gradients."),
+    seed: int = typer.Option(0, "--seed", help="Seed for the noise and the visits picked."),
+    device: str | None = typer.Option(None, "--device", help="PyTorch device, e.g. cuda."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace existing files."),
+    niceness: int | None = typer.Option(
+        None, "--niceness", help="CPU priority, 0 (normal) to 19 (lowest); default 10."
+    ),
+) -> None:
+    """Write per-visit images (science, reference, difference) of chosen objects to FITS.
+
+    One file per object, <SNID>_<SURVEY>.fits: image cubes with one plane per visit and a
+    VISITS table. Needs `elynx add-host-images` first.
+    """
+    from elynx.config import apply_niceness
+
+    try:
+        from elynx_data.host_images import write_visit_stamps
+    except ImportError as e:  # pragma: no cover - depends on the environment
+        typer.echo(f"error: needs elynx_data and torch ({e})", err=True)
+        raise typer.Exit(2) from e
+    apply_niceness(niceness)
+    try:
+        r = write_visit_stamps(
+            dataset,
+            survey,
+            out,
+            snids=list(snids) if snids else None,
+            classes=list(classes) if classes else None,
+            max_objects=max_objects,
+            visits=visits,
+            pixels=pixels,
+            source=source,
+            gradients=gradients,
+            seed=seed,
+            device=device,
+            overwrite=overwrite,
+            progress=typer.echo,
+        )
+    except (FileExistsError, FileNotFoundError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+    typer.echo(f"{r['objects']} objects, {r['visits']} visits -> {r['out']}")
 
 
 @app.command("package-zenodo")
