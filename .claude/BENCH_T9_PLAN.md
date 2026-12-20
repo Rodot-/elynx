@@ -17,3 +17,11 @@
   elynx class each unknown class is most often put in (confusion table).
 - Full light curves and the 30-day cut (T7 windows).
 - Docs: benchmarks page section "T9", CHANGELOG, roadmap; tests on small fake features.
+
+## Decisions (Rodot-, PR #137, 2026-12-20)
+- All three suggestions: T3/T4 save their models (first seed); pilot on TRAIN_03_dev now, TRAIN_04 later;
+  babybunny's GPU within 4 GB. Benchmark variants with spectra and host images: issue #138.
+
+## Done
+- `benchmarks/openset.py`, `elynx bench openset`; `classify.save_models`, `sequence.save_models`; networks get
+  `embed()` (same outputs as before); tests in `test_benchmarks.py`; docs section "T9: unknown classes".

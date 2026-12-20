@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Benchmark T9, unknown classes (#88).** New `elynx bench openset`: models trained on elynx score ELAsTiCC's 10
+  non-transient classes (AGN, variable stars, dwarf novae, flares, microlensing) against the shared classes, with
+  T3's class probabilities, T4's probabilities and internal-representation distances, and an isolation forest;
+  AUC and the share of unknowns caught when 95% of known objects pass, for full light curves and the first 30
+  days. T3 and T4 now save their elynx-trained models of the first seed (`save_models`, on by default).
+
 - **Spec-z selection like 4MOST's TiDES (#37).** `hosts.specz.model: tides` gives a host a spectroscopic redshift
   only if the object is in the 4MOST footprint, its LSST light curve passes TiDES's host selection (detected in 3
   bands over 2 nights, rose and faded in 2 bands, then 50 days undetected), the host has r ≤ 24, and a success

@@ -73,7 +73,7 @@ warn_redundant_casts = true
 [[tool.mypy.overrides]]
 module = ["lightcurvelynx.*", "sncosmo.*", "redback.*", "afterglowpy.*", "dustmaps.*",
           "safetensors.*", "pyarrow.*", "astropy.*", "scipy.*", "matplotlib.*", "healpy.*",
-          "typer.*", "yaml", "astroquery.*", "galsim.*", "lsdb.*", "hats.*",
+          "typer.*", "yaml", "astroquery.*", "galsim.*", "lsdb.*", "hats.*", "joblib.*",
           "hats_import.*", "dask.*", "distributed.*", "sklearn.*", "lightgbm.*",
           "synphot.*", "extinction"]
 ignore_missing_imports = true

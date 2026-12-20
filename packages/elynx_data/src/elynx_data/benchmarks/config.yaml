@@ -17,6 +17,7 @@ classify:                 # T3
   test_fraction: 0.2      # held-out share of each side, split by class
   host_features: true     # also a variant with host photo-z, magnitude and separation
   jobs: 16                # cores for training
+  save_models: true       # keep the elynx-trained models of the first seed in T3/models (T9 uses them)
 regress:                  # T5: redshift, peak time, peak magnitude, SN Ia x1 and c
   models: [rf, lgbm]
   seeds: [0, 1, 2]
@@ -42,6 +43,7 @@ sequence:                 # T4: small neural networks on the light-curve points
   lr: 0.001
   gpu_memory_gb: 8        # at most this much GPU memory (half the main machine's GPU)
   split_seed: 0           # train 70% / val 10% / test 20% per class, each side
+  save_models: true       # keep the elynx-trained networks of the first seed in T4/models (T9 uses them)
 interpolate:              # T6: fill in hidden light-curve points
   models: [linear, gp, gp_shared, np]   # np: attentive neural process (trained)
   seeds: [0, 1, 2]        # neural-process seeds (the other models are run once)
@@ -103,3 +105,8 @@ surveys_nn:               # T8 with networks (issue #107; the split is T8's)
   batch_size: 256
   lr: 0.001
   gpu_memory_gb: 8
+openset:                  # T9: unknown classes (needs T3's saved models; T4's for the network scores)
+  keep_known: 0.95        # threshold: this share of known objects passes
+  trees: 300              # isolation forest on elynx's light-curve features
+  seed: 0
+  jobs: 16

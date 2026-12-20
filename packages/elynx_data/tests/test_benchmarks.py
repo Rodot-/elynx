@@ -674,3 +674,75 @@ def test_neural_one_survey_view():
     out, _ = one_survey(b, only0, None, 2, random=False)  # thinned evenly to at most 2 points
     assert int(out["mask"][0].sum()) == 2 and out["flux"][0].tolist() == [0.0, 2.0]
     assert one_survey(b, torch.tensor([False, False]), None, 400, random=False) is None
+
+
+def test_openset_metrics_and_entropy():
+    pytest.importorskip("sklearn")
+    from elynx_data.benchmarks.openset import entropy, openset_metrics
+
+    unknown = np.array([False] * 100 + [True] * 20)
+    perfect = np.r_[np.linspace(0, 1, 100), np.linspace(2, 3, 20)]
+    m = openset_metrics(perfect, unknown, 0.95)
+    assert m["auc"] == pytest.approx(1.0) and m["caught"] == pytest.approx(1.0)
+    assert m["n_known"] == 100 and m["n_unknown"] == 20
+    # a score that ignores the label is no better than chance
+    rng = np.random.default_rng(0)
+    m = openset_metrics(rng.uniform(size=20000), rng.uniform(size=20000) < 0.3, 0.95)
+    assert abs(m["auc"] - 0.5) < 0.02 and abs(m["caught"] - 0.05) < 0.01
+    assert np.isnan(openset_metrics(perfect[:100], unknown[:100])["auc"])  # no unknowns
+    assert entropy(np.array([[1.0, 0.0], [0.5, 0.5]])) == pytest.approx([0.0, np.log(2)], abs=1e-9)
+
+
+def test_run_openset_end_to_end(tmp_path):
+    pytest.importorskip("sklearn")
+    from elynx_data.benchmarks.classify import model_path, run_classify
+    from elynx_data.benchmarks.openset import run_openset
+
+    rng = np.random.default_rng(1)
+
+    def side(n, classes, shared):
+        parts = []
+        for cls, mu in classes:
+            parts.append(pd.DataFrame({"DATASET": "D", "MODEL": cls,
+                                       "SNID": [f"{cls}{i}" for i in range(n)],
+                                       "GROUP": "TDE" if cls == "TDE" else "KN",
+                                       "SHARED": cls if shared and cls != "AGN" else "",
+                                       "rise_r": rng.normal(mu, 1, n),
+                                       "decline_r": rng.normal(mu, 1, n)}))  # fmt: skip
+        return pd.concat(parts, ignore_index=True)
+
+    known = [("TDE", 0.0), ("KN_K17", 3.0)]
+    side(150, known, True).to_parquet(tmp_path / "a.parquet")
+    side(150, known + [("AGN", 12.0)], True).to_parquet(tmp_path / "b.parquet")
+    paths = {"elynx": str(tmp_path / "a.parquet"), "elasticc": str(tmp_path / "b.parquet")}
+    cfg = {"run_dir": str(tmp_path / "run"), "class_map": None,
+           "classify": {"models": ["rf"], "seeds": [0], "host_features": False, "jobs": 1},
+           "openset": {"trees": 50, "jobs": 1}}  # fmt: skip
+    with pytest.raises(FileNotFoundError):  # T3's models are needed first
+        run_openset(cfg, paths)
+    run_classify(cfg, paths)
+    assert model_path(tmp_path / "run" / "T3" / "models", "all", "fine", "lc", "rf").exists()
+    path = run_openset(cfg, paths)
+    assert "Per unknown class" in path.read_text() and "No saved T4 networks" in path.read_text()
+    res = json.loads((tmp_path / "run" / "T9" / "results.json").read_text())["results"]
+    by = {(r["source"], r["level"], r["score"]): r for r in res["summary"]}
+    # AGN sits far from both known classes: the isolation forest catches it
+    assert by[("isolation forest", "", "isolation score")]["auc"] > 0.95
+    assert by[("isolation forest", "", "isolation score")]["n_unknown"] == 150
+    assert {r["class"] for r in res["per_class"]} == {"AGN"}
+
+
+def test_network_embed_feeds_the_head_and_saves(tmp_path):
+    torch = pytest.importorskip("torch")
+    from elynx_data.benchmarks.sequence import build_network, network_path
+
+    x, mask = torch.randn(4, 9, 6), torch.ones(4, 9, dtype=torch.bool)
+    mask[1, 5:] = False
+    for kind in ("gru", "transformer"):
+        net = build_network(kind, 6, 4, 3).eval()
+        obj = torch.randn(4, 4)
+        z = net.embed(x, mask, obj)
+        assert z.shape == (4, 64 * 3)
+        assert torch.allclose(net.head(z), net(x, mask, obj))
+    p = network_path(tmp_path, "fine", "gru", True)
+    assert p.name == "fine_gru_lc+photoz.pt"

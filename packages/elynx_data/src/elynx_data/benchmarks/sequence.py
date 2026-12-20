@@ -202,6 +202,10 @@ def build_network(kind: str, n_in: int, n_obj: int, n_out: int) -> Any:
                                       nn.Linear(w, n_out))  # fmt: skip
 
         def forward(self, x, mask, obj=None):
+            return self.head(self.embed(x, mask, obj))
+
+        def embed(self, x, mask, obj=None):
+            """The pooled representation the classifier head reads (T9 distances)."""
             h = self.inp(x)
             if self.kind == "gru":
                 h, _ = self.body(h)
@@ -216,7 +220,7 @@ def build_network(kind: str, n_in: int, n_obj: int, n_out: int) -> Any:
             z = [mean, mx]
             if self.obj is not None and obj is not None:
                 z.append(torch.relu(self.obj(obj)))
-            return self.head(torch.cat(z, dim=-1))
+            return torch.cat(z, dim=-1)
 
     return Net()
 
@@ -253,6 +257,7 @@ def train_and_predict(
     cmap: BenchClassMap,
     sc: dict,
     device: Any,
+    save_to: Path | None = None,
 ) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """Train one network on one export and predict the test split of others.
 
@@ -272,6 +277,8 @@ def train_and_predict(
     sc : dict
         ``sequence`` settings (epochs, patience, batch size, learning rate).
     device : torch.device
+    save_to : Path, optional
+        Save the trained network here (weights and settings; T9 loads it).
 
     Returns
     -------
@@ -341,6 +348,11 @@ def train_and_predict(
             if bad >= int(sc.get("patience", 8)):
                 break
     net.load_state_dict(best_state)
+    if save_to is not None:
+        Path(save_to).parent.mkdir(parents=True, exist_ok=True)
+        torch.save({"state": net.state_dict(), "kind": kind, "level": level,
+                    "use_photoz": use_photoz, "names": names, "n_in": 6, "n_obj": n_obj,
+                    "seed": seed, "side": side}, save_to)  # fmt: skip
     out = {}
     for name, (d, s) in test_dirs.items():
         table = torch.as_tensor(_label_table(d, s, level, cmap, names), device=device)
@@ -350,6 +362,11 @@ def train_and_predict(
     logger.info("T4 %s %s %s photoz=%s seed %d: best val %.3f, %d epochs", side, level, kind,
                 use_photoz, seed, best, epoch + 1)  # fmt: skip
     return out
+
+
+def network_path(folder: Path, level: str, kind: str, use_photoz: bool) -> Path:
+    """File of one saved T4 network trained on elynx."""
+    return Path(folder) / f"{level}_{kind}_{'lc+photoz' if use_photoz else 'lc'}.pt"
 
 
 def run_sequence(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = None) -> Path:
@@ -387,7 +404,12 @@ def run_sequence(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
                 for seed in [int(s) for s in sc.get("seeds", [0, 1, 2])]:
                     common = dict(level=level, kind=kind, use_photoz=use_photoz, seed=seed,
                                   cmap=cmap, sc=sc, device=dev)  # fmt: skip
-                    pa = train_and_predict(ex["elynx"], tests, side="elynx", **common)
+                    save = None
+                    if sc.get("save_models", True) and seed == int(sc.get("seeds", [0])[0]):
+                        save = network_path(Path(cfg["run_dir"]) / "T4" / "models", level, kind,
+                                            use_photoz)  # fmt: skip
+                    pa = train_and_predict(ex["elynx"], tests, side="elynx", save_to=save,
+                                           **common)  # fmt: skip
                     pb = train_and_predict(ex["elasticc"], {"elasticc": tests["elasticc"]},
                                            side="elasticc", **common)  # fmt: skip
                     runs = {"transfer": pa["elasticc"], "elynx": pa["elynx"],
