@@ -68,3 +68,13 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
   object panel (light curves with truth, spectrum, host images and visit stamps, host SED, HEAD values, recipe).
 - Extras in this step: copy as code, static snapshots (PNG/SVG/standalone HTML).
 - Exports: copyable commands only (launching is step 5).
+
+## Step 3: benchmark result pages (branch dashboard-bench, plan in its PR)
+- Benchmark folders (`<out>/<name>/T*/results.json`, `report.md`, `figures/`) opened like datasets: `elynx ui -b DIR`
+  or the folder picker (benchmark folders marked).
+- Generic view for every test: pick a table in `results` (lists of rows), a metric, then group/colour by any label
+  column; seeds averaged with min-max spread; filters on labels; sortable table under the chart.
+- Custom views register per test (rule 7): T3 "gap closed", T8 held-out survey matrix, T9 when #137 merges.
+- Report text (report.md via markdown-it-py, already installed), figures gallery, provenance (datasets with
+  fingerprints, git commit, settings).
+- Copy as code (pandas from results.json) and copy as LaTeX table (clipboard only, still read-only).
