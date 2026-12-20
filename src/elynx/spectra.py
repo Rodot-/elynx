@@ -495,6 +495,29 @@ ALL_HEAD_COLUMNS = ("SIM_SPEC_QUEUED", "SIM_SPEC_MJD_QUEUE", *HEAD_COLUMNS)
 _ADD: dict | None = None  # per-class context for forked workers
 
 
+def _read_for_queue(model_dir: Path, stem: str, s: dict) -> dict:
+    """HEAD and only the PHOT rows the live queue looks at (one survey, its bands).
+
+    PHOT files with many surveys are large (hundreds of MB for long-lived classes with randomized
+    surveys); reading them whole, with the noiseless grid, needs more memory than a small machine
+    has. Parquet chunks are read with a row filter; FITS chunks fall back to a full read.
+    """
+    from .io import chunk_format, read_chunk
+
+    model_dir = Path(model_dir)
+    if chunk_format(model_dir, stem) not in ("both", "parquet"):
+        ch = read_chunk(model_dir, stem)
+        return {"head": ch["head"], "phot": ch["phot"]}
+    pq_dir = model_dir / "parquet"
+    head = pd.read_parquet(pq_dir / f"{stem}_HEAD.parquet")
+    phot = pd.read_parquet(
+        pq_dir / f"{stem}_PHOT.parquet",
+        columns=["SNID", "SURVEY", "BAND", "MJD", "FLUXCAL", "FLUXCALERR"],
+        filters=[("SURVEY", "==", s["survey"]), ("BAND", "in", list(s["bands"]))],
+    )
+    return {"head": head, "phot": phot}
+
+
 def spectra_for_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
     """Make the spectra of one chunk of an existing dataset and write them.
 
@@ -508,12 +531,12 @@ def spectra_for_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
     """
     from .augment import light_redshift, rebuild_states
     from .hostsed import _rewrite_head_fits, _rewrite_head_parquet
-    from .io import chunk_format, read_chunk
+    from .io import chunk_format
     from .specz import in_footprint
 
     spec, maker, cosmo = ctx["spec"], ctx["maker"], ctx["cosmo"]
     s = maker.settings
-    ch = read_chunk(model_dir, stem)
+    ch = _read_for_queue(model_dir, stem, s)
     head = ch["head"].drop(columns=list(ALL_HEAD_COLUMNS), errors="ignore").copy()
     phot = ch["phot"]
     groups = dict(tuple(phot.groupby("SNID", sort=False)))
