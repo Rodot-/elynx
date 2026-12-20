@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "elynx_interactive"
+dynamic = ["version"]
+description = "A dashboard in the browser for elynx: explore datasets, follow runs (issue #144)"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+# conda-forge: fastapi-core, uvicorn (the "fastapi" metapackage adds tools we don't need)
+dependencies = ["fastapi", "uvicorn", "numpy", "pyarrow", "elynx_data"]
+
+[tool.setuptools.dynamic]
+version = {attr = "elynx_interactive.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"elynx_interactive" = ["static/*.html", "static/*.js", "static/*.css", "static/views/*.js",
+                       "static/vendor/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["browser: drives Chromium and Firefox with Playwright (see tests/browser/README.md)"]

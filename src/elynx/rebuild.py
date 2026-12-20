@@ -327,7 +327,8 @@ def replay(task: dict) -> None:
         subset_dataset(task["source"], folder, per_class=int(opts.get("per_class", 1000)),
                        seed=int(opts.get("seed", 0)), classes=opts.get("classes"),
                        genversion=folder.name,
-                       host_images=bool(opts.get("host_images", True)))  # fmt: skip
+                       host_images=bool(opts.get("host_images", True)),
+                       ids=opts.get("ids"))  # fmt: skip
     elif kind == "host_images":
         from .host_images import add_host_images
 
