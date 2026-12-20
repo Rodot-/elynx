@@ -24,8 +24,11 @@
    elynx recipe ...      Show or reconstruct the record of how a dataset was made
    elynx rebuild DS -o NEW  Make a dataset again from its recipe
    elynx bench ...       Benchmarks against ELAsTiCC (needs elynx_data[bench]; see Benchmarks)
+   elynx runs ...        Long runs: list, follow, start detached, cancel, resume (see Long runs)
    elynx --version       Print the version
 ```
+
+Long commands are recorded so other sessions can follow, cancel or resume them; see {doc}`runs`.
 
 `elynx generate` options:
 

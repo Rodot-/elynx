@@ -35,7 +35,7 @@ import numpy as np
 import yaml
 from astropy.cosmology import FlatLambdaCDM
 
-from elynx import DATA_DIR, PROJECT_ROOT, __version__, recipe
+from elynx import DATA_DIR, PROJECT_ROOT, __version__, recipe, runs
 from elynx.config import available_classes, load_class_config
 from elynx.gw import gw_settings, horizon_mpc
 from elynx.hosts import HostLibrary, MWDust
@@ -1011,8 +1011,11 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
         zmin, zmax = ctx.zrange
         n_target = int(sizes[cname])
         log(f"[{cname}] z range [{zmin:.3f}, {zmax:.3f}] ({zs.mode}), N = {n_target}")
+        runs.event("class_start", cls=cname, target=n_target, message=f"[{cname}] started")
 
         def progress(n_acc, n_sim, _c=cname, _n=n_target):
+            runs.event("progress", every=10.0, cls=_c, accepted=n_acc, target=_n,
+                       simulated=n_sim, message=f"[{_c}] {n_acc}/{_n}")  # fmt: skip
             if n_sim % (cfg.get("batch_size", 50) * 20) == 0:
                 log(f"  [{_c}] accepted {n_acc}/{_n} after {n_sim} simulated")
 
@@ -1101,6 +1104,8 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
             f"RUN {run['run_id']:03d} MODEL {_now()} {prefix} n={n_written} gen={res['n_sim']}",
         )
         made[cname] = n_written
+        runs.event("class_done", cls=cname, written=n_written, simulated=res["n_sim"],
+                   message=f"[{cname}] wrote {n_written}")  # fmt: skip
         write_top_level(ddir, genversion, summary, cfg)
     _history(ddir, f"RUN {run['run_id']:03d} END   {_now()} models={len(summary)}")
     write_top_level(ddir, genversion, summary, cfg)
