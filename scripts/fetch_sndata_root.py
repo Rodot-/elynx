@@ -6,7 +6,8 @@ $ELYNX_DATA_DIR/sndata_root/. Only these folders are unpacked, into sndata_root/
 
 - models/searcheff: detection efficiency vs. S/N (DES, PS1 Pantheon, Roman, ...) and
   spectroscopic / host-redshift efficiencies (issues #37, #38);
-- models/lensing: weak-lensing magnification maps (issue #31).
+- models/lensing: weak-lensing magnification maps (issue #31);
+- spectrograph_tables: S/N tables of spectrographs (4MOST for TiDES spectra, issue #37).
 
 One request; an existing download is reused (use --force to fetch again).
 
@@ -23,7 +24,7 @@ from pathlib import Path
 
 URL = "https://zenodo.org/api/records/23934400/files/SNDATA_ROOT_2026-11-03.tar.gz/content"
 NAME = "SNDATA_ROOT_2026-11-03.tar.gz"
-PARTS = ("models/searcheff/", "models/lensing/")
+PARTS = ("models/searcheff/", "models/lensing/", "spectrograph_tables/")
 
 
 def main() -> None:

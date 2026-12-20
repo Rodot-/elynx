@@ -578,6 +578,56 @@ def add_host_seds_cmd(
     )
 
 
+@app.command("add-spectra")
+def add_spectra_cmd(
+    dataset: Path = typer.Option(..., "--dataset", "-d", help="Existing dataset directory."),
+    config: Path | None = typer.Option(
+        None,
+        "--config",
+        "-c",
+        help="Run file whose spectra: section to use (default: the default settings).",
+    ),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="Only these classes (default: all)."
+    ),
+    visits: str | None = typer.Option(None, help="random (default) or all."),
+    jobs: int = typer.Option(1, help="Worker processes, one chunk each (max 16)."),
+    seed: int = typer.Option(0, help="Seed of the spectra's random numbers."),
+    set_redshift: bool = typer.Option(
+        False,
+        "--set-redshift",
+        help="Let a classifiable spectrum replace the redshift when the host has no spec-z.",
+    ),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """Add 4MOST live spectra (TiDES selection) to an existing dataset (issue #37)."""
+    from elynx.config import apply_niceness, load_config
+    from elynx.spectra import add_spectra
+
+    warnings.filterwarnings("ignore")
+    try:
+        apply_niceness(niceness)
+        sp = dict((load_config(config).get("spectra") or {}) if config else {})
+        if visits:
+            sp["visits"] = visits
+        out = add_spectra(
+            dataset,
+            cfg=sp,
+            classes=list(classes) if classes else None,
+            jobs=max(1, min(jobs, 16)),
+            seed=seed,
+            set_redshift=set_redshift,
+            log=typer.echo,
+        )
+    except (FileNotFoundError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+    typer.echo(
+        f"added spectra: {out['spectra']} spectra ({out['classifiable']} classifiable) of "
+        f"{out['n']} objects; {out['queued']} queued ({out['seconds']:.0f} s)"
+    )
+
+
 @app.command("add-real-host-images")
 def add_real_host_images_cmd(
     dataset: Path = typer.Option(..., "--dataset", "-d", help="Dataset with HOSTIMG/."),

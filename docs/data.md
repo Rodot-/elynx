@@ -20,6 +20,7 @@ sequentially, resumably and rate-limited.
 | Host-galaxy images | GalSim COSMOS 25.2 sample (HST ACS F814W, the GREAT3 training sample; [Mandelbaum et al. 2014](#ref-mandelbaum2014)), 6 GB | `galsim_download_cosmos -s 25.2 -d data/galsim_cosmos --nolink` (only for `elynx add-host-images`) |
 | Real host images | Legacy Surveys DR10 bricks, Pan-STARRS1 3π stacks, SDSS DR17 frames, ZTF reference images covering COSMOS, about 18 GB | `python scripts/fetch_host_image_sources.py SURVEY` into `ELYNX_HOST_IMAGE_SOURCES` (only for `elynx add-real-host-images`) |
 | Atmosphere (made-up ground surveys) | Rubin standard atmosphere ([lsst/throughputs](#ref-rubin-throughputs)) and Gemini ATRAN curves for Cerro Pachón ([Lord 1992](#ref-lord1992)), about 2 MB | `python scripts/fetch_atmosphere.py` |
+| Spectrograph and SNANA efficiency tables | SNANA `SNDATA_ROOT`, Zenodo 23934400: `spectrograph_tables/` (4MOST, for {doc}`spectra`), `models/searcheff/`, `models/lensing/` | `python scripts/fetch_sndata_root.py` (one 2.6 GB download, reused) |
 | Photo-z errors | LSST photo-z library of [Graham et al. 2018](#ref-graham2018) (PLAsTiCC Zenodo) | `scripts/download_data.sh` |
 | Milky Way dust | SFD98 maps (sfddata mirror) | see `data/dustmaps/README.md` |
 | ELAsTiCC2 settings | public ELAsTiCC2 training-set READMEs | stored in `data/derived/elasticc2_readmes` |

@@ -61,6 +61,12 @@ unchanged (checked against an untouched copy).
 for the 4,671 of 17,533 hosts (27%) with a usable bulge+disk fit, and bulge spectra for their 8,187 objects (new
 `HOSTIMG/bulge*` files, 600 MB; 79 s with 2 CPU cores). No other file changed (see {doc}`host_images`).
 
+**4MOST spectra in TRAIN_03_dev** (December 2026, `elynx add-spectra`, default settings, issue #37): TiDES picked
+4,572 of the 28,554 objects (16%); 2,336 got a spectrum (8.2%) and 1,791 of those are classifiable (S/N per 15 Å of 5
+or more). Unlensed SN Ia models get spectra for 8-12% of their objects, lensed SNe Ia for 25%, SLSNe for 17%, kilonovae and other fast transients
+for 1-3%. New `*_SPEC.parquet` files (16 MB) and `SPEC_*`/`SIM_SPEC_*` HEAD columns; light curves and redshifts
+unchanged (no `--set-redshift`). 5 minutes with 2 CPU cores, at most 4.9 GB of memory (see {doc}`spectra`).
+
 The datasets are not part of the repository. These pages assume they are in the folder named by `ELYNX_OUTPUT_DIR`
 (see {doc}`installation`). See {doc}`known_bugs` before using them.
 
