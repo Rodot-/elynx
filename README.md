@@ -40,6 +40,8 @@ redshift estimators and foundation models that have to work across surveys.
   git commit, seeds). Datasets can also be exported to HATS/LSDB, packaged for Zenodo, or opened in other tools.
 - **Training data for PyTorch:** the separate `elynx_data` package turns a dataset into splits, tensors and loaders,
   with leave-one-survey-out tests and self-supervised views.
+- **A dashboard in the browser:** `elynx ui` shows every object of a dataset on the sky or on any two columns, and
+  one object's light curves, spectra and host galaxy (read-only; more steps planned in #144).
 
 ## Install
 
@@ -50,6 +52,8 @@ git clone git@github.com:Rodot-/elynx.git && cd elynx
 conda env create -p ./env -f environment.yml && conda activate ./env
 pip install -e . --no-deps                        # the `elynx` command
 pip install -e packages/elynx_data --no-deps      # training data for PyTorch (optional)
+# the dashboard (optional): conda install -c conda-forge fastapi-core uvicorn
+pip install -e packages/elynx_interactive --no-deps
 ```
 
 Then download the input data (survey schedules, models, host galaxies); see
@@ -113,6 +117,7 @@ See [Datasets](http://jackobrien.info/elynx/datasets.html) for sizes, settings a
 | [Classes](http://jackobrien.info/elynx/classes.html) and [Models](http://jackobrien.info/elynx/models/index.html) | the transient models and why each setting was chosen |
 | [Output format](http://jackobrien.info/elynx/output_format.html) | every file and column |
 | [Training data](http://jackobrien.info/elynx/training_data.html) | the `elynx_data` package |
+| [Dashboard](http://jackobrien.info/elynx/dashboard.html) | `elynx ui`: explore a dataset in the browser |
 | [Limitations](http://jackobrien.info/elynx/limitations.html) and [Known bugs](http://jackobrien.info/elynx/known_bugs.html) | what elynx doesn't do (yet) |
 
 To build the docs locally: `sphinx-build -b html docs docs/_build/html`, then open `docs/_build/html/index.html`.
@@ -123,6 +128,7 @@ To build the docs locally: `sphinx-build -b html docs docs/_build/html`, then op
 |---|---|
 | `src/elynx/` | the simulator: surveys, models, hosts, writers, command line |
 | `packages/elynx_data/` | training data and PyTorch loaders (separate package; doesn't need elynx) |
+| `packages/elynx_interactive/` | the dashboard (`elynx ui`; needs elynx_data, FastAPI, uvicorn) |
 | `configs/` | settings: defaults, surveys, classes, run files |
 | `scripts/` | download and figure scripts |
 | `tests/` | tests (`pytest`; `pytest -m slow` for tests that need the input data) |

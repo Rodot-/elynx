@@ -1,0 +1,201 @@
+# The dashboard
+
+`elynx ui` opens a dashboard in your web browser for looking at datasets: every object on the sky or on any two
+columns, one object's light curves, spectra and host galaxy, and how the dataset was made. It only **reads** datasets;
+nothing is changed. It is being built in steps ([#144](https://github.com/Rodot-/elynx/issues/144)); this page
+describes what is there now and what comes next.
+
+```{figure} _static/dashboard/object_panel.png
+:width: 100%
+:alt: The explorer with a scatter plot of redshift against host mass, and one Type Ia supernova's light curves
+
+The explorer (left: redshift against host-galaxy mass for three broad classes) and one object's panel (right: its
+light curves in each survey, with the noiseless truth as a line).
+```
+
+## Install and start
+
+The dashboard is a third package, next to `elynx_data`, in the same environment:
+
+```bash
+conda install -c conda-forge fastapi-core uvicorn
+pip install -e packages/elynx_interactive --no-deps
+```
+
+Then:
+
+```bash
+elynx ui                                                   # pick a dataset in the page
+elynx ui -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev           # or open one (repeat -d for more)
+```
+
+It prints an address such as `http://127.0.0.1:8765/?token=...` and opens it in your browser. Options: `--port`
+(default 8765; `0` picks a free one) and `--no-browser`. Stop it with Ctrl-C.
+
+**Without `-d`**, the page opens a folder picker that starts at `$ELYNX_OUTPUT_DIR`. Dataset folders are marked
+*dataset*: click folders to move through them, click a dataset, then *Open this dataset*. The *Open dataset…* button
+at the top opens more datasets later; the *Dataset* menu switches between them.
+
+**On a computer without a screen** (a server, babybunny, a cluster login node), start it with `--no-browser` and
+forward the port from your own computer, as the printed line says:
+
+```bash
+ssh -N -L 8765:127.0.0.1:8765 SERVER        # then open the printed address on your own computer
+```
+
+**Browsers:** the tests run every page in Firefox and in Chromium (the engine of Chrome and Edge).
+
+**Safety.** The dashboard listens only on your own computer (`127.0.0.1`), not on the network, and every request
+needs the token in the printed address (the page keeps it in a cookie after the first visit). Anyone who can log in
+to the same computer as you can't use it without the token. It reads datasets and survey cards and nothing else;
+it never writes or runs anything in this version.
+
+## The pages
+
+### Explorer
+
+```{figure} _static/dashboard/explorer_sky.png
+:width: 100%
+:alt: All 28,554 objects of TRAIN_03_dev on a sky map, coloured by broad class
+
+Every object of TRAIN_03_dev on the sky (Mollweide projection, RA increasing to the left as on the sky). The empty
+regions are outside the LSST footprint.
+```
+
+- **What to plot:** *x axis* and *y axis* can be any number column of the HEAD table (over 600 in a full dataset),
+  or *Sky map* for RA and Dec. *Colour by* can be the broad class (`GROUP`, as in the benchmarks), the class
+  (`MODEL`) or any column. Known columns are shown with a plain name and unit; the others with their own name.
+- **Filters:** pick a column and give a range (`min`, `max`) or, for text columns, values separated by commas
+  (`SNIa,TDE`). Each filter shows as a chip; × removes it.
+- **Hover** a point for a short summary; **click** it to open the object's panel.
+- **Zoom** by dragging; double-click to zoom out. **Select** points with the box or lasso tool in the plot's toolbar.
+- **Big datasets:** above 200,000 points, the plot shows a random sample in which each class keeps its share
+  (small classes keep at least one point), with grey shading underneath that counts all of them. The line under the
+  filters says how many are shown.
+- **Colours:** classes get the eight colours of a colour-blind-safe palette in a fixed order (by how many objects
+  each has in the whole dataset), so a class keeps its colour when filters change. Past eight, classes are grey
+  ("Other"); filter or colour by `MODEL` to tell them apart.
+
+```{figure} _static/dashboard/explorer_scatter.png
+:width: 100%
+:alt: Redshift against host stellar mass for SNe Ia, TDEs and SLSNe
+
+Redshift against host stellar mass, filtered to three broad classes.
+```
+
+### Object panel
+
+Opens on the right when you click a point (and comes back with the same link):
+
+- **Light curves**, one plot per survey, most-observed first. Filled points are detections, open points (hidden at
+  first; click the legend) are observations without one, and the line is the noiseless flux on the half-day grid
+  (when the dataset has it). Each band's colour follows its wavelength (ultraviolet magenta, *u* violet, *g* blue,
+  *r* green, *i* yellow, *z*/*y* orange, near infrared red, infrared aqua), and bands also differ in marker shape.
+  Fluxes are FLUXCAL (zero point 27.5), the same for every survey. Made-up surveys are folded under
+  *Made-up surveys (N)* and drawn only when you open it.
+- **Spectra** (if the dataset has 4MOST spectra, see {doc}`spectra`): the observed spectrum, the noiseless
+  transient and the host light in the fibre.
+- **Host spectrum** and **host images** (if added, see {doc}`hosts` and {doc}`host_images`): the host as each survey
+  would see it (noiseless reference images, north up), from the real HST pictures or the smooth models.
+- **All values:** every HEAD column of the object, with a search box.
+
+### Datasets
+
+```{figure} _static/dashboard/datasets.png
+:width: 100%
+:alt: The Datasets page of TRAIN_03_dev
+
+The Datasets page: facts, which optional parts the dataset has, and its classes.
+```
+
+- **Facts:** number of objects and classes, real and made-up surveys, size on disk, the elynx version and git commit
+  that made it, and what it is a subset of.
+- **Parts:** spectra, host spectra, noiseless curves, host images, made-up surveys and the recipe. A missing part
+  shows the command that adds it, with a *Copy* button.
+- **Classes:** objects per class. Click a class to see only its objects in the explorer.
+- **How it was made:** the recipe (`A_RECIPE.yaml`), the history file and the `elynx rebuild` command that makes the
+  dataset again (see {doc}`datasets`).
+
+## Saving and sharing
+
+- **The link is the view.** The address bar holds the whole view (dataset, axes, colours, filters and the open
+  object). Bookmark it or send it: the same link gives the same view, as long as the dashboard on that computer has
+  the dataset open.
+- **Copy as code** copies a short Python script that makes the same plot with `elynx_data`, pandas and matplotlib,
+  for a notebook or a paper. The object panel's *Copy as code* copies the lines that load that object.
+- **Save the plot** as PNG, SVG, or one standalone HTML file that keeps the plot interactive and works offline (it
+  includes the plotting library, so it is about 5 MB).
+- **Selections:** after a box or lasso selection, *Download ids* saves the selected objects' ids, one per line.
+  *How to export…* lists the commands that turn the selection into a dataset of its own and then into the other
+  formats (see {doc}`sharing`):
+
+  ```bash
+  elynx subset $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev SELECTION --ids selection_ids.txt
+  elynx export-hats SELECTION SELECTION_HATS          # and export-dozynki, alerts, SELDON
+  ```
+
+  Starting these from the page comes in a later step; for now copy them into a terminal.
+
+## Limits
+
+- **Memory:** columns are read when a plot needs them and kept in a cache of at most 1 GB
+  (`ELYNX_UI_CACHE_MB` changes it). One HEAD column of a million objects is 8 MB. An object's light curves are read
+  from its own chunk file only.
+- **Speed:** on TRAIN_03_dev (28,554 objects, 20 GB) the sky map takes about 1 second the first time, and an object
+  panel about 1 second.
+- **Not yet:** images at each observation (`draw_visits`), benchmark results, run monitoring, starting runs,
+  settings and assistants; see the next section.
+
+## What comes next
+
+The dashboard grows in steps, one pull request each (plan in [#144](https://github.com/Rodot-/elynx/issues/144)):
+
+1. Run registry and `elynx runs` (done: {doc}`runs`).
+2. **Dataset explorer** (this page).
+3. Benchmark result pages.
+4. Following runs and benchmarks live, with notifications and run history.
+5. Making run files and starting runs, with estimates of time, disk and memory.
+6. An interface for assistants (an HTTP API and a skill), with a Settings page where you choose what they may do.
+   They can only look until you tick a box, and each kind of action (LaTeX exports, data exports, editing run files,
+   starting runs, cancelling, deleting) has its own box.
+7. Extras: side-by-side comparison, a data-quality page, animated observing plans, an alert-broker playground and a
+   "virtual observatory" for teaching; LaTeX exports for papers.
+
+## For contributors
+
+The code is in `packages/elynx_interactive`:
+
+| Part | What it does |
+|---|---|
+| `data.py` | The only code that reads datasets: summary, columns, plot points (with sampling), one object |
+| `server.py` | The HTTP API (`/api/...`; the full list is at `/api/docs` while it runs) and the token check |
+| `registry.py` | Pages and exporters register here, so new ones need no changes elsewhere |
+| `codegen.py` | Copy as code |
+| `static/` | The pages: `index.html`, `app.js` (shell, view state, folder picker), `colors.js`, `views/*.js` |
+| `static/vendor/` | Plotly.js, copied in at a fixed version (`THIRD_PARTY.md`) |
+
+**Rules that keep it easy to extend** (from #144):
+
+- Nothing about classes, surveys or bands is written into the code: they come from the dataset, the class map and
+  the survey cards. Band colours come from each band's wavelength.
+- Columns the dashboard doesn't know are still shown, plotted and filtered.
+- An object's products (light curves, spectra, images) are a typed list; each type has its own viewer, so a new kind
+  of product needs only a new viewer.
+- Every page action is an API call, and the view is one JSON object in the address bar.
+- A part a dataset lacks is shown as "not added", with the command that adds it.
+
+**Adding a page:** write `static/views/NAME.js` exporting `render(root, ctx)` and call
+`registry.add_page("NAME", "Title", "views/NAME.js", order)`. **Adding an export:** call `registry.add_exporter(...)`
+with its command.
+
+**JavaScript:** plain modules, no framework, no build step and no npm. Libraries are copied into `static/vendor/` at
+a fixed version and listed in `THIRD_PARTY.md` with their checksum and licence; nothing is loaded from the internet.
+Update one library per pull request, after running the browser tests.
+
+**Tests:**
+
+- `packages/elynx_interactive/tests`: the API on a tiny made-up dataset, and checks of the static files (every page
+  and import exists, nothing loads from the internet, every library is listed).
+- `packages/elynx_interactive/tests/browser`: every page in Chromium and Firefox with Playwright, plus a syntax
+  check of every JavaScript module. Playwright lives in its own small environment; see the `README.md` there. The
+  screenshots on this page come from the same steps, run on TRAIN_03_dev.

@@ -242,3 +242,27 @@ def test_subset_refuses_existing_output_and_unknown_class(dataset: Path, tmp_pat
         subset_dataset(dataset, out, log=lambda m: None)
     with pytest.raises(ValueError):
         subset_dataset(dataset, tmp_path / "y", classes=["TDE"], log=lambda m: None)
+
+
+def test_subset_by_ids(dataset: Path, tmp_path: Path) -> None:
+    """--ids keeps exactly the listed objects (a dashboard selection) and records the list."""
+    models = list(SIZES)
+    first = sorted(_read(dataset, GEN, models[0], "HEAD").SNID.astype(str))[:3]
+    other = sorted(_read(dataset, GEN, models[1], "HEAD").SNID.astype(str))[:1]
+    out = tmp_path / "SEL"
+    logs: list[str] = []
+    info = subset_dataset(dataset, out, ids=[*first, *other, "no-such-id"], log=logs.append)
+    assert set(info["classes"]) == {models[0], models[1]}  # classes without listed objects: none
+    assert sorted(_read(out, "SEL", models[0], "HEAD").SNID.astype(str)) == first
+    assert _read(out, "SEL", models[1], "HEAD").SNID.astype(str).tolist() == other
+    assert (out / "A_SUBSET_IDS.txt").read_text().split() == sorted([*first, *other, "no-such-id"])
+    assert any("1 listed objects are not in" in m for m in logs)
+    assert "listed objects (A_SUBSET_IDS.txt)" in (out / "A_HISTORY.TXT").read_text()
+    meta = json.loads((out / "A_DATASET.json").read_text())
+    assert meta["subset_of"]["ids_file"] == "A_SUBSET_IDS.txt"
+    import yaml
+
+    step = yaml.safe_load((out / "A_RECIPE.yaml").read_text())["steps"][-1]
+    assert step["kind"] == "subset" and len(step["options"]["ids"]) == 5  # rebuild keeps them
+    with pytest.raises(ValueError, match="none of the"):
+        subset_dataset(dataset, tmp_path / "SEL2", ids=["nope"], log=lambda m: None)

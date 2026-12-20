@@ -1,0 +1,84 @@
+"""Registries: pages and exporters register here, so new ones appear without changing others.
+
+Later steps add benchmark views, launchers and agent permissions the same way (#144, rule 6).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+_PAGES: list[dict] = []
+_EXPORTERS: list[dict] = []
+
+
+def add_page(name: str, title: str, module: str, order: int = 100) -> None:
+    """Register a page: its name, menu title and JavaScript module under ``static/``."""
+    if any(p["name"] == name for p in _PAGES):
+        return
+    _PAGES.append({"name": name, "title": title, "module": module, "order": order})
+
+
+def pages() -> list[dict]:
+    """The registered pages, in menu order."""
+    return sorted(_PAGES, key=lambda p: p["order"])
+
+
+def add_exporter(name: str, title: str, command: str, needs: str = "", note: str = "") -> None:
+    """Register an export.
+
+    ``command`` may use ``{path}`` (the dataset), ``{ids}`` (the file of selected object ids) and
+    ``{out}`` (the selection's own dataset folder).
+    """
+    if any(e["name"] == name for e in _EXPORTERS):
+        return
+    _EXPORTERS.append(
+        {"name": name, "title": title, "command": command, "needs": needs, "note": note}
+    )
+
+
+def exporters() -> list[dict]:
+    """The registered exporters."""
+    return list(_EXPORTERS)
+
+
+def export_commands(path: Path, ids_file: str) -> list[dict]:
+    """Every exporter's command for a dataset and a file of selected object ids."""
+    out = []
+    for e in _EXPORTERS:
+        cmd = e["command"].format(path=path, ids=ids_file, out="SELECTION")
+        out.append({**e, "command": cmd})
+    return out
+
+
+# ---------------------------------------------------------------------------- built-in pages
+add_page("datasets", "Datasets", "views/datasets.js", 10)
+add_page("explorer", "Explorer", "views/explorer.js", 20)
+
+# ---------------------------------------------------------------------------- built-in exports
+# A selection becomes a small dataset first (`elynx subset --ids`); every other export then runs on
+# that folder ({out}), so no export command needs to know about selections.
+add_exporter(
+    "subset",
+    "Smaller dataset with only the selection (do this first)",
+    "elynx subset {path} {out} --ids {ids}",
+    note="A new dataset folder with only the selected objects (Parquet).",
+)
+add_exporter(
+    "hats",
+    "HATS catalogue (for LSDB)",
+    "elynx export-hats {out} {out}_HATS",
+    needs="elynx_data[hats]",
+)
+add_exporter("dozynki", "dozynki training files", "elynx export-dozynki {out} {out}_DOZYNKI")
+add_exporter(
+    "alerts",
+    "ELAsTiCC-style alerts and DIA tables",
+    "elynx alerts {out} -o {out}_ALERTS",
+    needs="fastavro",
+)
+add_exporter(
+    "seldon",
+    "SELDON training file (LSST)",
+    "python scripts/to_seldon_parquet.py {out} -o {out}_seldon.parquet",
+    note="Run from the elynx folder.",
+)

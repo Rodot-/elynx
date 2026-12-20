@@ -532,9 +532,11 @@ def add_host_images_cmd(
             typer.echo(f"error: {e}", err=True)
             raise typer.Exit(2) from e
         recipe.record_done(
-            dataset, "host_bulges", {"overwrite": overwrite, "version": BULGE_VERSION},
+            dataset,
+            "host_bulges",
+            {"overwrite": overwrite, "version": BULGE_VERSION},
             log=typer.echo,
-        )  # fmt: skip
+        )
         typer.echo(
             f"added bulge maps: {b['n_hosts_with_bulge']} of {b['n_hosts']} hosts, "
             f"bulge spectra for {b['n_objects_with_bulge_sed']} objects"
@@ -788,9 +790,15 @@ def subset(
     host_images: bool = typer.Option(
         True, "--host-images/--no-host-images", help="Also copy the kept objects' host images."
     ),
+    ids: Path | None = typer.Option(
+        None,
+        "--ids",
+        help="Keep exactly the objects listed in this file (one SNID per line; "
+        "e.g. a selection saved from the dashboard). --per-class and --seed are then unused.",
+    ),
     niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
 ) -> None:
-    """Make a smaller dataset of the same objects: up to N per class, all their rows (Parquet)."""
+    """Make a smaller dataset of the same objects: up to N per class (or a list), Parquet."""
     from elynx.config import apply_niceness
     from elynx.subset import subset_dataset
 
@@ -804,6 +812,7 @@ def subset(
             classes=list(classes) if classes else None,
             genversion=genversion,
             host_images=host_images,
+            ids=ids.read_text().split() if ids else None,
             log=typer.echo,
         )
     except (FileNotFoundError, FileExistsError, ValueError, RuntimeError) as e:
@@ -1104,8 +1113,16 @@ def rebuild_cmd(
 
     apply_niceness(niceness)
     try:
-        rebuild(dataset, output_dir, strict=strict, allow_data_changes=allow_data_changes,
-                source=source, jobs=jobs, dry_run=dry_run, log=typer.echo)  # fmt: skip
+        rebuild(
+            dataset,
+            output_dir,
+            strict=strict,
+            allow_data_changes=allow_data_changes,
+            source=source,
+            jobs=jobs,
+            dry_run=dry_run,
+            log=typer.echo,
+        )
     except (FileNotFoundError, FileExistsError, RuntimeError) as err:
         typer.echo(f"ERROR: {err}", err=True)
         raise typer.Exit(2) from err
@@ -1475,10 +1492,20 @@ def runs_show(
 
     r = _get_run(run_id)
     info = r.info
-    typer.echo(json.dumps({**r.summary(), "status": r.status,
-                           "pid": info.get("pid"), "host": info.get("host"),
-                           "unit": info.get("unit"), "cwd": info.get("cwd"),
-                           "registry folder": str(r.folder)}, indent=1))  # fmt: skip
+    typer.echo(
+        json.dumps(
+            {
+                **r.summary(),
+                "status": r.status,
+                "pid": info.get("pid"),
+                "host": info.get("host"),
+                "unit": info.get("unit"),
+                "cwd": info.get("cwd"),
+                "registry folder": str(r.folder),
+            },
+            indent=1,
+        )
+    )
     for e in r.events()[-events:]:
         typer.echo(f"  {e.get('time', '')[:19]} {e.get('kind')}: {e.get('message', '')}")
 
@@ -1521,8 +1548,10 @@ def runs_start(
         r = runs.start(argv, memory=memory, cpus=cpus, nice=nice)
     except ValueError as e:
         raise typer.BadParameter(str(e)) from e
-    typer.echo(f"started run {r.id}\n  follow: elynx runs show {r.id}  |  elynx runs logs {r.id}"
-               f"\n  stop:   elynx runs cancel {r.id}")  # fmt: skip
+    typer.echo(
+        f"started run {r.id}\n  follow: elynx runs show {r.id}  |  elynx runs logs {r.id}"
+        f"\n  stop:   elynx runs cancel {r.id}"
+    )
 
 
 def _confirm_resources(argv: list[str], memory: str | None, cpus: float | None, yes: bool) -> None:
@@ -1538,8 +1567,11 @@ def _confirm_resources(argv: list[str], memory: str | None, cpus: float | None, 
     for p in problems:
         typer.echo(f"  - {p}", err=True)
     if not typer.confirm("Start it anyway?", default=False):
-        typer.echo("Not started. Change the run (fewer objects, another folder, smaller caps) "
-                   "and try again.", err=True)  # fmt: skip
+        typer.echo(
+            "Not started. Change the run (fewer objects, another folder, smaller caps) "
+            "and try again.",
+            err=True,
+        )
         raise typer.Exit(1)
 
 
@@ -1602,6 +1634,52 @@ def runs_prune(
 
     gone = runs.prune(older_than)
     typer.echo(f"deleted {len(gone)} run records")
+
+
+@app.command("ui")
+def ui_cmd(
+    datasets: list[Path] | None = typer.Option(
+        None,
+        "--dataset",
+        "-d",
+        help="Dataset folder to open (repeat). Without any, the page "
+        "asks with a folder picker that starts at $ELYNX_OUTPUT_DIR.",
+    ),
+    port: int = typer.Option(8765, help="Port on this machine (0: any free port)."),
+    browser: bool = typer.Option(True, "--browser/--no-browser", help="Open the browser."),
+) -> None:
+    """The dashboard in your browser: explore datasets (read-only). Needs elynx_interactive."""
+    import socket
+    import webbrowser
+
+    try:
+        import uvicorn
+        from elynx_interactive.server import create_app
+    except ImportError as e:
+        typer.echo(
+            f"error: {e}. Install the dashboard: pip install -e packages/elynx_interactive "
+            "(and fastapi-core, uvicorn from conda-forge)",
+            err=True,
+        )
+        raise typer.Exit(2) from e
+    try:
+        application = create_app(list(datasets or []))
+    except FileNotFoundError as e:
+        raise typer.BadParameter(str(e)) from e
+    if port == 0:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+    url = f"http://127.0.0.1:{port}/?token={application.state.token}"
+    typer.echo(f"elynx dashboard: {url}")
+    typer.echo(
+        f"  from another computer: ssh -N -L {port}:127.0.0.1:{port} "
+        f"{socket.gethostname()}, then open the same URL there"
+    )
+    typer.echo("  stop: Ctrl-C (runs started elsewhere keep going)")
+    if browser:
+        webbrowser.open(url)
+    uvicorn.run(application, host="127.0.0.1", port=port, log_level="warning")
 
 
 settings_app = typer.Typer(add_completion=False, help="Your elynx settings (stored per user).")
