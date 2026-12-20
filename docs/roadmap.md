@@ -225,6 +225,9 @@ Still to do:
 * Non-transient classes: AGN, variable stars, flares and microlensing ([#33](https://github.com/Rodot-/elynx/issues/33)).
 * Everything else in the table above: more transient classes, more surveys, alerts, spectra and more ([#31](https://github.com/Rodot-/elynx/issues/31), [#32](https://github.com/Rodot-/elynx/issues/32), [#34](https://github.com/Rodot-/elynx/issues/34)-[#41](https://github.com/Rodot-/elynx/issues/41)).
 * A full balanced dataset (TRAIN_04), if the trial looks good ([#28](https://github.com/Rodot-/elynx/issues/28)).
+* An interactive dashboard in the browser: explore datasets and benchmark results, follow and start runs, export
+  for papers, and let an assistant help, with permissions you control
+  ([#144](https://github.com/Rodot-/elynx/issues/144)). Step 1, the run registry and `elynx runs`, is done.
 
 (code-style)=
 ## Docstrings, type hints and code style
