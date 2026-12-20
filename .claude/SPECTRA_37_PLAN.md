@@ -40,3 +40,7 @@
 - Host light in the fibre: yes. Keep every spectrum with its S/N. Two PRs: spec-z first.
 
 ## Done
+- Part 1 (PR #134): `hosts.specz.model: tides` (`src/elynx/specz.py`), `SIM_SPECZ_SELECTED`; training run file on.
+  Applied to TRAIN_03_dev's stored objects (babybunny, 2026-12-20): in footprint 77.5%, passing the light-curve rule
+  13.1%, expected spec-z 10.2% (simple rule as stored: 31.3%). Fast classes rarely pass (kilonovae 1-2%,
+  FBOT 2%); SLSNe and PISN pass most often (27-31%) but many hosts are fainter than r = 24 (spec-z 8-19%).
