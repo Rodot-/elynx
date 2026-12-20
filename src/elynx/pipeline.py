@@ -130,6 +130,15 @@ def compat_value(cfg: dict, key: str) -> object:
     return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
 
 
+def _spectra_fingerprint(sp: dict | None) -> dict | None:
+    """The resolved ``spectra:`` settings of a run, or None when spectra are off."""
+    if sp is None or not sp.get("enabled", True):
+        return None
+    from .spectra import spectra_settings
+
+    return {k: v for k, v in spectra_settings(sp).items()}
+
+
 def training_settings(cfg: dict) -> dict | None:
     """Training-data settings in use.
 
@@ -154,6 +163,9 @@ def training_settings(cfg: dict) -> dict | None:
         "specz_outlier_fraction": specz.get("outlier_fraction"),
         "safe_columns": hosts.get("safe_columns"),
         "template_key": (cfg.get("truth") or {}).get("template_key"),
+        # spec-z selection (#37); the default "simple" is left out, as in older datasets
+        "specz_model": specz.get("model") if specz.get("model", "simple") != "simple" else None,
+        "spectra": _spectra_fingerprint(cfg.get("spectra")),
     }
     out = {k: v for k, v in out.items() if v}
     return out or None
