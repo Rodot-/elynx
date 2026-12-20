@@ -6,7 +6,7 @@ class_sizes: {mode: tempered, power: 0.5, group_by: classid, n_total: 200000, mi
               rate_factors: {SLSN-I: 0.5, SLSN-I-Magnetar: 0.5}}
 redshift: {distribution: mixture, uniform_fraction: 0.5}
 window: {baseline_days: [-365, 365], random_offset_days: 60}
-hosts: {safe_columns: true, specz: {scatter: 1.0e-4}, class_models: true, sed: true, nearby: nsa}   # class_models: per-class host_model sections; sed: host spectra (#78); nearby: NSA galaxies below z = 0.12 (#67) (docs/hosts.md)
+hosts: {safe_columns: true, specz: {model: tides, scatter: 1.0e-4}, class_models: true, sed: true, nearby: nsa}   # specz model tides: 4MOST TiDES host redshifts (#37); class_models: per-class host_model sections; sed: host spectra (#78); nearby: NSA galaxies below z = 0.12 (#67) (docs/hosts.md)
 truth: {template_key: true}
 trigger: {surveys: [LSST, ZTF]}
 peculiar_velocity: {sigma: 300}   # km/s, as ELAsTiCC (issue #31; docs/simulation.md)

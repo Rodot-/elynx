@@ -1,0 +1,46 @@
+# Spectra and a realistic spec-z selection (issue #37)
+
+## Now
+- No spectra. Host spec-z: `hosts.specz` = host r < 22.5 and a 50% coin flip (simulate.py), with optional scatter
+  and outliers. Same rule everywhere on the sky, for every object.
+- ELAsTiCC used SNANA files `PLASTICC_ORIGINAL_zHOST_4MOST_WFD.DAT` / `_DDF.DAT` (from LSST DESC's SNANA_LSST_ROOT,
+  not public as far as I can find: not in the public SNDATA_ROOT, not on GitHub).
+
+## Sources
+- TiDES: Frohmaier et al. 2025 (arXiv:2501.16311); Swann et al. 2019 (4MOST survey 10). 4MOST LRS R~6500,
+  3700-9500 A; "within a 1-hour observation ... redshifts of r=22.5 mag galaxies"; live spectra "<3-4 days
+  post-detection"; typical exposure 2700 s, 1 h max per visit. Checked in the PDF text (Sec. 3.5, Eq. 2, Fig. 5):
+  live limit <= 22.5 mag in any of griz, trigger >5 sigma in >=3 bands over >=2 nights, queue 4 days (+4 per new
+  detection < 22.5); success sigmoid m50 = 21.7 (S/N_15A >= 5) / 22.3 (>= 3), tau = 0.2; hosts r <= 24 after the
+  transient faded (rise and decline in >=2 bands, then >=50 days undetected).
+- SNANA's public 4MOST spectrograph table (SNDATA_ROOT `spectrograph_tables/4MOST_SPECTROGRAPH.DAT`, Kessler
+  2025): 287 bins of 15 A, 3900-8205 A, R=5000, S/N at r=18 and 22 for 1200/3600/7200 s. LightCurveLynx reads it
+  (`PoissonSpectrographNoiseModel`, `Spectrograph.from_snana_file`).
+
+## Plan (questions in the PR)
+### Part 1: spec-z selection (small; first PR)
+- New `hosts.specz.model: tides` (default stays `simple`, so existing run files give the same results):
+  - redshift from a live spectrum when the object got one (part 2), else
+  - host spec-z if the host has r <= 24, the object passes the TiDES-Hosts rule (rise and decline in >= 2 bands,
+    then >= 50 days undetected) and is in the 4MOST footprint, with a success chance vs host r mag (a sigmoid; its
+    numbers are a question).
+- TRAIN_04 run file: on.
+### Part 2: classification spectra (second PR)
+- Run option `spectra:` (off by default): 4MOST LRS spectra of objects passing TiDES-Live selection, one per
+  object, at the first 4MOST visit after selection (a few days), 2700 s, noise from the SNANA table through
+  LightCurveLynx. Host light in the fibre added (the host spectrum and profile at the object's offset).
+- Output: `parquet/*_SPEC.parquet` (SNID, MJD, EXPTIME, FLUX, FLUXERR, SIM_FLUX_TRUE, SIM_FLUX_HOST per bin; wave
+  bins in metadata), HEAD `SIM_SPEC_MJD`, `SIM_SPEC_SNR15`. About 3.4 KB per spectrum.
+- `elynx add-spectra` for existing datasets (TRAIN_03_dev), reusing add-survey's way of re-making each object.
+
+## Decisions (Rodot-, PR #134, 2026-12-20)
+- ELAsTiCC's NERSC files: not available now; issue #135 to collect them later. Go ahead without them.
+- Host spec-z success: sigmoid eps(r) = 1/(1+exp((r-23.5)/0.3)), cut at r = 24.
+- Footprint: Dec < +5 deg and |b| > 15 deg.
+- Host light in the fibre: yes. Keep every spectrum with its S/N. Two PRs: spec-z first.
+
+## Done
+- Part 1 (PR #134): `hosts.specz.model: tides` (`src/elynx/specz.py`), `SIM_SPECZ_SELECTED`; training run file on.
+  Applied to TRAIN_03_dev's stored objects (babybunny, 2026-12-20): in footprint 77.5%, passing the light-curve rule
+  13.1%, expected spec-z 10.2% (simple rule as stored: 31.3%). Fast classes rarely pass (kilonovae 1-2%,
+  FBOT 2%); SLSNe and PISN pass most often (27-31%) but many hosts are fainter than r = 24 (spec-z 8-19%).

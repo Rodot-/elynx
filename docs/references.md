@@ -706,6 +706,11 @@ MNRAS 406, 782, [arXiv:1003.5119](https://arxiv.org/abs/1003.5119).
 421, [arXiv:1007.1145](https://arxiv.org/abs/1007.1145).
 *Used in:* host dust that grows with host mass ({doc}`hosts`, `elynx.hosts`).
 
+(ref-frohmaier2025)=
+**Frohmaier, C., et al. 2025**, *TiDES: The 4MOST Time Domain Extragalactic Survey*, ApJ 992, 158,
+[arXiv:2501.16311](https://arxiv.org/abs/2501.16311).
+*Used in:* the TiDES host spec-z selection ({doc}`hosts`, `elynx.specz`).
+
 (ref-graham2018)=
 **Graham, M. L., et al. 2018**, *Photometric Redshifts with the LSST: Evaluating Survey Observing Strategies*,
 AJ 155, 1, [arXiv:1706.09507](https://arxiv.org/abs/1706.09507).

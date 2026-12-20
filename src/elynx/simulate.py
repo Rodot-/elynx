@@ -1193,13 +1193,31 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                 zz, rr, dd, rng, weighting=ctx.class_cfg.get("host_weighting", "mass")
             )
         specz_cfg = cfg.get("hosts", {}).get("specz", {})
+        specz_model = specz_cfg.get("model", "simple")
+        if specz_model == "tides":  # TiDES host-redshift selection (issue #37)
+            from .specz import host_success, in_footprint, tides_host_selected, tides_settings
+
+            tides = tides_settings(specz_cfg)
+            in_fp = in_footprint(rr, dd, tides["dec_max"], tides["b_min"])
+        elif specz_model != "simple":
+            raise ValueError(f"Unknown hosts.specz.model {specz_model!r} (use simple or tides)")
         for j, r in enumerate(records):
             h = hosts.iloc[j].to_dict()
             r["head"].update(h)
             mag_r = h.get("HOSTGAL_MAG_r", 99)
-            has_specz = (
-                0 < mag_r < specz_cfg.get("mag_limit", 22.5)
-            ) and rng.uniform() < specz_cfg.get("efficiency", 0.5)
+            if specz_model == "tides":
+                selected = bool(in_fp[j]) and tides_host_selected(r["phot"], tides)
+                u = rng.uniform()  # always drawn, so later draws don't depend on the selection
+                has_specz = (
+                    selected
+                    and 0 < mag_r <= tides["mag_max"]
+                    and u < float(host_success(mag_r, tides["m50"], tides["tau"]))
+                )
+                r["head"]["SIM_SPECZ_SELECTED"] = int(selected)
+            else:
+                has_specz = (
+                    0 < mag_r < specz_cfg.get("mag_limit", 22.5)
+                ) and rng.uniform() < specz_cfg.get("efficiency", 0.5)
             zspec, zerr = r["head"]["REDSHIFT_HELIO"], 1e-4
             scat, fout = (
                 float(specz_cfg.get("scatter") or 0.0),
