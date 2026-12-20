@@ -62,3 +62,10 @@
   Applied to TRAIN_03_dev's stored objects (babybunny, 2026-12-20): in footprint 77.5%, passing the light-curve rule
   13.1%, expected spec-z 10.2% (simple rule as stored: 31.3%). Fast classes rarely pass (kilonovae 1-2%,
   FBOT 2%); SLSNe and PISN pass most often (27-31%) but many hosts are fainter than r = 24 (spec-z 8-19%).
+- Part 2 (PR #136): `spectra:` run setting and `elynx add-spectra` (`src/elynx/spectra.py`), 4MOST through
+  LightCurveLynx's Spectrograph and SNANA's table; `*_SPEC.parquet`. Decisions (Rodot-, PR #136): all six
+  suggestions, plus question 7 (2026-12-20): `queue_extend: add` by default (TiDES wording; SN Ia spectra at a median
+  +4.9 d vs +0.7 d with `renew`, closer to their Fig. 7).
+  TRAIN_03_dev (babybunny, 2026-12-20, default settings): 4,572 queued (16%), 2,336 spectra (8.2%), 1,791
+  classifiable; 295 s, 2 jobs, peak 4.9 GB after reading only LSST griz PHOT rows (the full read of SLSN-I's 532 MB
+  PHOT hit the 7 GB cap). Copied to the NVMe copy.
