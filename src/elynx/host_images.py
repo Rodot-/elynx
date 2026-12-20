@@ -30,6 +30,18 @@ Files written to ``<dataset>/HOSTIMG/``:
 ``HOSTIMG.json``      settings, versions and counts
 ``README``            what the files hold
 
+Colour gradients (``elynx add-host-images --bulge-only``, also run by a full ``add-host-images``;
+issue #30): GalSim's bulge+disk fit of each HST galaxy gives the bulge's share of the light in
+every stamp pixel, and the bulge gets an old-star spectrum (the oldest EAZY host template),
+scaled to the fit's bulge share of the F814W light. Extra files:
+
+``bulge_share.npy``   float16 (n_hosts, N, N): bulge's share of the light per stamp pixel (0
+                      everywhere for galaxies without a usable fit)
+``bulge.parquet``     one row per host: HAS_BULGE, BULGE_FRAC_F814W, BULGE_SUM_HST/SERSIC
+``bulge_sed.npy``     float32 (n_objects, n_wave): the bulge's observed f_nu [microjansky] on the
+                      host-spectrum wavelengths (NaN: no gradient); rows as objects.parquet
+``BULGE.json``        settings, counts and the wavelengths
+
 Stamp orientation: row index grows to the north, column index to the east (``x`` = east
 offset, ``y`` = north offset). Images are mirror images of the usual sky display (east left);
 that doesn't matter for training, and the same rule is used when drawing survey images.
@@ -77,6 +89,11 @@ MIN_PIXEL_SCALE, MAX_PIXEL_SCALE = 0.03, 0.2  # arcsec
 REF_PSF_FWHM = 0.12  # arcsec; just wider than the HST PSF, so GalSim can re-blur exactly
 N_ANGLES = 72
 VERSION = 1
+#: EAZY template used for bulges: the oldest star-formation history, least dust.
+BULGE_TEMPLATE = "corr_sfhz_13_bin3_av0.01.fits"
+#: GalSim's file for the HST ACS F814W filter (the band of the COSMOS pictures and fits).
+F814W_BANDPASS = "ACS_wfc_F814W.dat"
+BULGE_VERSION = 1
 
 
 def galsim_dir() -> Path:
@@ -270,6 +287,160 @@ def _scale_to_peak(a: np.ndarray) -> tuple[np.ndarray, float, float]:
     peak = peak if peak > 0 else 1.0
     s = (a / peak).astype(np.float16)
     return s, peak, float(s.astype(np.float64).sum())
+
+
+def bulge_fit_table(gdir: Path) -> pd.DataFrame:
+    """GalSim's bulge+disk fits of the HST sample: which are usable, and the bulge share.
+
+    Parameters
+    ----------
+    gdir : Path
+        From :func:`galsim_dir`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per GalSim catalogue index: ``usable`` (GalSim used the bulge+disk fit, the
+        bulge share is between 0 and 1, both sizes are within 3x of FLUX_RADIUS, and the bulge
+        is smaller than the disk) and ``bulge_frac`` (the bulge's share of the F814W light; NaN
+        when not usable).
+    """
+    from astropy.io import fits
+
+    with fits.open(gdir / "real_galaxy_catalog_25.2_fits.fits") as h:
+        f = h[1].data
+        use = np.asarray(f["use_bulgefit"], bool)
+        hlr = np.asarray(f["hlr"], float)
+        flux = np.asarray(f["flux"], float)
+        rflux = np.asarray(f["flux_radius"], float) * GALSIM_PIXEL_SCALE
+    with np.errstate(invalid="ignore", divide="ignore"):
+        frac = flux[:, 1] / (flux[:, 1] + flux[:, 2])
+    sane = (
+        np.isfinite(frac)
+        & (frac > 0)
+        & (frac < 1)
+        & (hlr[:, 1] > 0)
+        & (hlr[:, 2] > 0)
+        & (hlr[:, 1] < 3 * rflux)
+        & (hlr[:, 2] < 3 * rflux)
+        # a bulge larger than its disk is usually a fitting artifact
+        & (hlr[:, 1] < hlr[:, 2])
+    )
+    usable = use & sane
+    return pd.DataFrame({"usable": usable, "bulge_frac": np.where(usable, frac, np.nan)})
+
+
+def _bulge_share_one(gidx: int, dilate: float, scale: float, psf_fwhm: float) -> np.ndarray:
+    """The bulge's share of the light in each stamp pixel, from GalSim's bulge+disk fit."""
+    import galsim
+
+    assert _CAT is not None
+    rec = _CAT.getParametricRecord(int(gidx))
+    b = rec["bulgefit"]
+    hlr, flux = rec["hlr"], rec["flux"]
+    # as GalSim's own parametric model (COSMOSCatalog._buildParametric), one part at a time
+    bulge = galsim.DeVaucouleurs(flux=float(flux[1]), half_light_radius=float(hlr[1]))
+    disk = galsim.Exponential(flux=float(flux[2]), half_light_radius=float(hlr[2]))
+    if b[11] < 1:
+        bulge = bulge.shear(q=float(b[11]), beta=float(b[15]) * galsim.radians)
+    if b[3] < 1:
+        disk = disk.shear(q=float(b[3]), beta=float(b[7]) * galsim.radians)
+    psf = galsim.Gaussian(fwhm=psf_fwhm)
+
+    def draw(g):
+        return (
+            galsim.Convolve(g.dilate(float(dilate)), psf)
+            .drawImage(nx=STAMP_PIXELS, ny=STAMP_PIXELS, scale=scale)
+            .array.astype(np.float64)
+        )
+
+    bi, di = draw(bulge), draw(disk)
+    tot = bi + di
+    frac = float(flux[1] / (flux[1] + flux[2]))
+    # far from the galaxy both parts are ~0: use the overall share there
+    tiny = tot <= 1e-6 * tot.max()
+    share = np.where(tiny, frac, bi / np.where(tiny, 1.0, tot))
+    return np.clip(share, 0.0, 1.0).astype(np.float32)
+
+
+def _bulge_chunk(rows: list[tuple]) -> list[tuple[int, np.ndarray | None]]:
+    import warnings
+
+    import galsim
+
+    out: list[tuple[int, np.ndarray | None]] = []
+    big = (galsim.errors.GalSimFFTSizeWarning, galsim.errors.GalSimFFTSizeError)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", galsim.errors.GalSimFFTSizeWarning)
+        for hi, gidx, dilate, scale, psf in rows:
+            try:
+                out.append((hi, _bulge_share_one(gidx, dilate, scale, psf)))
+            except big:
+                out.append((hi, None))
+    return out
+
+
+def _band_mean_fnu(
+    fnu: np.ndarray, wave: np.ndarray, bw: np.ndarray, bt: np.ndarray
+) -> np.ndarray:
+    """Photon-weighted mean f_nu of spectra (n, n_wave) through one band (bw, bt), per row."""
+    t = np.interp(wave, bw, bt, left=0.0, right=0.0)
+    k = t / wave * np.gradient(wave)
+    return np.asarray(fnu, float) @ (k / k.sum())
+
+
+def bulge_spectra(
+    head: pd.DataFrame,
+    bulge_frac: np.ndarray,
+    z_galsim: np.ndarray,
+    wave: np.ndarray,
+    host_fnu: np.ndarray,
+) -> np.ndarray:
+    """Observed bulge spectra: the oldest template, scaled to the fit's bulge share.
+
+    The bulge's share of the light (``bulge_frac``) is measured in F814W at the GalSim
+    galaxy's redshift; here it is applied in the same rest-frame band, F814W shifted by
+    ``(1 + z) / (1 + z_galsim)``, of the object's host spectrum.
+
+    Parameters
+    ----------
+    head : pandas.DataFrame
+        HEAD rows with ``SIM_HOSTSED_ZTEMPL`` and ``SIM_REDSHIFT_CMB``.
+    bulge_frac : numpy.ndarray
+        Bulge share of the F814W light per row (NaN: no gradient).
+    z_galsim : numpy.ndarray
+        Redshift of the GalSim galaxy whose picture each row uses.
+    wave : numpy.ndarray
+        Observed wavelengths of the host spectra [Angstrom].
+    host_fnu : numpy.ndarray
+        (n, n_wave) host spectra [microjansky].
+
+    Returns
+    -------
+    numpy.ndarray
+        float32 (n, n_wave) bulge f_nu [microjansky]; NaN rows where there is no gradient.
+    """
+    import galsim
+
+    from elynx import hostsed
+
+    bp = galsim.Bandpass(F814W_BANDPASS, "nm")
+    bw = np.linspace(bp.blue_limit, bp.red_limit, 400)
+    bt = np.array([bp(x) for x in bw])
+    bw = bw * 10.0  # nm -> Angstrom
+    one = np.zeros(hostsed.N_TEMPLATES)
+    one[hostsed.TEMPLATE_FILES.index(BULGE_TEMPLATE)] = 1.0
+    z = head[hostsed.REDSHIFT_COLUMN].to_numpy(float)
+    zt = head[hostsed.ZTEMPLATE_COLUMN].to_numpy(float)
+    out = np.full((len(head), len(wave)), np.nan, np.float32)
+    ok = np.isfinite(bulge_frac) & (zt > -900) & np.isfinite(host_fnu).all(axis=1)
+    for i in np.flatnonzero(ok):
+        tmpl = hostsed.host_sed(one, z[i], wave, z_template=zt[i])
+        shift = (1.0 + z[i]) / (1.0 + max(z_galsim[i], 0.0))
+        f_host, f_tmpl = _band_mean_fnu(np.vstack([host_fnu[i], tmpl]), wave, bw * shift, bt)
+        if f_host > 0 and f_tmpl > 0:
+            out[i] = tmpl * (bulge_frac[i] * f_host / f_tmpl)
+    return out
 
 
 # ----------------------------------------------------------------------------- rotation
@@ -556,6 +727,12 @@ def add_host_images(
     if out_dir.exists():
         shutil.rmtree(out_dir)
     os.replace(tmp, out_dir)
+    # colour gradients (issue #30): bulge maps, and bulge spectra when there are host spectra
+    summary["bulge"] = {
+        k: v
+        for k, v in add_bulge_maps(ddir, jobs=jobs, overwrite=True, log=log).items()
+        if k != "wave_angstrom"
+    }
     meta.setdefault("host_images", []).append(
         {k: summary[k] for k in ("version", "made", "n_hosts", "n_objects", "seed")}
     )
@@ -575,6 +752,163 @@ def add_host_images(
         {"classes": classes, "seed": seed, "overwrite": overwrite, "version": VERSION},
         log=log,
     )
+    return summary
+
+
+def add_bulge_maps(
+    dataset: Path,
+    jobs: int = 1,
+    overwrite: bool = False,
+    log: Callable[[str], object] = print,
+) -> dict:
+    """Add colour-gradient files (bulge maps and bulge spectra) to a dataset's ``HOSTIMG``.
+
+    Needs ``elynx add-host-images`` first. The bulge spectra also need host spectra
+    (``*_HOSTSED.parquet``, from ``hosts: {sed: true}`` or ``elynx add-host-seds``); without
+    them only the maps are written, and images have no gradients. No existing file changes.
+
+    Parameters
+    ----------
+    dataset : Path
+        Dataset folder.
+    jobs : int, default 1
+        Worker processes for drawing the maps.
+    overwrite : bool, default False
+        Replace existing bulge files.
+    log : callable, default print
+
+    Returns
+    -------
+    dict
+        Counts and timings (also written to ``HOSTIMG/BULGE.json``).
+    """
+    from elynx import hostsed
+
+    t0 = time.time()
+    ddir = Path(dataset)
+    hdir = ddir / "HOSTIMG"
+    if not (hdir / "hosts.parquet").exists():
+        raise FileNotFoundError(f"{hdir} has no host images; run `elynx add-host-images` first")
+    if (hdir / "BULGE.json").exists() and not overwrite:
+        raise FileExistsError(f"{hdir} already has bulge maps; pass --overwrite to replace them")
+    hosts = pd.read_parquet(hdir / "hosts.parquet")
+    objs = pd.read_parquet(hdir / "objects.parquet")
+    gdir = galsim_dir()
+    fits_t = bulge_fit_table(gdir)
+    z_gal = galsim_table(gdir).z.to_numpy()
+    gi = hosts.GALSIM_INDEX.to_numpy(np.int64)
+    usable = fits_t.usable.to_numpy()[gi]
+    frac = fits_t.bulge_frac.to_numpy()[gi]
+    log(f"  {usable.sum()} of {len(hosts)} host pictures have a usable bulge+disk fit")
+
+    # ---- maps, drawn like the stamps (same size, pixel scale and blur)
+    shape = (len(hosts), STAMP_PIXELS, STAMP_PIXELS)
+    tmp_map = hdir / "bulge_share.npy.tmp"
+    share = np.lib.format.open_memmap(tmp_map, "w+", np.float16, shape)
+    rows = [
+        (int(h), int(g), float(d), float(sc), float(p))
+        for h, g, d, sc, p, u in zip(
+            hosts.HOST_INDEX,
+            gi,
+            hosts.DILATE,
+            hosts.PIXEL_SCALE_ARCSEC,
+            hosts.REF_PSF_FWHM_ARCSEC,
+            usable,
+            strict=True,
+        )
+        if u
+    ]
+    chunks = [rows[i : i + 200] for i in range(0, len(rows), 200)]
+    has = np.zeros(len(hosts), bool)
+    done = 0
+    with get_context("spawn").Pool(max(1, jobs), _init_worker, (str(gdir),)) as pool:
+        for res in pool.imap_unordered(_bulge_chunk, chunks):
+            for h_i, a in res:
+                if a is not None:
+                    share[h_i], has[h_i] = a.astype(np.float16), True
+            done += len(res)
+            if done % 10000 < len(res):
+                log(f"  bulge maps: {done}/{len(rows)} ({time.time() - t0:.0f} s)")
+    frac = np.where(has, frac, np.nan)
+    st_h = np.load(hdir / "stamps_hst.npy", mmap_mode="r")
+    st_s = np.load(hdir / "stamps_sersic.npy", mmap_mode="r")
+    sum_h, sum_s = np.zeros(len(hosts)), np.zeros(len(hosts))
+    for h in np.flatnonzero(has):
+        m = share[h].astype(np.float64)
+        sum_h[h] = float((st_h[h].astype(np.float64) * m).sum())
+        sum_s[h] = float((st_s[h].astype(np.float64) * m).sum())
+    share.flush()
+    del share
+    bulge = pd.DataFrame(
+        {
+            "HOST_INDEX": hosts.HOST_INDEX.to_numpy(),
+            "HAS_BULGE": has,
+            "BULGE_FRAC_F814W": frac,
+            "BULGE_SUM_HST": sum_h,
+            "BULGE_SUM_SERSIC": sum_s,
+        }
+    )
+
+    # ---- bulge spectra, per object
+    spectra = sorted(ddir.glob("*/parquet/*_HOSTSED.parquet"))
+    wave: np.ndarray | None = None
+    n_sed = 0
+    sed = None
+    if spectra:
+        cols = [hostsed.REDSHIFT_COLUMN, hostsed.ZTEMPLATE_COLUMN, "SNID"]
+        heads, specs = [], []
+        for f in spectra:
+            w, snid, fnu = hostsed.read_spectra(f)
+            wave = w if wave is None else wave
+            hd = pd.read_parquet(
+                Path(str(f).replace("_HOSTSED.parquet", "_HEAD.parquet")), columns=cols
+            )
+            hd["SNID"] = hd.SNID.astype(str)
+            at_row = pd.Series(np.arange(len(hd)), index=hd.SNID.to_numpy())
+            heads.append(hd.iloc[at_row.reindex(snid.astype(str).to_numpy()).to_numpy()])
+            specs.append(fnu)
+        head = pd.concat(heads, ignore_index=True)
+        fnu_all = np.concatenate(specs)
+        assert wave is not None
+        row = pd.Series(np.arange(len(head)), index=head.SNID.to_numpy())
+        at = row.reindex(objs.SNID.astype(str).to_numpy()).to_numpy()
+        hi = objs.HOST_INDEX.to_numpy(np.int64)
+        ok = np.isfinite(at) & (hi >= 0)
+        sed = np.full((len(objs), len(wave)), np.nan, np.float32)
+        sel = np.flatnonzero(ok)
+        if len(sel):
+            r = at[sel].astype(np.int64)
+            sed[sel] = bulge_spectra(
+                head.iloc[r].reset_index(drop=True),
+                frac[hi[sel]],
+                z_gal[gi[hi[sel]]],
+                wave,
+                fnu_all[r],
+            )
+        n_sed = int(np.isfinite(sed).all(axis=1).sum())
+        log(f"  bulge spectra for {n_sed} of {len(objs)} objects")
+    else:
+        log("  no host spectra (*_HOSTSED.parquet): maps only, so images get no gradients")
+
+    summary = {
+        "version": BULGE_VERSION,
+        "made": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "n_hosts": int(len(hosts)),
+        "n_hosts_with_bulge": int(has.sum()),
+        "n_objects_with_bulge_sed": n_sed,
+        "bulge_template": BULGE_TEMPLATE,
+        "f814w_bandpass": F814W_BANDPASS,
+        "wave_angstrom": None if wave is None else [float(x) for x in wave],
+        "seconds": round(time.time() - t0, 1),
+    }
+    bulge.to_parquet(hdir / "bulge.parquet", index=False)
+    if sed is not None:
+        np.save(hdir / "bulge_sed.npy", sed)
+    elif (hdir / "bulge_sed.npy").exists():
+        (hdir / "bulge_sed.npy").unlink()
+    os.replace(tmp_map, hdir / "bulge_share.npy")
+    (hdir / "BULGE.json").write_text(json.dumps(summary, indent=1))
+    log(f"  bulge maps done in {summary['seconds']:.0f} s: {has.sum()} hosts with a gradient")
     return summary
 
 
@@ -613,6 +947,14 @@ stamps_sersic.npy the smooth models, same layout.
                   Rows grow to the north, columns to the east. A stamp pixel is
                   PIXEL_SCALE_ARCSEC * SCALE arcsec for a given object.
 HOSTIMG.json      settings and counts.
+bulge_share.npy   float16 (n_hosts, 128, 128): the bulge's share of the light per stamp pixel,
+                  from GalSim's bulge+disk fit (0: no usable fit). For colour gradients.
+bulge.parquet     per host: HAS_BULGE, BULGE_FRAC_F814W, BULGE_SUM_HST/SERSIC (sum of stamp x
+                  share, in stored stamp units).
+bulge_sed.npy     float32 (n_objects, n_wave): each object's bulge spectrum, observed f_nu
+                  [microjansky] on the host-spectrum wavelengths (NaN: no gradient). Only with
+                  host spectra.
+BULGE.json        bulge settings, counts and wavelengths.
 
 No stored value of the dataset was changed. Draw survey images with elynx_data.host_images.
 """

@@ -166,6 +166,7 @@ def _subset_host_images(src: Path, dst: Path, keys: set[tuple[str, int]], note: 
     mask = np.array(
         [(c, int(s)) in keys for c, s in zip(objects.CLASS, objects.SNID, strict=True)]
     )
+    kept_rows = np.flatnonzero(mask)
     objects = objects[mask].reset_index(drop=True)
     used = np.unique(objects.HOST_INDEX[objects.HOST_INDEX >= 0].to_numpy(np.int64))
     new_index = np.full(n_src, -1, np.int64)
@@ -194,6 +195,25 @@ def _subset_host_images(src: Path, dst: Path, keys: set[tuple[str, int]], note: 
 
     for f in sorted(src.glob("stamps_*.npy")):
         slice_npy(f.name)
+    if (src / "BULGE.json").exists():  # colour gradients (issue #30)
+        slice_npy("bulge_share.npy")
+        b = pd.read_parquet(src / "bulge.parquet").iloc[used].reset_index(drop=True)
+        b["HOST_INDEX"] = np.arange(len(used)).astype(np.dtype(str(b.HOST_INDEX.dtype)))
+        b.to_parquet(dst / "bulge.parquet", index=False)
+        if (src / "bulge_sed.npy").exists():
+            np.save(
+                dst / "bulge_sed.npy", np.load(src / "bulge_sed.npy", mmap_mode="r")[kept_rows]
+            )
+        binfo = json.loads((src / "BULGE.json").read_text())
+        binfo.update(
+            n_hosts=len(used),
+            n_hosts_with_bulge=int(b.HAS_BULGE.sum()),
+            subset_of=note,
+        )
+        if (dst / "bulge_sed.npy").exists():
+            sed = np.load(dst / "bulge_sed.npy", mmap_mode="r")
+            binfo["n_objects_with_bulge_sed"] = int(np.isfinite(sed).all(axis=1).sum())
+        (dst / "BULGE.json").write_text(json.dumps(binfo, indent=1))
     for meta_file in sorted(src.glob("real_*.json")):
         source = meta_file.stem
         meta = json.loads(meta_file.read_text())

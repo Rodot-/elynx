@@ -34,6 +34,10 @@
 
 ## Questions: see PR
 
-## Decisions
+## Decisions (Rodot-, PR #133, 2026-12-20)
+1. Bulge = oldest host-spectrum template; disk = host spectrum minus bulge. 2. No gradient without a usable fit.
+3. Per-visit noise: sky + photon noise of galaxy and transient. 4. On the fly AND a command writing per-visit
+stamps to files for chosen objects. 5. TRAIN_03_dev rerun on babybunny, or on the main machine (allowed periods)
+if it would take more than 3 hours.
 
 ## Done

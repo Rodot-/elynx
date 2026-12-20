@@ -112,6 +112,19 @@ def dataset(tmp_path: Path) -> Path:
     ).to_parquet(h / "real_ztf.parquet", index=False)
     (h / "real_ztf.json").write_text(json.dumps({"bands": BANDS, "n_hosts": n_hosts}))
     (h / "HOSTIMG.json").write_text(json.dumps({"n_hosts": n_hosts, "n_objects": len(objects)}))
+    # colour gradients (issue #30): per-host maps and table, per-object bulge spectra
+    np.save(h / "bulge_share.npy", rng.random((n_hosts, 4, 4)).astype(np.float16))
+    pd.DataFrame(
+        {
+            "HOST_INDEX": np.arange(n_hosts),
+            "HAS_BULGE": np.arange(n_hosts) % 2 == 0,
+            "BULGE_SUM_HST": rng.random(n_hosts),
+        }
+    ).to_parquet(h / "bulge.parquet", index=False)
+    np.save(h / "bulge_sed.npy", rng.random((len(objects), 5)).astype(np.float32))
+    (h / "BULGE.json").write_text(
+        json.dumps({"n_hosts": n_hosts, "wave_angstrom": [1, 2, 3, 4, 5]})
+    )
     return root
 
 
@@ -206,6 +219,20 @@ def test_subset_host_images(dataset: Path, tmp_path: Path) -> None:
             assert n_tab.HOST_INDEX[b * nh_new + row.HOST_INDEX] == row.HOST_INDEX
     meta = json.loads((new / "HOSTIMG.json").read_text())
     assert meta["n_hosts"] == nh_new and meta["n_objects"] == len(no)
+    # bulge files follow the same renumbering (hosts) and rows (objects)
+    s_sh, n_sh = np.load(src / "bulge_share.npy"), np.load(new / "bulge_share.npy")
+    s_b, n_b = pd.read_parquet(src / "bulge.parquet"), pd.read_parquet(new / "bulge.parquet")
+    s_sed, n_sed = np.load(src / "bulge_sed.npy"), np.load(new / "bulge_sed.npy")
+    assert len(n_sh) == len(n_b) == nh_new and len(n_sed) == len(no)
+    assert n_b.HOST_INDEX.tolist() == list(range(nh_new))
+    srow = {k: i for i, k in enumerate(zip(so.CLASS, so.SNID, strict=True))}
+    for i, row in no.iterrows():
+        assert np.array_equal(n_sed[i], s_sed[srow[(row.CLASS, row.SNID)]])
+        old = sidx[(row.CLASS, row.SNID)]
+        if old >= 0:
+            assert np.array_equal(n_sh[row.HOST_INDEX], s_sh[old])
+            assert n_b.BULGE_SUM_HST[row.HOST_INDEX] == s_b.BULGE_SUM_HST[old]
+    assert json.loads((new / "BULGE.json").read_text())["n_hosts"] == nh_new
 
 
 def test_subset_refuses_existing_output_and_unknown_class(dataset: Path, tmp_path: Path) -> None:
