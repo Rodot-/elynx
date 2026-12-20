@@ -40,6 +40,7 @@ sequence:                 # T4: small neural networks on the light-curve points
   epochs: 100             # upper limit; early stopping usually ends sooner
   patience: 8             # stop after this many epochs without a better validation score
   batch_size: 256
+  eval_batch_size: 1024   # light curves per batch when scoring (lower it if the GPU runs out of memory)
   lr: 0.001
   gpu_memory_gb: 8        # at most this much GPU memory (half the main machine's GPU)
   split_seed: 0           # train 70% / val 10% / test 20% per class, each side

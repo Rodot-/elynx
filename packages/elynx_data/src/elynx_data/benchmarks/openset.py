@@ -184,7 +184,7 @@ def score_features(cfg: dict, paths: dict[str, str], cmap: BenchClassMap) -> pd.
 
 
 def _embed_export(net: Any, export_dir: Path, splits: list[str], use_photoz: bool,
-                  device: Any, cut: float | None) -> dict:  # fmt: skip
+                  device: Any, cut: float | None, batch_size: int = 1024) -> dict:  # fmt: skip
     """Probabilities and representations of every object of some splits of an export."""
     import torch
 
@@ -197,7 +197,7 @@ def _embed_export(net: Any, export_dir: Path, splits: list[str], use_photoz: boo
     net.eval()
     with torch.no_grad():
         for split in splits:
-            for b in make_loader(export_dir, split, batch_size=1024, in_memory=True):
+            for b in make_loader(export_dir, split, batch_size=batch_size, in_memory=True):
                 b = {k: (v.to(device) if hasattr(v, "to") else v) for k, v in b.items()}
                 x, mask, obj = enc(b, use_photoz)
                 if cut is not None:  # only points up to `cut` days after the first detection
@@ -257,7 +257,8 @@ def score_networks(cfg: dict, paths: dict[str, str], cmap: BenchClassMap) -> pd.
         names = np.asarray(saved["names"])
         feats = "lc+photoz" if saved["use_photoz"] else "lc"
         for wname, cut in windows.items():
-            tr = _embed_export(net, ex["elynx"], ["train"], saved["use_photoz"], dev, cut)
+            ebs = int(sc.get("eval_batch_size", 1024))
+            tr = _embed_export(net, ex["elynx"], ["train"], saved["use_photoz"], dev, cut, ebs)
             lab = _label_table(ex["elynx"], "elynx", saved["level"], cmap, list(names))[
                 tr["class"]
             ]
@@ -267,7 +268,7 @@ def score_networks(cfg: dict, paths: dict[str, str], cmap: BenchClassMap) -> pd.
             centres = np.stack([((emb[lab == k] - mu) / sd).mean(0) for k in range(len(names))
                                 if (lab == k).any()])  # fmt: skip
             te = _embed_export(net, ex["elasticc"], ["train", "val", "test"],
-                               saved["use_photoz"], dev, cut)  # fmt: skip
+                               saved["use_photoz"], dev, cut, ebs)  # fmt: skip
             unknown = np.isin(te["model"], list(open_set))
             known = np.array([bool(shared.get(m, "")) for m in te["model"]])
             sel = unknown | known

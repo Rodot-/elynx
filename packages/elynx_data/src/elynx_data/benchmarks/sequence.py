@@ -295,7 +295,8 @@ def train_and_predict(
     enc = _Encoder(train_dir, device)
     bs = int(sc.get("batch_size", 256))
     tr = make_loader(train_dir, "train", batch_size=bs, in_memory=True, seed=seed)
-    va = make_loader(train_dir, "val", batch_size=1024, in_memory=True)
+    ebs = int(sc.get("eval_batch_size", 1024))
+    va = make_loader(train_dir, "val", batch_size=ebs, in_memory=True)
 
     def labels_of(batch, table):
         return table[batch["class"].long().to(device)]
@@ -356,7 +357,7 @@ def train_and_predict(
     out = {}
     for name, (d, s) in test_dirs.items():
         table = torch.as_tensor(_label_table(d, s, level, cmap, names), device=device)
-        te = make_loader(d, "test", batch_size=1024, in_memory=True)
+        te = make_loader(d, "test", batch_size=ebs, in_memory=True)
         y, p = run(te, table, False, enc if d == train_dir else _Encoder(d, device))
         out[name] = (np.array(names)[y], np.array(names)[p])
     logger.info("T4 %s %s %s photoz=%s seed %d: best val %.3f, %d epochs", side, level, kind,
