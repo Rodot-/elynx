@@ -254,7 +254,15 @@ def write_chunk(
         r["grid"].assign(SNID=str(r["head"]["SNID"])) for r in records if r.get("grid") is not None
     ]
     grid = pd.concat(grid_rows, ignore_index=True) if grid_rows else None
-    return write_frames(head, phot, grid, out_dir, stem, fmt, provenance)
+    written = write_frames(head, phot, grid, out_dir, stem, fmt, provenance)
+    if any("spectrum" in r for r in records):  # 4MOST spectra (issue #37), Parquet only
+        from .spectra import get_maker, spectra_frame, write_spectra
+
+        sp = spectra_frame(records)
+        if sp is not None:
+            maker = get_maker(next(r["spectra_cfg"] for r in records if "spectrum" in r))
+            write_spectra(sp, out_dir / "parquet" / f"{stem}_SPEC.parquet", maker, provenance)
+    return written
 
 
 def write_frames(

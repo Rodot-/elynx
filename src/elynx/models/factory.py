@@ -108,6 +108,46 @@ class ModelSpec:
             total += mu * self._band_flux(passbands, np.asarray(times) - dt, filters, state)
         return total
 
+    def sed(
+        self,
+        times: np.ndarray,
+        waves: np.ndarray,
+        state: Any,
+        params: dict | None = None,
+    ) -> np.ndarray:
+        """Noiseless observed spectrum (f_nu), with lensed images summed as in :meth:`flux`.
+
+        Parameters
+        ----------
+        times : numpy.ndarray
+            MJDs.
+        waves : numpy.ndarray
+            Observed wavelengths [Angstrom].
+        state : object
+            The model's sampled state.
+        params : dict, optional
+            This object's parameters (needed for lensing).
+
+        Returns
+        -------
+        numpy.ndarray
+            nJy, shape (len(times), len(waves)).
+        """
+        times, waves = np.asarray(times, float), np.asarray(waves, float)
+
+        def one(t):
+            return np.asarray(self.model.evaluate_sed(t, waves, state), float).reshape(
+                len(t), len(waves)
+            )
+
+        if not self.lens or params is None:
+            return one(times)
+        total = np.zeros((len(times), len(waves)))
+        for k in range(int(params["lens_nimg"])):
+            mu, dt = params[f"lens_mu{k + 1}"], params[f"lens_dt{k + 1}"]
+            total += mu * one(times - dt)
+        return total
+
     def _band_flux(self, passbands, times, filters, state):
         flux = self.model.evaluate_bandfluxes(passbands, times, filters, state)
         return np.clip(flux, 0.0, None) if self.clip_negative else flux

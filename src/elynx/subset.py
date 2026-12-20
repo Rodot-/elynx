@@ -120,7 +120,7 @@ def _subset_class(
     stem = f"{gen}_{model}-0001"
     pq.write_table(head, out / f"{stem}_HEAD.parquet")
     rows = {"HEAD": head.num_rows}
-    for table in ("PHOT", "TRUEGRID"):
+    for table in ("PHOT", "TRUEGRID", "HOSTSED", "SPEC"):
         files = sorted(pq_src.glob(f"*_{table}.parquet"))
         if files:
             rows[table] = _copy_rows(files, out / f"{stem}_{table}.parquet", keep, note)

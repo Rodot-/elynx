@@ -965,6 +965,17 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
 
     records = []
     n_trig_fail = 0
+    sp_cfg = cfg.get("spectra")
+    maker = None
+    if sp_cfg is not None and sp_cfg.get("enabled", True):  # 4MOST live spectra (issue #37)
+        from .spectra import get_maker, live_queue, spectrum_time, transient_sed
+        from .specz import in_footprint as _in_fp
+
+        maker = get_maker(sp_cfg)
+        sp = maker.settings
+        if sp["host_light"] and ctx.hosts is not None and not cfg["hosts"].get("sed"):
+            raise ValueError("spectra.host_light needs host spectra: hosts: {sed: true}")
+        sp_fp = _in_fp(ra, dec, sp["dec_max"], sp["b_min"])
     for i, state in enumerate(states):
         params_i = {k: (v[i] if np.ndim(v) else v) for k, v in class_par.items()}
         wr = spec.wave_range(params_i)
@@ -1157,10 +1168,22 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             head[f"SIM_TSHIFT_{s.name}"] = tshift[s.name][i]
             if s.location_free:
                 head[f"SIM_FIELDGROUP_{s.name}"] = fgroup[s.name][i]
+        pending = None
+        if maker is not None:
+            queue = live_queue(phot, sp) if sp_fp[i] and len(phot) else None
+            sp_rng = np.random.default_rng([seed, i, 37])  # own numbers: nothing else changes
+            t_spec = spectrum_time(queue, sp, sp_rng) if queue is not None else None
+            head["SIM_SPEC_QUEUED"] = int(queue is not None)
+            head["SIM_SPEC_MJD_QUEUE"] = queue[0] if queue is not None else -9.0
+            if t_spec is not None:
+                # PHOT MJD is model time (MJD_NATIVE is the survey's), so t_spec is too
+                sed_sn, wr_obs = transient_sed(spec, state, params_i, t_spec, maker.query_waves)
+                pending = {"MJD": t_spec, "sed": sed_sn, "wave": wr_obs, "rng": sp_rng}
         records.append(
             {
                 "head": head,
                 "phot": phot.drop(columns=["DETECT", "SATURATED"]),
+                "spec_pending": pending,
                 "grid": grid,
                 "z": z[i],
                 "i": i,
@@ -1258,6 +1281,10 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     else:
         for r in records:
             r["head"]["REDSHIFT_HELIO_ERR"] = r["head"]["REDSHIFT_FINAL_ERR"] = 0.0
+    if maker is not None:
+        from .spectra import finish_spectra
+
+        finish_spectra(records, maker, use_hosts=ctx.hosts is not None)
 
     return {"records": records, "n_sim": n, "n_trigger_fail": n_trig_fail}
 
