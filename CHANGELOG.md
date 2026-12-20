@@ -11,6 +11,24 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Dashboard step 2: explore a dataset in the browser (#144).** New package `packages/elynx_interactive` and command
+  `elynx ui [-d DATASET]` (read-only). Without `-d`, a folder picker opens at `$ELYNX_OUTPUT_DIR`.
+  - **Explorer:** every object on a sky map or on any two HEAD columns, coloured by broad class, class or any column,
+    with filters, hover, click to open, and box/lasso selection. Above 200,000 points, a sample that keeps each
+    class's share, over shading of all points.
+  - **Object panel:** light curves per survey with the noiseless truth (made-up surveys folded), 4MOST spectra, host
+    spectrum, host images, and every HEAD value.
+  - **Datasets page:** facts, which optional parts exist (with the command that adds a missing one), classes, and the
+    recipe and rebuild command.
+  - **Sharing:** the view is in the address bar; copy as code (Python with `elynx_data`); PNG, SVG and standalone
+    HTML; download the ids of a selection and copy the export commands.
+  - **Safety:** listens on 127.0.0.1 only and needs the printed token. Plotly.js 4.3.1 is copied in
+    (`THIRD_PARTY.md`); nothing loads from the internet.
+  - **Tests:** API tests on a tiny dataset, and browser tests in Chromium and Firefox (Playwright, in its own
+    environment). Docs: a new page, "The dashboard", and tutorial 7.
+- **`elynx subset --ids FILE`** keeps exactly the listed objects (for example a dashboard selection). The list is saved
+  as `A_SUBSET_IDS.txt` and in the recipe, so `elynx rebuild` keeps the same objects.
+
 - **Run registry and `elynx runs` (#144, first step of the dashboard).** Long commands (`generate`, `add-*`,
   exports, `bench ...`) record themselves in `~/.local/state/elynx/runs/`: command, folder, progress events,
   heartbeat and log. `elynx runs list/show/logs/cancel/resume/prune` works from any terminal, on runs started

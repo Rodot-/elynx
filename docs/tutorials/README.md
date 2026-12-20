@@ -11,6 +11,7 @@ build doesn't run them. `tests/test_tutorials.py` (slow) runs them all in a temp
 | `04_hiding_points_and_views.ipynb` | transforms that hide points, augmentations, views |
 | `05_madeup_surveys.ipynb` | `elynx make-surveys` and `elynx add-survey` on the tutorial dataset |
 | `06_host_images.ipynb` | `elynx add-host-images` on the tutorial dataset; survey images, split by picture, the image loader (needs the GalSim sample) |
+| `07_dashboard.md` | the dashboard (`elynx ui`) on the tutorial dataset; a page, not a notebook: its steps are the browser tests' (`packages/elynx_interactive/tests/browser`) |
 
 To change a notebook, edit it, then run all six in order on a fresh output folder and save them with their outputs.
 In the saved outputs, replace the project folder with `<project>`: a test fails if a home or media folder appears.

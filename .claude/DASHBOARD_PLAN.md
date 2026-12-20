@@ -52,7 +52,15 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
   `runs.checkpoint()` after each class in generate, `--now/--after-step`, state `stopping`. The dashboard's
   Settings page must show the same settings (from `settings.SETTINGS`) and the same confirm dialog.
 
-## Step 2: read-only dataset explorer (branch dashboard-explorer, plan in its PR)
+- Step 2 (branch dashboard-explorer, PR #146): `packages/elynx_interactive` (data.py, server.py, registry.py,
+  codegen.py, static/), `elynx ui`, `elynx subset --ids`. Answers (Rodot-, 2026-12-20): fastapi-core + uvicorn;
+  Plotly.js; Playwright OK but Firefox must be supported (browser tests run Chromium and Firefox); exports are
+  copyable commands + id download; datasets given explicitly, else a folder picker starting at $ELYNX_OUTPUT_DIR.
+  Browser tests: Playwright in its own env (installing it into ./env would change 36 libraries); here
+  $ELYNX_DATA_DIR/envs/browsertest, with browsers in $ELYNX_DATA_DIR/playwright-browsers.
+  Not done in step 2: per-visit images (draw_visits) in the object panel; a later step.
+
+## Step 2: read-only dataset explorer (plan as written before the work)
 - Package `packages/elynx_interactive` (FastAPI server + plain JS in `static/`, vendored libs), `elynx ui`.
 - Data-access layer over a dataset folder (HEAD columns on demand, one object's PHOT/SPEC/HOSTSED/HOSTIMG),
   server-side downsampling for big scatter plots; view state as one JSON object (URL-restorable).

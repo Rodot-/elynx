@@ -104,12 +104,24 @@ def _renumber_pointers(head: pa.Table) -> pa.Table:
 
 
 def _subset_class(
-    src: Path, dst: Path, src_gen: str, gen: str, model: str, per_class: int, seed: int, note: dict
+    src: Path,
+    dst: Path,
+    src_gen: str,
+    gen: str,
+    model: str,
+    per_class: int,
+    seed: int,
+    note: dict,
+    ids: set[str] | None = None,
 ) -> dict:
     pq_src = src / "parquet"
     heads = sorted(pq_src.glob("*_HEAD.parquet"))
     head = pa.concat_tables([pq.read_table(f) for f in heads], promote_options="default")
-    snids = choose_snids(head.column("SNID").to_numpy(), per_class, seed, model)
+    if ids is not None:  # exactly the objects listed
+        all_ids = head.column("SNID").to_numpy(zero_copy_only=False).astype(str)
+        snids = head.column("SNID").to_numpy(zero_copy_only=False)[np.isin(all_ids, list(ids))]
+    else:
+        snids = choose_snids(head.column("SNID").to_numpy(), per_class, seed, model)
     keep = pa.array(snids, type=head.schema.field("SNID").type)
     head = head.filter(pc.is_in(head.column("SNID"), value_set=keep))
     head = _renumber_pointers(head)
@@ -256,6 +268,7 @@ def subset_dataset(
     classes: list[str] | None = None,
     genversion: str | None = None,
     host_images: bool = True,
+    ids: list[str] | None = None,
     log: Callable[[str], None] = print,
 ) -> dict:
     """Write a smaller copy of a dataset (see the module docstring).
@@ -276,6 +289,10 @@ def subset_dataset(
         Name of the new dataset (default: the folder name).
     host_images : bool, default True
         Also copy the host images (``HOSTIMG/``) of the kept objects.
+    ids : list of str, optional
+        Keep exactly these objects (SNIDs) instead of a random choice; ``per_class`` and
+        ``seed`` are then not used, and classes with none of them are left out. The list is
+        saved in the new dataset as ``A_SUBSET_IDS.txt``.
     log : callable
         Progress messages.
 
@@ -300,6 +317,23 @@ def subset_dataset(
         if missing:
             raise ValueError(f"classes not in {src_gen}: {missing}")
         models = [m for m in models if m in classes]
+    id_set = {str(s).strip() for s in ids if str(s).strip()} if ids is not None else None
+    if id_set is not None:
+        found = set()
+        with_ids = []
+        for m in models:
+            have = set()
+            for f in (src / f"{src_gen}_{m}" / "parquet").glob("*_HEAD.parquet"):
+                col = pq.read_table(f, columns=["SNID"]).column(0).to_pylist()
+                have |= {str(s) for s in col} & id_set
+            if have:
+                with_ids.append(m)
+                found |= have
+        if not found:
+            raise ValueError(f"none of the {len(id_set)} listed objects is in {src_gen}")
+        if len(found) < len(id_set):
+            log(f"  note: {len(id_set) - len(found)} listed objects are not in {src_gen}")
+        models = with_ids
     n_source = {
         m: sum(
             pq.read_metadata(f).num_rows
@@ -318,11 +352,21 @@ def subset_dataset(
         "git": git_commit(),
         "n_source": n_source,
     }
+    if id_set is not None:
+        note["ids_file"] = "A_SUBSET_IDS.txt"
     out.mkdir(parents=True)
     summary = {}
     for m in models:
         summary[m] = _subset_class(
-            src / f"{src_gen}_{m}", out / f"{gen}_{m}", src_gen, gen, m, per_class, seed, note
+            src / f"{src_gen}_{m}",
+            out / f"{gen}_{m}",
+            src_gen,
+            gen,
+            m,
+            per_class,
+            seed,
+            note,
+            ids=id_set,
         )
         log(
             f"[{m}] {summary[m]['objects']} of {summary[m]['of']} objects, "
@@ -364,9 +408,16 @@ def subset_dataset(
     history += (
         f"{date} SUBSET of {src_gen} as {gen} (git {note['git']}): "
         f"{n_kept} of {sum(n_source.values())} objects, "
-        f"up to {per_class} per class, seed {seed}; Parquet only; no values changed\n"
+        + (
+            f"the {len(id_set)} listed objects (A_SUBSET_IDS.txt)"
+            if id_set is not None
+            else f"up to {per_class} per class, seed {seed}"
+        )
+        + "; Parquet only; no values changed\n"
     )
     (out / "A_HISTORY.TXT").write_text(history)
+    if id_set is not None:
+        (out / "A_SUBSET_IDS.txt").write_text("\n".join(sorted(id_set)) + "\n")
     recipe.copy_recipe(src, out)
     recipe.record_done(
         out,
@@ -378,6 +429,8 @@ def subset_dataset(
             "classes": classes,
             "genversion": gen,
             "host_images": host_images,
+            # the exact list, so `elynx rebuild` keeps the same objects (also in A_SUBSET_IDS.txt)
+            "ids": sorted(id_set) if id_set is not None else None,
         },
         made={m: s["objects"] for m, s in summary.items()},
         data=False,

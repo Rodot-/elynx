@@ -61,8 +61,8 @@ convention = "numpy"
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src/elynx", "packages/elynx_data/src/elynx_data"]
-mypy_path = ["src", "packages/elynx_data/src"]
+files = ["src/elynx", "packages/elynx_data/src/elynx_data", "packages/elynx_interactive/src/elynx_interactive"]
+mypy_path = ["src", "packages/elynx_data/src", "packages/elynx_interactive/src"]
 explicit_package_bases = true
 # check the bodies of functions without hints too, but do not require hints everywhere
 check_untyped_defs = true

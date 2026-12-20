@@ -138,6 +138,7 @@ data
 configuration
 cli
 runs
+dashboard
 datasets
 madeup_surveys
 hosts
