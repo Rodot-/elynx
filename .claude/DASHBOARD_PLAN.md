@@ -1,0 +1,53 @@
+# Dashboard (elynx-interactive), issue #144
+
+The full plan and the user's decisions are in the issue's comments (2026-12-20). Summary for working on it:
+
+## Decisions (Rodot-, 2026-12-20)
+- **Technology:** FastAPI + plain JavaScript (no build step), with a maintenance plan: vendored, pinned libraries
+  listed in THIRD_PARTY.md, headless-browser tests, monthly update check.
+- **Users and launching:** one user on their own machine; launch only on the dashboard's machine (babybunny,
+  ssh and SLURM launchers later).
+- **Agents:** HTTP API now (MCP later). Read-only by default. Write/execute needs the Settings page: a main
+  checkbox plus fine-grained boxes (LaTeX and paper exports, data exports, edit run files, start dataset runs,
+  start benchmark runs, cancel/resume, delete/overwrite), all off by default, each with plain-language risks.
+  Agents can never change the settings. Every agent action is logged.
+- **Package:** `packages/elynx_interactive`, command `elynx ui`.
+- **Extras:** all of them, in this order: copy-as-code and static snapshots, notifications and run history,
+  side-by-side comparison, data-quality page, animated observing plans, alert-broker playground, virtual
+  observatory.
+- **LaTeX exports** for anything that could go into a paper (tables, macros, figures, .bib), with journal styles,
+  reproducible from the CLI (`elynx export-latex`).
+- **Docs and tutorials** on the docs site, kept current in every PR; screenshots from browser tests; tutorials run
+  as tests.
+
+## Core design rules (so future features plug in)
+1. Nothing about classes, surveys or bands hard-coded (band colours from wavelength).
+2. Unknown columns are still shown, plottable and filterable.
+3. Object products (light curves, spectra, images, stamps) are typed lists, each with its own viewer.
+4. Partial and real (no truth) datasets work.
+5. Pluggable data backend: Parquet now, HATS/LSDB for millions of objects.
+6. Registries for exporters, benchmark tests, launchers and agent permissions.
+7. Benchmark pages read results.json generically, with optional custom views.
+8. The run builder is generated from a run-file schema; a test checks every CLI command and setting is shown or
+   listed as deliberately left out.
+Plus: the dashboard never owns the work (run registry), one event stream, one JSON view state.
+
+## Order (one PR each)
+1. Run registry and `elynx runs` (no web): PR for step 1.
+2. Read-only dataset explorer and object panel (+ copy as code, snapshots).
+3. Benchmark result pages.
+4. Live monitoring of runs and benchmarks (+ notifications, run history).
+5. Run builder, estimates, launching.
+6. Agent interface, permissions page, SKILL.md.
+7. Extras in the order above; LaTeX exports alongside 2-3.
+
+## Done
+- Step 1 (branch dashboard-runs): `src/elynx/runs.py`, `elynx runs list/show/logs/start/cancel/resume/prune`,
+  recording in `cli._App.__call__`, progress events in `pipeline.py`, docs/runs.md, tests/test_runs.py. Tests use a
+  temporary `ELYNX_STATE_DIR` (conftest). Checked end to end: detached systemd start, lock refusal, cancel from
+  another command (1.7 s), resume.
+- Answers on PR #145 (Rodot-, 2026-12-20): records in ~/.local/state/elynx and settable; no caps unless given,
+  but check disk/memory/cores and ask to confirm (or go back) when short; cancel at once by default, settable to
+  after the current step. Built: `elynx/settings.py` + `elynx settings`, `runs.check_resources`, `--yes`,
+  `runs.checkpoint()` after each class in generate, `--now/--after-step`, state `stopping`. The dashboard's
+  Settings page must show the same settings (from `settings.SETTINGS`) and the same confirm dialog.
