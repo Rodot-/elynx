@@ -11,6 +11,16 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Run registry and `elynx runs` (#144, first step of the dashboard).** Long commands (`generate`, `add-*`,
+  exports, `bench ...`) record themselves in `~/.local/state/elynx/runs/`: command, folder, progress events,
+  heartbeat and log. `elynx runs list/show/logs/cancel/resume/prune` works from any terminal, on runs started
+  anywhere. `elynx runs start -- <command>` starts a run detached (a `systemd --user` service with optional memory
+  and CPU caps), so it keeps going when the terminal closes. A second command writing to a dataset folder already
+  in use is refused. `generate` writes progress events per class. Before `elynx runs start`, free disk, memory and
+  cores are checked against the run's needs, and you are asked to confirm if they look short. New
+  `elynx settings show/set/reset` (stored in `~/.config/elynx/settings.yaml`): where the records live
+  (`runs.state_dir`), how cancel stops a run (`runs.cancel`: at once, the default, or after the current class), and
+  the resource check (`runs.check_resources`).
 - **Dashboard step 2: explore a dataset in the browser (#144).** New package `packages/elynx_interactive` and command
   `elynx ui [-d DATASET]` (read-only). Without `-d`, a folder picker opens at `$ELYNX_OUTPUT_DIR`.
   - **Explorer:** every object on a sky map or on any two HEAD columns, coloured by broad class, class or any column,
@@ -29,16 +39,6 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - **`elynx subset --ids FILE`** keeps exactly the listed objects (for example a dashboard selection). The list is saved
   as `A_SUBSET_IDS.txt` and in the recipe, so `elynx rebuild` keeps the same objects.
 
-- **Run registry and `elynx runs` (#144, first step of the dashboard).** Long commands (`generate`, `add-*`,
-  exports, `bench ...`) record themselves in `~/.local/state/elynx/runs/`: command, folder, progress events,
-  heartbeat and log. `elynx runs list/show/logs/cancel/resume/prune` works from any terminal, on runs started
-  anywhere. `elynx runs start -- <command>` starts a run detached (a `systemd --user` service with optional memory
-  and CPU caps), so it keeps going when the terminal closes. A second command writing to a dataset folder already
-  in use is refused. `generate` writes progress events per class. Before `elynx runs start`, free disk, memory and
-  cores are checked against the run's needs, and you are asked to confirm if they look short. New
-  `elynx settings show/set/reset` (stored in `~/.config/elynx/settings.yaml`): where the records live
-  (`runs.state_dir`), how cancel stops a run (`runs.cancel`: at once, the default, or after the current class), and
-  the resource check (`runs.check_resources`).
 - **4MOST spectra (#37).** New run setting `spectra:` and command `elynx add-spectra`: objects picked by TiDES's
   live selection (LSST, 5σ in 3 bands over 2 nights, brighter than 22.5 mag, a 4-day queue that each later bright
   observation extends by 4 days) get one 4MOST spectrum
