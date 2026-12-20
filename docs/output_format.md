@@ -88,6 +88,7 @@ describes every column.
 | `HOSTGAL_SNSEP` | transient-host separation [arcsec] |
 | `HOSTGAL_DDLR` | separation in units of the host half-light radius |
 | `HOSTGAL_SPECZ`, `HOSTGAL_SPECZ_ERR` | host spectroscopic redshift (-9 if none) |
+| `SIM_SPECZ_SELECTED` | with `hosts.specz.model: tides`: 1 if the host was picked for a 4MOST redshift (in the footprint and the light curve passed; see {doc}`hosts`) |
 | `HOSTGAL_PHOTOZ`, `HOSTGAL_PHOTOZ_ERR` | host photometric redshift and error |
 | `HOSTGAL_MAG_[ugrizY]`, `HOSTGAL_MAGERR_[ugrizY]` | host AB magnitudes at the transient redshift |
 | `HOSTGAL_LOGMASS`, `HOSTGAL_LOGSFR` | host log stellar mass [Msun] and log SFR [Msun/yr] |

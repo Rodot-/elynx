@@ -261,6 +261,33 @@ python scripts/fit_host_seds.py                 # writes hosts/cosmos2020_seds.p
 mag error each), when the 37-band photometry isn't available; it writes `cosmos2020_seds_stored.parquet`,
 which `elynx add-host-seds --fit` can use.
 
+## Which hosts get a spectroscopic redshift
+
+By default (`hosts.specz.model: simple`), a host brighter than r = 22.5 gets a spec-z with a 50% chance
+(`mag_limit`, `efficiency`), anywhere on the sky and whatever the light curve looked like.
+
+`model: tides` follows the host-redshift programme of TiDES, the 4MOST Time-Domain Extragalactic Survey
+([Frohmaier et al. 2025](#ref-frohmaier2025), Sec. 3.5). The training run file uses it. A host gets a spec-z only
+if all of these hold:
+
+1. **4MOST can see it:** Dec < +5° and more than 15° from the Galactic plane (`dec_max`, `b_min`). TiDES gives no
+   footprint limits; 4MOST at Paranal tiles the southern extragalactic sky (about 18,000 deg²).
+2. **The transient passed TiDES's selection** in LSST's g, r, i and z data (`survey`, `bands`):
+   - detected above 5σ in at least 3 bands over at least 2 nights (`nsigma`, `nbands`, `nnights`);
+   - brightened and then faded in at least 2 bands, so its brightest detection has a fainter one before and after
+     it (`nrise_fall`);
+   - then undetected in LSST for at least 50 days while LSST kept observing it (`faded_days`).
+3. **The host is bright enough:** r ≤ 24 (`mag_max`).
+4. **The spectrum worked:** a chance of 1 / (1 + exp((r − 23.5) / 0.3)), which is 50% at r = 23.5 (`m50`, `tau`).
+   TiDES assumes every host reaching its signal-to-noise limit gives a redshift, without a curve for hosts. The
+   numbers here are ours: 4MOST reaches r = 22.5 galaxies in one hour, and TiDES stacks visits. The curve's shape
+   is the one TiDES fits to its live spectra (its Eq. 2, which has m50 = 21.7 and τ = 0.2 for those).
+
+`SIM_SPECZ_SELECTED` is 1 when steps 1 and 2 pass, before the host brightness and the success chance. The
+selection uses the light curve as stored, so a `window` that keeps fewer than 50 days after the last detection
+means no host passes step 2. ELAsTiCC used 4MOST efficiency files from LSST DESC that aren't public; issue #135 is
+about adding them later.
+
 ## New columns
 
 With `class_models` on, every object also has:

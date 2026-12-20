@@ -31,7 +31,7 @@ Each planned feature has a GitHub issue, where the work is discussed:
 | [#34](https://github.com/Rodot-/elynx/issues/34) | Survey-wide test-set mode |
 | [#35](https://github.com/Rodot-/elynx/issues/35) | ELAsTiCC-style alerts and DIA tables (done: PR #132, `elynx alerts`) |
 | [#36](https://github.com/Rodot-/elynx/issues/36) | More surveys: ATLAS, Argus, SkyMapper, LS4, BlackGEM, ULTRASAT/UVEX |
-| [#37](https://github.com/Rodot-/elynx/issues/37) | Spectra and a realistic spec-z selection |
+| [#37](https://github.com/Rodot-/elynx/issues/37) | Spectra and a realistic spec-z selection (in review: spec-z selection in PR #134; spectra next) |
 | [#38](https://github.com/Rodot-/elynx/issues/38) | Detection efficiency curves (in review: PR #75); bogus detections: [#90](https://github.com/Rodot-/elynx/issues/90) |
 | [#39](https://github.com/Rodot-/elynx/issues/39) | HATS/LSDB export and Zenodo packaging (in review: PR #53) |
 | [#40](https://github.com/Rodot-/elynx/issues/40) | Automated comparison with ELAsTiCC (test T1 of the generalization test suite, [#79](https://github.com/Rodot-/elynx/issues/79)) |

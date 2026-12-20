@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Spec-z selection like 4MOST's TiDES (#37).** `hosts.specz.model: tides` gives a host a spectroscopic redshift
+  only if the object is in the 4MOST footprint, its LSST light curve passes TiDES's host selection (detected in 3
+  bands over 2 nights, rose and faded in 2 bands, then 50 days undetected), the host has r ≤ 24, and a success
+  chance (50% at r = 23.5) passes. New HEAD column `SIM_SPECZ_SELECTED`. Default stays `simple`; the training run
+  file uses `tides`.
 - **Host images: colour gradients and per-visit images (#30).** `elynx add-host-images` also writes bulge maps
   (from GalSim's bulge+disk fits) and, with host spectra, bulge spectra (an old-star template scaled to the fit's
   F814W share); `--bulge-only` adds them to an existing `HOSTIMG/`, and `elynx subset` and `elynx rebuild` carry

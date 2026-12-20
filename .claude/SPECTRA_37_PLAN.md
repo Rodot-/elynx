@@ -9,7 +9,7 @@
 ## Sources
 - TiDES: Frohmaier et al. 2025 (arXiv:2501.16311); Swann et al. 2019 (4MOST survey 10). 4MOST LRS R~6500,
   3700-9500 A; "within a 1-hour observation ... redshifts of r=22.5 mag galaxies"; live spectra "<3-4 days
-  post-detection"; typical exposure 2700 s, 1 h max per visit. Read only from a summary (to check in the PDF):
+  post-detection"; typical exposure 2700 s, 1 h max per visit. Checked in the PDF text (Sec. 3.5, Eq. 2, Fig. 5):
   live limit <= 22.5 mag in any of griz, trigger >5 sigma in >=3 bands over >=2 nights, queue 4 days (+4 per new
   detection < 22.5); success sigmoid m50 = 21.7 (S/N_15A >= 5) / 22.3 (>= 3), tau = 0.2; hosts r <= 24 after the
   transient faded (rise and decline in >=2 bands, then >=50 days undetected).
@@ -33,6 +33,10 @@
   bins in metadata), HEAD `SIM_SPEC_MJD`, `SIM_SPEC_SNR15`. About 3.4 KB per spectrum.
 - `elynx add-spectra` for existing datasets (TRAIN_03_dev), reusing add-survey's way of re-making each object.
 
-## Decisions
+## Decisions (Rodot-, PR #134, 2026-12-20)
+- ELAsTiCC's NERSC files: not available now; issue #135 to collect them later. Go ahead without them.
+- Host spec-z success: sigmoid eps(r) = 1/(1+exp((r-23.5)/0.3)), cut at r = 24.
+- Footprint: Dec < +5 deg and |b| > 15 deg.
+- Host light in the fibre: yes. Keep every spectrum with its S/N. Two PRs: spec-z first.
 
 ## Done

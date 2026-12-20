@@ -64,8 +64,8 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    magnitudes are shifted to the object's distance; the transient is offset from the host
    following an exponential disk with the galaxy's half-light radius.  Host photo-z and errors use
    the LSST photo-z library of [Graham et al. (2018)](#ref-graham2018).  A spectroscopic redshift is assigned with
-   50% probability for hosts with r < 22.5; `REDSHIFT_HELIO` is the spec-z if present, else the
-   photo-z.
+   50% probability for hosts with r < 22.5, or with `hosts.specz.model: tides` by the 4MOST TiDES host selection
+   (see {doc}`hosts`); `REDSHIFT_HELIO` is the spec-z if present, else the photo-z.
 
 Model time extrapolation: zero flux before the first template phase; a linear-in-magnitude decline
 (0.025 mag/day) after the last phase (e.g. SALT3 beyond +50 days).
