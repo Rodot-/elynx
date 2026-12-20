@@ -33,7 +33,7 @@
   bins in metadata), HEAD `SIM_SPEC_MJD`, `SIM_SPEC_SNR15`. About 3.4 KB per spectrum.
 - `elynx add-spectra` for existing datasets (TRAIN_03_dev), reusing add-survey's way of re-making each object.
 
-## Part 2 plan (PR #135+; questions in the PR)
+## Part 2 plan (PR #136; questions in the PR)
 - Live selection (TiDES Sec. 3.5, checked in the PDF): LSST griz, > 5 sigma in >= 3 bands over >= 2 nights, and an
   observation <= 22.5 mag; queue 4 days from then, +4 days for each later LSST griz observation <= 22.5 mag.
   Same 4MOST footprint as part 1.
