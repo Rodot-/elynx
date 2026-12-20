@@ -90,6 +90,92 @@ fitted to GALEX), and JWST F356W and F444W 0.28 and 0.44 mag fainter (the old wa
 fitted to Spitzer IRAC). Through the catalogue's own filters the spectra match `HOSTGAL_MAG_*` to -0.03 to +0.02
 mag (u to y).
 
+## Colour gradients
+
+Real galaxies change shape with colour: the old, red stars sit in a central **bulge**, the young, blue ones in a
+wider **disk**. So a galaxy looks more concentrated in red bands than in blue ones. With `gradients=True` (in
+`draw`, `draw_surveys` and `HostImageLoader`; default off) each band is drawn in two parts:
+
+* **Where the bulge is:** GalSim's bulge+disk fit of each HST galaxy gives the bulge's share of the light in every
+  stamp pixel (`bulge_share.npy`).
+* **How bright the bulge is in each band:** the bulge gets an old-star spectrum (EAZY's oldest, least dusty
+  template), scaled so it gives the fit's share of the F814W light (`bulge_sed.npy`). The disk is the rest of the
+  host's spectrum. Where the old spectrum is brighter than the whole host (blue hosts, in the infrared), the bulge
+  takes all of that band's light.
+* Each band is then bulge share × bulge picture + disk share × disk picture. **The band's total brightness doesn't
+  change**; only the shape does.
+
+```bash
+elynx add-host-images -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev --bulge-only   # add to an existing HOSTIMG
+```
+
+A full `elynx add-host-images` writes these files too. The bulge spectra need host spectra (`elynx add-host-seds`
+first); without them only the maps are written, and `gradients=True` stops with an error saying what to run.
+
+```python
+out = H.draw(rows, "EUCLID", gradients=True)
+out["bulge_fraction"]          # (B, bands): the bulge's share of each band's light (0 without a bulge)
+```
+
+**Who gets a gradient:** only galaxies whose GalSim fit is a usable bulge+disk fit. GalSim uses a bulge+disk fit for
+about 28% of its HST galaxies (a single Sérsic profile for the rest). We also drop fits whose bulge is larger than
+the disk (10% of them; usually a fitting artifact) or whose sizes disagree with the measured size by more than 3×.
+On TRAIN_03_dev that leaves 4,671 of 17,533 hosts (27%), or 8,187 of 28,554 objects (29%). The other objects get
+the plain picture, unchanged.
+
+**What it does** (TRAIN_03_dev, 500 objects with a bulge):
+
+| | Bulge share (median) | Half-light radius ratio, red / blue band (median) |
+|---|---|---|
+| LSST g → y | 0.13 → 0.43 | 0.953 plain → 0.912 with gradients |
+| Euclid VIS → H | 0.33 → 0.50 | 0.391 → 0.376 (in pixels; NISP pixels are 3× VIS's) |
+
+Band totals stay the same (median difference 0.004%; the rest is light past the image edge). Time: 79 s and 1.6
+GB with 2 CPU cores for TRAIN_03_dev; 600 MB of new files. Drawing is about 40% slower with gradients
+(one RTX 2080, LSST: 4,900 objects per second without, 3,000 with).
+
+## A picture at each observation
+
+`HostImages.draw_visits` draws what one observation saw: the host plus the transient, with **that visit's own** blur
+(`PSF_SIG1`), sky noise (`SKY_SIG`) and electrons per nJy (`ZEROPT`), from the PHOT table. For each visit it gives:
+
+| Key | What it is |
+|---|---|
+| `science` | host (blurred with the visit's PSF) + transient (a point source with its noiseless flux, `SIM_FLUXCAL_TRUE`) + noise: the visit's sky noise and the photon noise of the galaxy and transient |
+| `reference` | the host before the explosion, as `draw` gives it (the card's typical PSF, `extra_depth` deeper) |
+| `difference` | science − reference |
+| `*_noiseless`, `transient` | the same without noise, and the point source alone (targets) |
+| `psf_fwhm`, `sky_sigma`, `has_host` | per visit |
+
+Images are centred on the object. The difference is a plain subtraction (no PSF matching), so when the visit's blur
+differs from the reference's, some host light is left over around the galaxy, as in a real difference image without
+matching.
+
+```python
+from elynx_data.host_images import read_visits
+
+v = read_visits(dataset, "LSST", classes=["SNIa-SALT3"], max_per_object=8)   # PHOT rows of one survey
+out = H.draw_visits(v, "LSST", gradients=True, device="cuda")
+out["difference"].shape                                                     # (len(v), 64, 64), nJy per pixel
+
+loader = HostImageLoader(loader, H, surveys=["LSST"], visits=8)             # up to 8 visits per object
+batch["visit_image"]["difference"]                                          # (B, 8, 64, 64); also visit_mask,
+                                                                            # visit_mjd, visit_band
+```
+
+`max_per_object` (and the loader's `visits`) keeps the visit where the transient is brightest plus others at random,
+chosen once. Speed on one RTX 2080: about 580 visits per second (each band is drawn separately, and both the
+science and the reference image are drawn).
+
+**Files for chosen objects:** `elynx visit-stamps` writes one FITS file per object, `<SNID>_<SURVEY>.fits`: image
+cubes `SCIENCE`, `REFERENCE`, `DIFFERENCE` and their noiseless `*_TRUE` versions (one plane per visit, in time order)
+and a `VISITS` table (MJD, band, PHOTFLAG, PSF FWHM, pixel size, sky noise, true flux).
+
+```bash
+elynx visit-stamps $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev -o stamps/ --survey LSST --class TDE \
+    --max-objects 100 --visits 20 --gradients
+```
+
 Checks (`packages/elynx_data/tests/test_host_images.py` and the pilot): total light matches the host magnitude to
 0.2% for all 7 surveys; galaxy centres land at the stored offsets (within 0.03"); the size is the galaxy's size plus
 the survey blur, added in quadrature; the light at the object follows `FIT_HST` (rank correlation 0.98).
@@ -180,13 +266,15 @@ of Pan-STARRS1 and SDSS is a typical value per band, not measured per tile. JWST
 
 ## Limits
 
-* **One picture per galaxy:** every band has the F814W shape (no colour gradients: bulges aren't redder than disks).
-* **Gaussian PSFs**, and no photon noise from the galaxy itself.
+* **Colour gradients** only for the 27% of hosts with a usable bulge+disk fit, and only with host spectra; every other
+  host has the F814W shape in every band. The bulge colour is one old-star template for every galaxy, and the bulge
+  map comes from the smooth fit, laid over the real HST picture (so it follows the fit, not every clump).
+* **Gaussian PSFs.** Reference images have no photon noise from the galaxy itself (per-visit science images do).
 * **HST noise stays in the HST pictures** (very faint, about mag 27), also in the "noiseless" images.
 * **Look-alikes** have the host's magnitude, size and redshift, but not its own shape.
 * **Offsets in TRAIN_02/03 are wide:** they were drawn with ground-based galaxy sizes, which include the atmosphere's
   blur, so objects sit relatively far out on their galaxies (median light at the object: 11% of the peak).
-* Only **TRAIN_03** has host images so far.
+* Only **TRAIN_03** and **TRAIN_03_dev** have host images so far; only TRAIN_03_dev has the colour-gradient files.
 
 ## Files
 
@@ -198,6 +286,10 @@ of Pan-STARRS1 and SDSS is a typical value per band, not measured per tile. JWST
 | `objects.parquet` | one row per object: host row, turn, size scale, magnitude shift, offset, fit |
 | `stamps_hst.npy`, `stamps_sersic.npy` | float16, (hosts, 128, 128), maximum scaled to 1 |
 | `HOSTIMG.json` | settings, counts and timing |
+| `bulge_share.npy` | float16, (hosts, 128, 128): the bulge's share of the light per stamp pixel (0: no usable fit) |
+| `bulge.parquet` | per host: `HAS_BULGE`, `BULGE_FRAC_F814W`, `BULGE_SUM_HST/SERSIC` |
+| `bulge_sed.npy` | float32, (objects, wavelengths): each object's bulge spectrum, observed f_nu [µJy] (NaN: none) |
+| `BULGE.json` | bulge settings, counts and the wavelengths of `bulge_sed.npy` |
 | `real_<survey>.npy` | float16 (hosts, bands, 64, 64): real stamps, each band scaled to a peak of 1 (× `PEAK_NJY` = nJy) |
 | `real_<survey>.mask.npy` | bad pixels, packed bits (`numpy.unpackbits`) |
 | `real_<survey>.parquet` | one row per host and band: `HAS_IMAGE`, `PEAK_NJY`, `SIGMA_NJY`, `PSF_FWHM_ARCSEC`, `CENTRE_X/Y`, `TILE`, `APER6_FLUX_NJY`, `TILE_ZP_OFFSET` |

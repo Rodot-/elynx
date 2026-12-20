@@ -35,12 +35,12 @@ issue #30): GalSim's bulge+disk fit of each HST galaxy gives the bulge's share o
 every stamp pixel, and the bulge gets an old-star spectrum (the oldest EAZY host template),
 scaled to the fit's bulge share of the F814W light. Extra files:
 
-``bulge_share.npy``   float16 (n_hosts, N, N): bulge's share of the light per stamp pixel (0
-                      everywhere for galaxies without a usable fit)
-``bulge.parquet``     one row per host: HAS_BULGE, BULGE_FRAC_F814W, BULGE_SUM_HST/SERSIC
-``bulge_sed.npy``     float32 (n_objects, n_wave): the bulge's observed f_nu [microjansky] on the
-                      host-spectrum wavelengths (NaN: no gradient); rows as objects.parquet
-``BULGE.json``        settings, counts and the wavelengths
+* ``bulge_share.npy``: float16 (n_hosts, N, N), the bulge's share of the light per stamp pixel
+  (0 everywhere for galaxies without a usable fit);
+* ``bulge.parquet``: one row per host, HAS_BULGE, BULGE_FRAC_F814W, BULGE_SUM_HST/SERSIC;
+* ``bulge_sed.npy``: float32 (n_objects, n_wave), the bulge's observed f_nu [microjansky] on the
+  host-spectrum wavelengths (NaN: no gradient), rows as objects.parquet;
+* ``BULGE.json``: settings, counts and the wavelengths.
 
 Stamp orientation: row index grows to the north, column index to the east (``x`` = east
 offset, ``y`` = north offset). Images are mirror images of the usual sky display (east left);

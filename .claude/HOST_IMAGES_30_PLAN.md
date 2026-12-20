@@ -40,4 +40,18 @@
 stamps to files for chosen objects. 5. TRAIN_03_dev rerun on babybunny, or on the main machine (allowed periods)
 if it would take more than 3 hours.
 
-## Done
+## Done (PR #133)
+- `src/elynx/host_images.py`: `bulge_fit_table` (usable = use_bulgefit, 0<B/T<1, sizes within 3x FLUX_RADIUS, bulge
+  hlr < disk hlr; the last drops 10% of fits, usually artifacts), `_bulge_share_one` (GalSim's own bulge/disk
+  construction, drawn like the stamps), `bulge_spectra` (template corr_sfhz_13_bin3_av0.01 scaled to B/T in F814W
+  shifted by (1+z)/(1+z_galsim)), `add_bulge_maps`; run by add-host-images; `--bulge-only`; recipe kind
+  `host_bulges` (rebuild); subset slices the files.
+- `elynx_data.host_images`: `gradients=True` (bulge and disk parts rendered separately with unit totals; per band
+  share b = bulge/host flux, capped at 1; unknown -> the picture's own share, which gives back the plain image);
+  `draw_visits`, `read_visits`, `point_source`, `write_visit_stamps`; loader `gradients=`, `visits=`,
+  `visit_survey=`; `elynx visit-stamps` (FITS).
+- Checks: no-gradient images identical to master's (bit for bit); band totals with gradients: median 4e-5, 99% 0.45%
+  (Euclid, light past a 64-px edge; 0.2% at 256 px). TRAIN_03_dev: 4,671/17,533 hosts (27%), 8,187/28,554 objects;
+  79 s, 1.6 GB on babybunny (2 cores); 600 MB of files. Median half-light radius ratio red/blue: LSST y/g 0.953 ->
+  0.912, Euclid H/VIS 0.391 -> 0.376. Speed (RTX 2080): 4,900 obj/s plain, 3,000 with gradients; 580 visits/s.
+- TRAIN_03 (legacy) gets nothing new.

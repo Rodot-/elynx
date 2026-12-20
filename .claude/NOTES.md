@@ -406,3 +406,13 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - `elynx alerts DATASET --out DIR` (elynx_data.alerts): ELAsTiCC v0_9_1 Avro alerts (one per LSST detection, one
   file per night = floor(MJD - 0.5), 365-day history) and DiaObject/DiaSource/DiaForcedSource/Truth Parquet tables.
   Details, decisions and measurements: `.claude/ALERTS_PLAN.md`. fastavro 1.14.0 installed on both machines.
+
+## 2026-12-20: host colour gradients and per-visit images (issue #30, PR #133)
+- Decisions (Rodot-): bulge = oldest EAZY template, disk = host minus bulge; no gradient without a usable fit;
+  per-visit noise = sky + photon noise; on the fly and a FITS command; TRAIN_03_dev on babybunny.
+- Only ~28% of GalSim's COSMOS galaxies use a bulge+disk fit (use_bulgefit); 10% of those have bulge hlr > disk hlr
+  (dropped). In the infrared an old bulge template can outshine a blue host: share capped at 1.
+- A 7 GB GPU spike happened once on babybunny when timing 2,048 objects with gradients in one call (over the 4 GB
+  rule): cap with torch.cuda.set_per_process_memory_fraction and keep batches at 256.
+- Details and numbers: `.claude/HOST_IMAGES_30_PLAN.md`; docs "Host-galaxy images".
+

@@ -11,6 +11,15 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Host images: colour gradients and per-visit images (#30).** `elynx add-host-images` also writes bulge maps
+  (from GalSim's bulge+disk fits) and, with host spectra, bulge spectra (an old-star template scaled to the fit's
+  F814W share); `--bulge-only` adds them to an existing `HOSTIMG/`, and `elynx subset` and `elynx rebuild` carry
+  them. In `elynx_data`, `gradients=True` draws bulge and disk with their own colours (band totals unchanged);
+  `HostImages.draw_visits` gives science, reference and difference images per observation (the visit's own PSF,
+  sky noise and photon noise, plus the transient); `read_visits` reads one survey's PHOT rows;
+  `HostImageLoader(gradients=, visits=)`; the new command `elynx visit-stamps` writes per-visit images of chosen
+  objects to FITS. Off by default: existing code gives the same images. TRAIN_03_dev has the new files (27% of
+  hosts have a usable fit). Docs: "Host-galaxy images" page.
 - **Alerts and DIA tables (#35):** new command `elynx alerts` (module `elynx_data.alerts`, optional package
   `fastavro`) writes a dataset's LSST points as alerts in ELAsTiCC's Avro schema (`elasticc.v0_9_1`; same schema
   fingerprint as ELAsTiCC's files), one file per night, each with 365 days of earlier detections and forced

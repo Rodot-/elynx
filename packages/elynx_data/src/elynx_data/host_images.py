@@ -1354,8 +1354,7 @@ class HostImageLoader:
     and, with ``visits`` > 0, images of up to that many observations of each object by
     ``visit_survey`` (:meth:`HostImages.draw_visits`; always centred on the object):
 
-    ``visit_image``           dict ``science``, ``reference``, ``difference`` and their
-                              ``*_noiseless`` versions -> (B, visits, pixels, pixels) [nJy / pixel]
+    ``visit_image``           dict science/reference/difference (+ noiseless) -> (B, visits, P, P)
     ``visit_mask``            (B, visits) bool, False for empty slots
     ``visit_mjd``             (B, visits) observation times (0 in empty slots)
     ``visit_band``            (B, visits) band index in the survey card (-1 in empty slots)

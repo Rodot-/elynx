@@ -24,12 +24,12 @@ Each planned feature has a GitHub issue, where the work is discussed:
 | [#26](https://github.com/Rodot-/elynx/issues/26) | Made-up surveys: close the gap on real surveys |
 | [#27](https://github.com/Rodot-/elynx/issues/27) | Made-up surveys: a different random survey for each object |
 | [#28](https://github.com/Rodot-/elynx/issues/28) | Full balanced training dataset (TRAIN_04) |
-| [#30](https://github.com/Rodot-/elynx/issues/30) | Host-galaxy images: colour gradients and a stamp per observation |
+| [#30](https://github.com/Rodot-/elynx/issues/30) | Host-galaxy images: colour gradients and a stamp per observation (in review: PR #133) |
 | [#31](https://github.com/Rodot-/elynx/issues/31) | Host light in the photometry and other host effects |
 | [#32](https://github.com/Rodot-/elynx/issues/32) | More transient models and classes |
 | [#33](https://github.com/Rodot-/elynx/issues/33) | Non-transient classes: AGN, variable stars, flares, microlensing |
 | [#34](https://github.com/Rodot-/elynx/issues/34) | Survey-wide test-set mode |
-| [#35](https://github.com/Rodot-/elynx/issues/35) | ELAsTiCC-style alerts and DIA tables (in review: PR #132) |
+| [#35](https://github.com/Rodot-/elynx/issues/35) | ELAsTiCC-style alerts and DIA tables (done: PR #132, `elynx alerts`) |
 | [#36](https://github.com/Rodot-/elynx/issues/36) | More surveys: ATLAS, Argus, SkyMapper, LS4, BlackGEM, ULTRASAT/UVEX |
 | [#37](https://github.com/Rodot-/elynx/issues/37) | Spectra and a realistic spec-z selection |
 | [#38](https://github.com/Rodot-/elynx/issues/38) | Detection efficiency curves (in review: PR #75); bogus detections: [#90](https://github.com/Rodot-/elynx/issues/90) |
@@ -216,7 +216,8 @@ Still to do:
 - long GRBs and superluminous supernovae on the brightest regions of their hosts (per-class hosts,
   central TDEs, outlying kilonovae, hostless objects and dwarf hosts are done for new datasets:
   {doc}`hosts`);
-- colour gradients (bulges redder than disks), and a stamp at each observation (host plus transient; [#30](https://github.com/Rodot-/elynx/issues/30)).
+- colour gradients (bulges redder than disks) and an image at each observation (host plus transient) are in review
+  ([#30](https://github.com/Rodot-/elynx/issues/30), PR #133).
 
 (other-ideas)=
 ## Other ideas
