@@ -51,3 +51,12 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
   after the current step. Built: `elynx/settings.py` + `elynx settings`, `runs.check_resources`, `--yes`,
   `runs.checkpoint()` after each class in generate, `--now/--after-step`, state `stopping`. The dashboard's
   Settings page must show the same settings (from `settings.SETTINGS`) and the same confirm dialog.
+
+## Step 2: read-only dataset explorer (branch dashboard-explorer, plan in its PR)
+- Package `packages/elynx_interactive` (FastAPI server + plain JS in `static/`, vendored libs), `elynx ui`.
+- Data-access layer over a dataset folder (HEAD columns on demand, one object's PHOT/SPEC/HOSTSED/HOSTIMG),
+  server-side downsampling for big scatter plots; view state as one JSON object (URL-restorable).
+- Pages: dataset list, dataset overview, explorer (sky / any column vs any column, colour by class, hover, click),
+  object panel (light curves with truth, spectrum, host images and visit stamps, host SED, HEAD values, recipe).
+- Extras in this step: copy as code, static snapshots (PNG/SVG/standalone HTML).
+- Exports: copyable commands only (launching is step 5).
