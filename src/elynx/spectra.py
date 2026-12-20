@@ -6,7 +6,9 @@ With a ``spectra:`` section in a run file, each object can get one spectrum:
    object is detected above ``nsigma`` in at least ``nbands`` bands over at least ``nnights``
    nights, and the observation that completes this is brighter than ``mag_limit``. It is then
    in the 4MOST queue for ``queue_days``; each later observation brighter than ``mag_limit``
-   made while it is still queued keeps it there until ``queue_days`` after that observation.
+   made while it is still queued keeps it there until ``queue_days`` after that observation
+   (``queue_extend: renew``), or adds ``queue_days`` to the queue's end (``add``, the literal
+   reading of "extending its expiry date by an additional four days").
    Objects outside the 4MOST footprint (``dec_max``, ``b_min``) are never queued.
 2. **When 4MOST looks.** ``visits: random`` (default): 4MOST visits the object's field at random
    times, ``visit_gap_days`` apart on average, so the first visit comes an exponentially
@@ -44,6 +46,7 @@ SPECTRA_DEFAULTS: dict = {
     "nnights": 2,
     "mag_limit": 22.5,
     "queue_days": 4.0,
+    "queue_extend": "renew",
     "visits": "random",
     "visit_gap_days": 14.0,
     "delay_days": 2.0,
@@ -87,6 +90,10 @@ def spectra_settings(cfg: dict | None) -> dict:
     if unknown:
         raise ValueError(f"Unknown spectra settings: {sorted(unknown)}")
     out = {**SPECTRA_DEFAULTS, **cfg}
+    if out["queue_extend"] not in ("renew", "add"):
+        raise ValueError(
+            f"spectra.queue_extend must be 'renew' or 'add', not {out['queue_extend']!r}"
+        )
     if out["visits"] not in ("random", "all"):
         raise ValueError(f"spectra.visits must be 'random' or 'all', not {out['visits']!r}")
     return out
@@ -135,8 +142,12 @@ def live_queue(phot: pd.DataFrame, settings: dict) -> tuple[float, float] | None
     for k in range(start + 1, len(mjd)):
         if mjd[k] > end:
             break
-        if bright[k]:
-            end = max(end, mjd[k] + s["queue_days"])
+        if bright[k]:  # renew: until queue_days after it; add: queue_days more
+            end = (
+                end + s["queue_days"]
+                if s["queue_extend"] == "add"
+                else max(end, mjd[k] + s["queue_days"])
+            )
     return float(t_sel), float(end)
 
 
