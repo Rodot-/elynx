@@ -137,6 +137,7 @@ installation
 data
 configuration
 cli
+runs
 datasets
 madeup_surveys
 hosts

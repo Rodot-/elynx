@@ -186,3 +186,10 @@ def ex(tmp_path_factory):
 def ex_parquet(tmp_path_factory):
     """The same export, written as Parquet."""
     return _export(tmp_path_factory.mktemp("exp"), "parquet")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_run_registry(tmp_path_factory, monkeypatch):
+    """Keep tests out of the user's run records and settings (``elynx runs``, ``settings``)."""
+    monkeypatch.setenv("ELYNX_STATE_DIR", str(tmp_path_factory.mktemp("elynx_state")))
+    monkeypatch.setenv("ELYNX_SETTINGS_DIR", str(tmp_path_factory.mktemp("elynx_config")))
