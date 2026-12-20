@@ -16,7 +16,7 @@
    elynx inspect DIR     Summarise a generated dataset
    elynx plot MODEL_DIR  Plot one object (data, true flux, half-day grid)
    elynx zmax            Compute/cache detectability limits
-   elynx subset SRC OUT  A smaller dataset with the same objects (up to N per class; Parquet only)
+   elynx subset SRC OUT  A smaller dataset with the same objects (up to N per class, or a list; Parquet only)
    elynx visit-stamps DS -o OUT  Per-visit host + transient images of chosen objects (FITS)
    elynx survey-cards    Write survey cards (facts about each survey) for elynx_data
    elynx make-surveys    Draw random made-up surveys from a recipe (one YAML file each)
@@ -25,6 +25,7 @@
    elynx rebuild DS -o NEW  Make a dataset again from its recipe
    elynx bench ...       Benchmarks against ELAsTiCC (needs elynx_data[bench]; see Benchmarks)
    elynx runs ...        Long runs: list, follow, start detached, cancel, resume (see Long runs)
+   elynx ui [-d DS]      The dashboard in your browser: explore datasets (needs elynx_interactive; see Dashboard)
    elynx settings ...    Your settings: show, set, reset (see Long runs)
    elynx --version       Print the version
 ```
@@ -128,6 +129,10 @@ Makes a smaller dataset of the **same objects**: up to `--per-class` objects of 
   and the Parquet metadata (`SUBSET_OF`).
 - Other options: `--class` (repeat; default all), `--genversion` (default: the folder name), `--no-host-images`,
   `--niceness` (default 10).
+- **`--ids FILE`:** keep exactly the objects listed in the file (one SNID per line), for example a selection
+  downloaded from the dashboard ({doc}`dashboard`). `--per-class` and `--seed` are then not used, classes with none
+  of the listed objects are left out, and ids not in the dataset are reported. The list is saved in the new dataset
+  (`A_SUBSET_IDS.txt`) and in its recipe, so `elynx rebuild` keeps the same objects.
 - **Memory and time:** it streams the rows in blocks, so memory stays small (3.7 GB at most for TRAIN_03_dev). TRAIN_03_dev took 35 minutes on one core.
 - `add-survey` writes new rows in the format a dataset already has, so it should work on a subset, but this has not
   been tried yet.

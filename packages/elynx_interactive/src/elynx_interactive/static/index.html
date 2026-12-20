@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>elynx dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/vendor/plotly-4.3.1.min.js"></script>
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header>
+    <span class="brand">elynx</span>
+    <nav id="nav" aria-label="Pages"></nav>
+    <label class="dataset-select">Dataset
+      <select id="dataset" aria-label="Dataset"></select>
+    </label>
+    <button id="open-folder" type="button">Open dataset…</button>
+    <span class="badge" title="This step of the dashboard only reads data">read-only</span>
+  </header>
+  <main>
+    <section id="page" aria-live="polite"></section>
+    <aside id="object-panel" hidden aria-label="Object"></aside>
+  </main>
+  <dialog id="picker" aria-labelledby="picker-title">
+    <h2 id="picker-title">Open a dataset</h2>
+    <p class="hint">Click folders to move through them; click a dataset (marked <span class="tag">dataset</span>), then <em>Open this dataset</em>. Nothing is changed: the dashboard only reads it.</p>
+    <form id="picker-path-form">
+      <input id="picker-path" type="text" aria-label="Folder" spellcheck="false">
+      <button type="submit">Go</button>
+    </form>
+    <ul id="picker-list"></ul>
+    <p id="picker-error" class="error" role="alert"></p>
+    <div class="actions">
+      <button id="picker-up" type="button">Up one folder</button>
+      <button id="picker-open" type="button" disabled>Open this dataset</button>
+      <button id="picker-cancel" type="button">Close</button>
+    </div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

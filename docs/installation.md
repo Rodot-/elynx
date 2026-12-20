@@ -11,6 +11,9 @@ pip install -e . --no-deps                         # installs the `elynx` comman
 The data module for PyTorch is a second package in the same environment:
 `pip install -e packages/elynx_data --no-deps`.
 
+Optional: the dashboard ({doc}`dashboard`) is a third package:
+`conda install -c conda-forge fastapi-core uvicorn`, then `pip install -e packages/elynx_interactive --no-deps`.
+
 Optional: `conda install -c conda-forge lsdb hats-import` (or `pip install -e ".[hats]"`) adds the
 HATS export for LSDB (`elynx export-hats`, see {doc}`sharing`). Nothing else needs it.
 
