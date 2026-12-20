@@ -1106,6 +1106,7 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
         made[cname] = n_written
         runs.event("class_done", cls=cname, written=n_written, simulated=res["n_sim"],
                    message=f"[{cname}] wrote {n_written}")  # fmt: skip
+        runs.checkpoint(f"class {cname}")  # stop here if 'elynx runs cancel' asked (after_step)
         write_top_level(ddir, genversion, summary, cfg)
     _history(ddir, f"RUN {run['run_id']:03d} END   {_now()} models={len(summary)}")
     write_top_level(ddir, genversion, summary, cfg)

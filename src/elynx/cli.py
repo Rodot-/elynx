@@ -1482,6 +1482,7 @@ def runs_start(
     memory: str | None = typer.Option(None, help="Memory cap, e.g. 30G (needs systemd)."),
     cpus: float | None = typer.Option(None, help="CPU cap in cores (needs systemd)."),
     nice: int = typer.Option(10, help="Niceness 0-19."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Don't ask when resources look short."),
 ) -> None:
     """Start a long elynx command detached: it keeps running when this terminal closes.
 
@@ -1492,6 +1493,7 @@ def runs_start(
     argv = list(ctx.args)
     if argv[:1] == ["--"]:
         argv = argv[1:]
+    _confirm_resources(argv, memory, cpus, yes)
     try:
         r = runs.start(argv, memory=memory, cpus=cpus, nice=nice)
     except ValueError as e:
@@ -1500,16 +1502,46 @@ def runs_start(
                f"\n  stop:   elynx runs cancel {r.id}")  # fmt: skip
 
 
+def _confirm_resources(argv: list[str], memory: str | None, cpus: float | None, yes: bool) -> None:
+    """Warn when a run's needs don't fit the free disk, memory or cores; ask to go on."""
+    from elynx import runs, settings
+
+    if yes or not settings.get("runs.check_resources"):
+        return
+    problems = runs.check_resources(argv, memory, cpus)
+    if not problems:
+        return
+    typer.echo("This run may need more than is available:", err=True)
+    for p in problems:
+        typer.echo(f"  - {p}", err=True)
+    if not typer.confirm("Start it anyway?", default=False):
+        typer.echo("Not started. Change the run (fewer objects, another folder, smaller caps) "
+                   "and try again.", err=True)  # fmt: skip
+        raise typer.Exit(1)
+
+
 @runs_app.command("cancel")
 def runs_cancel(
     run_id: str = typer.Argument(..., help="Run id (or a unique start of it)."),
+    now: bool = typer.Option(False, "--now", help="Stop at once (overrides the setting)."),
+    after_step: bool = typer.Option(
+        False,
+        "--after-step",
+        help="Stop after the current step, e.g. class (overrides the setting).",
+    ),
     force: bool = typer.Option(False, "--force", help="Kill at once instead of a clean stop."),
     wait: float = typer.Option(120.0, help="Seconds to wait for a clean stop before killing."),
 ) -> None:
-    """Stop a run from any session; it records itself as cancelled."""
+    """Stop a run from any session; it records itself as cancelled.
+
+    By default it stops at once (setting ``runs.cancel``; change with ``elynx settings``).
+    """
     from elynx import runs
 
-    typer.echo(runs.cancel(_get_run(run_id), force=force, wait=wait))
+    if now and after_step:
+        raise typer.BadParameter("--now and --after-step are mutually exclusive")
+    mode = "now" if now else "after_step" if after_step else None
+    typer.echo(runs.cancel(_get_run(run_id), force=force, wait=wait, mode=mode))
 
 
 @runs_app.command("resume")
@@ -1518,6 +1550,7 @@ def runs_resume(
     memory: str | None = typer.Option(None, help="Memory cap, e.g. 30G (needs systemd)."),
     cpus: float | None = typer.Option(None, help="CPU cap in cores (needs systemd)."),
     nice: int = typer.Option(10, help="Niceness 0-19."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Don't ask when resources look short."),
 ) -> None:
     """Continue an interrupted or cancelled run where it stopped (detached, as a new run)."""
     import os
@@ -1525,13 +1558,14 @@ def runs_resume(
     from elynx import runs
 
     r = _get_run(run_id)
-    if r.state() in ("running", "unresponsive", "starting"):
+    if r.state() in ("running", "stopping", "unresponsive", "starting"):
         raise typer.BadParameter(f"run {r.id} is still {r.state()}")
     try:
         argv = runs.resume_argv(r)
     except ValueError as e:
         raise typer.BadParameter(str(e)) from e
     os.chdir(r.info.get("cwd") or ".")
+    _confirm_resources(argv, memory, cpus, yes)
     new = runs.start(argv, memory=memory, cpus=cpus, nice=nice)
     typer.echo(f"resumed {r.id} as run {new.id}: elynx {' '.join(argv)}")
 
@@ -1545,6 +1579,43 @@ def runs_prune(
 
     gone = runs.prune(older_than)
     typer.echo(f"deleted {len(gone)} run records")
+
+
+settings_app = typer.Typer(add_completion=False, help="Your elynx settings (stored per user).")
+app.add_typer(settings_app, name="settings")
+
+
+@settings_app.command("show")
+def settings_show() -> None:
+    """Every setting, its value and what it does."""
+    from elynx import settings
+
+    typer.echo(f"# {settings.settings_file()}")
+    for key, spec in settings.SETTINGS.items():
+        allowed = f" (one of {spec['choices']})" if "choices" in spec else ""
+        typer.echo(f"{key} = {settings.get(key)!r}{allowed}\n    {spec['help']}")
+
+
+@settings_app.command("set")
+def settings_set(key: str, value: str) -> None:
+    """Change a setting, e.g. ``elynx settings set runs.cancel after_step``."""
+    from elynx import settings
+
+    try:
+        typer.echo(f"{key} = {settings.set_value(key, value)!r}")
+    except (KeyError, ValueError) as e:
+        raise typer.BadParameter(str(e)) from e
+
+
+@settings_app.command("reset")
+def settings_reset(key: str) -> None:
+    """Go back to a setting's default."""
+    from elynx import settings
+
+    if key not in settings.SETTINGS:
+        raise typer.BadParameter(f"unknown setting {key!r}")
+    settings.reset(key)
+    typer.echo(f"{key} = {settings.get(key)!r} (default)")
 
 
 if __name__ == "__main__":

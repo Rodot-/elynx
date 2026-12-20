@@ -46,3 +46,8 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
   recording in `cli._App.__call__`, progress events in `pipeline.py`, docs/runs.md, tests/test_runs.py. Tests use a
   temporary `ELYNX_STATE_DIR` (conftest). Checked end to end: detached systemd start, lock refusal, cancel from
   another command (1.7 s), resume.
+- Answers on PR #145 (Rodot-, 2026-12-20): records in ~/.local/state/elynx and settable; no caps unless given,
+  but check disk/memory/cores and ask to confirm (or go back) when short; cancel at once by default, settable to
+  after the current step. Built: `elynx/settings.py` + `elynx settings`, `runs.check_resources`, `--yes`,
+  `runs.checkpoint()` after each class in generate, `--now/--after-step`, state `stopping`. The dashboard's
+  Settings page must show the same settings (from `settings.SETTINGS`) and the same confirm dialog.

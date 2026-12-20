@@ -16,7 +16,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   heartbeat and log. `elynx runs list/show/logs/cancel/resume/prune` works from any terminal, on runs started
   anywhere. `elynx runs start -- <command>` starts a run detached (a `systemd --user` service with optional memory
   and CPU caps), so it keeps going when the terminal closes. A second command writing to a dataset folder already
-  in use is refused. `generate` writes progress events per class.
+  in use is refused. `generate` writes progress events per class. Before `elynx runs start`, free disk, memory and
+  cores are checked against the run's needs, and you are asked to confirm if they look short. New
+  `elynx settings show/set/reset` (stored in `~/.config/elynx/settings.yaml`): where the records live
+  (`runs.state_dir`), how cancel stops a run (`runs.cancel`: at once, the default, or after the current class), and
+  the resource check (`runs.check_resources`).
 - **4MOST spectra (#37).** New run setting `spectra:` and command `elynx add-spectra`: objects picked by TiDES's
   live selection (LSST, 5σ in 3 bands over 2 nights, brighter than 22.5 mag, a 4-day queue that each later bright
   observation extends by 4 days) get one 4MOST spectrum

@@ -53,6 +53,8 @@ TRACKED = {
 }  # fmt: skip
 #: Commands that accept ``--resume`` (``elynx runs resume`` adds it).
 RESUMABLE = {"generate", "add-survey"}
+#: Commands that check for a stop request between steps (``runs.cancel: after_step``).
+STEPPED = {"generate"}
 #: Options that name the folder a command writes to (used for the folder lock).
 OUTPUT_OPTIONS = ("--output-dir", "-o", "--dataset", "-d", "--out")
 #: Commands that don't write into the dataset given by ``--dataset``/``-d`` (no folder lock).
@@ -60,6 +62,7 @@ NO_LOCK = {"checksums", "subset", "export-hats", "export-dozynki", "alerts", "vi
            "package-zenodo", "bench"}  # fmt: skip
 
 _current: Run | None = None
+_stop_reason = ""  # set when the current run is being cancelled (signal or checkpoint)
 
 
 def state_dir() -> Path:
@@ -68,11 +71,14 @@ def state_dir() -> Path:
     Returns
     -------
     Path
-        ``$ELYNX_STATE_DIR``, else ``$XDG_STATE_HOME/elynx``, else ``~/.local/state/elynx``.
+        ``$ELYNX_STATE_DIR``, else the ``runs.state_dir`` setting (``elynx settings``), else
+        ``$XDG_STATE_HOME/elynx``, else ``~/.local/state/elynx``.
     """
-    env = os.environ.get("ELYNX_STATE_DIR")
+    from elynx import settings
+
+    env = os.environ.get("ELYNX_STATE_DIR") or settings.get("runs.state_dir")
     if env:
-        base = Path(env)
+        base = Path(env).expanduser()
     else:
         xdg = os.environ.get("XDG_STATE_HOME")
         base = (Path(xdg) if xdg else Path.home() / ".local" / "state") / "elynx"
@@ -184,7 +190,8 @@ class Run:
         Returns
         -------
         str
-            ``starting``, ``running``, ``unresponsive``, ``finished``, ``failed``, ``cancelled``,
+            ``starting``, ``running``, ``stopping`` (asked to stop after its current step),
+            ``unresponsive``, ``finished``, ``failed``, ``cancelled``,
             ``interrupted``, or ``elsewhere`` (on another machine, can't check).
         """
         st = self.status.get("state")
@@ -200,6 +207,8 @@ class Run:
         age = self.heartbeat_age()
         if age is not None and age > STALE_SECONDS:
             return "unresponsive"
+        if (self.folder / "stop_requested").exists():
+            return "stopping"
         return "running"
 
     def event(self, kind: str, *, every: float = 0.0, **data: Any) -> None:
@@ -283,6 +292,32 @@ def event(kind: str, *, every: float = 0.0, **data: Any) -> None:
             _current.event(kind, every=every, **data)
 
 
+class StopRequested(KeyboardInterrupt):
+    """Raised at a checkpoint when ``elynx runs cancel`` asked the run to stop after a step."""
+
+
+def checkpoint(step: str = "") -> None:
+    """Stop here if a stop after the current step was requested (``runs.cancel: after_step``).
+
+    Call this between steps that leave the outputs complete (for ``generate``: after each class),
+    so that ``elynx runs resume`` continues from the next step.
+
+    Parameters
+    ----------
+    step : str, optional
+        The step just finished, for the record.
+
+    Raises
+    ------
+    StopRequested
+        If a stop was requested.
+    """
+    global _stop_reason
+    if _current is not None and (_current.folder / "stop_requested").exists():
+        _stop_reason = f"stopped after {step or 'a step'} (elynx runs cancel)"
+        raise StopRequested(_stop_reason)
+
+
 def _new_id() -> str:
     import secrets
 
@@ -294,7 +329,7 @@ def busy_folder(folder: str, exclude: str = "") -> Run | None:
     """A live run on this machine writing to ``folder``, if any."""
     for r in all_runs():
         if r.id != exclude and r.info.get("output_dir") == folder and r.info.get("lock"):
-            if r.state() in ("running", "unresponsive", "starting"):
+            if r.state() in ("running", "stopping", "unresponsive", "starting"):
                 return r
     return None
 
@@ -319,7 +354,7 @@ def track(argv: list[str]) -> Iterator[Run | None]:
     SystemExit
         With code 3 if another live run is writing to the same folder.
     """
-    global _current
+    global _current, _stop_reason
     cmd = argv[0] if argv else ""
     if (
         cmd not in TRACKED
@@ -362,6 +397,7 @@ def track(argv: list[str]) -> Iterator[Run | None]:
         "launcher": os.environ.get("ELYNX_RUN_LAUNCHER", "terminal"),
         "unit": os.environ.get("ELYNX_RUN_UNIT", ""),
         "resumable": cmd in RESUMABLE,
+        "stepped": cmd in STEPPED,
         "env": {
             k: v for k, v in os.environ.items() if k.startswith("ELYNX_") and "TOKEN" not in k
         },
@@ -383,11 +419,12 @@ def track(argv: list[str]) -> Iterator[Run | None]:
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logging.getLogger().addHandler(handler)
 
-    cancelled = {"flag": False}
+    _stop_reason = ""
 
     def on_term(signum: int, frame: Any) -> None:
-        cancelled["flag"] = True
-        raise KeyboardInterrupt(f"cancelled (signal {signum})")
+        global _stop_reason
+        _stop_reason = f"cancelled (signal {signum})"
+        raise KeyboardInterrupt(_stop_reason)
 
     old = signal.signal(signal.SIGTERM, on_term)
     _current = run
@@ -406,8 +443,9 @@ def track(argv: list[str]) -> Iterator[Run | None]:
         state, code, error = "failed", 1, f"{type(e).__name__}: {e}"
         raise
     finally:
-        if cancelled["flag"]:
-            state = "cancelled"
+        if _stop_reason:  # the CLI may have turned the interrupt into an exit code
+            state, error = "cancelled", error or _stop_reason
+            _stop_reason = ""
         stop.set()
         signal.signal(signal.SIGTERM, old)
         logging.getLogger().removeHandler(handler)
@@ -483,8 +521,8 @@ def start(
     return Run(folder)
 
 
-def cancel(run: Run, force: bool = False, wait: float = 120.0) -> str:
-    """Stop a running run cleanly (it finishes its current step and records ``cancelled``).
+def cancel(run: Run, force: bool = False, wait: float = 120.0, mode: str | None = None) -> str:
+    """Stop a running run; it records ``cancelled``.
 
     Parameters
     ----------
@@ -492,13 +530,20 @@ def cancel(run: Run, force: bool = False, wait: float = 120.0) -> str:
     force : bool, optional
         Kill it at once (``SIGKILL``) instead of asking it to stop.
     wait : float, optional
-        Seconds to wait for it to stop before killing it.
+        For ``mode="now"``: seconds to wait for it to stop before killing it.
+    mode : {"now", "after_step"}, optional
+        ``now``: stop at once (the unfinished step is redone by ``resume``). ``after_step``: stop
+        after the step it is working on (for ``generate``: the current class); commands without
+        steps stop at once. Default: the ``runs.cancel`` setting.
 
     Returns
     -------
     str
         What happened, in words.
     """
+    from elynx import settings
+
+    mode = mode or settings.get("runs.cancel")
     if run.status:
         return f"run {run.id} already ended ({run.status.get('state')})"
     info = run.info
@@ -509,14 +554,17 @@ def cancel(run: Run, force: bool = False, wait: float = 120.0) -> str:
                     {"state": "interrupted", "exit_code": None, "ended": _now(),
                      "error": "process gone; marked by elynx runs cancel"})  # fmt: skip
         return f"run {run.id} wasn't running any more; marked as interrupted"
+    if mode == "after_step" and not force and info.get("stepped"):
+        (run.folder / "stop_requested").write_text(_now())
+        return (f"run {run.id}: asked to stop after its current step; it keeps running until "
+                f"then (stop at once: elynx runs cancel {run.id} --now)")  # fmt: skip
     pid = int(info["pid"])
     sig = signal.SIGKILL if force else signal.SIGTERM
-    try:
-        os.killpg(int(info.get("pgid", pid)), sig) if info.get("pgid") == pid else os.kill(
-            pid, sig
-        )
-    except ProcessLookupError:
-        pass
+    with contextlib.suppress(ProcessLookupError):
+        if info.get("pgid") == pid:
+            os.killpg(pid, sig)
+        else:
+            os.kill(pid, sig)
     t0 = time.time()
     while run.alive() and time.time() - t0 < wait:
         time.sleep(0.5)
@@ -570,3 +618,127 @@ def prune(older_than_days: float) -> list[str]:
             shutil.rmtree(r.folder)
             gone.append(r.id)
     return gone
+
+
+#: Measured size per object on disk (docs/datasets.md): real surveys only, Parquet.
+BYTES_PER_OBJECT = 0.3e6
+#: FITS files as well (``format: both``) roughly double that.
+FITS_FACTOR = 2.0
+
+
+def _opt(argv: list[str], *names: str) -> list[str]:
+    out = []
+    for i, a in enumerate(argv):
+        for n in names:
+            if a == n and i + 1 < len(argv):
+                out.append(argv[i + 1])
+            elif n.startswith("--") and a.startswith(n + "="):
+                out.append(a.split("=", 1)[1])
+    return out
+
+
+def estimate_needs(argv: list[str]) -> dict[str, Any]:
+    """A rough estimate of what a command needs (only where it can be told from its options).
+
+    Parameters
+    ----------
+    argv : list of str
+        The arguments after ``elynx``.
+
+    Returns
+    -------
+    dict
+        ``disk_bytes`` (None if unknown), ``objects`` and ``note`` (how it was estimated).
+    """
+    out: dict[str, Any] = {"disk_bytes": None, "objects": None, "note": "no estimate"}
+    if not argv or argv[0] != "generate":
+        return out
+    n_classes = len(_opt(argv, "--class"))
+    n = _opt(argv, "--n")
+    n_total = _opt(argv, "--n-total")
+    n_class = _opt(argv, "--n-class")
+    cfg_files = _opt(argv, "--config", "-c")
+    objects = None
+    if n_total:
+        objects = int(n_total[-1])
+    elif n and n_classes:
+        objects = int(n[-1]) * n_classes
+    elif n_class:
+        objects = sum(int(x.split("=", 1)[1]) for x in n_class)
+    elif cfg_files:
+        import yaml
+
+        try:
+            cfg = yaml.safe_load(Path(cfg_files[-1]).read_text()) or {}
+        except OSError:
+            cfg = {}
+        cs = cfg.get("class_sizes") or {}
+        if cs.get("n_total"):
+            objects = int(cs["n_total"])
+        elif cs.get("n") and isinstance(cfg.get("classes"), list):
+            objects = int(cs["n"]) * len(cfg["classes"])
+    if objects is None:
+        return out
+    fmt = (_opt(argv, "--format") or ["both"])[-1]
+    per = BYTES_PER_OBJECT * (FITS_FACTOR if fmt == "both" else 1.0)
+    out.update(objects=objects, disk_bytes=objects * per,
+               note=f"{objects:,} objects x {per / 1e6:.1f} MB (measured, real surveys only; "
+               "made-up surveys, host images and spectra add more)")  # fmt: skip
+    return out
+
+
+def _mem_available() -> int | None:
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return None
+
+
+def _parse_size(text: str) -> float:
+    units = {"K": 1e3, "M": 1e6, "G": 1e9, "T": 1e12}
+    t = text.strip().upper().rstrip("B")
+    return float(t[:-1]) * units[t[-1]] if t and t[-1] in units else float(t)
+
+
+def check_resources(argv: list[str], memory: str | None = None,
+                    cpus: float | None = None) -> list[str]:  # fmt: skip
+    """Problems with a run's needs against this machine's free resources (empty if it fits).
+
+    Parameters
+    ----------
+    argv : list of str
+        The arguments after ``elynx``.
+    memory : str, optional
+        The memory cap asked for (``"30G"``).
+    cpus : float, optional
+        The CPU cap asked for, in cores.
+
+    Returns
+    -------
+    list of str
+        One plain-language warning per problem.
+    """
+    warn = []
+    need = estimate_needs(argv)
+    folder = output_folder(argv)
+    where = Path(folder) if folder else Path.cwd()
+    probe = where
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    free = shutil.disk_usage(probe).free
+    if need["disk_bytes"] is not None and need["disk_bytes"] > free:
+        warn.append(f"disk: needs about {need['disk_bytes'] / 1e9:.1f} GB ({need['note']}), "
+                    f"but only {free / 1e9:.1f} GB is free at {probe}")  # fmt: skip
+    elif free < 5e9:
+        warn.append(f"disk: only {free / 1e9:.1f} GB free at {probe}")
+    avail = _mem_available()
+    if memory and avail is not None and _parse_size(memory) > avail:
+        warn.append(f"memory: the cap asks for {memory}, but only {avail / 1e9:.1f} GB is "
+                    "available now")  # fmt: skip
+    ncpu = os.cpu_count() or 1
+    if cpus and cpus > ncpu:
+        warn.append(f"cores: the cap asks for {cpus:g} cores, but this machine has {ncpu}")
+    return warn

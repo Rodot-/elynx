@@ -145,3 +145,82 @@ def test_start_detached_runs_without_this_session(tmp_path, monkeypatch):
     assert "Usage" in (r.folder / "output.txt").read_text()
     with pytest.raises(ValueError):
         runs.start(["inspect", "x"])
+
+
+def test_settings_store_check_and_reset(tmp_path, monkeypatch):
+    from elynx import settings
+
+    monkeypatch.setenv("ELYNX_SETTINGS_DIR", str(tmp_path / "cfg"))
+    assert settings.get("runs.cancel") == "now"
+    assert settings.set_value("runs.cancel", "after_step") == "after_step"
+    assert settings.get("runs.cancel") == "after_step"
+    with pytest.raises(ValueError):
+        settings.set_value("runs.cancel", "later")
+    with pytest.raises(KeyError):
+        settings.get("no.such")
+    assert settings.set_value("runs.check_resources", "off") is False
+    settings.reset("runs.cancel")
+    assert settings.all_values() == {"runs.state_dir": "", "runs.cancel": "now",
+                                     "runs.check_resources": False}  # fmt: skip
+    # the records folder can come from the settings; ELYNX_STATE_DIR wins
+    monkeypatch.delenv("ELYNX_STATE_DIR")
+    settings.set_value("runs.state_dir", str(tmp_path / "records"))
+    assert runs.state_dir() == tmp_path / "records" / "runs"
+
+
+STEPPED = """
+import sys, time
+from elynx import runs
+with runs.track(["generate", "-o", sys.argv[1]]):
+    for i in range(3):
+        print("step", i, flush=True)
+        time.sleep(1.5)
+        runs.event("class_done", message=f"class {i}")
+        runs.checkpoint(f"class {i}")
+"""
+
+
+def test_cancel_after_step_stops_at_the_next_checkpoint(tmp_path):
+    p = subprocess.Popen([sys.executable, "-c", STEPPED, str(tmp_path / "DS")],
+                         stdout=subprocess.PIPE, env=os.environ.copy(),
+                         start_new_session=True)  # fmt: skip
+    assert p.stdout is not None and p.stdout.readline().strip() == b"step 0"
+    (r,) = runs.all_runs()
+    msg = runs.cancel(r, mode="after_step")
+    assert "after its current step" in msg and r.state() == "stopping"
+    p.wait(timeout=30)
+    assert r.state() == "cancelled"
+    assert "after class 0" in r.status["error"]
+    assert [e["message"] for e in r.events() if e["kind"] == "class_done"] == ["class 0"]
+
+
+def test_resource_checks(tmp_path, monkeypatch):
+    out = str(tmp_path / "DS")
+    need = runs.estimate_needs(
+        ["generate", "-o", out, "--class", "A", "--class", "B", "--n", "10"]
+    )
+    assert need["objects"] == 20 and need["disk_bytes"] == 20 * 0.6e6
+    cfg = tmp_path / "run.yaml"
+    cfg.write_text("class_sizes: {n_total: 1000}\n")
+    assert (
+        runs.estimate_needs(["generate", "-c", str(cfg), "--format", "parquet"])["disk_bytes"]
+        == 3e8
+    )
+    assert runs.estimate_needs(["bench", "classify"])["disk_bytes"] is None
+    assert runs.check_resources(["generate", "-o", out, "--n-total", "10"]) == []
+    huge = runs.check_resources(["generate", "-o", out, "--n-total", "10000000000"],
+                                memory="100000G", cpus=100000)  # fmt: skip
+    assert [w.split(":")[0] for w in huge] == ["disk", "memory", "cores"]
+
+
+def test_cli_start_asks_before_starting_when_short(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+
+    from elynx.cli import app
+
+    monkeypatch.chdir(tmp_path)
+    args = ["runs", "start", "--", "generate", "-o", str(tmp_path / "DS"), "--n-total", "10**12"]
+    args[-1] = str(10**12)
+    res = CliRunner().invoke(app, args, input="n\n")
+    assert res.exit_code == 1 and "disk: needs about" in res.output and "Not started" in res.output
+    assert runs.all_runs() == []
