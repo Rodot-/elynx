@@ -26,6 +26,7 @@ dependencies:
   - matplotlib
   - scikit-learn   # benchmarks (elynx bench classify)
   - lightgbm       # benchmarks: gradient-boosted trees (optional)
+  - fastavro       # elynx alerts: LSST alerts in Avro (optional)
   - h5py
   - tqdm
   - pytest

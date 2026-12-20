@@ -95,7 +95,10 @@ Other commands:
 * `elynx package-zenodo DIR OUT [--fits] [--version V] [--jobs N] [--dry-run]` builds the files for a Zenodo
   record (archives, README, `.zenodo.json`, checksums) without uploading anything.
 * `elynx export-dozynki DIR OUT [--n 5] [--class NAME] [--seed 0] [--no-cutouts] [--overwrite]` writes some objects
-  as `OUT/dozynki.sqlite` for the dozynki vetting tool. All four: {doc}`sharing`.
+  as `OUT/dozynki.sqlite` for the dozynki vetting tool.
+* `elynx alerts DIR --out OUT [--class NAME] [--flux-unit fluxcal|nJy] [--history-days 365] [--tables-only]
+  [--overwrite]` writes LSST alerts (ELAsTiCC's Avro schema, one file per night) and DIA tables for testing alert
+  brokers. All five: {doc}`sharing`.
 
 ## `elynx subset`
 

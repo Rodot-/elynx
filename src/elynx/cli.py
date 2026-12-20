@@ -809,6 +809,62 @@ def export_dozynki_cmd(
         raise typer.Exit(2) from e
 
 
+@app.command("alerts")
+def alerts_cmd(
+    dataset: Path = typer.Argument(..., help="Dataset folder (only read)."),
+    out: Path = typer.Option(..., "--out", "-o", help="Output folder for alerts and tables."),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="Class to include (repeat; default: all)."
+    ),
+    flux_unit: str = typer.Option(
+        "fluxcal", "--flux-unit", help="psFlux unit: fluxcal (zero point 27.5) or nJy."
+    ),
+    history_days: float = typer.Option(
+        365.0, "--history-days", help="Days of earlier points in each alert."
+    ),
+    tables_only: bool = typer.Option(
+        False, "--tables-only", help="Write only the DIA tables, no Avro alerts."
+    ),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace earlier alert output."),
+    niceness: int | None = typer.Option(
+        None, "--niceness", help="CPU priority, 0 (normal) to 19 (lowest); default 10."
+    ),
+) -> None:
+    """Write LSST alerts (ELAsTiCC's Avro schema) and DIA tables for testing alert brokers.
+
+    One alert per LSST detection, one Avro file per night, with the earlier detections and
+    forced photometry of the last --history-days; plus DiaObject, DiaSource, DiaForcedSource
+    and Truth tables (Parquet). Needs fastavro.
+    """
+    from elynx.config import apply_niceness
+
+    try:
+        from elynx_data.alerts import write_alerts
+    except ImportError as e:  # pragma: no cover - depends on the environment
+        typer.echo(f"error: needs elynx_data and fastavro ({e})", err=True)
+        raise typer.Exit(2) from e
+    apply_niceness(niceness)
+    try:
+        m = write_alerts(
+            dataset,
+            out,
+            classes=list(classes) if classes else None,
+            flux_unit=flux_unit,
+            history_days=history_days,
+            alerts=not tables_only,
+            overwrite=overwrite,
+            progress=typer.echo,
+        )
+    except (FileExistsError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+    c = m["counts"]
+    typer.echo(
+        f"{c.get('objects', 0)} objects, {c.get('sources', 0)} detections, "
+        f"{c.get('alerts', 0)} alerts in {m['nights']} nights -> {out}"
+    )
+
+
 @app.command("package-zenodo")
 def package_zenodo_cmd(
     dataset: Path = typer.Argument(..., help="Dataset folder (only read)."),

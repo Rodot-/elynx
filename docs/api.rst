@@ -137,6 +137,9 @@ Training data (``elynx_data``)
 .. automodule:: elynx_data.seldon
    :members:
 
+.. automodule:: elynx_data.alerts
+   :members: alert_schema, write_alerts
+
 .. automodule:: elynx_data.encodings
    :members:
 

@@ -29,7 +29,7 @@ Each planned feature has a GitHub issue, where the work is discussed:
 | [#32](https://github.com/Rodot-/elynx/issues/32) | More transient models and classes |
 | [#33](https://github.com/Rodot-/elynx/issues/33) | Non-transient classes: AGN, variable stars, flares, microlensing |
 | [#34](https://github.com/Rodot-/elynx/issues/34) | Survey-wide test-set mode |
-| [#35](https://github.com/Rodot-/elynx/issues/35) | ELAsTiCC-style alerts and DIA tables |
+| [#35](https://github.com/Rodot-/elynx/issues/35) | ELAsTiCC-style alerts and DIA tables (in review: PR #132) |
 | [#36](https://github.com/Rodot-/elynx/issues/36) | More surveys: ATLAS, Argus, SkyMapper, LS4, BlackGEM, ULTRASAT/UVEX |
 | [#37](https://github.com/Rodot-/elynx/issues/37) | Spectra and a realistic spec-z selection |
 | [#38](https://github.com/Rodot-/elynx/issues/38) | Detection efficiency curves (in review: PR #75); bogus detections: [#90](https://github.com/Rodot-/elynx/issues/90) |

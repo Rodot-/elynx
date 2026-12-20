@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Alerts and DIA tables (#35):** new command `elynx alerts` (module `elynx_data.alerts`, optional package
+  `fastavro`) writes a dataset's LSST points as alerts in ELAsTiCC's Avro schema (`elasticc.v0_9_1`; same schema
+  fingerprint as ELAsTiCC's files), one file per night, each with 365 days of earlier detections and forced
+  photometry, plus DiaObject, DiaSource, DiaForcedSource and Truth tables (Parquet). FLUXCAL by default,
+  `--flux-unit nJy` as an option. The dataset is only read. Docs: "Sharing datasets" page.
+
 - **More models (#32), step 4 (PR #131):** no code. MOSFiT and the microlensing packages (pyLIMA, BAGLE,
   VBMicrolensing) are not on conda-forge. MOSFiT is skipped, since redback and the PLAsTiCC MOSFiT grids already
   cover its models; microlensing moves to the non-transient classes (#33).
