@@ -66,6 +66,8 @@ For each class the pipeline (`elynx.pipeline.generate`) does:
    the LSST photo-z library of [Graham et al. (2018)](#ref-graham2018).  A spectroscopic redshift is assigned with
    50% probability for hosts with r < 22.5, or with `hosts.specz.model: tides` by the 4MOST TiDES host selection
    (see {doc}`hosts`); `REDSHIFT_HELIO` is the spec-z if present, else the photo-z.
+9. **Spectrum** (only with `spectra:`). Objects TiDES would pick get one 4MOST spectrum, with the host's light in
+   the fibre; a classifiable one can give the redshift (see {doc}`spectra`).
 
 Model time extrapolation: zero flux before the first template phase; a linear-in-magnitude decline
 (0.025 mag/day) after the last phase (e.g. SALT3 beyond +50 days).

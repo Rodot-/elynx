@@ -11,6 +11,15 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **4MOST spectra (#37).** New run setting `spectra:` and command `elynx add-spectra`: objects picked by TiDES's
+  live selection (LSST, 5σ in 3 bands over 2 nights, brighter than 22.5 mag, a 4-day queue that each later bright
+  observation extends by 4 days) get one 4MOST spectrum
+  when 4MOST next visits their field (random visits, 14 days apart on average; or `visits: all`). Spectra use
+  SNANA's 4MOST table through LightCurveLynx (287 bins, 3,900-8,205 Å, 2,700 s), include the host's light in a
+  1.45" fibre, and are stored in `*_SPEC.parquet`, with `SPEC_*` and `SIM_SPEC_*` HEAD columns. A classifiable
+  spectrum gives `SPEC_Z`. On in the training run file; off by default. `elynx subset` now also copies
+  `*_HOSTSED.parquet` and `*_SPEC.parquet`. The spec-z model and spectra settings are now part of a dataset's
+  fingerprint.
 - **Spec-z selection like 4MOST's TiDES (#37).** `hosts.specz.model: tides` gives a host a spectroscopic redshift
   only if the object is in the 4MOST footprint, its LSST light curve passes TiDES's host selection (detected in 3
   bands over 2 nights, rose and faded in 2 bands, then 50 days undetected), the host has r ≤ 24, and a success

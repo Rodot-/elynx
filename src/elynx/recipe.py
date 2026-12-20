@@ -297,7 +297,7 @@ def record_step(
         Dataset folder.
     kind : str
         ``generate``, ``resume``, ``append``, ``add_survey``, ``subset``, ``host_images``,
-        ``host_bulges``, ``real_host_images`` or ``host_seds``.
+        ``host_bulges``, ``real_host_images``, ``host_seds`` or ``spectra``.
     options : dict
         The resolved settings or arguments of the step.
     classes : dict, optional

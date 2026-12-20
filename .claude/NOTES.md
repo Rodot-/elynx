@@ -416,3 +416,10 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   rule): cap with torch.cuda.set_per_process_memory_fraction and keep batches at 256.
 - Details and numbers: `.claude/HOST_IMAGES_30_PLAN.md`; docs "Host-galaxy images".
 
+
+## 4MOST spectra (#37, PR #134 spec-z, PR #136 spectra; 2026-12-20)
+- `hosts.specz.model: tides` and the `spectra:` section follow Frohmaier et al. 2025 (TiDES). Queue rule:
+  `queue_extend: add` (each bright LSST observation adds 4 days; chosen by Rodot-).
+- Tools that rebuild models from HEAD (add-spectra, add-survey) must not read whole PHOT files on babybunny:
+  SLSN-I's PHOT in TRAIN_03_dev is 532 MB compressed (80 randomized surveys). add-spectra reads only LSST griz rows.
+- Details and numbers: `.claude/SPECTRA_37_PLAN.md`; docs "Spectra (4MOST)".

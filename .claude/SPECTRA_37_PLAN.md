@@ -33,6 +33,24 @@
   bins in metadata), HEAD `SIM_SPEC_MJD`, `SIM_SPEC_SNR15`. About 3.4 KB per spectrum.
 - `elynx add-spectra` for existing datasets (TRAIN_03_dev), reusing add-survey's way of re-making each object.
 
+## Part 2 plan (PR #136; questions in the PR)
+- Live selection (TiDES Sec. 3.5, checked in the PDF): LSST griz, > 5 sigma in >= 3 bands over >= 2 nights, and an
+  observation <= 22.5 mag; queue 4 days from then, +4 days for each later LSST griz observation <= 22.5 mag.
+  Same 4MOST footprint as part 1.
+- When 4MOST looks: not in the paper (no revisit rate). Proposal: random 4MOST visits of the object's field with a
+  mean gap `visit_gap_days`; the first visit inside the queue takes the spectrum. TiDES Fig. 7: SNe Ia mostly
+  picked before peak, spectra most often ~1 week after peak; one spectrum per object, never stacked (Sec. 4.1).
+- Spectrum: `ModelSpec.sed` (model.evaluate_sed at the Spectrograph query wavelengths; lensed images summed like
+  `flux`), `Spectrograph.from_snana_file(4MOST_SPECTROGRAPH.DAT)`, `.evaluate`, noise from
+  `PoissonSpectrographNoiseModel` at 2700 s (TiDES Fig. 3: 2700 s, seeing 0.8", airmass 1.4, grey time).
+- Host light in the fibre (Rodot-: yes): host spectrum (hostsed) x (share of the host's light inside a 1.45"
+  fibre at the transient's position, seeing 0.8") / (share of a point source's light inside it), so the SNANA
+  table, made for point sources, sees a point-source-equivalent flux. Fibre size from de Jong et al. 2019 (to check).
+- Quality: S/N per 15 A over 4500-8000 A observer frame (TiDES Sec. 4.2): `SPEC_SNR15`; >= 5 = classifiable.
+- Output: `parquet/*_SPEC.parquet` (SNID, MJD, EXPTIME, FLUX, FLUXERR, SIM_FLUX_TRUE, SIM_FLUX_HOST as arrays,
+  erg/s/cm^2/A; bin edges in the file metadata); HEAD `SPEC_MJD`, `SPEC_SNR15`, `SIM_SPEC_PHASE`,
+  `SIM_SPEC_QUEUED`. Off by default (`spectra:` run setting).
+
 ## Decisions (Rodot-, PR #134, 2026-12-20)
 - ELAsTiCC's NERSC files: not available now; issue #135 to collect them later. Go ahead without them.
 - Host spec-z success: sigmoid eps(r) = 1/(1+exp((r-23.5)/0.3)), cut at r = 24.
@@ -44,3 +62,10 @@
   Applied to TRAIN_03_dev's stored objects (babybunny, 2026-12-20): in footprint 77.5%, passing the light-curve rule
   13.1%, expected spec-z 10.2% (simple rule as stored: 31.3%). Fast classes rarely pass (kilonovae 1-2%,
   FBOT 2%); SLSNe and PISN pass most often (27-31%) but many hosts are fainter than r = 24 (spec-z 8-19%).
+- Part 2 (PR #136): `spectra:` run setting and `elynx add-spectra` (`src/elynx/spectra.py`), 4MOST through
+  LightCurveLynx's Spectrograph and SNANA's table; `*_SPEC.parquet`. Decisions (Rodot-, PR #136): all six
+  suggestions, plus question 7 (2026-12-20): `queue_extend: add` by default (TiDES wording; SN Ia spectra at a median
+  +4.9 d vs +0.7 d with `renew`, closer to their Fig. 7).
+  TRAIN_03_dev (babybunny, 2026-12-20, default settings): 4,572 queued (16%), 2,336 spectra (8.2%), 1,791
+  classifiable; 295 s, 2 jobs, peak 4.9 GB after reading only LSST griz PHOT rows (the full read of SLSN-I's 532 MB
+  PHOT hit the 7 GB cap). Copied to the NVMe copy.

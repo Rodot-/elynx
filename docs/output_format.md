@@ -28,7 +28,8 @@ name (e.g. `SNIa-SALT3`).
     ├── <GENVERSION>_<MODEL>.README                  model, inputs and full run configuration (JSON)
     └── parquet/
         ├── <GENVERSION>_<MODEL>-0001_{HEAD,PHOT,TRUEGRID}.parquet
-        └── <GENVERSION>_<MODEL>-0001_HOSTSED.parquet    only with host spectra: each object's host spectrum
+        ├── <GENVERSION>_<MODEL>-0001_HOSTSED.parquet    only with host spectra: each object's host spectrum
+        └── <GENVERSION>_<MODEL>-0001_SPEC.parquet       only with spectra: 4MOST spectra, one row each ({doc}`spectra`)
 ```
 
 Made-up surveys (see {doc}`madeup_surveys`) appear like any other survey: their label in `SURVEY`, their bands in
@@ -88,6 +89,7 @@ describes every column.
 | `HOSTGAL_SNSEP` | transient-host separation [arcsec] |
 | `HOSTGAL_DDLR` | separation in units of the host half-light radius |
 | `HOSTGAL_SPECZ`, `HOSTGAL_SPECZ_ERR` | host spectroscopic redshift (-9 if none) |
+| `SIM_SPEC_QUEUED`, `SPEC_MJD`, `SPEC_SNR15`, `SPEC_Z`, ... | with `spectra:` (or `elynx add-spectra`): the object's 4MOST spectrum; see {doc}`spectra` |
 | `SIM_SPECZ_SELECTED` | with `hosts.specz.model: tides`: 1 if the host was picked for a 4MOST redshift (in the footprint and the light curve passed; see {doc}`hosts`) |
 | `HOSTGAL_PHOTOZ`, `HOSTGAL_PHOTOZ_ERR` | host photometric redshift and error |
 | `HOSTGAL_MAG_[ugrizY]`, `HOSTGAL_MAGERR_[ugrizY]` | host AB magnitudes at the transient redshift |

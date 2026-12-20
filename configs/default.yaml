@@ -66,6 +66,9 @@ sed_extension: null              # true or {index: 2, max_wavelength: null}: ext
                                  # edge (f_nu ~ lambda^-index, 2 = Rayleigh-Jeans) so infrared bands are kept;
                                  # PHOT gets SIM_SEDEXT, the band's share past the edge (issue #32; docs/simulation.md)
 
+spectra: null                    # {} -> one 4MOST spectrum per object picked by TiDES's live selection (#37; docs/spectra.md);
+                                 # visits: random (visit_gap_days: 14) | all; host_light, exptime: 2700, ... (elynx.spectra)
+
 truth:
   grid: true
   grid_step_days: 0.5

@@ -141,6 +141,7 @@ datasets
 madeup_surveys
 hosts
 host_images
+spectra
 training_data
 benchmarks
 sharing

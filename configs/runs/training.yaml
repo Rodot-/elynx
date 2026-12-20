@@ -10,6 +10,7 @@ hosts: {safe_columns: true, specz: {model: tides, scatter: 1.0e-4}, class_models
 truth: {template_key: true}
 trigger: {surveys: [LSST, ZTF]}
 peculiar_velocity: {sigma: 300}   # km/s, as ELAsTiCC (issue #31; docs/simulation.md)
+spectra: {}                       # 4MOST live spectra, TiDES selection, random visits (#37; docs/spectra.md)
 host_noise: true                  # host light under the transient adds noise, every survey (#31; docs/hosts.md)
 weak_lensing: {map: PLANCKCOSMO}  # magnification from Shah et al. 2025 (MICECAT: ELAsTiCC's map) (#31; docs/simulation.md)
 sed_extension: true               # lambda^-2 tail past each model's red edge, no wavelength limit; SIM_SEDEXT (#32; docs/simulation.md)

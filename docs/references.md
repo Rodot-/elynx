@@ -706,10 +706,16 @@ MNRAS 406, 782, [arXiv:1003.5119](https://arxiv.org/abs/1003.5119).
 421, [arXiv:1007.1145](https://arxiv.org/abs/1007.1145).
 *Used in:* host dust that grows with host mass ({doc}`hosts`, `elynx.hosts`).
 
+(ref-dejong2019)=
+**de Jong, R. S., et al. 2019**, *4MOST: Project overview and information for the First Call for Proposals*, The
+Messenger 175, 3, [arXiv:1903.02464](https://arxiv.org/abs/1903.02464).
+*Used in:* the 4MOST fibre diameter, 1.45" ({doc}`spectra`).
+
 (ref-frohmaier2025)=
 **Frohmaier, C., et al. 2025**, *TiDES: The 4MOST Time Domain Extragalactic Survey*, ApJ 992, 158,
 [arXiv:2501.16311](https://arxiv.org/abs/2501.16311).
-*Used in:* the TiDES host spec-z selection ({doc}`hosts`, `elynx.specz`).
+*Used in:* the TiDES host spec-z selection and live spectra ({doc}`hosts`, {doc}`spectra`, `elynx.specz`,
+`elynx.spectra`).
 
 (ref-graham2018)=
 **Graham, M. L., et al. 2018**, *Photometric Redshifts with the LSST: Evaluating Survey Observing Strategies*,
