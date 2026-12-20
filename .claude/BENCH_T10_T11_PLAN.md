@@ -31,3 +31,12 @@ objects go instead.
 held-out real surveys (T8's list) and on ELAsTiCC (LSST). Uses T8's survey-agnostic features (per-band features on
 a wavelength grid) and its network variant. The cell "randomized only + model held out" is the estimate for real
 transients seen by a real survey; the other cells separate the two effects and their interaction.
+
+## Decisions (Rodot-, PR #140, 2026-12-20)
+- Families as proposed for the first round, settable in the run file (e.g. 91T as their own). All three settings.
+  One-model classes stay in training, never held out. Real-data test: #143. T11: own issue #142, built after T10.
+  TRAIN_03_dev pilot, TRAIN_04 for the paper.
+
+## Done (T10 trees)
+- `benchmarks/model_transfer.py`, `elynx bench model-transfer`, `model_transfer:` in the run file; tests; docs.
+- Next in this PR: pilot on TRAIN_03_dev (here, allowed period: LightGBM with 16 cores); GRU family-out variant.
