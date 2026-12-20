@@ -46,7 +46,7 @@ SPECTRA_DEFAULTS: dict = {
     "nnights": 2,
     "mag_limit": 22.5,
     "queue_days": 4.0,
-    "queue_extend": "renew",
+    "queue_extend": "add",
     "visits": "random",
     "visit_gap_days": 14.0,
     "delay_days": 2.0,

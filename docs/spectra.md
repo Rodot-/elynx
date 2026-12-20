@@ -13,7 +13,10 @@ with `elynx add-spectra` (below).
    (`survey`, `bands`), the object has been detected above 5σ in at least 3 bands over at least 2 nights (`nsigma`,
    `nbands`, `nnights`), and the observation that completes this is brighter than 22.5 mag (`mag_limit`). It then
    waits in the 4MOST queue for 4 days (`queue_days`). Each later LSST observation brighter than 22.5 mag, made
-   while it is still waiting, keeps it in the queue until 4 days after that observation.
+   while it is still waiting, adds 4 more days to its time in the queue: TiDES's wording, "extending its expiry
+   date by an additional four days" (`queue_extend: add`). With `queue_extend: renew` it stays only until 4 days
+   after that observation; this gives fewer and earlier spectra (trial below). Every observation counts, so two
+   bright LSST visits in one night add 8 days.
 3. **4MOST comes by while it waits.** 4MOST doesn't point at single targets; it observes whatever is in the field
    it visits. With `visits: random` (default), visits to the object's field come at random times, on average 14
    days apart (`visit_gap_days`). If the first one after the object was picked falls after its queue ends, it gets
@@ -47,6 +50,24 @@ Each object gets at most one spectrum: TiDES doesn't combine live spectra from d
   the object's redshift (`REDSHIFT_FINAL_SOURCE = specz_sn` with `hosts: {safe_columns: true}`).
 - **Own random numbers:** the spectra use their own random numbers, so turning them on changes nothing else in a
   run (apart from redshifts taken from spectra).
+
+## Calibration trial
+
+On 300 objects per class of TRAIN_03_dev (10,401 objects), random visits 14 days apart on average:
+
+| | `queue_extend: add` (default) | `renew` |
+|---|---|---|
+| Picked by TiDES (steps 1 and 2) | 16% | 16% |
+| Got a spectrum | 8.3% | 5.1% |
+| Classifiable (S/N per 15 Å ≥ 5) | 6.1% | 3.8% |
+| SN Ia (SALT3) spectrum phase, quartiles [rest-frame days from peak] | +0.4, +4.9, +15.8 | −1.8, +0.7, +3.0 |
+
+TiDES's own simulation takes SN Ia spectra most often about a week after peak (Frohmaier et al. 2025, Fig. 7),
+closer to `add`. The visit gap mostly changes how many objects get a spectrum, not when: the queue limits how late
+a spectrum can come. The median S/N per 15 Å is 8.8, and the fibre holds a median 19% of the host's light. Our
+objects are picked a little later than TiDES says (about at peak rather than mostly before it), which comes from the
+LSST cadence and the 3-band, 2-night rule. Only about 25 SN Ia spectra per model went into the phases, so they are
+rough.
 
 ## Files and columns
 
@@ -98,7 +119,7 @@ spec-z. Running it again replaces the spectra. `elynx subset` keeps the spectra 
 
 All settings of the `spectra:` section, with their defaults (`elynx.spectra.SPECTRA_DEFAULTS`):
 `table` (the SNANA file, relative to `ELYNX_DATA_DIR`), `survey: LSST`, `bands: [g, r, i, z]`, `nsigma: 5`,
-`nbands: 3`, `nnights: 2`, `mag_limit: 22.5`, `queue_days: 4`, `visits: random`, `visit_gap_days: 14`,
+`nbands: 3`, `nnights: 2`, `mag_limit: 22.5`, `queue_days: 4`, `queue_extend: add`, `visits: random`, `visit_gap_days: 14`,
 `delay_days: 2`, `exptime: 2700`, `dec_max: 5`, `b_min: 15`, `host_light: true`, `fibre_diameter: 1.45`,
 `seeing: 0.8`, `snr_wave: [4500, 8000]`, `snr_classify: 5`, `specz: true`, `specz_err: 0.005`.
 

@@ -35,18 +35,28 @@ def _lc(mags, t=None, bands="griz", survey="LSST", err=1.0):
 
 
 S = spectra_settings({})
+RENEW = spectra_settings({"queue_extend": "renew"})
+
+
+def test_queue_add_extension():
+    # default "add": selected at 2.0 (end 6.0); the night's 3 other bright bands add 4 days each
+    q = live_queue(_lc([23.5, 23.5, 22.0, 23.0, 23.0, 23.0, 23.0, 23.0]), S)
+    assert q is not None and q[0] == 2.0 and np.isclose(q[1], 18.0)
+    # bright again on night 8, still queued: 4 more observations, 16 more days
+    q = live_queue(_lc([23.5, 23.5, 22.0, 23.0, 23.0, 23.0, 23.0, 23.0, 22.0]), S)
+    assert q is not None and np.isclose(q[1], 34.0)
 
 
 def test_queue_selection_and_extension():
     # 23.5 mag (S/N 6.3) on nights 0-1: detected but too faint; 22 mag from night 2
     # (the night's other bands, 0.01-0.03 d later, are bright too and extend it a little)
-    q = live_queue(_lc([23.5, 23.5, 22.0, 23.0, 23.0, 23.0, 23.0, 23.0]), S)
+    q = live_queue(_lc([23.5, 23.5, 22.0, 23.0, 23.0, 23.0, 23.0, 23.0]), RENEW)
     assert q is not None and q[0] == 2.0 and np.isclose(q[1], 6.03)
     # bright again on night 5 while still queued: the queue runs until 5 + 4
-    q = live_queue(_lc([23.5, 23.5, 22.0, 23.0, 23.0, 22.0, 23.0, 23.0]), S)
+    q = live_queue(_lc([23.5, 23.5, 22.0, 23.0, 23.0, 22.0, 23.0, 23.0]), RENEW)
     assert q is not None and np.isclose(q[1], 9.03)
     # bright on night 8, after the queue ended on night 6: no extension
-    q = live_queue(_lc([23.5, 23.5, 22.0, 23.0, 23.0, 23.0, 23.0, 23.0, 22.0]), S)
+    q = live_queue(_lc([23.5, 23.5, 22.0, 23.0, 23.0, 23.0, 23.0, 23.0, 22.0]), RENEW)
     assert q is not None and np.isclose(q[1], 6.03)
 
 
