@@ -37,7 +37,7 @@ fakes = [
     )
     for b in ("chromium", "firefox", "stop_chromium", "stop_firefox")
 ]  # stop_*: test_run_buttons cancels them with the Cancel button
-app = create_app([ds], token=token, benchmarks=[bench])
+app = create_app([ds], token=token, benchmarks=[bench], agent_token="agenttest")
 try:
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning", timeout_graceful_shutdown=1)
 finally:

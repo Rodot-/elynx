@@ -15,6 +15,7 @@ build doesn't run them. `tests/test_tutorials.py` (slow) runs them all in a temp
 | `08_benchmark_pages.md` | benchmark results (`elynx ui -b`) in the dashboard; a page, not a notebook: its steps are the browser test `test_benchmarks_page` |
 | `09_runs_page.md` | following a run on the dashboard's Runs page; a page, not a notebook: its steps are the browser test `test_runs_page` |
 | `10_new_run.md` | making a run file and starting it on the dashboard's New run page; a page, not a notebook: its steps are the browser tests `test_builder_page` and `test_run_buttons` |
+| `11_assistants.md` | connecting an assistant to the dashboard and ticking one permission on the Settings page; a page, not a notebook: its steps are the browser test `test_settings_and_assistants` and `test_agents.py` |
 
 To change a notebook, edit it, then run all six in order on a fresh output folder and save them with their outputs.
 In the saved outputs, replace the project folder with `<project>`: a test fails if a home or media folder appears.

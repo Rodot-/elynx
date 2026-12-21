@@ -111,9 +111,58 @@ function readHash() {
   } catch (_) { /* a bad link: keep the defaults */ }
 }
 
+function currentView() {
+  return { dataset: state.dataset, page: state.page, view: state.view, object: state.object, bench: state.bench, runs: state.runs, builder: state.builder };
+}
+
 export function saveState() {
-  const s = { dataset: state.dataset, page: state.page, view: state.view, object: state.object, bench: state.bench, runs: state.runs, builder: state.builder };
+  const s = currentView();
   history.replaceState(null, "", "#" + encodeURIComponent(JSON.stringify(s)));
+  // tell the server what is on screen, so an assistant can ask (GET /api/view)
+  clearTimeout(saveState.timer);
+  saveState.timer = setTimeout(() => {
+    api("/api/view/current", { method: "POST", body: { view: s } }).catch(() => {});
+  }, 300);
+}
+
+// An assistant changed the view (PUT /api/view): apply it and offer Undo.
+async function applyView(msg) {
+  const before = JSON.parse(JSON.stringify(currentView()));
+  const v = msg.view || {};
+  Object.assign(state, {
+    dataset: v.dataset ?? state.dataset, page: v.page || state.page,
+    view: v.view ? { ...DEFAULT_VIEW, ...v.view } : state.view,
+    object: "object" in v ? v.object : state.object,
+    bench: v.bench ? { ...DEFAULT_BENCH, ...v.bench } : state.bench,
+    runs: v.runs ? { ...DEFAULT_RUNS, ...v.runs } : state.runs,
+    builder: v.builder ? { ...DEFAULT_BUILDER, ...v.builder } : state.builder,
+  });
+  if (v.dataset !== undefined) await loadDatasets();
+  if (v.bench) await loadBenchmarks();
+  saveState();
+  await renderAll();
+  if (msg.by !== "assistant") return;
+  const bar = document.getElementById("agent-bar");
+  bar.replaceChildren(
+    el("span", {}, "Changed by an assistant", msg.note ? ": " + msg.note : "", " "),
+    el("button", { type: "button", onclick: async () => {
+      Object.assign(state, before);
+      saveState(); bar.hidden = true; await renderAll();
+    } }, "Undo"),
+    el("button", { type: "button", onclick: () => { bar.hidden = true; } }, "Close"));
+  bar.hidden = false;
+}
+
+// An assistant was refused something: say which box it needs, with a link to Settings.
+function showRefusal(msg) {
+  const bar = document.getElementById("agent-bar");
+  bar.replaceChildren(
+    el("span", {}, `An assistant asked for something not allowed: needs "${msg.title}". `),
+    el("a", { href: "#", onclick: (e) => {
+      e.preventDefault(); state.page = "settings"; saveState(); bar.hidden = true; renderAll();
+    } }, "Open Settings"), " ",
+    el("button", { type: "button", onclick: () => { bar.hidden = true; } }, "Close"));
+  bar.hidden = false;
 }
 
 export function getState() { return state; }
@@ -223,6 +272,11 @@ function notifyChanges(list) {
 function startLive() {
   if (!window.EventSource) return;
   const es = new EventSource("/api/live");
+  es.addEventListener("view", (e) => { applyView(JSON.parse(e.data)); });
+  es.addEventListener("notice", (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.kind === "refused") showRefusal(msg);
+  });
   es.addEventListener("runs", (e) => {
     const list = JSON.parse(e.data);
     live.list = list;

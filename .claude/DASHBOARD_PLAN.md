@@ -131,3 +131,24 @@ page, caps pre-filled with half the machine, shipped table + "Measure now" pilot
 - Routes: /api/builder/info|commands/{name}|load|check|save, /api/launch/preview, /api/launch (needs
   confirmed: true), /api/runs/{id}/cancel|resume. Step 6 must put the agent permission check on these.
 - Pages: views/builder.js ("New run"), Cancel/Resume buttons in views/runs.js, app.js confirmBox().
+
+## Step 6 (PR #152; answers: say plainly it is not a sandbox, view changes need no box (Undo), save = edit run files, pilot = start dataset runs, token in a 600 file, MCP later on the same API)
+- Two tokens: the browser's (cookie, as now) and a separate agent token from `elynx ui` (file
+  `$state/ui/agent.json` with URL + token, mode 600). Requests with the agent token are "agent" requests.
+- Permission registry (`elynx_interactive.permissions`): each write/execute route declares the permission it needs
+  (latex_exports, data_exports, edit_run_files, start_dataset_runs, start_benchmark_runs, cancel_resume,
+  delete_overwrite). Agent requests to a route need the main switch + that box; browser requests are not limited.
+  A test fails if a POST route has no declared permission (or is listed as read-only).
+- Stored in `~/.config/elynx/agent_permissions.yaml`; only browser-token requests to /api/settings/agents may
+  change it. Refusals: 403 "permission denied: <name>" + a warning in open pages linking to the box.
+- Agent log (`$state/ui/agent_log.jsonl`): time, route, permission, allowed/refused, summary; shown on Settings.
+- View control: GET/PUT /api/view (the one JSON view state), pushed to open pages over the live stream.
+- `/api/agent/help`: a plain description of what agents can do and the current permissions.
+- SKILL.md shipped in the package (`elynx ui --print-skill` / docs page) telling agents how to connect and to ask
+  the user to tick a box instead of working around a refusal.
+- Honest limit: this guards a cooperating agent; a program running as the same user can read files directly.
+- Built: permissions.py (PERMISSIONS, ROUTES, load/save, log, connection file), server guard()/user_only(),
+  bus messages (view, notice) on /api/live, routes /api/view, /api/view/current, /api/settings/agents[/log],
+  /api/agent/help; views/settings.js; agent-bar in index.html (aria-live, not role=status: tests query
+  [role=status]); agent/SKILL.md; `elynx ui --agent-skill`. Copy-as-LaTeX returns text only, so it needs no box;
+  latex_exports and data_exports have no route yet (step 7).
