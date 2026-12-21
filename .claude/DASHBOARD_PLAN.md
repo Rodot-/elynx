@@ -99,3 +99,18 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
   (state change from active to ended, detected client-side); `views/runs.js`. One `step` event kind
   (`runs.step()`, `elynx_data.benchmarks.progress.Steps`), not step_start/step_done; `results` event from
   `Report.write`; generate's `class_start` has index/total. Browser test uses `fake_run.py` (one per browser).
+
+## Step 5: run builder, estimates, launching (branch dashboard-builder, plan in its PR)
+- Settings schema (`configs/schema.yaml`): every run-file setting with type, default, choices, unit and one line of
+  help; a test checks it against `default.yaml` and the settings the code reads. The docs' configuration table is
+  generated from it (one source).
+- Run builder page: start from a run file in `configs/runs/` or a dataset's saved config; a form generated from the
+  schema (common settings first, "all settings" below); a live YAML preview; a diff against the starting file;
+  save as a new run file (never overwrites without asking).
+- Estimates before starting: objects per class, disk (0.3 MB/object real surveys, measured extras), time and memory
+  per job from past runs' events (class_done: simulated, seconds) and a shipped table measured on TRAIN_03_dev;
+  shown as ranges, with the resource check of `elynx runs start`.
+- Launching: `generate`, the `add-*` commands and `bench` through `runs.start` (detached, keeps going when the page
+  closes), with memory/CPU caps and niceness; a confirmation dialog that shows the exact command and estimates.
+- Cancel / Cancel after step / Resume buttons on the Runs page, each with a confirmation (agreed in #149).
+- A test: every CLI command and every schema setting is either in the builder or listed as left out on purpose.
