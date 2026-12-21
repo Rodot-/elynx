@@ -229,7 +229,8 @@ Still to do:
   for papers, and let an assistant help, with permissions you control
   ([#144](https://github.com/Rodot-/elynx/issues/144)). Step 1, the run registry and `elynx runs`, step 2, the
   dataset explorer, step 3, the benchmark result pages, step 4, following runs live, step 5, making run files
-  and starting runs with estimates, and step 6, assistants and the Settings page ({doc}`dashboard`), are done.
+  and starting runs with estimates, step 6, assistants and the Settings page, and the first extra, LaTeX exports
+  for papers ({doc}`dashboard`), are done.
   An MCP server on the same API and permissions comes later.
 
 (code-style)=

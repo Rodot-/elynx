@@ -130,7 +130,11 @@ export async function render(root, ctx) {
   const savedNote = el("p", { class: "hint" });
   function drawSave() {
     savedNote.replaceChildren(b.saved ? el("span", {}, "Saved: ", el("code", {}, b.saved), " ",
-      el("button", { type: "button", onclick: () => copyText(b.saved, "Path copied") }, "Copy path")) : "Not saved yet. A run starts from a saved file.");
+      el("button", { type: "button", onclick: () => copyText(b.saved, "Path copied") }, "Copy path"), " ",
+      el("button", { type: "button", title: "A LaTeX table of the settings that differ from the defaults", onclick: async () => {
+        const { exportDialog } = await import("./export.js");
+        exportDialog(ctx, { kind: "runfile", run_file: b.saved }, "settings table");
+      } }, "Settings table for a paper…")) : "Not saved yet. A run starts from a saved file.");
   }
   async function save(overwrite = false) {
     const body = { form: b.form, name: nameIn.value, folder: folderIn.value, overwrite };

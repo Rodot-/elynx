@@ -25,7 +25,7 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 
-from . import bench, builder, codegen, data, live, permissions, registry
+from . import bench, builder, codegen, data, latex, live, permissions, registry
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "elynx_ui_token"
@@ -503,6 +503,88 @@ def create_app(
                                   body.get("caps") or {})  # fmt: skip
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+
+    # ---------------------------------------------------------------- LaTeX exports (step 7a)
+    app.state.exports = []  # folders written by this dashboard (the only ones it zips)
+
+    def export_view(body: dict) -> dict:
+        """The export's view with folder indices turned into paths."""
+        view = dict(body.get("view") or {})
+        if isinstance(view.get("dataset"), int):
+            view["dataset"] = str(ds(view["dataset"]).path)
+        if isinstance(view.get("benchmarks"), int):
+            try:
+                view["benchmarks"] = str(app.state.benchmarks[view["benchmarks"]].path)
+            except IndexError:
+                raise HTTPException(404, "no such benchmark folder") from None
+        return view
+
+    @app.get("/api/export/styles")
+    def export_styles() -> dict:
+        """Journal styles (installed or what to install), export kinds and the default folder."""
+        import elynx
+
+        return {
+            "styles": latex.styles(),
+            "kinds": latex.KINDS,
+            "folder": str(Path(elynx.OUTPUT_DIR) / "exports" / "latex"),
+        }
+
+    @app.post("/api/export/preview")
+    def export_preview(body: dict) -> dict:
+        """What an export would contain, without writing: ``{view, style, siunitx}``."""
+        try:
+            ex = latex.make(export_view(body), body.get("style", "aastex"),
+                            bool(body.get("siunitx")))  # fmt: skip
+        except (ValueError, RuntimeError, FileNotFoundError, KeyError) as e:
+            raise HTTPException(400, str(e)) from e
+        files = []
+        for name, d in ex.files.items():
+            text = d if isinstance(d, str) else None
+            files.append({"name": name, "bytes": len(d), "text": text[:4000] if text else None})
+        return {"files": files, "notes": ex.notes, "inputs": ex.inputs}
+
+    @app.post("/api/export")
+    def export_write(body: dict, request: Request) -> dict:
+        """Write an export: ``{view, style, siunitx, name, folder, overwrite, compile}``."""
+        name = str(body.get("name") or "")
+        guard(request, "latex_exports", f"LaTeX export {name}")
+        if body.get("overwrite"):
+            guard(request, "delete_overwrite", f"replace LaTeX export {name}")
+        try:
+            folder = latex.default_folder(name)  # checks the name
+            if body.get("folder"):
+                folder = Path(body["folder"]) / name
+            ex = latex.make(export_view(body), body.get("style", "aastex"),
+                            bool(body.get("siunitx")))  # fmt: skip
+            out = latex.write(ex, folder, bool(body.get("overwrite")))
+        except FileExistsError as e:
+            return {"exists": True, "detail": str(e)}
+        except (ValueError, RuntimeError, FileNotFoundError, KeyError, OSError) as e:
+            raise HTTPException(400, str(e)) from e
+        app.state.exports.append(str(out.resolve()))
+        res: dict[str, Any] = {"folder": str(out), "files": sorted(ex.files), "notes": ex.notes,
+                               "inputs": ex.inputs}  # fmt: skip
+        if body.get("compile"):
+            res["compiled"] = latex.compile_preview(out)
+        return res
+
+    @app.get("/api/export/zip")
+    def export_zip(folder: str) -> Response:
+        """A zip of a folder this dashboard exported (no other folders)."""
+        import io
+        import zipfile
+
+        p = Path(folder).resolve()
+        if str(p) not in app.state.exports or not p.is_dir():
+            raise HTTPException(404, "not a folder exported by this dashboard")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for f in sorted(p.iterdir()):
+                if f.is_file():
+                    z.write(f, f"{p.name}/{f.name}")
+        return Response(buf.getvalue(), media_type="application/zip", headers={
+            "Content-Disposition": f'attachment; filename="{p.name}.zip"'})  # fmt: skip
 
     # ------------------------------------------------------- assistants and settings (step 6)
     @app.get("/api/view")

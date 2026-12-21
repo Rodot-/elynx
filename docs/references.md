@@ -4,7 +4,9 @@ Papers, data sets and software that elynx and its documentation use. Each entry 
 Short citations elsewhere in the docs (such as "Kessler et al. 2019") link here.
 
 Links go to arXiv, the journal (DOI) or the NASA ADS record. If you publish work that uses elynx data, see
-[How to cite](#how-to-cite) at the end.
+[How to cite](#how-to-cite) at the end. The same references are in `docs/references.bib` (BibTeX from NASA ADS, one
+entry per reference here, keyed by its anchor: `kessler2019`); a test checks that the two match. Add a reference to
+both.
 
 ## Simulation tools
 

@@ -94,6 +94,7 @@ export function download(name, text, type = "text/plain") {
 const state = {
   info: null, datasets: [], dataset: null, page: "explorer", view: { ...DEFAULT_VIEW }, object: null,
   benchmarks: [], bench: { ...DEFAULT_BENCH }, runs: { ...DEFAULT_RUNS }, builder: { ...DEFAULT_BUILDER },
+  display: {}, // how things are drawn: truth curves, host-image scales (views/object.js)
 };
 
 function readHash() {
@@ -107,12 +108,13 @@ function readHash() {
       bench: { ...DEFAULT_BENCH, ...(s.bench || {}) },
       runs: { ...DEFAULT_RUNS, ...(s.runs || {}) },
       builder: { ...DEFAULT_BUILDER, ...(s.builder || {}) },
+      display: s.display || {},
     });
   } catch (_) { /* a bad link: keep the defaults */ }
 }
 
 function currentView() {
-  return { dataset: state.dataset, page: state.page, view: state.view, object: state.object, bench: state.bench, runs: state.runs, builder: state.builder };
+  return { dataset: state.dataset, page: state.page, view: state.view, object: state.object, bench: state.bench, runs: state.runs, builder: state.builder, display: state.display };
 }
 
 export function saveState() {
@@ -136,6 +138,7 @@ async function applyView(msg) {
     bench: v.bench ? { ...DEFAULT_BENCH, ...v.bench } : state.bench,
     runs: v.runs ? { ...DEFAULT_RUNS, ...v.runs } : state.runs,
     builder: v.builder ? { ...DEFAULT_BUILDER, ...v.builder } : state.builder,
+    display: v.display ? { ...v.display } : state.display,
   });
   if (v.dataset !== undefined) await loadDatasets();
   if (v.bench) await loadBenchmarks();
@@ -342,7 +345,7 @@ export async function openObject(snid, save = true) {
   panel.dataset.key = key;
   const mod = await import("/static/views/object.js");
   await mod.render(panel, snid, {
-    api, state, saveState, el, toast, copyText, download,
+    api, state, saveState, el, toast, copyText, download, confirmBox,
     close: () => { state.object = null; saveState(); panel.hidden = true; panel.dataset.key = ""; },
   });
 }
