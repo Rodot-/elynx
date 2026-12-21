@@ -152,3 +152,13 @@ page, caps pre-filled with half the machine, shipped table + "Measure now" pilot
   /api/agent/help; views/settings.js; agent-bar in index.html (aria-live, not role=status: tests query
   [role=status]); agent/SKILL.md; `elynx ui --agent-skill`. Copy-as-LaTeX returns text only, so it needs no box;
   latex_exports and data_exports have no route yet (step 7).
+
+## Step 7a plan: exports for papers and data exports from the page (draft PR)
+- Exporter registry (registry.add_exporter already exists for copy-as-code): each LaTeX export is a function
+  (kind, view state, options) -> files; same code behind the page button and `elynx export-latex VIEW.json`.
+- Kinds: dataset summary table, class-count/selection tables, benchmark result tables + macros (same form as the
+  paper's bench/*.tex), figures (PDF + figure block), one object, run-file settings table, .bib of what was used.
+- Styles: AASTeX 7 (deluxetable), MNRAS, A&A, plain. Output: a folder (zip download) with a README and a header
+  comment in each file (elynx version, dataset fingerprint, view state).
+- Gated by latex_exports (agents); data exports (subset/HATS/alerts/SELDON) from the page by data_exports.
+- Tests compile every kind in each style with pdflatex (skip a style whose class isn't installed).
