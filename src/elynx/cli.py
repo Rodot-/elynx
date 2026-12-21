@@ -908,6 +908,43 @@ def export_dozynki_cmd(
         raise typer.Exit(2) from e
 
 
+@app.command("export-selection")
+def export_selection_cmd(
+    dataset: Path = typer.Argument(..., help="Dataset folder (only read)."),
+    out: Path = typer.Option(..., "--out", "-o", help="Export folder (one folder per format)."),
+    formats: list[str] = typer.Option(
+        ..., "--format", "-f", help="hats, dozynki, alerts or seldon (repeat for several)."
+    ),
+    ids: Path | None = typer.Option(
+        None, "--ids", help="Export only the objects in this file (one SNID per line)."
+    ),
+    overwrite: bool = typer.Option(
+        False, "--overwrite", help="Replace folders in OUT not made by an earlier run of this."
+    ),
+    resume: bool = typer.Option(
+        False, "--resume", help="Continue an earlier run (the same as running it again)."
+    ),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """Export a dataset, or chosen objects of it, in several formats as one resumable job.
+
+    With --ids, first makes a smaller dataset of those objects (OUT/SUBSET, kept); then each
+    format in turn (OUT/HATS, OUT/DOZYNKI, OUT/ALERTS, OUT/SELDON). Running it again, or
+    ``elynx runs resume``, skips the formats already made.
+    """
+    from elynx.config import apply_niceness
+    from elynx.export_selection import export_selection
+
+    apply_niceness(niceness)
+    try:
+        export_selection(dataset, out, [f.lower() for f in formats],
+                         ids=ids.read_text().split() if ids else None,
+                         overwrite=overwrite, log=typer.echo)  # fmt: skip
+    except (FileExistsError, FileNotFoundError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+
+
 @app.command("alerts")
 def alerts_cmd(
     dataset: Path = typer.Argument(..., help="Dataset folder (only read)."),

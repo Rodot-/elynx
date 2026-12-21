@@ -26,6 +26,14 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   `elynx settings show/set/reset` (stored in `~/.config/elynx/settings.yaml`): where the records live
   (`runs.state_dir`), how cancel stops a run (`runs.cancel`: at once, the default, or after the current class), and
   the resource check (`runs.check_resources`).
+- **Dashboard step 7b: data exports from the page (#144).** *Export data…* on the Datasets page (whole dataset) and
+  in the explorer's selection bar (selected objects; replaces *How to export…*) starts a recorded run.
+  - **New command `elynx export-selection DS -o DIR -f FORMAT [--ids FILE]`:** with ids, first a smaller dataset of
+    them (`DIR/SUBSET`, kept), then each format (`HATS`, `DOZYNKI`, `ALERTS`, `SELDON`). One step per format on the
+    Runs page; `DIR/export_state.json` records finished formats, so resuming skips them and redoes an interrupted
+    one. Folders it didn't make are only replaced with `--overwrite` (the page asks first).
+  - HATS: very small catalogues are now made without hats-import's sky pictures, which fail for them.
+  - Assistants need *Data exports* (and *Delete or overwrite* to replace folders).
 - **Dashboard step 2: explore a dataset in the browser (#144).** New package `packages/elynx_interactive` and command
   `elynx ui [-d DATASET]` (read-only). Without `-d`, a folder picker opens at `$ELYNX_OUTPUT_DIR`.
   - **Explorer:** every object on a sky map or on any two HEAD columns, coloured by broad class, class or any column,

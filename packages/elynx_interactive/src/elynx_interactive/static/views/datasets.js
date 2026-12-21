@@ -24,6 +24,10 @@ export async function render(root, ctx) {
       const { exportDialog } = await import("./export.js");
       exportDialog(ctx, { kind: "dataset", dataset: state.dataset }, s.name);
     } }, "Export for a paper…"),
+    el("button", { type: "button", class: "export-btn", title: "HATS, dozynki, alerts or SELDON files of the whole dataset", onclick: async () => {
+      const { dataExportDialog } = await import("./dataexport.js");
+      dataExportDialog(ctx, { label: s.name });
+    } }, "Export data…"),
     el("p", { class: "status" }, s.path),
     el("table", { class: "facts" }, el("tbody", {},
       el("tr", {}, el("th", {}, "Objects"), el("td", { class: "num" }, s.objects.toLocaleString())),
