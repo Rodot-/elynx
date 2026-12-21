@@ -265,13 +265,14 @@ def test_export_table_dialog(page, server, browser):
         f"dialog.table-export .export-summary code:has-text('tab_{browser.browser_type.name}')"
     )
     page.wait_for_selector("dialog.table-export .export-summary code:has-text('-f parquet')")
-    shot(page, "export_table", browser)
+    # (the screenshot comes last: it swaps real folders for $ELYNX_OUTPUT_DIR in the page's fields)
     page.click("dialog.table-export button:has-text('Export'):not(:has-text('table'))")
     page.wait_for_selector("dialog.confirm[open] .warn:has-text('No filter')")
     page.click("dialog.confirm button:has-text('Export')")
     page.wait_for_selector("dialog.table-export .export-summary :text('table.parquet')")
     assert page.locator("dialog.table-export progress").get_attribute("value") == "1"
     assert not page.errors, page.errors
+    shot(page, "export_table", browser)
 
 
 def test_new_column_types(page, server, browser):

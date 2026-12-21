@@ -410,9 +410,10 @@ view shows (on the plot and passing its filters) as a table, for TOPCAT, a sprea
 
 ```{figure} _static/dashboard/export_table.png
 :width: 100%
-:alt: The Export table dialog with columns, formats, options, the folder, the estimate and the command
+:alt: The Export table dialog with columns, formats, options and the folder, after writing: the files and a full progress bar
 
-Choose columns, formats and options; the dialog shows the rows, a rough size, warnings and the command.
+Choose columns, formats and options; before writing, the dialog shows the rows, a rough size, warnings and the
+command. Here the table has been written: the files are listed under a full progress bar.
 ```
 
 - **Where:** a *Choose a folder* dialog opens first, starting at `$ELYNX_OUTPUT_DIR/exports/tables/`; the table goes
