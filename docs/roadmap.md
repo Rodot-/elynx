@@ -228,7 +228,8 @@ Still to do:
 * An interactive dashboard in the browser: explore datasets and benchmark results, follow and start runs, export
   for papers, and let an assistant help, with permissions you control
   ([#144](https://github.com/Rodot-/elynx/issues/144)). Step 1, the run registry and `elynx runs`, step 2, the
-  dataset explorer, and step 3, the benchmark result pages ({doc}`dashboard`), are done.
+  dataset explorer, step 3, the benchmark result pages, and step 4, following runs live ({doc}`dashboard`), are
+  done.
 
 (code-style)=
 ## Docstrings, type hints and code style

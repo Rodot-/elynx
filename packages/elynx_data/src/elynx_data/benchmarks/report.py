@@ -11,6 +11,8 @@ from typing import Any
 
 import pandas as pd
 
+from .progress import _event
+
 
 def dataset_fingerprint(folder: str | Path) -> dict:
     """Name and SHA-256 of a dataset's ``A_DATASET.json`` (identifies the exact dataset).
@@ -153,4 +155,6 @@ class Report:
         (self.folder / "results.json").write_text(
             json.dumps({"provenance": prov, "results": self.numbers}, indent=1, default=str)
         )
+        # the run's record links to the results (elynx runs, the dashboard's Runs page)
+        _event("results", folder=str(self.folder), message=f"results written: {self.title}")
         return path

@@ -94,6 +94,7 @@ def export_commands(path: Path, ids_file: str) -> list[dict]:
 add_page("datasets", "Datasets", "views/datasets.js", 10)
 add_page("explorer", "Explorer", "views/explorer.js", 20)
 add_page("benchmarks", "Benchmarks", "views/benchmarks.js", 30, needs_dataset=False)
+add_page("runs", "Runs", "views/runs.js", 40, needs_dataset=False)
 
 # ---------------------------------------------------------------------------- benchmark views
 add_bench_view("gap_closed", "Gap closed", "views/bench_gap.js", ["T3"], "gap_closed")

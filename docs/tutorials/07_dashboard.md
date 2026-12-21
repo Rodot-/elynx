@@ -13,7 +13,7 @@ with the lasso (step 7) is not tested automatically.
 Once, in the elynx environment:
 
 ```bash
-conda install -c conda-forge fastapi-core uvicorn
+conda install -c conda-forge fastapi-core uvicorn psutil
 pip install -e packages/elynx_interactive --no-deps
 ```
 

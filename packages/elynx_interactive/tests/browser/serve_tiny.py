@@ -1,8 +1,10 @@
-"""Serve the dashboard on a tiny made-up dataset and benchmark folder, for the browser tests.
+"""Serve the dashboard on a tiny made-up dataset, benchmark folder and run history, for the
+browser tests.
 
 Usage: python serve_tiny.py PORT TOKEN FOLDER   (FOLDER: where to write the tiny dataset)
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,5 +22,24 @@ if not ds.exists():
 bench = folder / "tiny_bench"
 if not bench.exists():
     write_bench(folder)
+# run history: a finished benchmark run with its results, and a generate run that is still going
+from elynx import runs  # noqa: E402
+
+if not runs.all_runs():
+    with runs.track(["bench", "classify", "-o", str(bench)]):
+        runs.step("fine lc seed 0", 1, 2)
+        runs.step("fine lc seed 1", 2, 2)
+        runs.event("results", folder=str(bench / "T3"), message="results written: T3")
+# one per browser, since each browser's test watches its own run finish
+fakes = [
+    subprocess.Popen(
+        [sys.executable, str(Path(__file__).with_name("fake_run.py")), str(folder), b]
+    )
+    for b in ("chromium", "firefox")
+]
 app = create_app([ds], token=token, benchmarks=[bench])
-uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+try:
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning", timeout_graceful_shutdown=1)
+finally:
+    for f in fakes:
+        f.terminate()

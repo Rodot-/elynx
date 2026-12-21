@@ -721,7 +721,8 @@ def add_surveys(
     classes = [c for c in (classes or all_classes) if (ddir / f"{genversion}_{c}").is_dir()]
     jobs = max(1, min(int(jobs), MAX_JOBS))
     summary = {}
-    for cname in classes:
+    for i_class, cname in enumerate(classes, 1):
+        runs.step(cname, i_class, len(classes))
         prefix = f"{genversion}_{cname}"
         mdir = ddir / prefix
         stems = chunk_stems(mdir)

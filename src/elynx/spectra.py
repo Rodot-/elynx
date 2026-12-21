@@ -663,12 +663,18 @@ def add_spectra(
     prefix = meta["genversion"]
     done: dict = {}
     totals = {"n": 0, "queued": 0, "spectra": 0, "classifiable": 0}
-    for mdir in sorted(
-        p for p in ddir.iterdir() if p.is_dir() and p.name.startswith(prefix + "_")
-    ):
+    from elynx import runs
+
+    mdirs = [
+        p
+        for p in sorted(ddir.iterdir())
+        if p.is_dir()
+        and p.name.startswith(prefix + "_")
+        and (not classes or p.name[len(prefix) + 1 :] in classes)
+    ]
+    for i_class, mdir in enumerate(mdirs, 1):
         cname = mdir.name[len(prefix) + 1 :]
-        if classes and cname not in classes:
-            continue
+        runs.step(cname, i_class, len(mdirs))
         stems = chunk_stems(mdir)
         if not stems:
             continue

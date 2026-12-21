@@ -50,6 +50,7 @@ import numpy as np
 import pandas as pd
 
 from .classes import BenchClassMap
+from .progress import Steps
 from .report import Report
 from .sequence import SIDES, make_exports
 
@@ -720,10 +721,12 @@ def run_interpolate(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None
                     p = run_gp(test[ts], hids[(ts, t)], pivot[ts][0], lt, jobs)
                     add("gp_shared", rn, t, 0, test[ts], hids[(ts, t)], p, groups[ts])
     if "np" in models:
+        steps = Steps("T6", len(SIDES) * len(sc.get("seeds", [0, 1, 2])))
         for side in SIDES:
             val = load_objects(ex[side], "val", sc.get("val_per_class"), 0)
             bf = _np_bands(pivot[side])
             for seed in [int(x) for x in sc.get("seeds", [0, 1, 2])]:
+                steps(f"np {side} seed {seed}")
                 net = train_np(train_objs(side), val, bf, seed, sc, dev)
                 for rn, ts in runs_for(side):
                     bt = _np_bands(pivot[ts])

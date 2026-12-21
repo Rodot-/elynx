@@ -58,6 +58,7 @@ from .interpolate import (
     score,
     shared_time_scale,
 )
+from .progress import Steps
 from .report import Report
 from .sequence import SIDES, _label_table, _names, make_exports
 
@@ -620,6 +621,7 @@ def run_forecast(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
                 preds = {c: run_gp_forecast(test[ts], sets[(ts, c)], pivot[ts][0], lt, jobs)
                          for c in cuts}  # fmt: skip
                 add_forecast("gp_shared", rn, 0, ts, preds)
+    steps = Steps("T7")
     for gm, mode in (("gru", "cut"), ("gru_full", "full")):
         if gm not in models:
             continue
@@ -628,6 +630,7 @@ def run_forecast(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
             lab = {s: _label_table(ex[s], s, level, cmap, names) for s in SIDES}
             for side in SIDES:
                 for seed in [int(x) for x in sc.get("seeds", [0, 1, 2])]:
+                    steps(f"{gm} {level} {side} seed {seed}")
                     net = train_forecaster(
                         train_objs(side),
                         val_objs(side),

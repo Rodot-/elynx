@@ -27,6 +27,7 @@ import pandas as pd
 
 from .classes import BenchClassMap
 from .classify import scores
+from .progress import Steps
 from .report import Report
 
 logger = logging.getLogger(__name__)
@@ -381,10 +382,14 @@ def run_sequence(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
     ex = make_exports(cfg, paths)
     tests = {"elynx": (ex["elynx"], "elynx"), "elasticc": (ex["elasticc"], "elasticc")}
     rows = []
+    photoz = [False, True] if sc.get("host_features", True) else [False]
+    n_seeds = len(sc.get("seeds", [0, 1, 2]))
+    steps = Steps("T4", 2 * len(sc.get("models", ["gru", "transformer"])) * len(photoz) * n_seeds)
     for level in ("fine", "broad"):
         for kind in sc.get("models", ["gru", "transformer"]):
-            for use_photoz in [False, True] if sc.get("host_features", True) else [False]:
+            for use_photoz in photoz:
                 for seed in [int(s) for s in sc.get("seeds", [0, 1, 2])]:
+                    steps(f"{level} {kind}{' +photo-z' if use_photoz else ''} seed {seed}")
                     common = dict(level=level, kind=kind, use_photoz=use_photoz, seed=seed,
                                   cmap=cmap, sc=sc, device=dev)  # fmt: skip
                     pa = train_and_predict(ex["elynx"], tests, side="elynx", **common)
