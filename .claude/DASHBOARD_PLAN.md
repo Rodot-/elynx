@@ -82,3 +82,11 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
 - Done as planned. Defaults: group by a model-like label, colour by a run-like one (labels with at most 8 values),
   other labels fixed to the first row's values; count columns (n, n_*) never the default metric. Rows lacking a fixed
   label are kept (T7 mixes forecast and classify rows).
+
+## Step 4: live monitoring, notifications, run history (branch dashboard-live, plan in its PR)
+- Runs page: every run in the registry (live state), per-run progress (per class for generate, per step for bench),
+  log tail, events timeline, memory/CPU of the run's processes; links to the dataset (explorer) and benchmark folder.
+- One live channel: Server-Sent Events (`/api/events`, no new package; works in Firefox and Chromium).
+- Benchmarks write progress events (`step_start`/`step_done` with step, index, total) through `runs.event`.
+- Notifications: in-page toast + browser notification when a run finishes, fails or stops responding.
+- Run history: finished runs with duration, outcome, command and folder; filters.
