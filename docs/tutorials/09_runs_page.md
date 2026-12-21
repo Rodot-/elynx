@@ -25,7 +25,7 @@ Click **Runs**. The run is under *Going now*, with its progress and a rough time
 - its progress per class (objects kept so far, out of the class's target);
 - the memory and CPU it uses;
 - its log, growing as the run goes;
-- the commands to cancel, resume or follow it in a terminal.
+- buttons to cancel it, and the same actions as commands for a terminal.
 
 ```{figure} ../_static/dashboard/runs.png
 :width: 100%
@@ -43,9 +43,12 @@ run is still there, further along. The link in the address bar opens the same ru
 
 ## 4. Cancel and resume
 
-Copy *Cancel after the current class* (`elynx runs cancel --after-step RUN`) into a terminal. The run shows
-*stopping* until its current class is written, then *cancelled*, and a message says so. Copy *Resume*
-(`elynx runs resume RUN`): a new run continues with the next class and shows under *Going now*.
+Click *Cancel after the current class* and confirm. The run shows *stopping* until its current class is written,
+then *cancelled*, and a message says so. Click *Resume…*: the dialog shows the command and the limits (half of this
+machine); confirm, and a new run continues with the next class and shows under *Going now*.
+
+The same actions work from a terminal: `elynx runs cancel --after-step RUN` and `elynx runs resume RUN` (the
+*Commands* list has them ready to copy).
 
 ## 5. History
 

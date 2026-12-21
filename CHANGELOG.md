@@ -61,6 +61,27 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     went; `add-survey`, `add-spectra` and `add-host-seds` report each class, `add-host-images` each batch of hosts,
     and `generate` numbers its classes. New helper `elynx.runs.step()`.
 
+- **Dashboard step 5: make run files and start runs (#144).** A new *New run* page in `elynx ui`:
+  - **Settings form** made from `configs/schema.yaml`, a new list of every run-file setting (107) with type,
+    default, choices, unit and one line of help. Start from a shipped run file, a saved one, an open dataset's
+    settings or the defaults; mistakes (unknown settings with a suggestion, wrong types, bad choices) are listed as
+    you type; the run file's text and the changes are shown; save to `$ELYNX_OUTPUT_DIR/run_files/` (never replaces a
+    file without asking). New module `elynx.schema` (`check`, `flatten`, `diff`). The Configuration page's table of
+    settings is now made from the same list when the docs are built, so it covers every setting (it listed about 20).
+  - **Estimates** (new module `elynx.estimate`, numbers in `configs/estimates.yaml`): objects per class (cached
+    pilot runs for rate and tempered sizes, else an even split), disk, time and memory, as ranges. Time per object
+    per class comes from TRAIN_03's log and is replaced by newer runs: `generate`'s `class_done` events now record
+    `seconds` and `jobs`, and every run records its peak memory in `status.json`. `elynx runs start`'s disk check uses
+    the same estimates; it counted the 0.3 MB per object as Parquet only and doubled it for FITS, but 0.3 MB already
+    includes both.
+  - **Starting runs:** `generate`, `add-survey`, `add-host-images`, `add-host-seds`, `add-spectra`, `yields`
+    (*Measure class sizes now*) and every `bench` test, with forms made from each command's own options and limits
+    pre-filled with half of the machine. A confirmation shows the exact `elynx runs start` command, the estimate and
+    any resource warnings first. `elynx yields` is now a recorded run.
+  - **Runs page buttons:** *Cancel now*, *Cancel after the current class* and *Resume…*, each after a confirmation.
+  - **Tests:** every CLI command is startable from the page or listed as left out with a reason; every setting in
+    `default.yaml` and the run files is in the schema with the same default; browser tests for the new page and the
+    buttons in Chromium and Firefox. Docs: the dashboard page, tutorial 10, the runs page and the Configuration page.
 - **4MOST spectra (#37).** New run setting `spectra:` and command `elynx add-spectra`: objects picked by TiDES's
   live selection (LSST, 5σ in 3 bands over 2 nights, brighter than 22.5 mag, a 4-day queue that each later bright
   observation extends by 4 days) get one 4MOST spectrum

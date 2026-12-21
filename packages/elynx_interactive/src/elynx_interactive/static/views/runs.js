@@ -1,7 +1,7 @@
-// Runs: every run in the run registry (elynx runs) on this machine, live, read-only.
+// Runs: every run in the run registry (elynx runs) on this machine, live.
 // The list updates through the dashboard's live channel; an open run has its own channel for
-// its details and new log lines. Cancel and resume are commands to copy (buttons come later,
-// with a confirmation).
+// its details and new log lines. Cancel and Resume buttons ask first; the same actions are also
+// shown as commands to copy.
 
 const ICON = {
   starting: "…", running: "●", stopping: "…", unresponsive: "?", finished: "✓", failed: "✕",
@@ -40,7 +40,7 @@ function bar(el, fraction, label) {
 }
 
 export async function render(root, ctx) {
-  const { api, state, el, saveState, onRuns, copyText, toast } = ctx;
+  const { api, state, el, saveState, onRuns, copyText, toast, confirmBox } = ctx;
   const r = state.runs;
   const head = await api("/api/runs");
 
@@ -125,6 +125,7 @@ export async function render(root, ctx) {
     const progBox = el("div");
     const resBox = el("div", { class: "controls" });
     const cmdBox = el("div");
+    const actBox = el("div", { class: "controls" });
     const linkBox = el("div", { class: "controls" });
     const logPre = el("pre", { class: "log", tabindex: 0, "aria-label": "Log" });
     const logNote = el("p", { class: "hint" });
@@ -136,8 +137,8 @@ export async function render(root, ctx) {
       el("table", { class: "facts" }, facts),
       el("h3", {}, "Progress"), progBox,
       el("h3", {}, "Resources"), resBox,
-      linkBox,
-      el("h3", {}, "Commands"), el("p", { class: "hint" }, "Copy these into a terminal; buttons come in a later step."), cmdBox,
+      actBox, linkBox,
+      el("h3", {}, "Commands"), el("p", { class: "hint" }, "The same actions, to copy into a terminal."), cmdBox,
       el("h3", {}, "Log"), logNote, logPre,
       el("details", {}, el("summary", {}, "Events"),
         el("table", {}, el("thead", {}, el("tr", {}, ["Time", "Kind", "Message"].map((h) => el("th", {}, h)))), evBody))));
@@ -209,6 +210,7 @@ export async function render(root, ctx) {
         } }, `Open results: ${base(folder)}`));
       }
       linkBox.replaceChildren(...links);
+      actBox.replaceChildren(...actions(d));
 
       cmdBox.replaceChildren(...d.commands.map((c) => el("div", { class: "cmd" },
         el("span", { class: "hint" }, c.title), el("pre", {}, c.command),
@@ -216,6 +218,56 @@ export async function render(root, ctx) {
 
       evBody.replaceChildren(...[...d.events].reverse().map((e) => el("tr", {},
         el("td", {}, when(e.time)), el("td", {}, e.kind), el("td", {}, e.message ?? ""))));
+    }
+
+    // Cancel and Resume, each after a confirmation (#149: buttons come with step 5)
+    function actions(d) {
+      const out = [];
+      const mine = d.info?.host === head.host;
+      if (d.active && mine) {
+        out.push(el("button", { type: "button", class: "danger", onclick: () => cancel(d, "now") }, "Cancel now"));
+        if (d.info?.stepped) out.push(el("button", { type: "button", onclick: () => cancel(d, "after_step") }, "Cancel after the current class"));
+      }
+      if (!d.active && d.info?.resumable && mine && d.state !== "finished") {
+        out.push(el("button", { type: "button", class: "primary", onclick: () => resume(d) }, "Resume…"));
+      }
+      return out;
+    }
+
+    async function cancel(d, mode) {
+      const text = mode === "now"
+        ? "It stops at once. Files it was writing for the current step may be incomplete; Resume redoes that step."
+        : "It finishes the class it is working on, then stops. Resume continues with the next class.";
+      if (!(await confirmBox(mode === "now" ? "Cancel this run now?" : "Cancel after the current class?",
+        [el("pre", {}, d.command), el("p", {}, text)], mode === "now" ? "Cancel the run" : "Ask it to stop", { danger: mode === "now" }))) return;
+      try {
+        const r = await api(`/api/runs/${encodeURIComponent(d.id)}/cancel`, { method: "POST", body: { mode } });
+        toast(r.message);
+      } catch (e) { toast(e.message); }
+    }
+
+    async function resume(d) {
+      let caps = { memory: "", cpus: "", nice: 10 };
+      try { caps = (await api("/api/builder/info")).caps; } catch (_) { /* keep empty caps */ }
+      const mem = el("input", { type: "text", size: 6, value: caps.memory ?? "", "aria-label": "Memory cap" });
+      const cpu = el("input", { type: "number", min: 1, size: 4, value: caps.cpus ?? "", "aria-label": "Cores" });
+      const nice = el("input", { type: "number", min: 0, max: 19, size: 3, value: caps.nice ?? 10, "aria-label": "Niceness" });
+      const ok = await confirmBox("Resume this run?", [
+        el("p", {}, "A new run starts in the background and continues where this one stopped:"),
+        el("pre", {}, d.commands.find((c) => c.command.includes("resume"))?.command ?? d.command),
+        el("p", { class: "hint" }, "Limits, pre-filled with half of this machine (empty: no cap):"),
+        el("div", { class: "controls" }, el("label", {}, "Memory", mem), el("label", {}, "Cores", cpu), el("label", {}, "Niceness", nice)),
+      ], "Resume");
+      if (!ok) return;
+      try {
+        const r = await api(`/api/runs/${encodeURIComponent(d.id)}/resume`, { method: "POST",
+          body: { caps: { memory: mem.value.trim() || null, cpus: cpu.value ? Number(cpu.value) : null, nice: Number(nice.value || 10) } } });
+        toast(`Started run ${r.run_id}`);
+        state.runs.selected = r.run_id;
+        saveState();
+        drawList();
+        openDetail();
+      } catch (e) { toast(e.message); }
     }
 
     function addLog(lg) {

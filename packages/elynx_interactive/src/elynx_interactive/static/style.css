@@ -107,3 +107,19 @@ pre.log { max-height: 24rem; overflow: auto; background: var(--page); border: 1p
 .cmd { display: flex; gap: .5rem; align-items: center; margin: .2rem 0; flex-wrap: wrap; }
 .cmd .hint { min-width: 14rem; }
 .cmd pre { margin: 0; padding: .2rem .5rem; background: var(--page); border-radius: 4px; flex: 1; overflow-x: auto; }
+
+/* Run builder */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: .6rem 1rem; margin: .5rem 0; }
+.field { display: flex; flex-direction: column; gap: .15rem; font-size: .85rem; }
+.field input[type="text"], .field select { width: 100%; }
+.field input[type="checkbox"] { align-self: start; }
+.field-help { font-size: .8rem; }
+.field.changed .field-name code { color: var(--accent); font-weight: 700; }
+.field.changed .field-name::after { content: " (changed)"; color: var(--text-secondary); font-size: .8rem; }
+fieldset { border: 1px solid var(--border); border-radius: 6px; margin: .5rem 0; }
+legend { font-weight: 600; padding: 0 .3rem; }
+.warn { border-left: 4px solid var(--status-warning); background: var(--page); padding: .4rem .8rem; margin: .4rem 0; }
+pre.yaml { max-height: 22rem; overflow: auto; }
+button.danger { border-color: var(--status-critical); color: var(--status-critical); }
+button.primary.danger { background: var(--status-critical); color: #fff; }
+dialog.confirm pre { max-height: 12rem; overflow: auto; }
