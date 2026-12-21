@@ -160,6 +160,53 @@ def test_folder_picker(page, server, browser):
     assert not page.errors, page.errors
 
 
+def test_benchmarks_page(page, server, browser):
+    page.goto(f"{server}/?token={TOKEN}")
+    page.click("nav a:has-text('Benchmarks')")
+    page.wait_for_selector("h2:has-text('tiny_bench')")
+    page.wait_for_selector("#bench-plot .main-svg", timeout=20000)
+    assert page.locator(".dataset-select").is_hidden()  # this page doesn't use a dataset
+    # defaults: group by model, colour by run, window fixed to its first value; seeds averaged
+    assert page.locator("select[aria-label='Group by']").input_value() == "model"
+    assert page.locator("select[aria-label='Colour by']").input_value() == "run"
+    assert page.locator("select[aria-label='window']").input_value() == "all"
+    page.wait_for_function(
+        "document.querySelector('[role=status]').textContent.includes('mean of 3 rows')"
+    )
+    assert page.locator(".bench-table tbody tr").count() == 6
+    shot(page, "benchmarks_chart", browser)
+    # average over the window on purpose: 6 rows per bar
+    page.select_option("select[aria-label='window']", "*")
+    page.wait_for_function(
+        "document.querySelector('[role=status]').textContent.includes('mean of 6 rows')"
+    )
+    # the view is in the link
+    url = page.url
+    page.goto("about:blank")
+    page.goto(url)
+    page.wait_for_function(
+        "document.querySelector('[role=status]')?.textContent.includes('mean of 6 rows')"
+    )
+    # custom view, report (raw HTML not run), figures, provenance
+    page.click("[role=tab]:has-text('Gap closed')")
+    page.wait_for_selector("#bench-gap-plot .main-svg")
+    shot(page, "benchmarks_gap", browser)
+    page.click("[role=tab]:has-text('Report')")
+    page.wait_for_selector(".report table")
+    assert page.locator(".report script").count() == 0
+    page.wait_for_function("document.querySelector('.report img')?.naturalWidth > 0")
+    page.click("[role=tab]:has-text('Figures (1)')")
+    page.wait_for_selector(".gallery img")
+    page.click("[role=tab]:has-text('How it was made')")
+    page.wait_for_selector("td:has-text('abc1234')")
+    # T8's matrix
+    page.click("table.tests a:has-text('T8')")
+    page.click("[role=tab]:has-text('Held-out survey')")
+    page.wait_for_selector("#bench-matrix-plot .main-svg")
+    shot(page, "benchmarks_matrix", browser)
+    assert not page.errors, page.errors
+
+
 def test_no_token(page, server):
     r = page.goto(server + "/")
     assert r.status == 401

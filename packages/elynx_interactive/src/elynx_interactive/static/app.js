@@ -4,6 +4,8 @@
 // (/api/info) and are loaded as modules from /static/<module>; each exports render(root, ctx).
 
 const DEFAULT_VIEW = { x: "SKY", y: null, color: "GROUP", filters: [], max_points: 200000 };
+// Benchmark pages: folder, test, tab and the chart's choices (see views/benchmarks.js).
+const DEFAULT_BENCH = { folder: null, test: null, tab: "chart", table: null, metric: null, group: null, color: null, colorNone: false, fixed: {} };
 
 export async function api(path, options = {}) {
   const opts = { ...options, headers: { ...(options.headers || {}) } };
@@ -66,7 +68,10 @@ export function download(name, text, type = "text/plain") {
 }
 
 // ---------------------------------------------------------------------------- state
-const state = { info: null, datasets: [], dataset: null, page: "explorer", view: { ...DEFAULT_VIEW }, object: null };
+const state = {
+  info: null, datasets: [], dataset: null, page: "explorer", view: { ...DEFAULT_VIEW }, object: null,
+  benchmarks: [], bench: { ...DEFAULT_BENCH },
+};
 
 function readHash() {
   try {
@@ -76,12 +81,13 @@ function readHash() {
     Object.assign(state, {
       dataset: s.dataset ?? state.dataset, page: s.page || state.page,
       view: { ...DEFAULT_VIEW, ...(s.view || {}) }, object: s.object || null,
+      bench: { ...DEFAULT_BENCH, ...(s.bench || {}) },
     });
   } catch (_) { /* a bad link: keep the defaults */ }
 }
 
 export function saveState() {
-  const s = { dataset: state.dataset, page: state.page, view: state.view, object: state.object };
+  const s = { dataset: state.dataset, page: state.page, view: state.view, object: state.object, bench: state.bench };
   history.replaceState(null, "", "#" + encodeURIComponent(JSON.stringify(s)));
 }
 
@@ -106,27 +112,38 @@ const picker = {
     document.getElementById("picker-path").value = res.path;
     document.getElementById("picker-up").disabled = !res.parent;
     const open = document.getElementById("picker-open");
-    open.disabled = !res.is_dataset;
-    open.textContent = res.is_dataset ? "Open this dataset" : "Open (pick a dataset)";
+    open.disabled = !res.is_dataset && !res.is_benchmark;
+    open.textContent = res.is_dataset ? "Open this dataset"
+      : res.is_benchmark ? "Open these benchmark results" : "Open (pick a dataset or benchmark folder)";
     const list = document.getElementById("picker-list");
     list.replaceChildren();
     if (!res.folders.length) list.append(el("li", { class: "hint" }, "No sub-folders here."));
     for (const f of res.folders) {
       list.append(el("li", {}, el("button", {
         type: "button", "data-path": f.path,
-        title: f.is_dataset ? "Choose this dataset (then: Open this dataset)" : "Look inside",
+        title: f.is_dataset ? "Choose this dataset (then: Open this dataset)"
+          : f.is_benchmark ? "Choose these benchmark results (then: Open)" : "Look inside",
         onclick: () => this.go(f.path),
-      }, f.is_dataset ? el("span", { class: "tag" }, "dataset") : "📁", " ", f.name)));
+      }, f.is_dataset ? el("span", { class: "tag" }, "dataset")
+        : f.is_benchmark ? el("span", { class: "tag" }, "benchmarks") : "📁", " ", f.name)));
     }
   },
   async open(path) {
     const err = document.getElementById("picker-error");
+    const bench = !this.current?.is_dataset && this.current?.is_benchmark;
     try {
-      const r = await api("/api/datasets", { method: "POST", body: { path } });
+      const r = await api(bench ? "/api/benchmarks" : "/api/datasets", { method: "POST", body: { path } });
       document.getElementById("picker").close();
-      await loadDatasets();
-      state.dataset = r.id;
-      state.object = null;
+      if (bench) {
+        await loadBenchmarks();
+        state.page = "benchmarks";
+        state.bench = { ...DEFAULT_BENCH, folder: r.id };
+      } else {
+        await loadDatasets();
+        state.dataset = r.id;
+        state.object = null;
+        if (!pageInfo(state.page)?.needs_dataset) state.page = "explorer";
+      }
       saveState();
       renderAll();
     } catch (e) { err.textContent = e.message; }
@@ -144,7 +161,18 @@ function setupPicker() {
   });
 }
 
+export function openPicker(path) { return picker.show(path); }
+
 // ---------------------------------------------------------------------------- pages
+function pageInfo(name) { return state.info.pages.find((p) => p.name === name); }
+
+async function loadBenchmarks() {
+  state.benchmarks = await api("/api/benchmarks");
+  if (state.bench.folder === null || !state.benchmarks.some((b) => b.id === state.bench.folder)) {
+    state.bench = { ...state.bench, folder: state.benchmarks.length ? state.benchmarks[0].id : null };
+  }
+}
+
 async function loadDatasets() {
   state.datasets = await api("/api/datasets");
   const sel = document.getElementById("dataset");
@@ -166,16 +194,21 @@ function renderNav() {
 export async function renderAll() {
   renderNav();
   const root = document.getElementById("page");
-  if (state.dataset === null) {
+  const page = pageInfo(state.page) || state.info.pages[0];
+  document.querySelector(".dataset-select").hidden = page.needs_dataset === false;
+  if (page.needs_dataset !== false && state.dataset === null) {
     root.replaceChildren(el("div", { class: "card" }, el("p", {}, "No dataset open yet."),
       el("button", { class: "primary", onclick: () => picker.show() }, "Open dataset…")));
     return;
   }
-  const page = state.info.pages.find((p) => p.name === state.page) || state.info.pages[0];
+  // each render draws into its own box, so an older render that finishes late (quick clicks)
+  // writes into a box no longer on the page instead of adding to the new one
+  const box = el("div");
+  root.replaceChildren(box);
   const mod = await import("/static/" + page.module);
-  root.replaceChildren();
-  await mod.render(root, { api, state, saveState, renderAll, openObject, el, toast, copyText, download });
-  if (state.object) openObject(state.object, false);
+  if (!box.isConnected) return;
+  await mod.render(box, { api, state, saveState, renderAll, openObject, openPicker, loadBenchmarks, el, toast, copyText, download });
+  if (box.isConnected && state.object && page.needs_dataset !== false) openObject(state.object, false);
 }
 
 export async function openObject(snid, save = true) {
@@ -197,6 +230,7 @@ async function start() {
   setupPicker();
   state.info = await api("/api/info");
   await loadDatasets();
+  await loadBenchmarks();
   document.getElementById("dataset").addEventListener("change", (e) => {
     state.dataset = Number(e.target.value);
     state.object = null;
@@ -206,7 +240,12 @@ async function start() {
   });
   saveState();
   await renderAll();
-  if (!state.datasets.length) picker.show();
+  if (!state.datasets.length && !state.benchmarks.length) picker.show();
+  else if (!state.datasets.length && pageInfo(state.page)?.needs_dataset !== false) {
+    state.page = "benchmarks";
+    saveState();
+    await renderAll();
+  }
 }
 
 start().catch((e) => {

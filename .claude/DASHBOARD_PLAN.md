@@ -69,7 +69,8 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
 - Extras in this step: copy as code, static snapshots (PNG/SVG/standalone HTML).
 - Exports: copyable commands only (launching is step 5).
 
-## Step 3: benchmark result pages (branch dashboard-bench, plan in its PR)
+## Step 3: benchmark result pages (branch dashboard-bench, PR #147; answers: LaTeX to clipboard only, T3+T8 custom
+ views now with more in #148, folder comparison waits for the extra)
 - Benchmark folders (`<out>/<name>/T*/results.json`, `report.md`, `figures/`) opened like datasets: `elynx ui -b DIR`
   or the folder picker (benchmark folders marked).
 - Generic view for every test: pick a table in `results` (lists of rows), a metric, then group/colour by any label
@@ -78,3 +79,6 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
 - Report text (report.md via markdown-it-py, already installed), figures gallery, provenance (datasets with
   fingerprints, git commit, settings).
 - Copy as code (pandas from results.json) and copy as LaTeX table (clipboard only, still read-only).
+- Done as planned. Defaults: group by a model-like label, colour by a run-like one (labels with at most 8 values),
+  other labels fixed to the first row's values; count columns (n, n_*) never the default metric. Rows lacking a fixed
+  label are kept (T7 mixes forecast and classify rows).

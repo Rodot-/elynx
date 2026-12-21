@@ -11,7 +11,7 @@ jupyter lab docs/tutorials        # or open them in VS Code
 
 JupyterLab is not part of the environment; install it with `conda install -c conda-forge jupyterlab` if you want it.
 The pages below show the notebooks with the outputs of a run on 2026-12-08 (tutorial 6: 2026-12-09). Tutorial 6
-also needs the GalSim COSMOS sample (6 GB). Tutorial 7 is a page to follow in the browser, not a notebook.
+also needs the GalSim COSMOS sample (6 GB). Tutorials 7 and 8 are pages to follow in the browser, not notebooks.
 
 ```{toctree}
 :maxdepth: 1
@@ -23,4 +23,5 @@ also needs the GalSim COSMOS sample (6 GB). Tutorial 7 is a page to follow in th
 05_madeup_surveys
 06_host_images
 07_dashboard
+08_benchmark_pages
 ```

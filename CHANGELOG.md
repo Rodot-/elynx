@@ -38,6 +38,16 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     environment). Docs: a new page, "The dashboard", and tutorial 7.
 - **`elynx subset --ids FILE`** keeps exactly the listed objects (for example a dashboard selection). The list is saved
   as `A_SUBSET_IDS.txt` and in the recipe, so `elynx rebuild` keeps the same objects.
+- **Dashboard step 3: benchmark result pages (#144).** `elynx ui -b FOLDER` (or the folder picker, which now marks
+  benchmark folders) opens the results of `elynx bench`, read-only.
+  - **Every test:** what it measures, when it ran, the git commit and the datasets used.
+  - **A generic chart for every test:** pick a table and a metric, group by one label, colour by another; other
+    labels are fixed to one value or averaged on purpose; seeds are averaged, with the lowest and highest shown;
+    a sortable table below. Later tests (T10, T11) need no dashboard changes.
+  - **Custom views:** T3 gap closed, and a held-out survey × training matrix for T8 and T8nn. More ideas: #148.
+  - **Report, figures and provenance** (settings, dataset fingerprints) per test.
+  - **Copy as code** (pandas from `results.json`) and **Copy as LaTeX table** (booktabs; to the clipboard, no file).
+  - **Fixed:** quickly switching pages could add an older page's content to the new one.
 
 - **4MOST spectra (#37).** New run setting `spectra:` and command `elynx add-spectra`: objects picked by TiDES's
   live selection (LSST, 5σ in 3 bands over 2 nights, brighter than 22.5 mag, a 4-day queue that each later bright
