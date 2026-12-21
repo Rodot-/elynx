@@ -50,6 +50,7 @@ def server(tmp_path_factory):
     url = f"http://127.0.0.1:{port}"
     os.environ["ELYNX_UI_TEST_FOLDER"] = str(folder)  # test_runs_page finishes the fake run
     os.environ["ELYNX_UI_TEST_STATE"] = env["ELYNX_STATE_DIR"]
+    os.environ["ELYNX_UI_TEST_SETTINGS"] = env["ELYNX_SETTINGS_DIR"]
     for _ in range(200):
         try:
             urllib.request.urlopen(url + "/static/app.js", timeout=1)
@@ -92,6 +93,7 @@ def shot(page, name, browser):
         swap = {
             os.environ.get("ELYNX_UI_TEST_FOLDER", "-"): "$ELYNX_OUTPUT_DIR",
             os.environ.get("ELYNX_UI_TEST_STATE", "-"): "~/.local/state/elynx",
+            os.environ.get("ELYNX_UI_TEST_SETTINGS", "-"): "~/.config/elynx",
             socket.gethostname(): "mymachine",
         }
         page.evaluate(
@@ -354,3 +356,53 @@ def test_javascript_syntax():
     for f in [*static.glob("*.js"), *static.glob("views/*.js")]:
         r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
         assert r.returncode == 0, f"{f.name}: {r.stderr}"
+
+
+def _call(server, method, path, body, header):
+    import json as _json
+
+    req = urllib.request.Request(
+        server + path, data=_json.dumps(body).encode(), method=method,
+        headers={**header, "Content-Type": "application/json"},
+    )  # fmt: skip
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def test_settings_and_assistants(page, server, browser):
+    """Tick boxes on Settings; an assistant's view change can be undone; a refusal is shown."""
+    import urllib.error  # noqa: F401  (used by _call)
+
+    user = {"x-elynx-token": TOKEN}
+    agent = {"x-elynx-agent-token": "agenttest"}
+    off = {k: False for k in ("enabled", "latex_exports", "start_dataset_runs")}
+    assert _call(server, "PUT", "/api/settings/agents", {"values": off}, user) == 200
+    page.goto(f"{server}/?token={TOKEN}")
+    page.click("nav a:has-text('Settings')")
+    page.wait_for_selector("text=How strong this is")
+    assert page.locator("#perm-latex_exports").is_disabled()  # main box off
+    page.click("#perm-enabled")
+    page.click("dialog.confirm button:has-text('Allow')")
+    page.wait_for_selector("#perm-latex_exports:not([disabled])")
+    page.click("#perm-latex_exports")
+    page.wait_for_selector("#perm-latex_exports:checked")
+    # an assistant can't change the boxes
+    assert _call(server, "PUT", "/api/settings/agents", {"values": off}, agent) == 403
+    # an assistant shows the Runs page; Undo brings Settings back
+    view = {"view": {"page": "runs"}, "note": "the run you asked about"}
+    assert _call(server, "PUT", "/api/view", view, agent) == 200
+    page.wait_for_selector("#agent-bar:has-text('Changed by an assistant')", timeout=10000)
+    page.wait_for_selector("nav a[aria-current='page']:has-text('Runs')")
+    page.click("#agent-bar button:has-text('Undo')")
+    page.wait_for_selector("nav a[aria-current='page']:has-text('Settings')")
+    # starting a dataset run isn't ticked: refused, and the page says which box
+    start = {"command": "generate", "values": {}, "confirmed": True}
+    assert _call(server, "POST", "/api/launch", start, agent) == 403
+    page.wait_for_selector("#agent-bar:has-text('Start dataset runs')", timeout=10000)
+    page.click("#agent-bar a:has-text('Open Settings')")
+    page.wait_for_selector("#agent-log td:has-text('refused')")
+    shot(page, "settings", browser)
+    assert not page.errors, page.errors

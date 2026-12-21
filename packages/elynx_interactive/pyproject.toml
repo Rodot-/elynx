@@ -20,7 +20,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "elynx_interactive" = ["static/*.html", "static/*.js", "static/*.css", "static/views/*.js",
-                       "static/vendor/*"]
+                       "static/vendor/*", "agent/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

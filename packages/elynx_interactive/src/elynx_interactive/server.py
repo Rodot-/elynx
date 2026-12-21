@@ -1,8 +1,9 @@
 """The dashboard's web server: a local HTTP API plus the pages in ``static/``.
 
-Every page action is an API call, so the same API serves the browser now and assistants later
-(step 6 of #144). The server listens on localhost only and needs a token (like Jupyter): the URL
-printed at start carries it once, then a cookie holds it.
+Every page action is an API call, so the same API serves the browser and assistants. The server
+listens on localhost only and needs a token (like Jupyter): the URL printed at start carries it
+once, then a cookie holds it. Assistants use a separate agent token (header
+``X-Elynx-Agent-Token``); what they may do is set on the Settings page (``permissions``).
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 
-from . import bench, builder, codegen, data, live, registry
+from . import bench, builder, codegen, data, live, permissions, registry
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "elynx_ui_token"
@@ -38,6 +39,7 @@ def _sse(kind: str, payload: object) -> str:
 def create_app(
     datasets: list[str | Path] | None = None,
     token: str | None = None,
+    agent_token: str | None = None,
     benchmarks: list[str | Path] | None = None,
 ) -> FastAPI:
     """Make the dashboard app.
@@ -66,6 +68,38 @@ def create_app(
         openapi_url="/api/openapi.json",
     )
     app.state.token = token or secrets.token_urlsafe(24)
+    app.state.agent_token = agent_token or secrets.token_urlsafe(24)
+    # messages for open pages (view changes by assistants, refusals), sent over /api/live
+    app.state.bus = {"seq": 0, "items": []}
+    app.state.view_current = None  # the view the page last reported
+
+    def publish(kind: str, payload: dict) -> None:
+        bus = app.state.bus
+        bus["seq"] += 1
+        bus["items"] = [*bus["items"][-49:], (bus["seq"], kind, payload)]
+
+    def is_agent(request: Request) -> bool:
+        return getattr(request.state, "role", "user") == "agent"
+
+    def guard(request: Request, key: str, summary: str = "") -> None:
+        """Refuse an assistant's request unless ``key`` is allowed (the user is never limited)."""
+        if not is_agent(request):
+            return
+        route = f"{request.method} {request.url.path}"
+        if permissions.allowed(key):
+            permissions.log(route, key, "allowed", summary)
+            return
+        permissions.log(route, key, "refused", summary)
+        body = permissions.refusal(key)
+        publish("notice", {"kind": "refused", "permission": key,
+                           "title": permissions.TITLES[key], "text": body["ask"]})  # fmt: skip
+        raise HTTPException(403, body["detail"], headers={"X-Elynx-Permission": key})
+
+    def user_only(request: Request, what: str) -> None:
+        if is_agent(request):
+            permissions.log(f"{request.method} {request.url.path}", None, "refused", what)
+            raise HTTPException(403, f"permission denied: {what} is for the user only")
+
     app.state.datasets = []
     for p in datasets or []:
         app.state.datasets.append(data.Dataset(p))
@@ -76,6 +110,18 @@ def create_app(
         path = request.url.path
         if path.startswith("/static/") or path == "/favicon.ico":
             return await call_next(request)
+        agent = request.headers.get(permissions.AGENT_HEADER)
+        if agent:
+            if not secrets.compare_digest(agent, app.state.agent_token):
+                return JSONResponse(
+                    {"detail": "wrong agent token: read the file elynx ui wrote (agent.json)"},
+                    status_code=401,
+                )
+            request.state.role = "agent"
+            if request.method != "GET" and path.startswith("/api/"):
+                permissions.log(f"{request.method} {path}", None, "request")
+            return await call_next(request)
+        request.state.role = "user"
         given = (
             request.query_params.get("token")
             or request.cookies.get(COOKIE)
@@ -105,7 +151,7 @@ def create_app(
         return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/info")
-    def info() -> dict:
+    def info(request: Request) -> dict:
         """Versions, pages and permissions.
 
         ``read_only`` is about data: the pages never change a dataset or benchmark folder. Runs
@@ -121,6 +167,7 @@ def create_app(
             "bench_views": registry.bench_views(),
             "read_only": True,
             "starts_runs": True,
+            "agent": is_agent(request),
         }
 
     @app.get("/api/browse")
@@ -321,10 +368,11 @@ def create_app(
 
     # ------------------------------------------------------------- run controls (step 5)
     @app.post("/api/runs/{run_id}/cancel")
-    def run_cancel(run_id: str, body: dict) -> dict:
+    def run_cancel(run_id: str, body: dict, request: Request) -> dict:
         """Stop a run: ``{"mode": "now" | "after_step"}`` (the page asks first)."""
         from elynx import runs
 
+        guard(request, "cancel_resume", f"cancel {run_id}")
         mode = body.get("mode", "now")
         if mode not in ("now", "after_step"):
             raise HTTPException(400, "mode must be now or after_step")
@@ -335,10 +383,11 @@ def create_app(
         return {"message": runs.cancel(r, mode=mode, wait=10.0)}
 
     @app.post("/api/runs/{run_id}/resume")
-    def run_resume(run_id: str, body: dict) -> dict:
+    def run_resume(run_id: str, body: dict, request: Request) -> dict:
         """Start a run again where it stopped, with ``{"caps": {memory, cpus, nice}}``."""
         from elynx import runs
 
+        guard(request, "cancel_resume", f"resume {run_id}")
         try:
             r = runs.get(run_id)
             argv = runs.resume_argv(r)
@@ -406,12 +455,16 @@ def create_app(
         return out
 
     @app.post("/api/builder/save")
-    def builder_save(body: dict) -> dict:
+    def builder_save(body: dict, request: Request) -> dict:
         """Write a run file: ``{"form", "name", "folder", "overwrite"}``.
 
         Returns ``{"path"}``, or ``{"exists": true, "detail"}`` without writing when the file
         exists and ``overwrite`` isn't set (the page then asks).
         """
+        name = str(body.get("name", ""))
+        guard(request, "edit_run_files", f"save run file {name}")
+        if body.get("overwrite"):
+            guard(request, "delete_overwrite", f"replace run file {name}")
         config, problems = builder.from_form(body.get("form") or {})
         if body.get("config"):
             config = body["config"]
@@ -438,8 +491,11 @@ def create_app(
             raise HTTPException(400, str(e)) from e
 
     @app.post("/api/launch")
-    def launch(body: dict) -> dict:
+    def launch(body: dict, request: Request) -> dict:
         """Start a command detached (after the page's confirmation)."""
+        command = str(body.get("command", ""))
+        key = "start_benchmark_runs" if command.startswith("bench") else "start_dataset_runs"
+        guard(request, key, f"start {command}")
         if body.get("confirmed") is not True:
             raise HTTPException(400, "confirm first (send confirmed: true)")
         try:
@@ -447,6 +503,90 @@ def create_app(
                                   body.get("caps") or {})  # fmt: skip
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+
+    # ------------------------------------------------------- assistants and settings (step 6)
+    @app.get("/api/view")
+    def view_get() -> dict:
+        """What the open page shows (its view state, as in the address bar)."""
+        return {"view": app.state.view_current}
+
+    @app.put("/api/view")
+    def view_set(body: dict, request: Request) -> dict:
+        """Change what open pages show: ``{"view": {...}, "note": "why"}`` (no box needed).
+
+        The page applies it and offers *Undo*. Keys left out keep their current value.
+        """
+        view = body.get("view")
+        if not isinstance(view, dict):
+            raise HTTPException(400, "send {'view': {...}}")
+        by = "assistant" if is_agent(request) else "user"
+        if by == "assistant":
+            permissions.log("PUT /api/view", None, "done", str(body.get("note", ""))[:200])
+        publish("view", {"view": view, "note": str(body.get("note", ""))[:300], "by": by})
+        return {"sent": True}
+
+    @app.post("/api/view/current")
+    def view_report(body: dict, request: Request) -> dict:
+        """The page reports its view, so ``GET /api/view`` can answer (browser only)."""
+        user_only(request, "reporting the page's view")
+        app.state.view_current = body.get("view")
+        return {"ok": True}
+
+    def settings_state() -> dict:
+        return {
+            "values": permissions.load(),
+            "permissions": permissions.PERMISSIONS,
+            "used_by": permissions.used_by(),
+            "file": str(permissions.settings_path()),
+            "connection_file": str(permissions.connection_path()),
+            "log_file": str(permissions.log_path()),
+        }
+
+    @app.get("/api/settings/agents")
+    def agent_settings() -> dict:
+        """What assistants may do now, what each box allows, and where it is stored."""
+        return settings_state()
+
+    @app.put("/api/settings/agents")
+    def agent_settings_set(body: dict, request: Request) -> dict:
+        """Tick or untick boxes: ``{"values": {"enabled": true, "latex_exports": true}}``.
+
+        Browser only: an assistant can never change its own permissions.
+        """
+        user_only(request, "changing agent permissions")
+        try:
+            permissions.save(body.get("values") or {})
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return settings_state()
+
+    @app.get("/api/settings/agents/log")
+    def agent_log(n: int = 200) -> list[dict]:
+        """The newest assistant actions and refusals, newest first."""
+        return permissions.read_log(max(1, min(n, 2000)))
+
+    @app.get("/api/agent/help")
+    def agent_help() -> dict:
+        """For assistants: what they may do now and how to ask for more."""
+        perms = permissions.load()
+        return {
+            "read": "Everything the pages show: GET any /api route (see /api/openapi.json).",
+            "view": "PUT /api/view {view, note} changes what the user's open page shows (no "
+            "box needed; the page offers Undo). GET /api/view gives the current view.",
+            "allowed_now": [k for k in permissions.KEYS if permissions.allowed(k, perms)],
+            "main_switch": perms["enabled"],
+            "permissions": [
+                {
+                    **p,
+                    "allowed": permissions.allowed(p["key"], perms),
+                    "used_by": permissions.used_by()[p["key"]],
+                }
+                for p in permissions.PERMISSIONS
+            ],  # fmt: skip
+            "refused": "A refused request returns 403 'permission denied: <key>'. Tell the "
+            "user which box to tick on the Settings page; don't work around it (for example "
+            "by running elynx in a terminal) unless the user asks you to.",
+        }
 
     @app.get("/api/live")
     async def live_stream(
@@ -460,6 +600,7 @@ def create_app(
 
         async def stream() -> AsyncIterator[str]:
             seen_runs = seen_run = None
+            seen_bus = app.state.bus["seq"]  # only messages from now on
             off = offset
             watched = run
             while True:
@@ -483,6 +624,10 @@ def create_app(
                         if lg["text"] or off is None:
                             yield _sse("log", lg)
                         off = lg["offset"]
+                for seq, kind, payload in app.state.bus["items"]:
+                    if seq > seen_bus:
+                        seen_bus = seq
+                        yield _sse(kind, payload)
                 if once:
                     return
                 yield ": still here\n\n"  # a comment line keeps proxies from closing the stream

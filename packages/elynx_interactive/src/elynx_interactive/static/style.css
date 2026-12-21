@@ -123,3 +123,11 @@ pre.yaml { max-height: 22rem; overflow: auto; }
 button.danger { border-color: var(--status-critical); color: var(--status-critical); }
 button.primary.danger { background: var(--status-critical); color: #fff; }
 dialog.confirm pre { max-height: 12rem; overflow: auto; }
+
+/* assistants (Settings page and the bar for their changes and refusals) */
+.agent-bar { background: var(--page); border-bottom: 2px solid var(--status-warning); padding: .4rem 1rem; display: flex; gap: .6rem; align-items: center; }
+.agent-bar[hidden] { display: none; }
+.perm { border-top: 1px solid var(--border); padding: .4rem 0; }
+.perm p { margin: .2rem 0 .2rem 1.6rem; }
+.perm.off { opacity: .6; }
+#agent-log tr.refused td { color: var(--status-critical); }

@@ -66,6 +66,21 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     went; `add-survey`, `add-spectra` and `add-host-seds` report each class, `add-host-images` each batch of hosts,
     and `generate` numbers its classes. New helper `elynx.runs.step()`.
 
+- **Dashboard step 6: assistants and the Settings page (#144).** An assistant (for example Claude Code) can use
+  `elynx ui` through its HTTP API with its own token (header `X-Elynx-Agent-Token`; `elynx ui` writes the address
+  and token to `~/.local/state/elynx/ui/agent.json`, readable only by you, and removes it when it stops).
+  - **Always allowed:** reading everything the pages show, and changing what is on your screen (`PUT /api/view`; the
+    page shows "Changed by an assistant" with *Undo*).
+  - **Settings page:** a main box plus one box per kind of action (LaTeX and paper exports, data exports, edit run
+    files, start dataset runs, start benchmark runs, cancel or resume runs, delete or overwrite), all off by
+    default, each with what it allows, where it writes and its risk. Stored in
+    `~/.config/elynx/agent_permissions.yaml`; only the browser can change them.
+  - **Refusals:** `403 permission denied: <box>`, and open pages show which box is needed. Every assistant action
+    and refusal is logged and listed on Settings.
+  - **Instructions:** `elynx ui --agent-skill` prints a `SKILL.md` for assistants; `GET /api/agent/help` says what
+    is allowed now.
+  - **Tests:** every route that isn't a GET must say which box it needs (`permissions.ROUTES`); API tests for each
+    box and refusal; a browser test in Chromium and Firefox. Docs: the dashboard page and tutorial 11.
 - **Dashboard step 5: make run files and start runs (#144).** A new *New run* page in `elynx ui`:
   - **Settings form** made from `configs/schema.yaml`, a new list of every run-file setting (107) with type,
     default, choices, unit and one line of help. Start from a shipped run file, a saved one, an open dataset's

@@ -3,8 +3,9 @@
 `elynx ui` opens a dashboard in your web browser for looking at datasets and benchmark results: every object on the
 sky or on any two columns, one object's light curves, spectra and host galaxy, how the dataset was made, and the
 results of `elynx bench` as charts and tables, and every run as it goes. It can also make run files and start,
-cancel or resume runs, always after a confirmation that shows the exact command. It never changes a dataset or
-benchmark folder by itself. It is being built in steps ([#144](https://github.com/Rodot-/elynx/issues/144)); this
+cancel or resume runs, always after a confirmation that shows the exact command. An assistant such as Claude Code
+can use it too, with only the permissions you tick on the Settings page. It never changes a dataset or benchmark
+folder by itself. It is being built in steps ([#144](https://github.com/Rodot-/elynx/issues/144)); this
 page describes what is there now and what comes next.
 
 ```{figure} _static/dashboard/object_panel.png
@@ -265,6 +266,54 @@ The *New run* page makes run files and starts runs. Nothing starts without a con
   measured yet".
 - **Ranges** go from half to twice the estimate, because other surveys and settings change the cost.
 
+### Settings and assistants
+
+An assistant (for example Claude Code) can use the dashboard through the same API as the page, with its own token.
+The Settings page decides what it may do.
+
+```{figure} _static/dashboard/settings.png
+:width: 100%
+:alt: The Settings page with the main box and the boxes for each kind of action
+
+The Settings page: the main box, one box per kind of action with what it allows, where it writes and its risk, and
+(further down) the log of what assistants did.
+```
+
+- **Always allowed:** reading everything the pages show, and changing what is on your screen (the page shows a bar
+  "Changed by an assistant" with its note and an *Undo* button).
+- **Needs a box:** anything that writes files or runs commands needs the main box ("Allow agents to write files or
+  run commands") and that action's box. All are off until you tick them:
+
+  | Box | Allows | Risk |
+  |---|---|---|
+  | LaTeX and paper exports | writing LaTeX tables, macros, figures and `.bib` files (step 7) | can replace a paper's generated files |
+  | Data exports | exporting datasets or selections (step 7) | disk space |
+  | Edit run files | saving run files on the New run page | later runs use the saved file |
+  | Start dataset runs | `generate`, the `add-*` commands and `yields` | cores, memory and disk for hours |
+  | Start benchmark runs | `elynx bench` tests | cores, memory and GPU for hours |
+  | Cancel or resume runs | the Runs page's buttons | cancelling loses the unfinished class |
+  | Delete or overwrite | replacing a file that exists (asks again when ticked) | can't be undone |
+
+  Ticking only *LaTeX and paper exports* allows exactly that.
+- **Refusals:** a request without its box gets `403 permission denied: <box>`. Your open page shows which box it
+  needs, with a link to Settings, and the assistant is told to ask you instead of working around it.
+- **Only you change the boxes:** they are stored in `~/.config/elynx/agent_permissions.yaml` and only the browser's
+  token may change them.
+- **Log:** every assistant action that writes or runs, and every refusal, is listed at the bottom of the page
+  (`~/.local/state/elynx/ui/agent_log.jsonl`).
+- **How strong this is:** the boxes stop an assistant that uses the dashboard as intended. They are not a sandbox:
+  a program running as you can read the token files, edit the settings file or run `elynx` in a terminal. Your
+  assistant's own permission settings (for example Claude Code's) are what limit that.
+
+**Connecting an assistant.** While `elynx ui` runs, the address and the agent token are in
+`~/.local/state/elynx/ui/agent.json` (only you can read it; removed when the dashboard stops).
+`elynx ui --agent-skill` prints instructions for the assistant, a `SKILL.md` for Claude Code (save it as
+`~/.claude/skills/elynx-dashboard/SKILL.md`):
+
+```{literalinclude} ../packages/elynx_interactive/src/elynx_interactive/agent/SKILL.md
+:language: markdown
+```
+
 ## Saving and sharing
 
 - **The link is the view.** The address bar holds the whole view (dataset, axes, colours, filters and the open
@@ -275,7 +324,7 @@ The *New run* page makes run files and starts runs. Nothing starts without a con
 - **Benchmark tables:** *Copy as code* copies pandas lines that make the same table from `results.json`. *Copy as
   LaTeX table* copies the table under the chart as a LaTeX `tabular` (with `booktabs`: `\toprule`, `\midrule`):
   groups in rows, colours in columns, each cell the mean with the lowest and highest in brackets. Nothing is saved;
-  paste it into your paper. Exports that write files come with the Settings page (step 6).
+  paste it into your paper. Exports that write files come in step 7.
 - **Save the plot** as PNG, SVG, or one standalone HTML file that keeps the plot interactive and works offline (it
   includes the plotting library, so it is about 5 MB).
 - **Selections:** after a box or lasso selection, *Download ids* saves the selected objects' ids, one per line.
@@ -299,9 +348,10 @@ The *New run* page makes run files and starts runs. Nothing starts without a con
 - **Live updates:** the live channel looks at the run records every 2 seconds, and a run's resources every 2
   seconds while it is open. Reading them takes a few milliseconds for hundreds of runs; `elynx runs prune` removes
   old records.
-- **Not yet:** images at each observation (`draw_visits`), settings and assistants; see the next section.
+- **Not yet:** images at each observation (`draw_visits`) and exports from the page; see the next section.
 - **Starting runs:** the page can start, cancel and resume runs for whoever has its link (the token), as the
-  terminal can. Assistants get their own permissions in step 6. Comparing two benchmark folders side by side is planned as an extra.
+  terminal can. Assistants have their own token and only the permissions ticked on Settings. Comparing two
+  benchmark folders side by side is planned as an extra.
 
 ## What comes next
 
@@ -312,9 +362,8 @@ The dashboard grows in steps, one pull request each (plan in [#144](https://gith
 3. **Benchmark result pages** (this page).
 4. **Following runs and benchmarks live**, with notifications and run history (this page).
 5. **Making run files and starting runs**, with estimates of time, disk and memory (this page).
-6. An interface for assistants (an HTTP API and a skill), with a Settings page where you choose what they may do.
-   They can only look until you tick a box, and each kind of action (LaTeX exports, data exports, editing run files,
-   starting runs, cancelling, deleting) has its own box.
+6. **Assistants and the Settings page** (this page). An MCP server on top of the same API and permissions comes
+   later.
 7. Extras: side-by-side comparison, a data-quality page, animated observing plans, an alert-broker playground and a
    "virtual observatory" for teaching; LaTeX exports for papers.
 
@@ -328,7 +377,9 @@ The code is in `packages/elynx_interactive`:
 | `bench.py` | The only code that reads benchmark results: tests, tables (labels and metrics), averages, LaTeX |
 | `live.py` | The only code that reads run records (`elynx.runs`): list, progress from events, log tail, resources |
 | `builder.py` | The run builder: settings form (from `elynx.schema`), command forms (from the command line's options), saving run files, previews and starting runs |
-| `server.py` | The HTTP API (`/api/...`; the full list is at `/api/docs` while it runs), the token check, and the live channel (`/api/live`, Server-Sent Events) |
+| `server.py` | The HTTP API (`/api/...`; the full list is at `/api/docs` while it runs), the token checks, and the live channel (`/api/live`, Server-Sent Events) |
+| `permissions.py` | What assistants may do: the boxes, which action needs which box (`ROUTES`), the agent connection file and the log |
+| `agent/SKILL.md` | Instructions for assistants (`elynx ui --agent-skill`) |
 | `registry.py` | Pages, exporters and custom benchmark views register here, so new ones need no changes elsewhere |
 | `codegen.py` | Copy as code |
 | `static/` | The pages: `index.html`, `app.js` (shell, view state, folder picker), `colors.js`, `views/*.js` |
@@ -368,6 +419,11 @@ checks and the docs' settings table pick it up; `tests/test_schema.py` fails if 
 run file is missing there. **A new command:** add it to `builder.LAUNCHABLE` (it can then be started from the page,
 with a form made from its options) or to `builder.LEFT_OUT` with the reason; `tests/test_builder.py` fails
 otherwise.
+
+**A new action that writes or runs** (any route that isn't a GET): list it in `permissions.ROUTES` with the box it
+needs (or `read`, `view`, `user only`), and call `guard(request, "<box>")` in the route before doing anything;
+`tests/test_agents.py` fails if a route isn't listed. A new kind of action gets a new entry in
+`permissions.PERMISSIONS` (off by default) with what it allows, where it writes and its risk.
 
 **JavaScript:** plain modules, no framework, no build step and no npm. Libraries are copied into `static/vendor/` at
 a fixed version and listed in `THIRD_PARTY.md` with their checksum and licence; nothing is loaded from the internet.
