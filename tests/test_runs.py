@@ -162,7 +162,8 @@ def test_settings_store_check_and_reset(tmp_path, monkeypatch):
     settings.reset("runs.cancel")
     assert settings.all_values() == {"runs.state_dir": "", "runs.cancel": "now",
                                      "runs.check_resources": False,
-                                     "ui.auto_filter_missing": True}  # fmt: skip
+                                     "ui.auto_filter_missing": True,
+                                     "ui.max_faded_points": 50000}  # fmt: skip
     # the records folder can come from the settings; ELYNX_STATE_DIR wins
     monkeypatch.delenv("ELYNX_STATE_DIR")
     settings.set_value("runs.state_dir", str(tmp_path / "records"))

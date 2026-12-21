@@ -22,7 +22,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   (`runs.state_dir`), how cancel stops a run (`runs.cancel`: at once, the default, or after the current class), and
   the resource check (`runs.check_resources`).
 - **Explorer filters, part 2 of #154.** In `elynx ui`'s explorer:
-  - **Filter states:** each filter chip switches between on (hide), faded (draw grey) and off (ignore).
+  - **Filter states:** each filter chip switches between on (hide), faded (draw grey; at most
+    `ui.max_faded_points`, default 50,000) and off (ignore).
   - **Missing values:** plotted columns get a removable `missing(COLUMN)` filter (NaN, -999 host fillers, -9
     spec-z and spectrum fillers, from `elynx_data.missing`); setting `ui.auto_filter_missing`, also on the
     Settings page.

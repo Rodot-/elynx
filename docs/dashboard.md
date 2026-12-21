@@ -74,7 +74,8 @@ regions are outside the LSST footprint.
   (`SNIa,TDE`). Each filter shows as a chip; × removes it. The button at the start of a chip switches it between
   three states:
   - **on:** objects that fail it are hidden;
-  - **faded:** they are drawn faded in grey, to see where they were (at most 50,000 faded points are drawn);
+  - **faded:** they are drawn faded in grey, to see where they were (at most 50,000, a random sample; change it
+    on the Settings page or with `elynx settings set ui.max_faded_points N`);
   - **off:** it is ignored but kept, to switch back later.
 - **Missing values** of the plotted columns are hidden automatically, with a chip in italics such as
   `missing(HOSTGAL_LOGMASS)`. Missing means NaN or a filler value: -999 in host columns (objects without a host),

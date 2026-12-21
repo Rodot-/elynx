@@ -21,7 +21,16 @@ export async function render(root, ctx) {
         toast("Saved");
       } }),
       el("span", {}, el("strong", {}, "Hide missing values automatically"), " ",
-        el("span", { class: "hint" }, "Plotted columns with missing values (NaN, or fillers such as -999 for objects without a host) get a removable missing(COLUMN) filter. Stored as ui.auto_filter_missing in the elynx settings."))));
+        el("span", { class: "hint" }, "Plotted columns with missing values (NaN, or fillers such as -999 for objects without a host) get a removable missing(COLUMN) filter. Stored as ui.auto_filter_missing in the elynx settings."))),
+    el("label", { class: "check-row" },
+      el("input", { type: "number", id: "max-faded", min: 0, step: 1000, value: ui.max_faded_points, "aria-label": "Faded points at most", onchange: async (e) => {
+        try {
+          await api("/api/settings/ui", { method: "PUT", body: { max_faded_points: Number(e.target.value) } });
+          toast("Saved");
+        } catch (err) { toast(err.message); }
+      } }),
+      el("span", {}, el("strong", {}, "Faded points at most"), " ",
+        el("span", { class: "hint" }, "Objects that fail a faded filter are drawn faded; above this many, a random sample is drawn. More makes the page slower. Stored as ui.max_faded_points."))));
   const card = el("div", { class: "card", id: "agent-settings" });
   root.append(explorer, card);
 

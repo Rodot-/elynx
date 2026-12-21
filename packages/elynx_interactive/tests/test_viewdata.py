@@ -101,10 +101,15 @@ def test_points_and_ids_api(tiny):
     assert {"op": "where", "text": "if a then b else c", "args": 3} in ops
     described = c.post("/api/explorer/computed", json={"dataset": 0, **view}).json()
     assert described[0]["computed"] == "REDSHIFT_FINAL × 2"
-    assert c.get("/api/settings/ui").json() == {"auto_filter_missing": True}
-    assert c.put("/api/settings/ui", json={"auto_filter_missing": False}).json() == {
-        "auto_filter_missing": False
+    assert c.get("/api/settings/ui").json() == {
+        "auto_filter_missing": True,
+        "max_faded_points": 50000,
     }
+    r = c.put("/api/settings/ui", json={"auto_filter_missing": False, "max_faded_points": 3})
+    assert r.json() == {"auto_filter_missing": False, "max_faded_points": 3}
+    assert c.put("/api/settings/ui", json={"max_faded_points": -1}).status_code == 400
+    p = c.post("/api/datasets/0/points", json=view).json()  # the cap now applies
+    assert len(p["faded"]["x"]) == 3 < p["faded"]["n_total"]
 
 
 def test_copy_as_code_matches_the_dashboard(tiny, capsys):

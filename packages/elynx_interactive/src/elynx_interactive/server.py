@@ -211,6 +211,8 @@ def create_app(
     @app.post("/api/datasets/{i}/points")
     def points(i: int, body: dict) -> dict:
         """Scatter-plot points for a view: ``x``, ``y``, ``color``, ``filters``, ``max_points``."""
+        from elynx import settings
+
         try:
             return ds(i).points(
                 body.get("x", "SKY"),
@@ -219,6 +221,7 @@ def create_app(
                 body.get("filters"),
                 int(body.get("max_points", 200_000)),
                 computed=body.get("computed"),
+                max_faded=int(settings.get("ui.max_faded_points")),
             )
         except (KeyError, ValueError) as e:
             raise HTTPException(400, str(e)) from e
@@ -254,7 +257,10 @@ def create_app(
         """The dashboard's own settings (for now: hide missing values automatically)."""
         from elynx import settings
 
-        return {"auto_filter_missing": bool(settings.get("ui.auto_filter_missing"))}
+        return {
+            "auto_filter_missing": bool(settings.get("ui.auto_filter_missing")),
+            "max_faded_points": int(settings.get("ui.max_faded_points")),
+        }
 
     @app.put("/api/settings/ui")
     def ui_settings_set(body: dict, request: Request) -> dict:
@@ -262,8 +268,13 @@ def create_app(
         from elynx import settings
 
         user_only(request, "changing settings")
-        if "auto_filter_missing" in body:
-            settings.set_value("ui.auto_filter_missing", bool(body["auto_filter_missing"]))
+        try:
+            if "auto_filter_missing" in body:
+                settings.set_value("ui.auto_filter_missing", bool(body["auto_filter_missing"]))
+            if "max_faded_points" in body:
+                settings.set_value("ui.max_faded_points", int(body["max_faded_points"]))
+        except (TypeError, ValueError) as e:
+            raise HTTPException(400, str(e)) from e
         return ui_settings()
 
     @app.get("/api/datasets/{i}/objects/{snid}")
