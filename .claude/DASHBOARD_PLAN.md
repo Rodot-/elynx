@@ -99,3 +99,35 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
   (state change from active to ended, detected client-side); `views/runs.js`. One `step` event kind
   (`runs.step()`, `elynx_data.benchmarks.progress.Steps`), not step_start/step_done; `results` event from
   `Report.write`; generate's `class_start` has index/total. Browser test uses `fake_run.py` (one per browser).
+
+## Step 5: run builder, estimates, launching (branch dashboard-builder, plan in its PR)
+- Settings schema (`configs/schema.yaml`): every run-file setting with type, default, choices, unit and one line of
+  help; a test checks it against `default.yaml` and the settings the code reads. The docs' configuration table is
+  generated from it (one source).
+- Run builder page: start from a run file in `configs/runs/` or a dataset's saved config; a form generated from the
+  schema (common settings first, "all settings" below); a live YAML preview; a diff against the starting file;
+  save as a new run file (never overwrites without asking).
+- Estimates before starting: objects per class, disk (0.3 MB/object real surveys, measured extras), time and memory
+  per job from past runs' events (class_done: simulated, seconds) and a shipped table measured on TRAIN_03_dev;
+  shown as ranges, with the resource check of `elynx runs start`.
+- Launching: `generate`, the `add-*` commands and `bench` through `runs.start` (detached, keeps going when the page
+  closes), with memory/CPU caps and niceness; a confirmation dialog that shows the exact command and estimates.
+- Cancel / Cancel after step / Resume buttons on the Runs page, each with a confirmation (agreed in #149).
+- A test: every CLI command and every schema setting is either in the builder or listed as left out on purpose.
+
+Step 5 as built (PR #151; answers: run files in $ELYNX_OUTPUT_DIR/run_files, generate/add-*/yields/bench from the
+page, caps pre-filled with half the machine, shipped table + "Measure now" pilot, schema = run-file settings only):
+- `configs/schema.yaml` (107 settings) + `elynx.schema` (check, flatten/unflatten, diff, to_yaml, markdown_table);
+  docs/_ext/settings_table.py fills `<!-- settings-table -->` on configuration.md at build time.
+- `configs/estimates.yaml` + `elynx.estimate`: TRAIN_03 worker-seconds/object per class (A_HISTORY.TXT timings x 16
+  jobs / n), disk per object (0.3 MB both formats; parquet x0.55; 6 kB per made-up survey; host images 153 kB,
+  host SEDs 1.8 kB, spectra 0.7 kB from TRAIN_03_dev), ranges x0.5..x2. Newer runs win: class_done now has
+  seconds + jobs; status.json has peak_rss_mb / peak_worker_rss_mb (resource.getrusage).
+- runs.estimate_needs now calls elynx.estimate (via runs.generate_config(argv)); fixed an over-count (0.3 MB is
+  already FITS + Parquet). `yields` is TRACKED (pilot from the page).
+- `elynx_interactive.builder`: command forms from typer's click params (typer 0.29 vendors click: duck typing,
+  types from `type_descriptor.annotation`), LAUNCHABLE / LEFT_OUT (test: every CLI command is in one), to_form /
+  from_form (text fields <-> settings, YAML per field), save (409-free: returns exists), preview / launch.
+- Routes: /api/builder/info|commands/{name}|load|check|save, /api/launch/preview, /api/launch (needs
+  confirmed: true), /api/runs/{id}/cancel|resume. Step 6 must put the agent permission check on these.
+- Pages: views/builder.js ("New run"), Cancel/Resume buttons in views/runs.js, app.js confirmBox().

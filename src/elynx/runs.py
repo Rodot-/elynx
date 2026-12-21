@@ -49,7 +49,7 @@ STALE_SECONDS = 300.0  # no heartbeat for this long while the process exists: "u
 TRACKED = {
     "generate", "add-survey", "add-host-images", "add-host-seds", "add-spectra",
     "add-real-host-images", "checksums", "subset", "export-hats", "export-dozynki", "alerts",
-    "visit-stamps", "package-zenodo", "rebuild", "bench",
+    "visit-stamps", "package-zenodo", "rebuild", "bench", "yields",
 }  # fmt: skip
 #: Commands that accept ``--resume`` (``elynx runs resume`` adds it).
 RESUMABLE = {"generate", "add-survey"}
@@ -59,7 +59,7 @@ STEPPED = {"generate"}
 OUTPUT_OPTIONS = ("--output-dir", "-o", "--dataset", "-d", "--out")
 #: Commands that don't write into the dataset given by ``--dataset``/``-d`` (no folder lock).
 NO_LOCK = {"checksums", "subset", "export-hats", "export-dozynki", "alerts", "visit-stamps",
-           "package-zenodo", "bench"}  # fmt: skip
+           "package-zenodo", "bench", "yields"}  # fmt: skip
 
 _current: Run | None = None
 _stop_reason = ""  # set when the current run is being cancelled (signal or checkpoint)
@@ -477,8 +477,32 @@ def track(argv: list[str]) -> Iterator[Run | None]:
         _current = None
         with contextlib.suppress(OSError):
             run.event("end", state=state, message=f"{state} (exit {code})")
-            end = {"state": state, "exit_code": code, "ended": _now(), "error": error}
+            end = {"state": state, "exit_code": code, "ended": _now(), "error": error,
+                   **peak_memory()}  # fmt: skip
             _write_json(folder / "status.json", end)
+
+
+def peak_memory() -> dict[str, float]:
+    """The most memory this process and its largest worker process used so far, in MB.
+
+    Recorded in ``status.json`` when a run ends, so the run builder can estimate the memory a
+    similar run needs.
+
+    Returns
+    -------
+    dict
+        ``peak_rss_mb`` (this process) and ``peak_worker_rss_mb`` (the largest finished child
+        process; 0 if there were none).
+    """
+    import resource
+
+    kb = 1024.0  # ru_maxrss is in kB on Linux
+    return {
+        "peak_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / kb, 1),
+        "peak_worker_rss_mb": round(
+            resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / kb, 1
+        ),
+    }
 
 
 def start(
@@ -644,12 +668,6 @@ def prune(older_than_days: float) -> list[str]:
     return gone
 
 
-#: Measured size per object on disk (docs/datasets.md): real surveys only, Parquet.
-BYTES_PER_OBJECT = 0.3e6
-#: FITS files as well (``format: both``) roughly double that.
-FITS_FACTOR = 2.0
-
-
 def _opt(argv: list[str], *names: str) -> list[str]:
     out = []
     for i, a in enumerate(argv):
@@ -661,8 +679,11 @@ def _opt(argv: list[str], *names: str) -> list[str]:
     return out
 
 
-def estimate_needs(argv: list[str]) -> dict[str, Any]:
-    """A rough estimate of what a command needs (only where it can be told from its options).
+def generate_config(argv: list[str]) -> dict:
+    """The full configuration a ``generate`` command line would use (for estimates).
+
+    Reads the options that change the size of a run (``--config``, ``--class``, ``--n``,
+    ``--n-class``, ``--n-total``, ``--surveys``, ``--format``, ``--jobs``, ``--set``).
 
     Parameters
     ----------
@@ -672,42 +693,77 @@ def estimate_needs(argv: list[str]) -> dict[str, Any]:
     Returns
     -------
     dict
-        ``disk_bytes`` (None if unknown), ``objects`` and ``note`` (how it was estimated).
     """
-    out: dict[str, Any] = {"disk_bytes": None, "objects": None, "note": "no estimate"}
-    if not argv or argv[0] != "generate":
-        return out
-    n_classes = len(_opt(argv, "--class"))
+    import yaml
+
+    from elynx.config import load_config
+
     n = _opt(argv, "--n")
     n_total = _opt(argv, "--n-total")
-    n_class = _opt(argv, "--n-class")
-    cfg_files = _opt(argv, "--config", "-c")
-    objects = None
-    if n_total:
-        objects = int(n_total[-1])
-    elif n and n_classes:
-        objects = int(n[-1]) * n_classes
-    elif n_class:
-        objects = sum(int(x.split("=", 1)[1]) for x in n_class)
-    elif cfg_files:
-        import yaml
+    surveys = _opt(argv, "--surveys")
+    ov: dict[str, Any] = {
+        "classes": _opt(argv, "--class") or None,
+        "n_per_class": int(n[-1]) if n else None,
+        "class_sizes.mode": "fixed" if n else ("rate" if n_total else None),
+        "class_sizes.n_total": int(n_total[-1]) if n_total else None,
+        "surveys": surveys[-1].split(",") if surveys else None,
+        "format": _opt(argv, "--format")[-1] if _opt(argv, "--format") else None,
+        "jobs": int(_opt(argv, "--jobs")[-1]) if _opt(argv, "--jobs") else None,
+    }
+    for item in _opt(argv, "--set"):
+        k, _, v = item.partition("=")
+        ov[k] = yaml.safe_load(v)
+    files = _opt(argv, "--config", "-c")
+    try:
+        cfg = load_config(files[-1] if files else None, ov)
+    except OSError:
+        cfg = load_config(None, ov)
+    per = {k: int(v) for k, _, v in (x.partition("=") for x in _opt(argv, "--n-class"))}
+    if per:
+        cfg.setdefault("class_sizes", {}).setdefault("per_class", {}).update(per)
+    return cfg
 
-        try:
-            cfg = yaml.safe_load(Path(cfg_files[-1]).read_text()) or {}
-        except OSError:
-            cfg = {}
-        cs = cfg.get("class_sizes") or {}
-        if cs.get("n_total"):
-            objects = int(cs["n_total"])
-        elif cs.get("n") and isinstance(cfg.get("classes"), list):
-            objects = int(cs["n"]) * len(cfg["classes"])
-    if objects is None:
+
+def estimate_needs(argv: list[str]) -> dict[str, Any]:
+    """A rough estimate of what a command needs (see :mod:`elynx.estimate`).
+
+    Parameters
+    ----------
+    argv : list of str
+        The arguments after ``elynx``.
+
+    Returns
+    -------
+    dict
+        ``disk_bytes`` (the middle estimate; None if unknown), ``objects``, ``note`` (how it was
+        estimated) and ``estimate`` (the full result with ranges).
+    """
+    from elynx import estimate
+
+    out: dict[str, Any] = {"disk_bytes": None, "objects": None, "note": "no estimate",
+                           "estimate": None}  # fmt: skip
+    cmd = argv[0] if argv else ""
+    if cmd not in estimate.ESTIMATED:
         return out
-    fmt = (_opt(argv, "--format") or ["both"])[-1]
-    per = BYTES_PER_OBJECT * (FITS_FACTOR if fmt == "both" else 1.0)
-    out.update(objects=objects, disk_bytes=objects * per,
-               note=f"{objects:,} objects x {per / 1e6:.1f} MB (measured, real surveys only; "
-               "made-up surveys, host images and spectra add more)")  # fmt: skip
+    try:
+        if cmd == "generate":
+            est = estimate.estimate(cmd, generate_config(argv))
+        else:
+            est = estimate.estimate(
+                cmd, None, dataset=output_folder(argv),
+                surveys=len(_opt(argv, "--survey", "-s")) or 1,
+                jobs=int(_opt(argv, "--jobs")[-1]) if _opt(argv, "--jobs") else None,
+            )  # fmt: skip
+    except Exception as e:  # never block a start because the estimate failed
+        out["note"] = f"no estimate ({type(e).__name__}: {e})"
+        return out
+    out["estimate"] = est
+    if est["disk_bytes"] is None:
+        return out
+    low = estimate.table()["range_factor"][0]
+    mid = est["disk_bytes"][0] / low
+    out.update(objects=est["objects"], disk_bytes=mid,
+               note=f"{est['objects']:,} objects; " + "; ".join(est["notes"]))  # fmt: skip
     return out
 
 

@@ -41,7 +41,8 @@ redshift estimators and foundation models that have to work across surveys.
 - **Training data for PyTorch:** the separate `elynx_data` package turns a dataset into splits, tensors and loaders,
   with leave-one-survey-out tests and self-supervised views.
 - **A dashboard in the browser:** `elynx ui` shows every object of a dataset on the sky or on any two columns, and
-  one object's light curves, spectra and host galaxy (read-only; more steps planned in #144).
+  one object's light curves, spectra and host galaxy, the benchmark results, and every run live; it can make run
+  files and start, cancel or resume runs, always after a confirmation (more steps planned in #144).
 
 ## Install
 

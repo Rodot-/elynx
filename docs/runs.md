@@ -1,8 +1,9 @@
 # Long runs: `elynx runs`
 
 Making a dataset or running a benchmark can take hours. elynx keeps a record of every long run on the machine, so
-any terminal, and later the dashboard ([#144](https://github.com/Rodot-/elynx/issues/144)) or an assistant, can
-see what is running, follow it, stop it or continue it, even if the window that started it is long gone.
+any terminal, the dashboard's *Runs* and *New run* pages ({doc}`dashboard`) and later an assistant
+([#144](https://github.com/Rodot-/elynx/issues/144)) can see what is running, follow it, stop it or continue it,
+even if the window that started it is long gone.
 
 ## Start a run that keeps going
 
@@ -20,13 +21,18 @@ terminal: closing the terminal (or the SSH connection) doesn't stop it. Its full
 - **Resource check:** before starting, elynx compares what the run needs with what this machine has free: disk
   space where it will write, memory and cores against the caps asked for. If something doesn't fit, it lists the
   problems and asks whether to start anyway; answer no to go back and change the run. `--yes` skips the question.
-  The disk estimate is rough: for `generate` it uses the measured 0.3 MB per object for the real surveys in
-  Parquet (twice that with FITS too), when the number of objects can be told from the options or run file;
-  randomized surveys, host images and spectra add more.
+  The estimate is rough and the same as the dashboard's (`elynx.estimate`; see "How the estimates are made" on
+  {doc}`dashboard`): for `generate`, 0.3 MB per object for the real surveys with FITS and Parquet (about half in
+  Parquet only) plus the made-up surveys and spectra in the run file; for the `add-*` commands, the objects in the
+  dataset times a measured size per object. Rate and tempered class sizes are taken from cached pilot runs
+  (`elynx yields`), or as an even split when there are none yet.
 - **Logging out:** on systemd machines, runs survive closing a terminal. To also survive *logging out*, turn on
   "lingering" once: `loginctl enable-linger`.
-- **Which commands:** `generate`, the `add-*` commands, `checksums`, `subset`, the exports, `alerts`,
+- **Which commands:** `generate`, the `add-*` commands, `yields`, `checksums`, `subset`, the exports, `alerts`,
   `visit-stamps`, `package-zenodo`, `rebuild` and every `bench` command.
+- **What a run records for later estimates:** each class `generate` finishes records its time and workers, and
+  every run records its peak memory (its own and its largest worker's) when it ends. The dashboard's estimates use
+  the newest of these.
 
 These commands are recorded even when you run them directly in a terminal (`elynx generate ...`). They then stop
 when the terminal closes, as before, but other sessions can still see and cancel them.

@@ -1,0 +1,70 @@
+# ---------------------------------------------------------------------------------------------
+# Measured numbers behind the run builder's estimates (elynx.estimate). Estimates are shown as
+# ranges (range_factor), because a run with other surveys or settings can be faster or slower.
+# Later runs update the time per object: each finished class records its time in the run
+# registry, and the most recent measurement of a class is used instead of the table.
+# ---------------------------------------------------------------------------------------------
+range_factor: [0.5, 2.0]          # shown as low = estimate x 0.5, high = estimate x 2
+
+# Worker-seconds per object kept (wall time x jobs / objects written), elynx generate.
+# Source: ELYNX_TRAIN_03 (A_HISTORY.TXT, 2026-12-02, 16 jobs, 7 real surveys, format both).
+# CART's time includes the start of the run.
+generate_worker_seconds:
+  CART: 43.3
+  FBOT-Magnetar: 5.1
+  GRB-Afterglow: 14.9
+  ILOT: 26.7
+  KN_B19: 37.4
+  KN_K17: 182.6
+  LFBOT-Magnetar: 8.0
+  PISN: 26.7
+  SLSN-I: 7.3
+  SLSN-I-Magnetar: 6.4
+  SNII+HostXT_V19: 6.6
+  SNII-NMF: 5.4
+  SNII-Templates: 10.0
+  SNIIL-Nugent: 6.4
+  SNIIP-Nugent: 7.6
+  SNIIb+HostXT_V19: 5.6
+  SNIIb-ShockCooling: 13.6
+  SNIIn+HostXT_V19: 2.5
+  SNIIn-MOSFIT: 24.5
+  SNIIn-Nugent: 3.5
+  SNIa-91T-Nugent: 1.9
+  SNIa-91bg: 3.4
+  SNIa-91bg-Nugent: 3.8
+  SNIa-BayeSN: 2.1
+  SNIa-Hsiao: 2.0
+  SNIa-Lensed: 12.6
+  SNIa-SALT2: 1.8
+  SNIa-SALT3: 2.1
+  SNIax: 20.6
+  SNIb+HostXT_V19: 5.1
+  SNIb-CSMShock: 14.1
+  SNIb-Templates: 6.3
+  SNIbc-Nugent: 5.0
+  SNIbn-CSM: 2.8
+  SNIc+HostXT_V19: 3.7
+  SNIc-Templates: 10.7
+  SNIcBL+HostXT_V19: 4.3
+  SNIcBL-Nugent: 3.2
+  SNIcn-CSM: 7.9
+  TDE: 5.7
+generate_worker_seconds_unknown: 10.0   # classes not in the table (a bit above the median, 6.4)
+
+# elynx add-survey: worker-seconds per object per added survey. Set A of TRAIN_03: 40 made-up
+# surveys, 200,002 objects, 4.4 hours on 16 jobs (docs/madeup_surveys.md).
+add_survey_worker_seconds: 0.032
+
+# Memory per worker process, GB, when no earlier run has measured it (docs/madeup_surveys.md:
+# add-survey needs about 4 GB per job; SLSN-I more than 7 GB).
+memory_gb_per_worker: {add-survey: 4.0}
+
+# Bytes on disk per object.
+disk:
+  real_surveys: 300000           # FITS + Parquet, 7 real surveys (TRAIN_03: 55 GB / 200,002; docs/datasets.md)
+  parquet_only_factor: 0.55       # Parquet only (0.5 / 0.9 MB per object with everything, docs/datasets.md)
+  per_madeup_survey: 6000           # FITS + Parquet, one made-up survey (set B: 48 GB / 200,002 / 40)
+  host_images: 153000              # HOSTIMG of TRAIN_03_dev: 4.36 GB / 28,554 objects
+  host_seds: 1800                  # HOSTSED files of TRAIN_03_dev: 0.05 GB / 28,554
+  spectra: 700                     # SPEC files of TRAIN_03_dev: 0.02 GB / 28,554 (8% have a spectrum)

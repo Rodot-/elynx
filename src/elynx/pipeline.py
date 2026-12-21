@@ -1011,6 +1011,7 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
         zmin, zmax = ctx.zrange
         n_target = int(sizes[cname])
         log(f"[{cname}] z range [{zmin:.3f}, {zmax:.3f}] ({zs.mode}), N = {n_target}")
+        t_class = time.time()
         runs.event("class_start", cls=cname, target=n_target, index=i_class, total=len(todo),
                    message=f"[{cname}] started ({i_class}/{len(todo)})")  # fmt: skip
 
@@ -1106,6 +1107,7 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
         )
         made[cname] = n_written
         runs.event("class_done", cls=cname, written=n_written, simulated=res["n_sim"],
+                   seconds=round(time.time() - t_class, 1), jobs=jobs,
                    message=f"[{cname}] wrote {n_written}")  # fmt: skip
         runs.checkpoint(f"class {cname}")  # stop here if 'elynx runs cancel' asked (after_step)
         write_top_level(ddir, genversion, summary, cfg)
