@@ -52,7 +52,7 @@ git clone git@github.com:Rodot-/elynx.git && cd elynx
 conda env create -p ./env -f environment.yml && conda activate ./env
 pip install -e . --no-deps                        # the `elynx` command
 pip install -e packages/elynx_data --no-deps      # training data for PyTorch (optional)
-# the dashboard (optional): conda install -c conda-forge fastapi-core uvicorn
+# the dashboard (optional): conda install -c conda-forge fastapi-core uvicorn psutil
 pip install -e packages/elynx_interactive --no-deps
 ```
 

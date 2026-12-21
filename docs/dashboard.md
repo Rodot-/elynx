@@ -18,7 +18,7 @@ light curves in each survey, with the noiseless truth as a line).
 The dashboard is a third package, next to `elynx_data`, in the same environment:
 
 ```bash
-conda install -c conda-forge fastapi-core uvicorn
+conda install -c conda-forge fastapi-core uvicorn psutil
 pip install -e packages/elynx_interactive --no-deps
 ```
 
@@ -162,6 +162,44 @@ The *Benchmarks* page shows the results of `elynx bench` (see {doc}`benchmarks`)
 T8 on the TRAIN_03_dev pilot: balanced accuracy on each held-out survey (rows) for each training set (columns).
 ```
 
+### Runs
+
+```{figure} _static/dashboard/runs.png
+:width: 100%
+:alt: The Runs page: two generate runs going, a finished benchmark run, and one run's details and progress
+
+The Runs page in the browser tests: two made-up `generate` runs going and a finished benchmark run, with one run
+open (its record, progress per class and, further down, resources, commands and log).
+```
+
+The *Runs* page follows every long elynx command on this machine: `generate`, the `add-*` commands, exports and
+`elynx bench`, whether it was started from a terminal, with `elynx runs start`, or by another session. It reads the
+run records of {doc}`runs` and updates live (every 2 seconds). It changes nothing.
+
+- **Going now:** each run's state, how long it has run, its progress and a rough time left, and its latest message.
+- **History:** finished, failed, cancelled and interrupted runs, newest first. *Show* filters by state; *Search*
+  by command or folder.
+- **One run** (click it; the open run is in the link):
+  - **Record:** command, folder, start and end, what started it, the machine and process, the elynx version, and the
+    error if it failed.
+  - **Progress:** `generate` shows each class with its objects kept so far; the `add-*` commands and benchmarks show
+    their current step ("step 5 of 24: fine lc seed 1"). The time left assumes the rest goes as fast as so far.
+  - **Resources:** memory and CPU of the run's processes (100% CPU is one core) and their GPU memory (with
+    `nvidia-smi`).
+  - **Links:** *Open the dataset* and, for benchmarks, *Open results* for each test it wrote.
+  - **Commands:** `elynx runs cancel`, `cancel --after-step`, `resume`, `logs -f` and `show`, to copy into a
+    terminal. Buttons for these come in the next step, with a confirmation.
+  - **Log:** the run's log as it grows (the last 64 kB at first; `elynx runs logs` shows all of it), and the events.
+    A run started straight from a terminal prints its messages there instead, so its log here stays short; runs
+    started with `elynx runs start` keep everything in the log.
+- **Notifications:** when a run that was going finishes, fails, is cancelled, is interrupted or stops responding,
+  a message shows at the bottom of the page, whichever page is open. *Turn on browser notifications* also shows them
+  as system notifications, so you see them in other tabs and windows. They need a dashboard tab open somewhere;
+  [#150](https://github.com/Rodot-/elynx/issues/150) plans ways without one.
+
+Runs on other machines (babybunny, a cluster) are shown only when their records are on this machine; following them
+from here comes with the remote launcher.
+
 ## Saving and sharing
 
 - **The link is the view.** The address bar holds the whole view (dataset, axes, colours, filters and the open
@@ -193,7 +231,10 @@ T8 on the TRAIN_03_dev pilot: balanced accuracy on each held-out survey (rows) f
   from its own chunk file only.
 - **Speed:** on TRAIN_03_dev (28,554 objects, 20 GB) the sky map takes about 1 second the first time, and an object
   panel about 1 second.
-- **Not yet:** images at each observation (`draw_visits`), run monitoring, starting runs, settings and assistants;
+- **Live updates:** the live channel looks at the run records every 2 seconds, and a run's resources every 2
+  seconds while it is open. Reading them takes a few milliseconds for hundreds of runs; `elynx runs prune` removes
+  old records.
+- **Not yet:** images at each observation (`draw_visits`), starting runs, settings and assistants;
   see the next section. Comparing two benchmark folders side by side is planned as an extra.
 
 ## What comes next
@@ -203,7 +244,7 @@ The dashboard grows in steps, one pull request each (plan in [#144](https://gith
 1. Run registry and `elynx runs` (done: {doc}`runs`).
 2. **Dataset explorer** (this page).
 3. **Benchmark result pages** (this page).
-4. Following runs and benchmarks live, with notifications and run history.
+4. **Following runs and benchmarks live**, with notifications and run history (this page).
 5. Making run files and starting runs, with estimates of time, disk and memory.
 6. An interface for assistants (an HTTP API and a skill), with a Settings page where you choose what they may do.
    They can only look until you tick a box, and each kind of action (LaTeX exports, data exports, editing run files,
@@ -219,7 +260,8 @@ The code is in `packages/elynx_interactive`:
 |---|---|
 | `data.py` | The only code that reads datasets: summary, columns, plot points (with sampling), one object |
 | `bench.py` | The only code that reads benchmark results: tests, tables (labels and metrics), averages, LaTeX |
-| `server.py` | The HTTP API (`/api/...`; the full list is at `/api/docs` while it runs) and the token check |
+| `live.py` | The only code that reads run records (`elynx.runs`): list, progress from events, log tail, resources |
+| `server.py` | The HTTP API (`/api/...`; the full list is at `/api/docs` while it runs), the token check, and the live channel (`/api/live`, Server-Sent Events) |
 | `registry.py` | Pages, exporters and custom benchmark views register here, so new ones need no changes elsewhere |
 | `codegen.py` | Copy as code |
 | `static/` | The pages: `index.html`, `app.js` (shell, view state, folder picker), `colors.js`, `views/*.js` |
@@ -245,6 +287,15 @@ dataset). **Adding an export:** call `registry.add_exporter(...)` with its comma
 `registry.add_bench_view("NAME", "Title", "views/bench_NAME.js", ["T3"], "table")`. A test with no custom view still
 gets the generic chart, so a new benchmark test doesn't need one.
 
+**Live updates:** pages call `ctx.onRuns(fn)` to get the run list whenever it changes (one connection per tab,
+opened by `app.js`, which also shows the notifications). A page can open its own `EventSource("/api/live?run=ID")`
+for one run's details and log.
+
+**Progress of a new long command:** add it to `TRACKED` in `elynx/runs.py`, then call `runs.step(label, i, n)` at
+each step (or `runs.event("class_start", ...)` and `progress` events, as `generate` does). Benchmarks use
+`elynx_data.benchmarks.progress.Steps`, which does nothing when `elynx` isn't installed. The Runs page shows them
+with no changes.
+
 **JavaScript:** plain modules, no framework, no build step and no npm. Libraries are copied into `static/vendor/` at
 a fixed version and listed in `THIRD_PARTY.md` with their checksum and licence; nothing is loaded from the internet.
 Update one library per pull request, after running the browser tests.
@@ -255,4 +306,5 @@ Update one library per pull request, after running the browser tests.
   and import exists, nothing loads from the internet, every library is listed).
 - `packages/elynx_interactive/tests/browser`: every page in Chromium and Firefox with Playwright, plus a syntax
   check of every JavaScript module. Playwright lives in its own small environment; see the `README.md` there. The
-  screenshots on this page come from the same steps, run on TRAIN_03_dev.
+  screenshots on this page come from the same steps, run on TRAIN_03_dev; the Runs page's comes from the tests'
+  made-up runs (`fake_run.py`).

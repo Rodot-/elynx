@@ -61,7 +61,7 @@ import numpy as np
 import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
-from elynx import DATA_DIR, recipe
+from elynx import DATA_DIR, recipe, runs
 from elynx.hosts import COSMOS_PIXEL_SCALE, read_library
 from elynx.io import chunk_stems
 from elynx.nsa import ID_OFFSET as NSA_ID_OFFSET
@@ -634,7 +634,8 @@ def add_host_images(
     src = np.empty(len(hosts), dtype=object)
     done = 0
     with get_context("spawn").Pool(max(1, jobs), _init_worker, (str(gdir),)) as pool:
-        for res in pool.imap_unordered(_draw_chunk, chunks):
+        for i_chunk, res in enumerate(pool.imap_unordered(_draw_chunk, chunks), 1):
+            runs.step("host images, 200 hosts each", i_chunk, len(chunks), every=10.0)
             for h_i, a, b, s_src in res:
                 st_h[h_i], peak_h[h_i], sum_h[h_i] = _scale_to_peak(a)
                 st_s[h_i], _, sum_s[h_i] = _scale_to_peak(b)
@@ -822,7 +823,8 @@ def add_bulge_maps(
     has = np.zeros(len(hosts), bool)
     done = 0
     with get_context("spawn").Pool(max(1, jobs), _init_worker, (str(gdir),)) as pool:
-        for res in pool.imap_unordered(_bulge_chunk, chunks):
+        for i_chunk, res in enumerate(pool.imap_unordered(_bulge_chunk, chunks), 1):
+            runs.step("bulge maps, 200 hosts each", i_chunk, len(chunks), every=10.0)
             for h_i, a in res:
                 if a is not None:
                     share[h_i], has[h_i] = a.astype(np.float16), True

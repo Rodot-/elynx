@@ -90,3 +90,12 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
 - Benchmarks write progress events (`step_start`/`step_done` with step, index, total) through `runs.event`.
 - Notifications: in-page toast + browser notification when a run finishes, fails or stops responding.
 - Run history: finished runs with duration, outcome, command and folder; filters.
+- Answers (PR #149): read-only, cancel/resume as copyable commands (buttons in step 5, behind a confirmation);
+  browser-only notifications (#150 for other ways); babybunny's runs later with the remote launcher; GPU memory via
+  nvidia-smi.
+- As built: `live.py` (list, progress from events, log tail with byte offsets, psutil resources + nvidia-smi GPU,
+  events cache by size/mtime); SSE at `/api/live` (`runs`, `run`, `log`, `error` events; `?once=1` for tests;
+  every 2 s; ": still here" comments); `app.js` keeps one `/api/live` per tab and raises the toasts/notifications
+  (state change from active to ended, detected client-side); `views/runs.js`. One `step` event kind
+  (`runs.step()`, `elynx_data.benchmarks.progress.Steps`), not step_start/step_done; `results` event from
+  `Report.write`; generate's `class_start` has index/total. Browser test uses `fake_run.py` (one per browser).

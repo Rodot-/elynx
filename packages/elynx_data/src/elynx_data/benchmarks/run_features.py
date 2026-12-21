@@ -13,6 +13,7 @@ import pyarrow.parquet as pq
 from ..catalog import Catalog
 from .classes import BenchClassMap
 from .features import features
+from .progress import Steps
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +154,9 @@ def run_features(cfg: dict, cmap: BenchClassMap | None = None, force: bool = Fal
         for cut in cuts
         for side, ds in (("elynx", cfg["train"]), ("elasticc", cfg["tests"]["elasticc"]))
     ]
+    steps = Steps("features", len(jobs))
     for side, ds, cut in jobs:
+        steps(f"{side}{'' if cut is None else f' first {cut:g} d'}")
         key = side if cut is None else f"{side}_{cut:g}d"
         path = run / f"features_{key}.parquet"
         stale = path.exists() and not set(REQUIRED) <= set(pq.read_schema(path).names)

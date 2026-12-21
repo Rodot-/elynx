@@ -48,6 +48,8 @@ def server(tmp_path_factory):
         [py, str(HERE / "serve_tiny.py"), str(port), TOKEN, str(folder)], env=env
     )
     url = f"http://127.0.0.1:{port}"
+    os.environ["ELYNX_UI_TEST_FOLDER"] = str(folder)  # test_runs_page finishes the fake run
+    os.environ["ELYNX_UI_TEST_STATE"] = env["ELYNX_STATE_DIR"]
     for _ in range(200):
         try:
             urllib.request.urlopen(url + "/static/app.js", timeout=1)
@@ -86,6 +88,23 @@ def shot(page, name, browser):
     d = os.environ.get("ELYNX_UI_SCREENSHOTS")
     if d and browser.browser_type.name == "chromium":
         Path(d).mkdir(parents=True, exist_ok=True)
+        # screenshots go in the docs: show generic folders and machine names, not the test's
+        swap = {
+            os.environ.get("ELYNX_UI_TEST_FOLDER", "-"): "$ELYNX_OUTPUT_DIR",
+            os.environ.get("ELYNX_UI_TEST_STATE", "-"): "~/.local/state/elynx",
+            socket.gethostname(): "mymachine",
+        }
+        page.evaluate(
+            """swap => {
+                const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                for (let n = w.nextNode(); n; n = w.nextNode()) {
+                    for (const [a, b] of Object.entries(swap)) {
+                        n.nodeValue = n.nodeValue.split(a).join(b);
+                    }
+                }
+            }""",
+            swap,
+        )
         page.screenshot(path=str(Path(d) / f"{name}.png"))
 
 
@@ -204,6 +223,44 @@ def test_benchmarks_page(page, server, browser):
     page.click("[role=tab]:has-text('Held-out survey')")
     page.wait_for_selector("#bench-matrix-plot .main-svg")
     shot(page, "benchmarks_matrix", browser)
+    assert not page.errors, page.errors
+
+
+def test_runs_page(page, server, browser):
+    name = browser.browser_type.name
+    page.goto(f"{server}/?token={TOKEN}")
+    page.click("nav a:has-text('Runs')")
+    page.wait_for_selector(".runs-now tr[data-run]")
+    assert page.locator(".dataset-select").is_hidden()
+    # this browser's made-up generate run (serve_tiny.py), still going
+    now = page.locator(f".runs-now tr[data-run]:has-text('FAKE_{name}')")
+    assert "running" in now.inner_text()
+    assert page.locator(".runs-history tr[data-run]").count() >= 1
+    # one run: progress per class, resources, commands, the log
+    now.click()
+    page.wait_for_selector("table.classes td:has-text('SNIa')")
+    page.wait_for_selector(".run-detail .chip:has-text('Memory')")
+    page.wait_for_selector(".cmd pre:has-text('elynx runs cancel')")
+    page.wait_for_function("document.querySelector('pre.log')?.textContent.includes('40/100')")
+    assert "20%" in page.locator(".run-detail .progress").first.inner_text()  # (0 + 0.4) / 2
+    shot(page, "runs_detail", browser)
+    # the run is in the link
+    url = page.url
+    page.goto("about:blank")
+    page.goto(url)
+    page.wait_for_selector("table.classes td:has-text('SNIa')")
+    # it ends: the page updates and shows a message
+    (Path(os.environ["ELYNX_UI_TEST_FOLDER"]) / f"finish_{name}").touch()
+    page.wait_for_selector("#toast:has-text('finished')", timeout=20000)
+    page.wait_for_selector(".run-detail h2:has-text('finished')", timeout=20000)
+    page.wait_for_function("document.querySelector('pre.log')?.textContent.includes('100/100')")
+    # history: filter and open the benchmark results
+    page.select_option("select[aria-label='Show']", "finished")
+    page.fill("input[aria-label='Search runs']", "classify")
+    page.wait_for_function("document.querySelectorAll('.runs-history tr[data-run]').length === 1")
+    page.click(".runs-history tr[data-run]")
+    page.click("button:has-text('Open results: T3')")
+    page.wait_for_selector("h2:has-text('tiny_bench')")
     assert not page.errors, page.errors
 
 

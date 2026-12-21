@@ -44,6 +44,9 @@ elynx runs prune --older-than 30   # forget runs that ended more than 30 days ag
 
 `RUN` is the run's id, or any unique start of it (`elynx runs list` shows the ids).
 
+The dashboard's *Runs* page shows the same runs in the browser, live, with their progress, resources and logs, and
+tells you when one ends (see {doc}`dashboard`).
+
 | State | Meaning |
 |---|---|
 | `running` | Its process is alive and sends a heartbeat every 30 s |
@@ -93,7 +96,7 @@ for example a shared disk, set `runs.state_dir`, or `ELYNX_STATE_DIR` (which win
 | File | Contents |
 |---|---|
 | `run.json` | The command, working and output folders, machine, user, process ids, start time, elynx version |
-| `events.jsonl` | Progress, one JSON line per event (class started, objects kept so far, class done, end) |
+| `events.jsonl` | Progress, one JSON line per event (class started, objects kept so far, class done, step started, benchmark results written, end) |
 | `heartbeat` | Touched every 30 s while the run is alive |
 | `log.txt` | The run's log messages |
 | `output.txt` | Everything it printed (runs started with `elynx runs start`) |
