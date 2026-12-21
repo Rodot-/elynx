@@ -171,9 +171,19 @@ def create_app(
         }
 
     @app.get("/api/browse")
-    def browse(path: str | None = None) -> dict:
-        """Sub-folders of a folder, for the folder picker (starts at ``$ELYNX_OUTPUT_DIR``)."""
+    def browse(path: str | None = None, missing_ok: bool = False) -> dict:
+        """Sub-folders of a folder, for the folder picker (starts at ``$ELYNX_OUTPUT_DIR``).
+
+        With ``missing_ok``, a folder that doesn't exist yet (an export makes it) lists its
+        nearest existing parent's sub-folders, keeps ``path`` and says ``missing: true``.
+        """
         try:
+            if missing_ok and path and not Path(path).expanduser().is_dir():
+                probe = Path(path).expanduser().resolve()
+                while not probe.is_dir() and probe != probe.parent:
+                    probe = probe.parent
+                return {**data.browse(str(probe)), "path": str(Path(path).expanduser()),
+                        "parent": str(probe), "missing": True}  # fmt: skip
             return data.browse(path)
         except (FileNotFoundError, PermissionError) as e:
             raise HTTPException(404, str(e)) from e
@@ -740,6 +750,132 @@ def create_app(
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         return {"run_id": r.id, "command": "elynx " + " ".join(argv), "folder": p["folder"]}
+
+    # ------------------------------------------------- table exports (#154 part 3, export panel)
+    app.state.table_jobs = {}
+
+    def table_export_plan(body: dict) -> dict:
+        """Folder, spec and checks of a table export, from the dialog's choices."""
+        import shutil as _shutil
+
+        import elynx
+
+        from . import tables
+
+        i = int(body.get("dataset", 0))
+        d = ds(i)
+        name = str(body.get("name") or "").strip()
+        if not name or not all(c.isalnum() or c in "-_." for c in name) or name.startswith("."):
+            raise HTTPException(400, "give a name of letters, digits, - _ or .")
+        base = Path(body["folder"]).expanduser() if body.get("folder") else (
+            Path(elynx.OUTPUT_DIR) / "exports" / "tables")  # fmt: skip
+        out = (base / name).resolve()
+        formats = [str(f) for f in body.get("formats") or []]
+        spec = {
+            "dataset": str(d.path), "view": body.get("view") or {},
+            "columns": [str(c) for c in body.get("columns") or []],
+            "include_faded": bool(body.get("include_faded")),
+            "missing_empty": bool(body.get("missing_empty")),
+        }  # fmt: skip
+        if not spec["columns"]:
+            raise HTTPException(400, "choose at least one column")
+        try:
+            plan = tables.plan(d, spec, out, formats)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        probe = out
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
+        free = _shutil.disk_usage(probe).free
+        if plan["bytes"] > free:
+            plan["warnings"].append(f"disk: needs about {plan['bytes'] / 1e9:.1f} GB, but only "
+                                    f"{free / 1e9:.1f} GB is free at {probe}")  # fmt: skip
+        argv = ["export-table", str(out / "view.json"), "-o", str(out)]
+        argv += [a for f in formats for a in ("-f", f)]
+        return {**plan, "folder": str(out), "formats": formats, "spec": spec, "free_bytes": free,
+                "argv": argv, "command": "elynx " + " ".join(argv)}  # fmt: skip
+
+    @app.get("/api/exports/table/formats")
+    def table_export_formats() -> dict:
+        """The table formats and the default folder."""
+        import elynx
+
+        from . import tables
+
+        return {
+            "formats": [{"key": k, "file": v[0], "note": v[2]} for k, v in tables.FORMATS.items()],
+            "folder": str(Path(elynx.OUTPUT_DIR) / "exports" / "tables"),
+        }
+
+    @app.post("/api/exports/table/preview")
+    def table_export_preview(body: dict) -> dict:
+        """What a table export would write: rows, size, warnings, files it would replace."""
+        p = table_export_plan(body)
+        p.pop("spec")
+        return p
+
+    @app.post("/api/exports/table")
+    def table_export_start(body: dict, request: Request) -> dict:
+        """Write a table export: directly (with progress) or, when large, as a recorded run."""
+        import threading
+
+        from elynx import runs
+
+        from . import tables
+
+        p = table_export_plan(body)
+        guard(request, "data_exports", f"export a table to {p['folder']}")
+        if p["existing"]:
+            if not body.get("overwrite"):
+                return {"exists": True, "existing": p["existing"], "folder": p["folder"]}
+            guard(request, "delete_overwrite",
+                  f"replace {', '.join(p['existing'])} in {p['folder']}")  # fmt: skip
+        if body.get("confirmed") is not True:
+            raise HTTPException(400, "confirm first (send confirmed: true)")
+        out = Path(p["folder"])
+        if p["mode"] == "run":
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "view.json").write_text(json.dumps({**p["spec"], "formats": p["formats"]},
+                                                      indent=1) + "\n")  # fmt: skip
+            argv = list(p["argv"]) + (["--overwrite"] if body.get("overwrite") else [])
+            try:
+                r = runs.start(argv, nice=10)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from e
+            return {"run_id": r.id, "command": "elynx " + " ".join(argv), "folder": str(out)}
+        job_id = secrets.token_hex(6)
+        job: dict = {"state": "running", "step": "starting", "fraction": 0.0, "folder": str(out),
+                     "files": [], "error": None, "rows": p["rows"]}  # fmt: skip
+        app.state.table_jobs[job_id] = job
+        d = ds(int(body.get("dataset", 0)))
+
+        def work() -> None:
+            def progress(step: str, frac: float) -> None:
+                job.update(step=step, fraction=round(frac, 3))
+
+            try:
+                files = tables.write(
+                    d,
+                    p["spec"],
+                    out,
+                    p["formats"],
+                    overwrite=bool(body.get("overwrite")),
+                    progress=progress,
+                )
+                job.update(state="finished", files=[str(f) for f in files], fraction=1.0)
+            except Exception as e:  # shown in the page
+                job.update(state="failed", error=str(e))
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"job": job_id, "folder": str(out)}
+
+    @app.get("/api/exports/table/jobs/{job_id}")
+    def table_export_job(job_id: str) -> dict:
+        """Progress of a table export written from the page."""
+        job = app.state.table_jobs.get(job_id)
+        if job is None:
+            raise HTTPException(404, "no such export")
+        return job
 
     # ------------------------------------------------------- assistants and settings (step 6)
     @app.get("/api/view")

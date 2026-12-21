@@ -31,6 +31,7 @@ LAUNCHABLE = (
 #: Commands not started from the page, and why.
 LEFT_OUT = {
     "export-selection": "the Export data... dialog on the Datasets page and explorer starts this",
+    "export-table": "the explorer's Export table... dialog writes or starts this",
     "list-classes": "quick listing; the run builder shows the classes",
     "list-surveys": "quick listing; the run builder shows the surveys",
     "inspect": "quick look at a file; the dataset explorer does this",

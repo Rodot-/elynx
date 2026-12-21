@@ -28,6 +28,7 @@
    elynx ui [-d DS] [-b BENCH]  The dashboard in your browser: datasets and benchmark results (needs elynx_interactive; see Dashboard)
    elynx export-latex VIEW -o DIR  LaTeX tables, macros, figures and .bib for a paper (as the dashboard's Export for a paper)
    elynx export-selection DS -o DIR -f FORMAT  Several exports in one resumable run, optionally of listed objects (--ids)
+   elynx export-table VIEW -o DIR [-f FMT] [-d DS]  A table of chosen columns of filtered objects (as the explorer's Export table)
    elynx settings ...    Your settings: show, set, reset (see Long runs)
    elynx --version       Print the version
 ```

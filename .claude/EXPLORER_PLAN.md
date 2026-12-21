@@ -21,3 +21,17 @@ Plan and notes for PR #156; part of the dashboard (see DASHBOARD_PLAN.md).
   /api/explorer/computed, /api/settings/ui (PUT user only); setting ui.auto_filter_missing; codegen rewritten
   (num(), cmp(), plotted/in_box/in_lasso helpers; test checks the script finds the same count).
 - Next: part 3 = export panel (item 6): table exports (CSV/Parquet/FITS/ECSV) of chosen and computed columns.
+
+## Part 3 plan (item 6: export panel; also item 2's "export new columns to new tables")
+- "Export table…" in the explorer (toolbar and the bar under the plot): choose columns (search; preselected
+  SNID, MODEL, plotted and new columns), which objects (those passing the filters; optionally the faded ones too),
+  formats (CSV, Parquet, FITS, ECSV), name and folder ($ELYNX_OUTPUT_DIR/exports/tables/<name>/).
+- Writes a new folder only (never the dataset): one file per format, plus view.json and README.md describing
+  the filters and new columns. Overwrite warning first; data_exports box (+ delete_overwrite) for assistants.
+- elynx export-table VIEW.json -o DIR -f FORMAT remakes it (for another dataset too, as export-latex).
+- The same panel links to Export data… (#155) for dataset formats.
+- Item 2 note: New column… limits columns by type (text only in = and ≠).
+- Decisions (2026-12-21, PR #158): direct write with a progress bar (job polled at /api/exports/table/jobs/ID),
+  a recorded `elynx export-table` run above DIRECT_CELLS = 5e6; fillers kept unless "missing as empty"; type check
+  in New column; a Choose-a-folder dialog first (default exports/tables); faded objects optional with warnings
+  (also when no filter is on).

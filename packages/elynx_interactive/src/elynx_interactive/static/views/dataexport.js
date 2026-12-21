@@ -81,7 +81,11 @@ export async function dataExportDialog(ctx, { snids = null, label = "the whole d
       ? "First a smaller dataset of only these objects is made (it is kept: SUBSET), then each format from it."
       : "Each format is made from the dataset itself (it isn't changed)."),
     el("fieldset", {}, el("legend", {}, "Formats"), boxes),
-    el("div", { class: "form-grid" }, el("label", { class: "field" }, "Name", name), el("label", { class: "field" }, "Folder", folder)),
+    el("div", { class: "form-grid" }, el("label", { class: "field" }, "Name", name), el("label", { class: "field" }, "Folder", el("span", {}, folder, " ",
+      el("button", { type: "button", onclick: async () => {
+        const p = await (await import("./folders.js")).chooseFolder(ctx, folder.value.trim());
+        if (p) { folder.value = p; preview(); }
+      } }, "Choose…")))),
     summary, err,
     el("div", { class: "actions" }, startBtn,
       el("button", { type: "button", onclick: () => { d.close(); d.remove(); } }, "Close")));

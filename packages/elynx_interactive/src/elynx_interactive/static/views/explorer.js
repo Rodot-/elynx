@@ -164,7 +164,13 @@ export async function render(root, ctx) {
       b.box.hidden = n < 2; c.box.hidden = n < 3;
       for (const o of [a, b, c]) o.num.hidden = o.sel.value !== "#";
       // MODEL = "TDE": a text column compared with a text value
-      const textCmp = ["==", "!="].includes(op.value) && colByName[a.sel.value]?.type === "text";
+      // Text columns only work as a in = and ≠: offer them only there.
+      const textOps = ["==", "!="].includes(op.value);
+      for (const o of [a, b, c]) {
+        for (const opt of o.sel.options) opt.disabled = colByName[opt.value]?.type === "text" && !(o === a && textOps);
+        if (o.sel.selectedOptions[0]?.disabled) o.sel.value = named.find((x) => x.type !== "text")?.name ?? "#";
+      }
+      const textCmp = textOps && colByName[a.sel.value]?.type === "text";
       b.text.hidden = !textCmp; b.sel.hidden = textCmp; b.num.hidden = textCmp || b.sel.value !== "#";
     };
     for (const s of [op, a.sel, b.sel, c.sel]) s.addEventListener("change", sync);
@@ -204,6 +210,10 @@ export async function render(root, ctx) {
     const { exportDialog } = await import("./export.js");
     exportDialog(ctx, { kind: "figure", dataset: state.dataset, view: v }, "this plot");
   } }, "Export for a paper…");
+  const tableBtn = el("button", { type: "button", title: "Chosen columns of the objects shown, as CSV, Parquet, FITS or ECSV", onclick: async () => {
+    const { tableExportDialog } = await import("./tableexport.js");
+    tableExportDialog(ctx, { view: v, columns });
+  } }, "Export table…");
   const pngBtn = el("button", { type: "button", onclick: () => Plotly.downloadImage(plotDiv, { format: "png", filename: "elynx_view", scale: 2 }) }, "PNG");
   const svgBtn = el("button", { type: "button", onclick: () => Plotly.downloadImage(plotDiv, { format: "svg", filename: "elynx_view" }) }, "SVG");
   const htmlBtn = el("button", { type: "button", title: "One HTML file with the plot, which works offline", onclick: async () => {
@@ -219,7 +229,7 @@ export async function render(root, ctx) {
   root.append(el("div", { class: "card" },
     el("div", { class: "controls" },
       el("label", {}, "x axis", xSel), el("label", {}, "y axis", ySel), el("label", {}, "Colour by", cSel)),
-    el("div", { class: "controls toolbar" }, codeBtn, paperBtn, el("span", { class: "hint" }, "Save the plot:"), pngBtn, svgBtn, htmlBtn),
+    el("div", { class: "controls toolbar" }, codeBtn, paperBtn, tableBtn, el("span", { class: "hint" }, "Save the plot:"), pngBtn, svgBtn, htmlBtn),
     el("div", { class: "controls" }, el("label", {}, "Filter", fCol), fA, fB, addFilter,
       el("button", { type: "button", title: "A column made from others, for example a colour (MAG_g - MAG_r)", onclick: newColumnDialog }, "New column…")),
     filtersBox, computedBox, status, plotDiv, selBar));
@@ -247,6 +257,7 @@ export async function render(root, ctx) {
     selBar.replaceChildren(
       el("strong", {}, `${n.toLocaleString()} pass the filters`),
       el("button", { type: "button", onclick: async () => download("selection_ids.txt", (await shownIds()).join("\n") + "\n") }, "Download ids"),
+      el("button", { type: "button", onclick: async () => (await import("./tableexport.js")).tableExportDialog(ctx, { view: v, columns }) }, "Export table…"),
       el("button", { type: "button", onclick: async () => (await import("./dataexport.js")).dataExportDialog(ctx, { snids: await shownIds(), label }) }, "Export data…"),
       el("button", { type: "button", title: "A LaTeX table of the first 200 of these objects", onclick: async () => {
         const { exportDialog } = await import("./export.js");
