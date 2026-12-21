@@ -140,3 +140,7 @@ dialog.export { max-width: 56rem; width: 92vw; }
 dialog.export pre.yaml { max-height: 16rem; }
 .export-btn { float: right; }
 a.button { display: inline-block; padding: .3rem .7rem; border: 1px solid var(--border); border-radius: 4px; text-decoration: none; color: inherit; }
+
+/* object panel: display choices (truth curves, image scales) sit on one line */
+.controls.display { align-items: center; gap: .5rem; }
+.controls.display label { flex-direction: row; align-items: center; gap: .25rem; }

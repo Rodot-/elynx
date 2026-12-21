@@ -442,3 +442,66 @@ def test_export_for_a_paper(page, server, browser):
     assert page.locator("dialog.export a:has-text('Download zip')").count() == 1
     assert not page.errors, page.errors
 
+
+def test_truth_toggle(page, server, browser):
+    """The noiseless truth can be shown, faded or hidden, and the choice is kept in the view."""
+    page.goto(f"{server}/?token={TOKEN}")
+    page.wait_for_selector("#explorer-plot .main-svg", timeout=20000)
+    page.evaluate("import('/static/app.js').then(m => m.openObject('1'))")
+    page.wait_for_selector("#object-panel [aria-label='Noiseless truth']")
+    page.wait_for_function("document.querySelectorAll('#object-panel .main-svg').length >= 1")
+
+    def truth_traces():
+        return page.evaluate(
+            "[...document.querySelectorAll('#object-panel .plot.small')].flatMap(d => "
+            "(d.data || []).filter(t => t.meta === 'truth').map(t => [t.opacity, t.visible]))"
+        )
+
+    assert truth_traces() and all(t == [1, True] for t in truth_traces())
+    page.locator("#object-panel input[value=faded]").first.check()
+    page.wait_for_function(
+        "[...document.querySelectorAll('#object-panel .plot.small')].some(d => "
+        "(d.data || []).some(t => t.meta === 'truth' && t.opacity < 1))"
+    )
+    assert all(t == [0.25, True] for t in truth_traces())
+    page.locator("#object-panel input[value=hidden]").first.check()
+    page.wait_for_function(
+        "[...document.querySelectorAll('#object-panel .plot.small')].every(d => "
+        "(d.data || []).filter(t => t.meta === 'truth').every(t => t.visible === false))"
+    )
+    assert "%22display%22%3A%7B%22truth%22%3A%22hidden%22" in page.url
+    assert not page.errors, page.errors
+
+
+def test_image_scales(page, server):
+    """DS9-like limits and scales map values to 0..1 as expected."""
+    page.goto(f"{server}/?token={TOKEN}")
+    r = page.evaluate(
+        """import('/static/imagescale.js').then(m => {
+          const v = Array.from({length: 1001}, (_, i) => i / 10);   // 0..100
+          const out = {};
+          out.minmax = m.limits(v, 'minmax');
+          out.p90 = m.limits(v, '90');
+          out.user = m.limits(v, 'user', {min: 10, max: 20});
+          out.z = m.limits(v, 'zscale');
+          for (const s of Object.keys(m.SCALES)) {
+            const t = m.stretch([0, 25, 50, 100], s, [0, 100]);
+            out[s] = t;
+          }
+          out.cmapEnds = [m.colormap('grey', 0), m.colormap('grey', 1),
+                          m.colormap('grey', 0, true)];
+          out.withNull = m.stretch([null, NaN, 50], 'linear', [0, 100]);
+          return out;
+        })"""
+    )
+    assert r["minmax"] == [0, 100] and r["user"] == [10, 20]
+    assert abs(r["p90"][0] - 5) < 0.2 and abs(r["p90"][1] - 95) < 0.2
+    assert r["z"][0] >= 0 and r["z"][1] <= 100 and r["z"][0] < r["z"][1]
+    for s in ("linear", "log", "pow", "sqrt", "squared", "asinh", "sinh", "histeq"):
+        t = r[s]
+        assert t[-1] == 1 and all(0 <= x <= 1 for x in t), s
+        assert t == sorted(t), s  # every scale keeps the order of values
+    assert r["linear"][0] == 0 and r["sqrt"][1] == 0.5 and r["squared"][2] == 0.25
+    assert r["log"][1] > 0.25 > r["pow"][1]  # log brightens faint values, power darkens them
+    assert r["cmapEnds"] == [[0, 0, 0], [255, 255, 255], [255, 255, 255]]
+    assert r["withNull"][2] == 0.5

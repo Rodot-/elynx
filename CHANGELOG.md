@@ -69,6 +69,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     went; `add-survey`, `add-spectra` and `add-host-seds` report each class, `add-host-images` each batch of hosts,
     and `generate` numbers its classes. New helper `elynx.runs.step()`.
 
+- **Explorer enhancements, object panel (#154).** Host images get DS9-like display choices: limits (min–max,
+  zscale, percentiles or your own), scales (linear, log, power, square root, squared, asinh, sinh, histogram
+  equalization) and colour maps, with one set of limits for all bands or one per band (`static/imagescale.js`).
+  The noiseless truth curves can be shown, faded or hidden. Both choices are kept in the link.
+  - New `elynx_data.missing`: which values mean "missing" in each column (NaN or empty always; -999 in host
+    columns; -9 in spec-z, hostless photo-z and spectrum columns), for the explorer's automatic filters next.
 - **Dashboard step 7a: LaTeX exports for papers (#144).** *Export for a paper…* on the Datasets, Explorer, object,
   Benchmarks and New run pages, and `elynx export-latex VIEW.json -o DIR` without the browser (module
   `elynx_interactive.latex`).
