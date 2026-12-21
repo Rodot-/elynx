@@ -153,7 +153,7 @@ page, caps pre-filled with half the machine, shipped table + "Measure now" pilot
   [role=status]); agent/SKILL.md; `elynx ui --agent-skill`. Copy-as-LaTeX returns text only, so it needs no box;
   latex_exports and data_exports have no route yet (step 7).
 
-## Step 7a plan: exports for papers and data exports from the page (draft PR)
+## Step 7a: LaTeX exports (PR #153; answers: texlive-publishers + texlive-science installed, default folder $ELYNX_OUTPUT_DIR/exports/latex/<name>, docs/references.bib from ADS, copy-as-LaTeX needs no box, data exports in the next PR)
 - Exporter registry (registry.add_exporter already exists for copy-as-code): each LaTeX export is a function
   (kind, view state, options) -> files; same code behind the page button and `elynx export-latex VIEW.json`.
 - Kinds: dataset summary table, class-count/selection tables, benchmark result tables + macros (same form as the
@@ -162,3 +162,11 @@ page, caps pre-filled with half the machine, shipped table + "Measure now" pilot
   comment in each file (elynx version, dataset fingerprint, view state).
 - Gated by latex_exports (agents); data exports (subset/HATS/alerts/SELDON) from the page by data_exports.
 - Tests compile every kind in each style with pdflatex (skip a style whose class isn't installed).
+- Built: latex.py (STYLES with class + bst per style, styles() via kpsewhich, KINDS/EXPORTERS, make/write/
+  compile_preview, journal macros for ADS bib, units), routes /api/export/styles|preview, /api/export (guarded),
+  /api/export/zip (only folders this dashboard wrote), views/export.js dialog + buttons on 5 pages, CLI
+  export-latex. Gotchas: AASTeX and siunitx both define \tablenum (\let\tablenum\undefined first); MNRAS needs
+  the usenatbib class option; plain/aa need natbib; aa.cls isn't in TeX Live; aastex7 isn't in TeX Live 2023.
+  docs/references.bib: keys = anchors; two names had ADS's combining breve, written as \v{c}.
+- Next (7b): data exports from the page (subset --ids, export-hats, export-dozynki, alerts, SELDON) as recorded
+  runs, gated by data_exports.

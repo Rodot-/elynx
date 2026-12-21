@@ -406,3 +406,21 @@ def test_settings_and_assistants(page, server, browser):
     page.wait_for_selector("#agent-log td:has-text('refused')")
     shot(page, "settings", browser)
     assert not page.errors, page.errors
+
+
+def test_export_for_a_paper(page, server, browser):
+    """Datasets page: Export for a paper shows the files, writes them and checks they compile."""
+    name = browser.browser_type.name
+    page.goto(f"{server}/?token={TOKEN}")
+    page.click("nav a:has-text('Datasets')")
+    page.click("button:has-text('Export for a paper')")
+    page.wait_for_selector("dialog.export[open] code:has-text('classes.tex')", timeout=30000)
+    page.select_option("dialog.export select[aria-label='Journal style']", "plain")
+    page.wait_for_selector("dialog.export summary:has-text('classes.tex')")
+    page.fill("dialog.export input[aria-label='Export name']", f"tables_{name}")
+    shot(page, "export", browser)
+    page.click("dialog.export button:has-text('Write files')")
+    page.wait_for_selector("dialog.export .export-result:has-text('preview.tex compiles')",
+                           timeout=120000)  # fmt: skip
+    assert page.locator("dialog.export a:has-text('Download zip')").count() == 1
+    assert not page.errors, page.errors

@@ -286,8 +286,8 @@ The Settings page: the main box, one box per kind of action with what it allows,
 
   | Box | Allows | Risk |
   |---|---|---|
-  | LaTeX and paper exports | writing LaTeX tables, macros, figures and `.bib` files (step 7) | can replace a paper's generated files |
-  | Data exports | exporting datasets or selections (step 7) | disk space |
+  | LaTeX and paper exports | *Export for a paper* (see below) | can replace a paper's generated files |
+  | Data exports | exporting datasets or selections (next step) | disk space |
   | Edit run files | saving run files on the New run page | later runs use the saved file |
   | Start dataset runs | `generate`, the `add-*` commands and `yields` | cores, memory and disk for hours |
   | Start benchmark runs | `elynx bench` tests | cores, memory and GPU for hours |
@@ -324,7 +324,7 @@ The Settings page: the main box, one box per kind of action with what it allows,
 - **Benchmark tables:** *Copy as code* copies pandas lines that make the same table from `results.json`. *Copy as
   LaTeX table* copies the table under the chart as a LaTeX `tabular` (with `booktabs`: `\toprule`, `\midrule`):
   groups in rows, colours in columns, each cell the mean with the lowest and highest in brackets. Nothing is saved;
-  paste it into your paper. Exports that write files come in step 7.
+  paste it into your paper. *Export for a paper* (below) writes the table and its macros as files.
 - **Save the plot** as PNG, SVG, or one standalone HTML file that keeps the plot interactive and works offline (it
   includes the plotting library, so it is about 5 MB).
 - **Selections:** after a box or lasso selection, *Download ids* saves the selected objects' ids, one per line.
@@ -336,7 +336,45 @@ The Settings page: the main box, one box per kind of action with what it allows,
   elynx export-hats SELECTION SELECTION_HATS          # and export-dozynki, alerts, SELDON
   ```
 
-  Starting these from the page comes in a later step; for now copy them into a terminal.
+  Starting these from the page comes in the next step; for now copy them into a terminal.
+
+### Exporting for a paper
+
+Every page has an **Export for a paper…** button that writes LaTeX for a journal, with numbers taken from the data
+(never typed by hand):
+
+| Page | Button | What it writes |
+|---|---|---|
+| Datasets | *Export for a paper…* | a table of the classes (objects, median redshift and the range of 90%, model reference) and one of the surveys |
+| Explorer | *Export for a paper…* | the plot as a PDF figure (matplotlib, the same code as *Copy as code*) and its `figure` block |
+| Explorer, after a selection | *Table for a paper…* | a table of the first 200 selected objects (id, class, redshift and the plotted columns, with units) |
+| Object panel | *Export for a paper…* | its light curves as a PDF figure and a table of its values |
+| Benchmarks | *Export for a paper…* | the table under the chart, and a macro for every number in it (`macros.tex`) |
+| New run (after saving) | *Settings table for a paper…* | the settings that differ from the defaults, with what each does |
+
+```{figure} _static/dashboard/export.png
+:width: 100%
+:alt: The Export for a paper dialog with the journal style, the files and the first table
+
+The dialog: journal style, units with siunitx, the files it will write and the first table, before anything is written.
+```
+
+- **Journal styles:** AASTeX (ApJ, AJ), MNRAS, A&A or plain LaTeX: `deluxetable` for AASTeX, `table` with
+  booktabs otherwise; figures sized to one or both columns with 8 pt fonts. `elynx export-latex --styles` lists which
+  are installed here and what to install for the rest: AASTeX 6.31 and MNRAS come with the TeX Live package
+  `texlive-publishers` (AASTeX 7 from the AAS), `siunitx` with `texlive-science`, and A&A's class with the A&A
+  author kit (it isn't in TeX Live). A style that isn't installed still writes its files; only `preview.tex` won't
+  compile, and the README says why.
+- **What the folder holds** (`$ELYNX_OUTPUT_DIR/exports/latex/<name>/`): the snippets to `\input`, the PDFs, a
+  `references.bib` with the papers cited (models, surveys, LightCurveLynx), a `preview.tex` that puts everything in
+  a document of the chosen style, `view.json` and a README. The dialog shows the files first, writes them, checks
+  that `preview.tex` compiles, and offers a zip.
+- **Remaking it:** each file starts with a comment saying where it came from. `elynx export-latex view.json -o DIR`
+  makes the same files without the browser; change the dataset path in `view.json` to remake them for another
+  dataset (for example TRAIN_04).
+- **References** come from `docs/references.bib`: one entry per reference on {doc}`references`, fetched from NASA
+  ADS. A model's reference is the one cited in its row on {doc}`classes`.
+- **Assistants** need the *LaTeX and paper exports* box, and *Delete or overwrite* to replace an export.
 
 ## Limits
 
@@ -348,7 +386,8 @@ The Settings page: the main box, one box per kind of action with what it allows,
 - **Live updates:** the live channel looks at the run records every 2 seconds, and a run's resources every 2
   seconds while it is open. Reading them takes a few milliseconds for hundreds of runs; `elynx runs prune` removes
   old records.
-- **Not yet:** images at each observation (`draw_visits`) and exports from the page; see the next section.
+- **Not yet:** images at each observation (`draw_visits`) and starting data exports from the page; see the next
+  section.
 - **Starting runs:** the page can start, cancel and resume runs for whoever has its link (the token), as the
   terminal can. Assistants have their own token and only the permissions ticked on Settings. Comparing two
   benchmark folders side by side is planned as an extra.
@@ -364,8 +403,9 @@ The dashboard grows in steps, one pull request each (plan in [#144](https://gith
 5. **Making run files and starting runs**, with estimates of time, disk and memory (this page).
 6. **Assistants and the Settings page** (this page). An MCP server on top of the same API and permissions comes
    later.
-7. Extras: side-by-side comparison, a data-quality page, animated observing plans, an alert-broker playground and a
-   "virtual observatory" for teaching; LaTeX exports for papers.
+7. Extras, one pull request each: **LaTeX exports for papers** (this page); data exports started from the page;
+   side-by-side comparison, a data-quality page, animated observing plans, an alert-broker playground and a
+   "virtual observatory" for teaching.
 
 ## For contributors
 
@@ -378,6 +418,7 @@ The code is in `packages/elynx_interactive`:
 | `live.py` | The only code that reads run records (`elynx.runs`): list, progress from events, log tail, resources |
 | `builder.py` | The run builder: settings form (from `elynx.schema`), command forms (from the command line's options), saving run files, previews and starting runs |
 | `server.py` | The HTTP API (`/api/...`; the full list is at `/api/docs` while it runs), the token checks, and the live channel (`/api/live`, Server-Sent Events) |
+| `latex.py` | Export for a paper: journal styles, tables, macros, figures, the `.bib` and `preview.tex` (also `elynx export-latex`) |
 | `permissions.py` | What assistants may do: the boxes, which action needs which box (`ROUTES`), the agent connection file and the log |
 | `agent/SKILL.md` | Instructions for assistants (`elynx ui --agent-skill`) |
 | `registry.py` | Pages, exporters and custom benchmark views register here, so new ones need no changes elsewhere |
@@ -424,6 +465,10 @@ otherwise.
 needs (or `read`, `view`, `user only`), and call `guard(request, "<box>")` in the route before doing anything;
 `tests/test_agents.py` fails if a route isn't listed. A new kind of action gets a new entry in
 `permissions.PERMISSIONS` (off by default) with what it allows, where it writes and its risk.
+
+**A new export kind:** add a function to `latex.EXPORTERS` (and a line to `latex.KINDS`) that adds its files to
+the `Export`, and a case to `views` in `tests/test_latex.py`: the test builds every kind in every installed style
+with pdflatex. Buttons open `views/export.js`'s dialog with `{kind: ..., ...}`.
 
 **JavaScript:** plain modules, no framework, no build step and no npm. Libraries are copied into `static/vendor/` at
 a fixed version and listed in `THIRD_PARTY.md` with their checksum and licence; nothing is loaded from the internet.

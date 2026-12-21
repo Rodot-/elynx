@@ -157,6 +157,10 @@ export async function render(panel, snid, ctx) {
       el("button", { type: "button", title: "Python that loads this object", onclick: () => copyText(
         `from elynx_data.catalog import Catalog\ncat = Catalog.open(${JSON.stringify(state.datasets.find((d) => d.id === state.dataset)?.path)})\n` +
         `row = cat.table[cat.table.SNID.astype(str) == ${JSON.stringify(o.snid)}]\nprint(row.T)\n`, "Python copied") }, "Copy as code"),
+      " ", el("button", { type: "button", title: "Its light curves as a PDF figure and a table of its values", onclick: async () => {
+        const { exportDialog } = await import("./export.js");
+        exportDialog(ctx, { kind: "object", dataset: state.dataset, snid: o.snid }, `object ${o.snid}`);
+      } }, "Export for a paper…"),
       " ", el("button", { type: "button", "aria-label": "Close object panel", onclick: ctx.close }, "×"))));
   for (const p of o.products) {
     if (p.type === "light_curves") {

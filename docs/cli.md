@@ -26,6 +26,7 @@
    elynx bench ...       Benchmarks against ELAsTiCC (needs elynx_data[bench]; see Benchmarks)
    elynx runs ...        Long runs: list, follow, start detached, cancel, resume (see Long runs)
    elynx ui [-d DS] [-b BENCH]  The dashboard in your browser: datasets and benchmark results (needs elynx_interactive; see Dashboard)
+   elynx export-latex VIEW -o DIR  LaTeX tables, macros, figures and .bib for a paper (as the dashboard's Export for a paper)
    elynx settings ...    Your settings: show, set, reset (see Long runs)
    elynx --version       Print the version
 ```
