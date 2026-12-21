@@ -24,7 +24,7 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 
-from . import bench, codegen, data, live, registry
+from . import bench, builder, codegen, data, live, registry
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "elynx_ui_token"
@@ -106,7 +106,11 @@ def create_app(
 
     @app.get("/api/info")
     def info() -> dict:
-        """Versions, pages and permissions (read-only in this step)."""
+        """Versions, pages and permissions.
+
+        ``read_only`` is about data: the pages never change a dataset or benchmark folder. Runs
+        are started only from the New run and Runs pages, after a confirmation (step 5).
+        """
         import elynx
 
         return {
@@ -116,6 +120,7 @@ def create_app(
             "exporters": registry.exporters(),
             "bench_views": registry.bench_views(),
             "read_only": True,
+            "starts_runs": True,
         }
 
     @app.get("/api/browse")
@@ -313,6 +318,135 @@ def create_app(
             return live.log_tail(run_id, offset)
         except KeyError as e:
             raise HTTPException(404, str(e)) from e
+
+    # ------------------------------------------------------------- run controls (step 5)
+    @app.post("/api/runs/{run_id}/cancel")
+    def run_cancel(run_id: str, body: dict) -> dict:
+        """Stop a run: ``{"mode": "now" | "after_step"}`` (the page asks first)."""
+        from elynx import runs
+
+        mode = body.get("mode", "now")
+        if mode not in ("now", "after_step"):
+            raise HTTPException(400, "mode must be now or after_step")
+        try:
+            r = runs.get(run_id)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        return {"message": runs.cancel(r, mode=mode, wait=10.0)}
+
+    @app.post("/api/runs/{run_id}/resume")
+    def run_resume(run_id: str, body: dict) -> dict:
+        """Start a run again where it stopped, with ``{"caps": {memory, cpus, nice}}``."""
+        from elynx import runs
+
+        try:
+            r = runs.get(run_id)
+            argv = runs.resume_argv(r)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        if r.state() in ("running", "stopping", "starting", "unresponsive"):
+            raise HTTPException(409, f"run {r.id} is still {r.state()}")
+        caps = body.get("caps") or {}
+        new = runs.start(argv, memory=caps.get("memory") or None,
+                         cpus=float(caps["cpus"]) if caps.get("cpus") else None,
+                         nice=int(caps.get("nice", 10)))  # fmt: skip
+        return {"run_id": new.id, "command": "elynx " + " ".join(argv)}
+
+    # ------------------------------------------------------------------ run builder (step 5)
+    @app.get("/api/builder/info")
+    def builder_info() -> dict:
+        """Settings list, start points, commands, default caps and folders."""
+        import elynx
+        from elynx import estimate, schema
+
+        return {
+            "groups": schema.groups(),
+            "settings": schema.settings(),
+            "sources": builder.sources(app.state.datasets),
+            "commands": builder.launchable(),
+            "caps": estimate.half_machine(),
+            "run_files_dir": str(builder.run_files_dir()),
+            "output_dir": str(elynx.OUTPUT_DIR),
+        }
+
+    @app.get("/api/builder/commands/{name}")
+    def builder_command(name: str) -> dict:
+        """A command's options, for its form (``bench classify`` as ``bench%20classify``)."""
+        try:
+            return builder.command_form(name)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @app.post("/api/builder/load")
+    def builder_load(body: dict) -> dict:
+        """A start point's settings: ``{"kind", "path"}`` from the sources list."""
+        known = {(s["kind"], s["path"]) for s in builder.sources(app.state.datasets)}
+        key = (body.get("kind", ""), body.get("path", ""))
+        if key not in known:
+            raise HTTPException(404, "not one of the listed start points")
+        config = builder.load_source(*key)
+        return {"config": config, "form": builder.to_form(config)}
+
+    @app.post("/api/builder/check")
+    def builder_check(body: dict) -> dict:
+        """Mistakes, YAML text, changes and estimates for ``{"form", "start", "jobs"}``.
+
+        ``form`` holds the form's text fields (``{dotted key: text}``); ``config`` (settings) can
+        be sent instead.
+        """
+        config, problems = builder.from_form(body.get("form") or {})
+        if body.get("config"):
+            config = body["config"]
+        jobs = body.get("jobs")
+        out = builder.check(config, body.get("start") or {}, int(jobs) if jobs else None)
+        out["problems"] = problems + out["problems"]
+        out["config"] = config
+        return out
+
+    @app.post("/api/builder/save")
+    def builder_save(body: dict) -> dict:
+        """Write a run file: ``{"form", "name", "folder", "overwrite"}``.
+
+        Returns ``{"path"}``, or ``{"exists": true, "detail"}`` without writing when the file
+        exists and ``overwrite`` isn't set (the page then asks).
+        """
+        config, problems = builder.from_form(body.get("form") or {})
+        if body.get("config"):
+            config = body["config"]
+        if problems:
+            raise HTTPException(400, "; ".join(problems))
+        try:
+            path = builder.save(
+                config, str(body.get("name", "")), body.get("folder") or None,
+                bool(body.get("overwrite")),
+            )  # fmt: skip
+        except FileExistsError as e:
+            return {"exists": True, "detail": str(e)}
+        except (ValueError, OSError) as e:
+            raise HTTPException(400, str(e)) from e
+        return {"path": path}
+
+    @app.post("/api/launch/preview")
+    def launch_preview(body: dict) -> dict:
+        """The exact command, estimates and resource warnings, without starting anything."""
+        try:
+            return builder.preview(body.get("command", ""), body.get("values") or {},
+                                   body.get("caps") or {})  # fmt: skip
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.post("/api/launch")
+    def launch(body: dict) -> dict:
+        """Start a command detached (after the page's confirmation)."""
+        if body.get("confirmed") is not True:
+            raise HTTPException(400, "confirm first (send confirmed: true)")
+        try:
+            return builder.launch(body.get("command", ""), body.get("values") or {},
+                                  body.get("caps") or {})  # fmt: skip
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
 
     @app.get("/api/live")
     async def live_stream(

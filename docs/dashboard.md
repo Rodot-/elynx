@@ -2,8 +2,10 @@
 
 `elynx ui` opens a dashboard in your web browser for looking at datasets and benchmark results: every object on the
 sky or on any two columns, one object's light curves, spectra and host galaxy, how the dataset was made, and the
-results of `elynx bench` as charts and tables. It only **reads** datasets and results; nothing is changed. It is being built in steps ([#144](https://github.com/Rodot-/elynx/issues/144)); this page
-describes what is there now and what comes next.
+results of `elynx bench` as charts and tables, and every run as it goes. It can also make run files and start,
+cancel or resume runs, always after a confirmation that shows the exact command. It never changes a dataset or
+benchmark folder by itself. It is being built in steps ([#144](https://github.com/Rodot-/elynx/issues/144)); this
+page describes what is there now and what comes next.
 
 ```{figure} _static/dashboard/object_panel.png
 :width: 100%
@@ -173,8 +175,8 @@ open (its record, progress per class and, further down, resources, commands and 
 ```
 
 The *Runs* page follows every long elynx command on this machine: `generate`, the `add-*` commands, exports and
-`elynx bench`, whether it was started from a terminal, with `elynx runs start`, or by another session. It reads the
-run records of {doc}`runs` and updates live (every 2 seconds). It changes nothing.
+`elynx bench`, whether it was started from a terminal, with `elynx runs start`, from the *New run* page or by
+another session. It reads the run records of {doc}`runs` and updates live (every 2 seconds).
 
 - **Going now:** each run's state, how long it has run, its progress and a rough time left, and its latest message.
 - **History:** finished, failed, cancelled and interrupted runs, newest first. *Show* filters by state; *Search*
@@ -187,8 +189,15 @@ run records of {doc}`runs` and updates live (every 2 seconds). It changes nothin
   - **Resources:** memory and CPU of the run's processes (100% CPU is one core) and their GPU memory (with
     `nvidia-smi`).
   - **Links:** *Open the dataset* and, for benchmarks, *Open results* for each test it wrote.
-  - **Commands:** `elynx runs cancel`, `cancel --after-step`, `resume`, `logs -f` and `show`, to copy into a
-    terminal. Buttons for these come in the next step, with a confirmation.
+  - **Buttons**, each after a confirmation that shows the command:
+    - *Cancel now* stops the run at once (the step it was in is redone when it is resumed);
+    - *Cancel after the current class* (`generate` only) lets it finish the class it is working on;
+    - *Resume…* (`generate` and `add-survey`, once they have stopped) starts a new run that continues where this one
+      stopped, with memory, core and niceness limits pre-filled with half of this machine.
+
+    Only runs on this machine have buttons.
+  - **Commands:** the same actions as `elynx runs cancel`, `cancel --after-step`, `resume`, `logs -f` and `show`,
+    to copy into a terminal.
   - **Log:** the run's log as it grows (the last 64 kB at first; `elynx runs logs` shows all of it), and the events.
     A run started straight from a terminal prints its messages there instead, so its log here stays short; runs
     started with `elynx runs start` keep everything in the log.
@@ -199,6 +208,62 @@ run records of {doc}`runs` and updates live (every 2 seconds). It changes nothin
 
 Runs on other machines (babybunny, a cluster) are shown only when their records are on this machine; following them
 from here comes with the remote launcher.
+
+### New run
+
+```{figure} _static/dashboard/builder.png
+:width: 100%
+:alt: The New run page: the estimate for a run file, where it was saved, and the form for elynx generate
+
+The *New run* page in the browser tests: the estimate for a small run file (two classes, 100 objects each), where
+it was saved, and the start of `elynx generate`'s form with the saved file and an output folder filled in.
+```
+
+The *New run* page makes run files and starts runs. Nothing starts without a confirmation.
+
+**1. Settings**
+
+- **Start from** a shipped run file (`configs/runs/`), one you saved before, the settings of an open dataset, or the
+  defaults only.
+- **The form** lists every run-file setting from `configs/schema.yaml` (the same list as the table on
+  {doc}`configuration`), with its default, unit and one line of help. The most used settings come first; *All
+  settings* shows the rest by group. An empty field keeps the default; changed fields are marked. Lists and mappings
+  are typed as in the file, for example `[rubin, ztf]` or `{SLSN-I: 0.5}`.
+- **Check:** mistakes are listed as you type: an unknown setting (usually a typo, with a suggestion), a value of the
+  wrong kind, or a value that isn't one of the choices.
+- **Estimate:** objects per class, disk space, time and memory, each as a range (see below).
+- **Run file text** shows the file as it will be saved, and *Changes from the start point* lists what you changed.
+- **Save** writes the file to `$ELYNX_OUTPUT_DIR/run_files/` (or any folder you type). It never replaces a file
+  without asking.
+
+**2. Start a run**
+
+- **Command:** `elynx generate`, `add-survey`, `add-host-images`, `add-host-seds`, `add-spectra`, `yields` or any
+  `elynx bench` test. The form shows the command's own options (the ones `--help` lists), so new options appear by
+  themselves. For `generate`, the saved run file and an output folder under `$ELYNX_OUTPUT_DIR` are filled in.
+- **Limits:** memory, cores and niceness, pre-filled with half of this machine. Empty means no cap. Caps need
+  systemd (as `elynx runs start`; see {doc}`runs`).
+- **Check and start…** shows the exact command (`elynx runs start ... -- generate ...`, which you could also type in
+  a terminal), the estimate, and whether this machine has enough free disk, memory and cores. *Start* runs it in the
+  background, so it keeps going when you close the page, and opens it on the *Runs* page.
+- **Measure class sizes now…** starts `elynx yields` with the saved run file: a short pilot run per class that
+  measures how many objects pass the trigger. Rate and tempered class sizes need it; once it has finished, the
+  estimate uses its results instead of an even split.
+
+**How the estimates are made** (`elynx.estimate`, numbers in `configs/estimates.yaml`):
+
+- **Objects:** exact for fixed sizes; for rate and tempered sizes, from the cached pilot runs, or an even split (with
+  a note) when they haven't been measured yet.
+- **Disk:** 0.3 MB per object for the real surveys with FITS and Parquet (TRAIN_03), about half of that in Parquet
+  only, plus 6 kB per object for each made-up survey and small amounts for spectra and host spectra (measured on
+  TRAIN_03_dev).
+- **Time:** worker-seconds per object for each class, from TRAIN_03's own log (7 real surveys), divided by the
+  workers. Each class that finishes in a later run records its time, and the newest measurement of a class is used
+  instead. More surveys than TRAIN_03's take longer.
+- **Memory:** from the most recent finished run of the same command (each run records its peak memory and its
+  largest worker's), times the workers; otherwise a measured value (4 GB per worker for `add-survey`) or "not
+  measured yet".
+- **Ranges** go from half to twice the estimate, because other surveys and settings change the cost.
 
 ## Saving and sharing
 
@@ -234,8 +299,9 @@ from here comes with the remote launcher.
 - **Live updates:** the live channel looks at the run records every 2 seconds, and a run's resources every 2
   seconds while it is open. Reading them takes a few milliseconds for hundreds of runs; `elynx runs prune` removes
   old records.
-- **Not yet:** images at each observation (`draw_visits`), starting runs, settings and assistants;
-  see the next section. Comparing two benchmark folders side by side is planned as an extra.
+- **Not yet:** images at each observation (`draw_visits`), settings and assistants; see the next section.
+- **Starting runs:** the page can start, cancel and resume runs for whoever has its link (the token), as the
+  terminal can. Assistants get their own permissions in step 6. Comparing two benchmark folders side by side is planned as an extra.
 
 ## What comes next
 
@@ -245,7 +311,7 @@ The dashboard grows in steps, one pull request each (plan in [#144](https://gith
 2. **Dataset explorer** (this page).
 3. **Benchmark result pages** (this page).
 4. **Following runs and benchmarks live**, with notifications and run history (this page).
-5. Making run files and starting runs, with estimates of time, disk and memory.
+5. **Making run files and starting runs**, with estimates of time, disk and memory (this page).
 6. An interface for assistants (an HTTP API and a skill), with a Settings page where you choose what they may do.
    They can only look until you tick a box, and each kind of action (LaTeX exports, data exports, editing run files,
    starting runs, cancelling, deleting) has its own box.
@@ -261,6 +327,7 @@ The code is in `packages/elynx_interactive`:
 | `data.py` | The only code that reads datasets: summary, columns, plot points (with sampling), one object |
 | `bench.py` | The only code that reads benchmark results: tests, tables (labels and metrics), averages, LaTeX |
 | `live.py` | The only code that reads run records (`elynx.runs`): list, progress from events, log tail, resources |
+| `builder.py` | The run builder: settings form (from `elynx.schema`), command forms (from the command line's options), saving run files, previews and starting runs |
 | `server.py` | The HTTP API (`/api/...`; the full list is at `/api/docs` while it runs), the token check, and the live channel (`/api/live`, Server-Sent Events) |
 | `registry.py` | Pages, exporters and custom benchmark views register here, so new ones need no changes elsewhere |
 | `codegen.py` | Copy as code |
@@ -295,6 +362,12 @@ for one run's details and log.
 each step (or `runs.event("class_start", ...)` and `progress` events, as `generate` does). Benchmarks use
 `elynx_data.benchmarks.progress.Steps`, which does nothing when `elynx` isn't installed. The Runs page shows them
 with no changes.
+
+**A new run-file setting:** add it to `configs/schema.yaml` (type, default, group, one line of help). The form, the
+checks and the docs' settings table pick it up; `tests/test_schema.py` fails if a setting in `default.yaml` or a
+run file is missing there. **A new command:** add it to `builder.LAUNCHABLE` (it can then be started from the page,
+with a form made from its options) or to `builder.LEFT_OUT` with the reason; `tests/test_builder.py` fails
+otherwise.
 
 **JavaScript:** plain modules, no framework, no build step and no npm. Libraries are copied into `static/vendor/` at
 a fixed version and listed in `THIRD_PARTY.md` with their checksum and licence; nothing is loaded from the internet.

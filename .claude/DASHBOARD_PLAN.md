@@ -114,3 +114,20 @@ Plus: the dashboard never owns the work (run registry), one event stream, one JS
   closes), with memory/CPU caps and niceness; a confirmation dialog that shows the exact command and estimates.
 - Cancel / Cancel after step / Resume buttons on the Runs page, each with a confirmation (agreed in #149).
 - A test: every CLI command and every schema setting is either in the builder or listed as left out on purpose.
+
+Step 5 as built (PR #151; answers: run files in $ELYNX_OUTPUT_DIR/run_files, generate/add-*/yields/bench from the
+page, caps pre-filled with half the machine, shipped table + "Measure now" pilot, schema = run-file settings only):
+- `configs/schema.yaml` (107 settings) + `elynx.schema` (check, flatten/unflatten, diff, to_yaml, markdown_table);
+  docs/_ext/settings_table.py fills `<!-- settings-table -->` on configuration.md at build time.
+- `configs/estimates.yaml` + `elynx.estimate`: TRAIN_03 worker-seconds/object per class (A_HISTORY.TXT timings x 16
+  jobs / n), disk per object (0.3 MB both formats; parquet x0.55; 6 kB per made-up survey; host images 153 kB,
+  host SEDs 1.8 kB, spectra 0.7 kB from TRAIN_03_dev), ranges x0.5..x2. Newer runs win: class_done now has
+  seconds + jobs; status.json has peak_rss_mb / peak_worker_rss_mb (resource.getrusage).
+- runs.estimate_needs now calls elynx.estimate (via runs.generate_config(argv)); fixed an over-count (0.3 MB is
+  already FITS + Parquet). `yields` is TRACKED (pilot from the page).
+- `elynx_interactive.builder`: command forms from typer's click params (typer 0.29 vendors click: duck typing,
+  types from `type_descriptor.annotation`), LAUNCHABLE / LEFT_OUT (test: every CLI command is in one), to_form /
+  from_form (text fields <-> settings, YAML per field), save (409-free: returns exists), preview / launch.
+- Routes: /api/builder/info|commands/{name}|load|check|save, /api/launch/preview, /api/launch (needs
+  confirmed: true), /api/runs/{id}/cancel|resume. Step 6 must put the agent permission check on these.
+- Pages: views/builder.js ("New run"), Cancel/Resume buttons in views/runs.js, app.js confirmBox().

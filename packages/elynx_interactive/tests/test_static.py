@@ -15,7 +15,9 @@ def test_pages_exist():
 
 def test_imports_resolve():
     for f in [*STATIC.glob("*.js"), *STATIC.glob("views/*.js")]:
-        for target in re.findall(r"""(?:from|import\()\s*["']([^"']+)["']""", f.read_text()):
+        # import ... from "x" at the start of a line, or import("x") (not "from" inside a string)
+        pattern = r"""(?:^\s*import\b[^;"']*?\bfrom|import\()\s*["']([^"']+)["']"""
+        for target in re.findall(pattern, f.read_text(), flags=re.MULTILINE):
             if target.endswith("/"):
                 continue  # "/static/" + page.module: checked by test_pages_exist
             path = (

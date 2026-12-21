@@ -26,6 +26,7 @@ extensions = [
     "sphinx.ext.mathjax",
     "sphinx_autodoc_typehints",
     "class_settings",
+    "settings_table",
 ]
 myst_enable_extensions = ["colon_fence", "deflist", "dollarmath"]
 # ```mermaid blocks are diagrams, as in JupyterLab and on GitHub
