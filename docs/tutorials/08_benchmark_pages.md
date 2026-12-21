@@ -52,6 +52,17 @@ Gap closed for each model and feature set.
 Then click **T8** in the list and the **Held-out survey × training** tab: each row is a survey whose objects were
 held out and tested on, each column what the model was trained on.
 
+Back on **T3**, three more tabs look at the same results another way:
+
+- **Per-class heatmap:** which classes fail for every model (the pale rows at the bottom).
+- **Precision vs recall:** a class far below the diagonal is predicted too often, so other objects are being
+  called that class.
+- **Seed spread:** the dots are runs with different random starts. If two models' dots overlap, the difference
+  between them may be chance.
+
+Other tests have their own: **T7** *Forecast error*, **T5nn** and **T6** *Coverage*, **T1** *elynx vs ELAsTiCC*
+and **T2** *Feature leakage* (see {doc}`../dashboard`).
+
 ## 4. Report, figures and how it was made
 
 - **Report:** the test's own `report.md`, with an explanation of every number.

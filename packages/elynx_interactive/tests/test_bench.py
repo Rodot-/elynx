@@ -1,6 +1,7 @@
 """Benchmark pages: reading results.json generically, aggregating, LaTeX and code exports."""
 
 import json
+from pathlib import Path
 
 import pytest
 from elynx_interactive import bench
@@ -42,7 +43,9 @@ def test_test_detail_is_generic(client):
     assert runs["metrics"] == ["balanced_accuracy", "macro_f1"]  # seed is not a metric
     assert t["other"] == {"class_rates": {"fine": {"TDE": 3.0}}}
     assert t["figures"] == ["cm.png"]  # only figure and report file types
-    assert [v["name"] for v in t["views"]] == ["gap_closed"]
+    assert [v["name"] for v in t["views"]] == [
+        "gap_closed", "class_heatmap", "precision_recall", "by_window", "seed_spread"
+    ]  # fmt: skip
     assert client.get("/api/benchmarks/0/tests/T8").json()["views"][0]["name"] == "survey_matrix"
 
 
@@ -144,3 +147,24 @@ def test_tex_escapes():
     assert bench._tex("a_b & 50% #1 {x} ~ ^ \\") == (
         r"a\_b \& 50\% \#1 \{x\} \textasciitilde{} \textasciicircum{} \textbackslash{}"
     )
+
+
+def test_views_of_148_registered_and_their_tables_exist(tmp_path):
+    """#148 part 1: each custom view is registered for tests whose table it reads."""
+    from conftest import write_view_bench
+    from elynx_interactive import registry
+    from elynx_interactive.bench import BenchFolder
+
+    folder = BenchFolder(write_view_bench(tmp_path))
+    want = {
+        "class_heatmap": ("T3", "per_class"), "precision_recall": ("T3", "per_class"),
+        "by_window": ("T3", "runs"), "forecast": ("T7", "runs"), "coverage": ("T5nn", "runs"),
+        "forest": ("T1", "by_class"), "leakage": ("T2", "by_class"), "seed_spread": ("T3", "runs"),
+    }  # fmt: skip
+    views = {v["name"]: v for v in registry.bench_views()}
+    for name, (test, table) in want.items():
+        v = views[name]
+        assert test in v["tests"] and v["table"] == table
+        assert table in folder.test(test)["tables"]
+    assert "T6" in views["coverage"]["tests"]
+    assert (Path(__file__).parents[1] / "src/elynx_interactive/static/views/bench_kit.js").exists()

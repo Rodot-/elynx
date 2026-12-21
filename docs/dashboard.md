@@ -190,8 +190,32 @@ The *Benchmarks* page shows the results of `elynx bench` (see {doc}`benchmarks`)
     by training on elynx, per model and feature set.
   - **T8 and T8nn, held-out survey × training:** a matrix of the survey that was held out against what the model was
     trained on.
+  - **T3, per-class heatmap:** F1 (or precision, recall) of every class for each model, classes sorted by their
+    mean, so the classes that fail everywhere sit together at the bottom.
+  - **T3, precision vs recall:** one point per class, sized by its number of objects. Below the diagonal a class is
+    predicted too often; above, too rarely.
+  - **T3, score vs window:** how the score changes from the first 30 days to the whole light curve, a line per
+    model.
+  - **T7, forecast error:** the error (top) and the share of points inside the 68% band (bottom, target 0.68)
+    against days ahead, or against how many points were seen (the *x axis* menu).
+  - **T5nn and T6, coverage:** the share of true values inside the 68% and 95% error bars against those targets.
+    Below the line the error bars are too narrow; above, too wide.
+  - **T1, elynx vs ELAsTiCC:** for one quantity, each class's median and middle 68% in both datasets, side by side.
+  - **T2, feature leakage:** how well a classifier tells elynx from ELAsTiCC per class (AUC), with all features,
+    without the most useful one, and from light-curve shape only.
+  - **Seed spread (T3 to T8nn):** each seed's value as a dot next to the mean, to see which differences are larger
+    than chance.
 
-  More are planned in [#148](https://github.com/Rodot-/elynx/issues/148).
+  Each has *Copy as code*, PNG and SVG, and a table of its numbers. Views that need numbers the tests don't store
+  yet (confusion matrices, ROC curves, results per object) are planned in
+  [#148](https://github.com/Rodot-/elynx/issues/148).
+
+```{figure} _static/dashboard/bench_heatmap.png
+:width: 100%
+:alt: T3's per-class heatmap: F1 of 21 classes for two models, light for low and dark for high scores
+
+T3 on the TRAIN_03_dev pilot: F1 of each class trained on elynx and tested on ELAsTiCC, with the number in each cell.
+```
 - **Report:** the test's `report.md`, with its tables and figures.
 - **Figures:** the saved figures, larger on click.
 - **How it was made:** when it ran, the git commit, each dataset's folder and fingerprint (`A_DATASET.json`

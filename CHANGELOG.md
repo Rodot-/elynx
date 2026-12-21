@@ -41,6 +41,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   with a progress bar; above 5 million cells it runs as `elynx export-table`, a recorded run. New command
   `elynx export-table VIEW -o DIR [-d DATASET]` remakes a table, also for another dataset. *New column…* now offers
   text columns only where they work (as *a* in = and ≠). *Export data…* also gets the *Choose…* folder dialog.
+- **More benchmark views, part 1 of #148.** Eight new tabs on `elynx ui`'s Benchmarks page, from numbers the tests
+  already store: T3 per-class heatmap, precision vs recall and score vs window; T7 forecast error against horizon or
+  cut (error and coverage in two panels); T5nn/T6 coverage against its targets; T1 elynx vs ELAsTiCC per class; T2
+  feature leakage; and seed spread for T3–T8nn. Each has copy as code, PNG/SVG and a table of its numbers.
 - **Dashboard step 7b: data exports from the page (#144).** *Export data…* on the Datasets page (whole dataset) and
   in the explorer's selection bar (selected objects; replaces *How to export…*) starts a recorded run.
   - **New command `elynx export-selection DS -o DIR -f FORMAT [--ids FILE]`:** with ids, first a smaller dataset of

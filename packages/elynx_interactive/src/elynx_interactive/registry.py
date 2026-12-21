@@ -103,6 +103,20 @@ add_bench_view("gap_closed", "Gap closed", "views/bench_gap.js", ["T3"], "gap_cl
 add_bench_view(
     "survey_matrix", "Held-out survey × training", "views/bench_matrix.js", ["T8", "T8nn"], "runs"
 )
+# #148 part 1: views of numbers the tests already store
+add_bench_view("class_heatmap", "Per-class heatmap", "views/bench_heatmap.js", ["T3"], "per_class")
+add_bench_view(
+    "precision_recall", "Precision vs recall", "views/bench_precrecall.js", ["T3"], "per_class"
+)
+add_bench_view("by_window", "Score vs window", "views/bench_window.js", ["T3"], "runs")
+add_bench_view("forecast", "Forecast error", "views/bench_horizon.js", ["T7"], "runs")
+add_bench_view("coverage", "Coverage", "views/bench_coverage.js", ["T5nn", "T6"], "runs")
+add_bench_view("forest", "elynx vs ELAsTiCC", "views/bench_forest.js", ["T1"], "by_class")
+add_bench_view("leakage", "Feature leakage", "views/bench_leakage.js", ["T2"], "by_class")
+add_bench_view(
+    "seed_spread", "Seed spread", "views/bench_seeds.js",
+    ["T3", "T4", "T5", "T5nn", "T6", "T7", "T8", "T8nn"], "runs",
+)  # fmt: skip
 
 # ---------------------------------------------------------------------------- built-in exports
 # A selection becomes a small dataset first (`elynx subset --ids`); every other export then runs on

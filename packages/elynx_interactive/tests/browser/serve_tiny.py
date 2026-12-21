@@ -11,7 +11,7 @@ from pathlib import Path
 import uvicorn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from conftest import write_bench, write_tiny  # noqa: E402
+from conftest import write_bench, write_tiny, write_view_bench  # noqa: E402
 from elynx_interactive.server import create_app  # noqa: E402
 
 port, token, folder = int(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
@@ -22,6 +22,9 @@ if not ds.exists():
 bench = folder / "tiny_bench"
 if not bench.exists():
     write_bench(folder)
+views_bench = folder / "views_bench"
+if not views_bench.exists():
+    write_view_bench(folder)
 # run history: a finished benchmark run with its results, and a generate run that is still going
 from elynx import runs  # noqa: E402
 
@@ -37,7 +40,7 @@ fakes = [
     )
     for b in ("chromium", "firefox", "stop_chromium", "stop_firefox")
 ]  # stop_*: test_run_buttons cancels them with the Cancel button
-app = create_app([ds], token=token, benchmarks=[bench], agent_token="agenttest")
+app = create_app([ds], token=token, benchmarks=[bench, views_bench], agent_token="agenttest")
 try:
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning", timeout_graceful_shutdown=1)
 finally:
