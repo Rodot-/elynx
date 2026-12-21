@@ -246,6 +246,53 @@ def test_export_data_dialog(page, server, browser):
     assert not page.errors, page.errors
 
 
+def test_export_table_dialog(page, server, browser):
+    """#154 part 3: Export table… asks for a folder, previews, writes with a progress bar."""
+    page.goto(f"{server}/?token={TOKEN}")
+    page.wait_for_selector("#explorer-plot .main-svg", timeout=20000)
+    page.click("button:has-text('Export table')")
+    page.wait_for_selector("dialog.choose-folder[open] h2:has-text('Choose a folder')")
+    page.click("dialog.choose-folder button:has-text('Use this folder')")
+    page.wait_for_selector("dialog.table-export .export-summary code:has-text('export-table')")
+    assert (
+        "No filter of your own" in page.locator("dialog.table-export .export-summary").inner_text()
+    )
+    page.fill(
+        "dialog.table-export input[aria-label='Export name']", f"tab_{browser.browser_type.name}"
+    )
+    page.locator("dialog.table-export input[value=parquet]").check()
+    page.wait_for_selector(
+        f"dialog.table-export .export-summary code:has-text('tab_{browser.browser_type.name}')"
+    )
+    page.wait_for_selector("dialog.table-export .export-summary code:has-text('-f parquet')")
+    # (the screenshot comes last: it swaps real folders for $ELYNX_OUTPUT_DIR in the page's fields)
+    page.click("dialog.table-export button:has-text('Export'):not(:has-text('table'))")
+    page.wait_for_selector("dialog.confirm[open] .warn:has-text('No filter')")
+    page.click("dialog.confirm button:has-text('Export')")
+    page.wait_for_selector("dialog.table-export .export-summary :text('table.parquet')")
+    assert page.locator("dialog.table-export progress").get_attribute("value") == "1"
+    assert not page.errors, page.errors
+    shot(page, "export_table", browser)
+
+
+def test_new_column_types(page, server, browser):
+    """#154 item 2: text columns are offered only as a in = and ≠."""
+    page.goto(f"{server}/?token={TOKEN}")
+    page.wait_for_selector("#explorer-plot .main-svg", timeout=20000)
+    page.click("button:has-text('New column')")
+    opt = "dialog.newcol select[aria-label='{}'] option[value=MODEL]"
+    page.select_option("dialog.newcol select[aria-label='Operation']", "-")
+    assert (
+        page.locator(opt.format("a")).is_disabled() and page.locator(opt.format("b")).is_disabled()
+    )
+    page.select_option("dialog.newcol select[aria-label='Operation']", "==")
+    assert (
+        page.locator(opt.format("a")).is_enabled() and page.locator(opt.format("b")).is_disabled()
+    )
+    page.click("dialog.newcol button:has-text('Cancel')")
+    assert not page.errors, page.errors
+
+
 def test_folder_picker(page, server, browser):
     page.goto(f"{server}/?token={TOKEN}")
     page.wait_for_selector("#explorer-plot .main-svg", timeout=20000)
