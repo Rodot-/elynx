@@ -23,6 +23,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from .bench import is_benchmark_folder
+from .viewdata import View, column_fillers
 
 #: Optional parts a dataset may have, and the command that adds each.
 PARTS = {
@@ -245,13 +246,14 @@ class Dataset:
 
     def columns(self) -> list[dict]:
         """HEAD columns with type, label and unit (known ones labelled; others by name)."""
-        out = [
+        out: list[dict[str, Any]] = [
             {"name": "GROUP", "type": "text", "label": "Broad class", "unit": ""},
             {"name": "MODEL", "type": "text", "label": "Class (model)", "unit": ""},
         ]
         for c, t in self.head_schema.items():
             label, unit = COLUMN_INFO.get(c, (c, ""))
-            out.append({"name": c, "type": t, "label": label, "unit": unit})
+            out.append({"name": c, "type": t, "label": label, "unit": unit,
+                        "missing": column_fillers(c) if t == "number" else []})  # fmt: skip
         return out
 
     def _cached(self, key: str, make: Any) -> Any:
@@ -375,6 +377,8 @@ class Dataset:
         filters: list[dict] | None = None,
         max_points: int = 200_000,
         seed: int = 0,
+        computed: list[dict] | None = None,
+        max_faded: int = 50_000,
     ) -> dict:
         """Points for the explorer's scatter plot (sampled per model if there are too many).
 
@@ -385,36 +389,41 @@ class Dataset:
         color : str, optional
             Column to colour by.
         filters : list of dict, optional
-            ``{"column", "min", "max"}`` for numbers, ``{"column", "values"}`` for text.
+            ``{"column", "min", "max"}`` for numbers, ``{"column", "values"}`` for text, and the
+            missing-value and region filters of :mod:`.viewdata`; each with a ``state``
+            (``on``, ``faded`` or ``off``).
         max_points : int, optional
             At most this many points are sent; above that a random sample keeps each model's
             share, and ``density`` holds a 2D histogram of all of them.
         seed : int, optional
+        computed : list of dict, optional
+            Computed columns (see :mod:`.viewdata`), usable as ``x``, ``y``, ``color`` and in
+            filters.
+        max_faded : int, optional
+            At most this many faded points (objects failing a faded filter) are sent.
 
         Returns
         -------
         dict
             ``x``, ``y``, ``color``, ``model``, ``snid`` lists, ``n_total`` (after filters),
-            ``n_shown``, ``density`` (or None) and, for the sky, ``graticule``.
+            ``n_shown``, ``density`` (or None), ``faded`` (``x``, ``y``, ``snid``, ``n_total``)
+            and, for the sky, ``graticule``.
         """
-        n = len(self.column("SNID"))
-        keep = np.ones(n, bool)
-        for f in filters or []:
-            col = self.column(f["column"])
-            if "values" in f:
-                keep &= np.isin(col.astype(str), [str(v) for v in f["values"]])
-            else:
-                v = col.astype(float)
-                if f.get("min") is not None:
-                    keep &= v >= float(f["min"])
-                if f.get("max") is not None:
-                    keep &= v <= float(f["max"])
-        if x == "SKY":
-            xs, ys = mollweide(self.column("RA"), self.column("DEC"))
-        else:
-            xs = self.column(x).astype(float)
-            ys = self.column(y).astype(float) if y else np.zeros(n)
-        keep &= np.isfinite(xs) & np.isfinite(ys)
+        view = View(self, {"filters": filters, "computed": computed})
+        xs, ys = view.plotted(x, y)
+        keep = view.mask("on") & np.isfinite(xs) & np.isfinite(ys)
+        bright = view.mask("faded")
+        dim = np.flatnonzero(keep & ~bright)
+        keep &= bright
+        n_dim = len(dim)
+        if n_dim > max_faded:
+            dim = np.sort(np.random.default_rng(seed + 1).choice(dim, max_faded, replace=False))
+        faded = {
+            "x": [_jsonable(v) for v in xs[dim]],
+            "y": [_jsonable(v) for v in ys[dim]],
+            "snid": self.column("SNID")[dim].astype(str).tolist(),
+            "n_total": int(n_dim),
+        }
         idx = np.flatnonzero(keep)
         total = len(idx)
         density = None
@@ -443,9 +452,10 @@ class Dataset:
             "n_total": int(total),
             "n_shown": int(len(idx)),
             "density": density,
+            "faded": faded,
         }
         if color:
-            full = self.column(color)
+            full = view.column(color)
             c = full[idx]
             text = color in ("MODEL", "GROUP") or full.dtype == object
             out["color_type"] = "text" if text else "number"
@@ -464,6 +474,13 @@ class Dataset:
             out["ra"] = [_jsonable(v) for v in self.column("RA")[idx]]
             out["dec"] = [_jsonable(v) for v in self.column("DEC")[idx]]
         return out
+
+    def ids(self, view: dict) -> list[str]:
+        """Ids of the objects a view shows: on the plot and passing its on and faded filters."""
+        v = View(self, view)
+        xs, ys = v.plotted(view.get("x", "SKY"), view.get("y"))
+        keep = v.mask("on") & v.mask("faded") & np.isfinite(xs) & np.isfinite(ys)
+        return self.column("SNID")[keep].astype(str).tolist()
 
     # ------------------------------------------------------------------ one object
     def _object_rows(

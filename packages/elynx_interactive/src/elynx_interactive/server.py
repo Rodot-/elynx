@@ -211,6 +211,8 @@ def create_app(
     @app.post("/api/datasets/{i}/points")
     def points(i: int, body: dict) -> dict:
         """Scatter-plot points for a view: ``x``, ``y``, ``color``, ``filters``, ``max_points``."""
+        from elynx import settings
+
         try:
             return ds(i).points(
                 body.get("x", "SKY"),
@@ -218,9 +220,62 @@ def create_app(
                 body.get("color", "MODEL"),
                 body.get("filters"),
                 int(body.get("max_points", 200_000)),
+                computed=body.get("computed"),
+                max_faded=int(settings.get("ui.max_faded_points")),
             )
-        except KeyError as e:
+        except (KeyError, ValueError) as e:
             raise HTTPException(400, str(e)) from e
+
+    @app.post("/api/datasets/{i}/ids")
+    def view_ids(i: int, body: dict) -> dict:
+        """Ids of every object a view shows (all of them, not the plotted sample)."""
+        try:
+            snids = ds(i).ids(body)
+        except (KeyError, ValueError) as e:
+            raise HTTPException(400, str(e)) from e
+        return {"snids": snids, "n": len(snids)}
+
+    @app.get("/api/explorer/operators")
+    def explorer_operators() -> list[dict]:
+        """The operators for computed columns."""
+        from .viewdata import operators
+
+        return operators()
+
+    @app.post("/api/explorer/computed")
+    def explorer_computed(body: dict) -> list[dict]:
+        """Check computed columns and describe them like HEAD columns (for the page's menus)."""
+        from .viewdata import View
+
+        try:
+            return View(ds(int(body.get("dataset", 0))), body).columns()
+        except (KeyError, ValueError) as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.get("/api/settings/ui")
+    def ui_settings() -> dict:
+        """The dashboard's own settings (for now: hide missing values automatically)."""
+        from elynx import settings
+
+        return {
+            "auto_filter_missing": bool(settings.get("ui.auto_filter_missing")),
+            "max_faded_points": int(settings.get("ui.max_faded_points")),
+        }
+
+    @app.put("/api/settings/ui")
+    def ui_settings_set(body: dict, request: Request) -> dict:
+        """Change the dashboard's settings: ``{"auto_filter_missing": false}``. Browser only."""
+        from elynx import settings
+
+        user_only(request, "changing settings")
+        try:
+            if "auto_filter_missing" in body:
+                settings.set_value("ui.auto_filter_missing", bool(body["auto_filter_missing"]))
+            if "max_faded_points" in body:
+                settings.set_value("ui.max_faded_points", int(body["max_faded_points"]))
+        except (TypeError, ValueError) as e:
+            raise HTTPException(400, str(e)) from e
+        return ui_settings()
 
     @app.get("/api/datasets/{i}/objects/{snid}")
     def obj(i: int, snid: str) -> dict:
@@ -243,7 +298,9 @@ def create_app(
     @app.post("/api/datasets/{i}/code")
     def code(i: int, view: dict) -> Response:
         """Python that reproduces a view with ``elynx_data`` ("copy as code")."""
-        return Response(codegen.view_code(ds(i).path, view), media_type="text/x-python")
+        d = ds(i)
+        text = [c["name"] for c in d.columns() if c["type"] == "text"]
+        return Response(codegen.view_code(d.path, view, text), media_type="text/x-python")
 
     @app.post("/api/datasets/{i}/export_commands")
     def export_commands(i: int, body: dict) -> list[dict]:

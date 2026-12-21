@@ -89,6 +89,8 @@ elynx settings reset runs.cancel             # back to the default
 | `runs.state_dir` | empty (`~/.local/state/elynx`) | Where the run records are kept |
 | `runs.cancel` | `now` | How `elynx runs cancel` stops a run: `now` or `after_step` |
 | `runs.check_resources` | `true` | Check free disk, memory and cores before `elynx runs start` and ask when short |
+| `ui.auto_filter_missing` | `true` | Dashboard explorer: hide missing values of the plotted columns with a `missing(COLUMN)` filter |
+| `ui.max_faded_points` | `50000` | Dashboard explorer: at most this many faded points are drawn (a random sample) |
 
 Settings are stored per user in `~/.config/elynx/settings.yaml` (or `$XDG_CONFIG_HOME/elynx/`; set
 `ELYNX_SETTINGS_DIR` to use another folder). The dashboard's Settings page will show the same settings.

@@ -88,6 +88,9 @@ TITLES = {p["key"]: p["title"] for p in PERMISSIONS}
 ROUTES: dict[str, str | list[str]] = {
     "POST /api/datasets": "read",
     "POST /api/datasets/{i}/points": "read",
+    "POST /api/datasets/{i}/ids": "read",
+    "POST /api/explorer/computed": "read",
+    "PUT /api/settings/ui": "user only",
     "POST /api/datasets/{i}/code": "read",
     "POST /api/datasets/{i}/export_commands": "read",
     "POST /api/benchmarks": "read",

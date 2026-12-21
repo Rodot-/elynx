@@ -33,6 +33,18 @@ SETTINGS: dict[str, dict[str, Any]] = {
         "help": "Before 'elynx runs start', compare the run's needs with free disk, memory and "
         "cores, and ask to confirm when they don't fit.",
     },
+    "ui.auto_filter_missing": {
+        "default": True,
+        "type": bool,
+        "help": "Dashboard explorer: hide missing values (NaN, -999, -9 fillers) of the plotted "
+        "columns with a removable 'missing(COLUMN)' filter.",
+    },
+    "ui.max_faded_points": {
+        "default": 50000,
+        "type": int,
+        "help": "Dashboard explorer: at most this many faded points (objects failing a faded "
+        "filter) are drawn, a random sample; more makes the page slower.",
+    },
 }
 
 
@@ -64,7 +76,10 @@ def _parse(key: str, value: Any) -> Any:
         if low not in ("true", "false", "yes", "no", "1", "0", "on", "off"):
             raise ValueError(f"{key} must be true or false, not {value!r}")
         return low in ("true", "yes", "1", "on")
-    return spec.get("type", str)(value)
+    out = spec.get("type", str)(value)
+    if spec.get("type") is int and out < 0:
+        raise ValueError(f"{key} must be 0 or more, not {value!r}")
+    return out
 
 
 def get(key: str) -> Any:
