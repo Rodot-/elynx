@@ -123,6 +123,88 @@ def write_tiny(root, name=NAME, seed=0):
     return ddir
 
 
+# A 1x1 PNG, for a figure in the tiny benchmark folder.
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360f8ffff3f0005fe02fe0dd4b6"
+    "e50000000049454e44ae426082"
+)
+
+
+def write_bench(root, name="tiny_bench"):
+    """A benchmark folder like ``elynx bench`` writes: T3 (three tables) and T8 (a matrix)."""
+    bdir = root / name
+    t3 = bdir / "T3"
+    (t3 / "figures").mkdir(parents=True)
+    (t3 / "figures" / "cm.png").write_bytes(PNG)
+    (t3 / "figures" / "notes.txt").write_text("not served")
+    runs = []
+    for window in ("all", "30d"):
+        for model in ("rf", "lgbm"):
+            for run, base in (("transfer", 0.2), ("elynx", 0.3), ("upper", 0.4)):
+                for seed in (0, 1, 2):
+                    score = base + (0.1 if model == "lgbm" else 0) + 0.01 * seed
+                    score -= 0.05 if window == "30d" else 0
+                    runs.append(
+                        {"window": window, "model": model, "run": run, "seed": seed,
+                         "balanced_accuracy": score, "macro_f1": score - 0.02}
+                    )  # fmt: skip
+    gap = [
+        {"window": w, "level": "fine", "features": f, "model": m, "transfer": 0.2,
+         "upper": 0.4, "guess": 0.05, "gap_closed": 0.5 + (0.1 if f == "lc+host" else 0)}
+        for w in ("all", "30d") for f in ("lc", "lc+host") for m in ("rf", "lgbm")
+    ]  # fmt: skip
+    prov = {
+        "created": "2026-12-15T11:23:42",
+        "git": "abc1234",
+        "config": {"name": name, "survey": "LSST"},
+        "datasets": {
+            "train": {"genversion": "TINY_DS", "folder": "/x/TINY_DS", "sha256": "ab" * 32}
+        },
+    }
+    (t3 / "results.json").write_text(
+        json.dumps(
+            {
+                "provenance": prov,
+                "results": {
+                    "runs": runs,
+                    "gap_closed": gap,
+                    "class_rates": {"fine": {"TDE": 3.0}},
+                },
+            }
+        )
+    )
+    report = [
+        "# T3: classification from features",
+        "",
+        "<script>alert(1)</script>",
+        "",
+        "| model | score |",
+        "|---|---|",
+        "| rf | 0.2 |",
+        "",
+        "![Confusion](figures/cm.png)",
+    ]
+    (t3 / "report.md").write_text("\n".join(report) + "\n")
+    t8 = bdir / "T8"
+    t8.mkdir()
+    t8runs = [
+        {"level": lv, "held_out": h, "train": t, "seed": s,
+         "balanced_accuracy": 0.3 + 0.1 * (t == "self") + 0.01 * s}
+        for lv in ("fine", "broad")
+        for h in ("ZTF", "ATLAS")
+        for t in ("a", "self")
+        for s in (0, 1)
+    ]  # fmt: skip
+    (t8 / "results.json").write_text(json.dumps({"provenance": prov, "results": {"runs": t8runs}}))
+    return bdir
+
+
+@pytest.fixture(scope="session")
+def bench_dir(tmp_path_factory):
+    return write_bench(tmp_path_factory.mktemp("bench"))
+
+
 @pytest.fixture(scope="session")
 def tiny(tmp_path_factory):
     return write_tiny(tmp_path_factory.mktemp("ds"))

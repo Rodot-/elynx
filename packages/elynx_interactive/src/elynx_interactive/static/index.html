@@ -15,7 +15,7 @@
     <label class="dataset-select">Dataset
       <select id="dataset" aria-label="Dataset"></select>
     </label>
-    <button id="open-folder" type="button">Open dataset…</button>
+    <button id="open-folder" type="button" title="Open a dataset or a folder of benchmark results">Open folder…</button>
     <span class="badge" title="This step of the dashboard only reads data">read-only</span>
   </header>
   <main>
@@ -23,8 +23,8 @@
     <aside id="object-panel" hidden aria-label="Object"></aside>
   </main>
   <dialog id="picker" aria-labelledby="picker-title">
-    <h2 id="picker-title">Open a dataset</h2>
-    <p class="hint">Click folders to move through them; click a dataset (marked <span class="tag">dataset</span>), then <em>Open this dataset</em>. Nothing is changed: the dashboard only reads it.</p>
+    <h2 id="picker-title">Open a dataset or benchmark results</h2>
+    <p class="hint">Click folders to move through them; click a dataset (marked <span class="tag">dataset</span>) or benchmark results (<span class="tag">benchmarks</span>), then <em>Open</em>. Nothing is changed: the dashboard only reads them.</p>
     <form id="picker-path-form">
       <input id="picker-path" type="text" aria-label="Folder" spellcheck="false">
       <button type="submit">Go</button>

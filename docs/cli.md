@@ -25,7 +25,7 @@
    elynx rebuild DS -o NEW  Make a dataset again from its recipe
    elynx bench ...       Benchmarks against ELAsTiCC (needs elynx_data[bench]; see Benchmarks)
    elynx runs ...        Long runs: list, follow, start detached, cancel, resume (see Long runs)
-   elynx ui [-d DS]      The dashboard in your browser: explore datasets (needs elynx_interactive; see Dashboard)
+   elynx ui [-d DS] [-b BENCH]  The dashboard in your browser: datasets and benchmark results (needs elynx_interactive; see Dashboard)
    elynx settings ...    Your settings: show, set, reset (see Long runs)
    elynx --version       Print the version
 ```
