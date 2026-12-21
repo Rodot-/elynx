@@ -603,6 +603,9 @@ simulation model exactly, so this is a proxy for what to expect on real data.
   left out of both training and validation. `cross` tests the elynx-trained networks on the test split of
   ELAsTiCC's export. Settings in the run file's `model_transfer_nn` section; the families come from
   `model_transfer`.
+- **Time:** on TRAIN_03_dev (up to 1,000 objects per class, one seed), the trees took about 3 hours on 2 cores and the
+  GRU 28 minutes on a GPU (12 networks, 2.6 GB of GPU memory at most). Both grow with the number of objects and
+  seeds.
 
 A small drop means the classifier doesn't lean on one model's quirks; it doesn't prove good results on real data,
 where every model can be wrong in the same way. Models that share most of their physics (the V19 and `-Templates`
