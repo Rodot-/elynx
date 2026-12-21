@@ -111,7 +111,12 @@ def test_open_and_browse(client, tiny, monkeypatch):
     monkeypatch.setenv("ELYNX_OUTPUT_DIR", str(tiny.parent))
     b = client.get("/api/browse", headers=H).json()
     assert b["path"] == str(tiny.parent)
-    assert b["folders"][0] == {"name": tiny.name, "path": str(tiny), "is_dataset": True}
+    assert b["folders"][0] == {
+        "name": tiny.name,
+        "path": str(tiny),
+        "is_dataset": True,
+        "is_benchmark": False,
+    }
     assert client.get("/api/browse?path=/no/such/dir", headers=H).status_code == 404
     r = client.post("/api/datasets", headers=H, json={"path": str(tiny)}).json()
     assert r["id"] == 0  # already open

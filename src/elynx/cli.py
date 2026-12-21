@@ -1645,10 +1645,19 @@ def ui_cmd(
         help="Dataset folder to open (repeat). Without any, the page "
         "asks with a folder picker that starts at $ELYNX_OUTPUT_DIR.",
     ),
+    benchmarks: list[Path] | None = typer.Option(
+        None,
+        "--benchmarks",
+        "-b",
+        help="Benchmark folder to open (elynx bench output, with T*/results.json; repeat).",
+    ),
     port: int = typer.Option(8765, help="Port on this machine (0: any free port)."),
     browser: bool = typer.Option(True, "--browser/--no-browser", help="Open the browser."),
 ) -> None:
-    """The dashboard in your browser: explore datasets (read-only). Needs elynx_interactive."""
+    """The dashboard in your browser: explore datasets and benchmark results (read-only).
+
+    Needs elynx_interactive.
+    """
     import socket
     import webbrowser
 
@@ -1663,7 +1672,7 @@ def ui_cmd(
         )
         raise typer.Exit(2) from e
     try:
-        application = create_app(list(datasets or []))
+        application = create_app(list(datasets or []), benchmarks=list(benchmarks or []))
     except FileNotFoundError as e:
         raise typer.BadParameter(str(e)) from e
     if port == 0:

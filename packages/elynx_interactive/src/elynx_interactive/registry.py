@@ -9,13 +9,53 @@ from pathlib import Path
 
 _PAGES: list[dict] = []
 _EXPORTERS: list[dict] = []
+_BENCH_VIEWS: list[dict] = []
 
 
-def add_page(name: str, title: str, module: str, order: int = 100) -> None:
-    """Register a page: its name, menu title and JavaScript module under ``static/``."""
+def add_page(
+    name: str, title: str, module: str, order: int = 100, needs_dataset: bool = True
+) -> None:
+    """Register a page: its name, menu title and JavaScript module under ``static/``.
+
+    ``needs_dataset``: the page shows only once a dataset is open (False: it has its own folders,
+    like the benchmark pages).
+    """
     if any(p["name"] == name for p in _PAGES):
         return
-    _PAGES.append({"name": name, "title": title, "module": module, "order": order})
+    _PAGES.append(
+        {
+            "name": name,
+            "title": title,
+            "module": module,
+            "order": order,
+            "needs_dataset": needs_dataset,
+        }
+    )
+
+
+def add_bench_view(name: str, title: str, module: str, tests: list[str], table: str) -> None:
+    """Register a custom view for benchmark tests (the generic view works for every test).
+
+    Parameters
+    ----------
+    name, title : str
+    module : str
+        JavaScript module under ``static/``; it exports ``render(root, ctx)``.
+    tests : list of str
+        Test folder names it applies to (``T3``, ``T8nn``...).
+    table : str
+        The ``results`` table it reads.
+    """
+    if any(v["name"] == name for v in _BENCH_VIEWS):
+        return
+    _BENCH_VIEWS.append(
+        {"name": name, "title": title, "module": module, "tests": list(tests), "table": table}
+    )
+
+
+def bench_views(test: str | None = None) -> list[dict]:
+    """The registered benchmark views (for one test, if given)."""
+    return [dict(v) for v in _BENCH_VIEWS if test is None or test in v["tests"]]
 
 
 def pages() -> list[dict]:
@@ -53,6 +93,13 @@ def export_commands(path: Path, ids_file: str) -> list[dict]:
 # ---------------------------------------------------------------------------- built-in pages
 add_page("datasets", "Datasets", "views/datasets.js", 10)
 add_page("explorer", "Explorer", "views/explorer.js", 20)
+add_page("benchmarks", "Benchmarks", "views/benchmarks.js", 30, needs_dataset=False)
+
+# ---------------------------------------------------------------------------- benchmark views
+add_bench_view("gap_closed", "Gap closed", "views/bench_gap.js", ["T3"], "gap_closed")
+add_bench_view(
+    "survey_matrix", "Held-out survey × training", "views/bench_matrix.js", ["T8", "T8nn"], "runs"
+)
 
 # ---------------------------------------------------------------------------- built-in exports
 # A selection becomes a small dataset first (`elynx subset --ids`); every other export then runs on
