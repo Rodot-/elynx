@@ -7,6 +7,8 @@ const DEFAULT_VIEW = { x: "SKY", y: null, color: "GROUP", filters: [], max_point
 // Runs page: the selected run and the list's filters (see views/runs.js).
 const DEFAULT_RUNS = { selected: null, show: "all", search: "" };
 // Benchmark pages: folder, test, tab and the chart's choices (see views/benchmarks.js).
+// Run builder: the settings form's fields and the command form (see views/builder.js).
+const DEFAULT_BUILDER = { source: null, form: {}, start: {}, saved: null, command: "generate", values: {} };
 const DEFAULT_BENCH = { folder: null, test: null, tab: "chart", table: null, metric: null, group: null, color: null, colorNone: false, fixed: {} };
 
 export async function api(path, options = {}) {
@@ -60,6 +62,25 @@ export async function copyText(text, what = "Copied") {
   }
 }
 
+// A confirmation dialog: resolves true when the user presses the OK button.
+// body: nodes to show; danger: style the OK button as a warning.
+export function confirmBox(title, body, okLabel = "OK", { danger = false } = {}) {
+  return new Promise((resolve) => {
+    const ok = el("button", { type: "button", class: danger ? "primary danger" : "primary" }, okLabel);
+    const cancel = el("button", { type: "button" }, "Go back");
+    const d = el("dialog", { "aria-labelledby": "confirm-title", class: "confirm" },
+      el("h2", { id: "confirm-title" }, title), ...[body].flat(),
+      el("div", { class: "actions" }, cancel, ok));
+    const done = (v) => { d.close(); d.remove(); resolve(v); };
+    ok.addEventListener("click", () => done(true));
+    cancel.addEventListener("click", () => done(false));
+    d.addEventListener("cancel", (e) => { e.preventDefault(); done(false); });
+    document.body.append(d);
+    d.showModal();
+    cancel.focus();
+  });
+}
+
 export function download(name, text, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = el("a", { href: url, download: name });
@@ -72,7 +93,7 @@ export function download(name, text, type = "text/plain") {
 // ---------------------------------------------------------------------------- state
 const state = {
   info: null, datasets: [], dataset: null, page: "explorer", view: { ...DEFAULT_VIEW }, object: null,
-  benchmarks: [], bench: { ...DEFAULT_BENCH }, runs: { ...DEFAULT_RUNS },
+  benchmarks: [], bench: { ...DEFAULT_BENCH }, runs: { ...DEFAULT_RUNS }, builder: { ...DEFAULT_BUILDER },
 };
 
 function readHash() {
@@ -85,12 +106,13 @@ function readHash() {
       view: { ...DEFAULT_VIEW, ...(s.view || {}) }, object: s.object || null,
       bench: { ...DEFAULT_BENCH, ...(s.bench || {}) },
       runs: { ...DEFAULT_RUNS, ...(s.runs || {}) },
+      builder: { ...DEFAULT_BUILDER, ...(s.builder || {}) },
     });
   } catch (_) { /* a bad link: keep the defaults */ }
 }
 
 export function saveState() {
-  const s = { dataset: state.dataset, page: state.page, view: state.view, object: state.object, bench: state.bench, runs: state.runs };
+  const s = { dataset: state.dataset, page: state.page, view: state.view, object: state.object, bench: state.bench, runs: state.runs, builder: state.builder };
   history.replaceState(null, "", "#" + encodeURIComponent(JSON.stringify(s)));
 }
 
@@ -253,7 +275,7 @@ export async function renderAll() {
   root.replaceChildren(box);
   const mod = await import("/static/" + page.module);
   if (!box.isConnected) return;
-  await mod.render(box, { api, state, saveState, renderAll, openObject, openPicker, loadBenchmarks, loadDatasets, onRuns, el, toast, copyText, download });
+  await mod.render(box, { api, state, saveState, renderAll, openObject, openPicker, loadBenchmarks, loadDatasets, onRuns, el, toast, copyText, download, confirmBox });
   if (box.isConnected && state.object && page.needs_dataset !== false) openObject(state.object, false);
 }
 

@@ -102,6 +102,9 @@ def shot(page, name, browser):
                         n.nodeValue = n.nodeValue.split(a).join(b);
                     }
                 }
+                for (const i of document.querySelectorAll("input[type=text]")) {
+                    for (const [a, b] of Object.entries(swap)) i.value = i.value.split(a).join(b);
+                }
             }""",
             swap,
         )
@@ -261,6 +264,76 @@ def test_runs_page(page, server, browser):
     page.click(".runs-history tr[data-run]")
     page.click("button:has-text('Open results: T3')")
     page.wait_for_selector("h2:has-text('tiny_bench')")
+    assert not page.errors, page.errors
+
+
+def test_run_buttons(page, server, browser):
+    """Cancel a running run with its button (after the confirmation); Resume asks first."""
+    name = browser.browser_type.name
+    page.goto(f"{server}/?token={TOKEN}")
+    page.click("nav a:has-text('Runs')")
+    row = page.locator(f".runs-now tr[data-run]:has-text('FAKE_stop_{name}')")
+    row.wait_for()
+    row.click()
+    page.click("button:has-text('Cancel now')")
+    page.wait_for_selector("dialog.confirm[open] pre:has-text('generate')")
+    page.click("dialog.confirm button:has-text('Go back')")  # nothing happens
+    assert "running" in page.locator(".run-detail h2").inner_text()
+    page.click("button:has-text('Cancel now')")
+    page.click("dialog.confirm button:has-text('Cancel the run')")
+    page.wait_for_selector(".run-detail h2:has-text('cancelled')", timeout=20000)
+    # a cancelled generate run can be resumed; the dialog shows the command and the limits
+    page.click("button:has-text('Resume')")
+    page.wait_for_selector("dialog.confirm[open] pre:has-text('resume')")
+    assert page.locator("dialog.confirm input[aria-label='Niceness']").input_value() == "10"
+    page.click("dialog.confirm button:has-text('Go back')")
+    assert not page.errors, page.errors
+
+
+def test_builder_page(page, server, browser):
+    page.goto(f"{server}/?token={TOKEN}")
+    page.click("nav a:has-text('New run')")
+    page.wait_for_selector("text=Common settings")
+    assert page.locator(".dataset-select").is_hidden()
+    # start from a shipped run file, change two settings
+    page.select_option("select[aria-label='Start from']", label="configs/runs/test_100.yaml")
+    page.click("button:has-text('Load')")
+    page.wait_for_selector("text=Started from configs/runs/test_100.yaml")
+    page.fill("#set-redshift-max", "0.5")
+    page.locator("#set-redshift-max").dispatch_event("change")
+    page.fill("#set-classes", "[TDE, SLSN-I]")
+    page.locator("#set-classes").dispatch_event("change")
+    page.wait_for_selector("pre.yaml:has-text('max: 0.5')", state="attached")
+    page.wait_for_selector("table.facts td:has-text('200')")  # 2 classes x 100
+    page.wait_for_selector("text=No mistakes found")
+    # a typo is reported
+    page.click("summary:has-text('All settings')")
+    page.fill("#set-jobs", "eight")
+    page.locator("#set-jobs").dispatch_event("change")
+    page.wait_for_selector(".warn:has-text('jobs')")
+    page.fill("#set-jobs", "")
+    page.locator("#set-jobs").dispatch_event("change")
+    page.wait_for_selector("text=No mistakes found")
+    # save; saving again asks before replacing
+    page.fill("input[aria-label='File name']", f"browser_{browser.browser_type.name}")
+    page.click("button:has-text('Save run file')")
+    page.wait_for_selector(f"text=browser_{browser.browser_type.name}.yaml")
+    page.click("button:has-text('Save run file')")
+    page.wait_for_selector("dialog.confirm[open]:has-text('Replace the file?')")
+    page.click("dialog.confirm button:has-text('Go back')")
+    shot(page, "builder", browser)
+    # start: the saved file and an output folder are filled in; the confirmation shows the command
+    assert page.locator("#opt-config").input_value().endswith(".yaml")
+    assert (
+        page.locator("#opt-output_dir")
+        .input_value()
+        .endswith(f"browser_{browser.browser_type.name}")
+    )
+    page.click("button:has-text('Check and start')")
+    page.wait_for_selector("dialog.confirm[open] pre:has-text('elynx runs start')")
+    page.wait_for_selector("dialog.confirm[open] th:has-text('Disk')")
+    shot(page, "builder_confirm", browser)
+    page.click("dialog.confirm button:has-text('Go back')")
     assert not page.errors, page.errors
 
 

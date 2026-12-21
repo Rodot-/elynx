@@ -1,0 +1,200 @@
+# ---------------------------------------------------------------------------------------------
+# Every run-file setting, in one place: type, default, allowed values, unit and one line of help.
+#
+# Used by the dashboard's run builder (the form is made from this file), by `elynx.schema`
+# (checks a run file before it starts) and by the docs (the settings table on the Configuration
+# page). tests/test_schema.py checks it against configs/default.yaml, every run file in
+# configs/runs/, and the defaults the code uses (elynx.spectra.SPECTRA_DEFAULTS,
+# elynx.specz.TIDES_DEFAULTS), so a new setting can't be left out.
+#
+# Fields:
+#   key      dotted name (class_sizes.mode = class_sizes: {mode: ...})
+#   type     int | float | bool | str | choice | list | dict | section | any
+#            section: null (off) or a mapping of its own settings (keys starting with "key.");
+#            dict: a free mapping (for example class name -> size); any: more than one form
+#   default  the value when the run file doesn't set it (null = off / none)
+#   choices  allowed values, for type choice
+#   unit     shown next to the field
+#   group    heading in the form and in the docs table
+#   common   true: shown first in the run builder ("all settings" shows the rest)
+#   help     one line, plain language
+# ---------------------------------------------------------------------------------------------
+groups: [Size, Classes, Surveys, Redshift, Sky, Trigger, Window, Hosts, Effects, Spectra, Truth, Output, Speed]
+
+settings:
+# ------------------------------------------------------------------------------------- Size
+- {key: class_sizes.mode, type: choice, default: rate, choices: [rate, fixed, tempered], group: Size, common: true,
+   help: "rate: split n_total by expected observed numbers; fixed: n_per_class each; tempered: sizes ~ yield^power"}
+- {key: class_sizes.n_total, type: int, default: 200000, unit: objects, group: Size, common: true,
+   help: "Total objects for rate and tempered sizes"}
+- {key: n_per_class, type: int, default: 100, unit: objects, group: Size, common: true,
+   help: "Objects per class when class_sizes.mode is fixed"}
+- {key: class_sizes.min_per_class, type: int, default: 100, unit: objects, group: Size,
+   help: "Smallest class size for rate and tempered sizes"}
+- {key: class_sizes.max_per_class, type: int, default: null, unit: objects, group: Size,
+   help: "Largest class size (null: no limit)"}
+- {key: class_sizes.per_class, type: dict, default: {}, group: Size,
+   help: "Exact sizes for some classes, for example {SNIa-SALT3: 5000}"}
+- {key: class_sizes.rate_factors, type: dict, default: {}, group: Size,
+   help: "Multiply a class's expected number, for example {SLSN-I: 0.5}"}
+- {key: class_sizes.power, type: float, default: 0.5, group: Size,
+   help: "tempered mode: sizes grow as the expected number to this power"}
+- {key: class_sizes.group_by, type: str, default: null, group: Size,
+   help: "tempered mode: a class-file field (classid) whose groups share sizes"}
+- {key: class_sizes.pilot_n, type: int, default: 3000, unit: objects, group: Size,
+   help: "Objects simulated per class to measure how many pass the trigger (rate and tempered sizes)"}
+# ---------------------------------------------------------------------------------- Classes
+- {key: classes, type: any, default: transients, group: Classes, common: true,
+   help: "transients, all, or a list of class names (elynx list-classes)"}
+- {key: seed, type: int, default: 20261201, group: Classes, common: true,
+   help: "Random seed; the same settings and seed give the same dataset"}
+- {key: genversion, type: str, default: null, group: Classes,
+   help: "Prefix of the class folders (null: the dataset folder's name)"}
+# ---------------------------------------------------------------------------------- Surveys
+- {key: surveys, type: list, default: [rubin, ztf, ps1, roman, euclid, decam, jwst], group: Surveys, common: true,
+   help: "Surveys to simulate (elynx list-surveys); the first sets the time axis"}
+- {key: survey_overrides, type: dict, default: {}, group: Surveys,
+   help: "Change survey settings for this run, for example {ps1: {mode: mds}}"}
+- {key: time_shift, type: choice, default: random, choices: [random, fixed], group: Surveys,
+   help: "random: each object gets its own time offset; fixed: one offset per survey"}
+- {key: negative_flux, type: choice, default: zero, choices: [zero, keep], group: Surveys,
+   help: "zero: negative model fluxes become 0; keep: as the model gives them (TRAIN_01-03)"}
+- {key: min_band_coverage, type: float, default: 0.95, group: Surveys,
+   help: "Share of a band that must lie inside the model's wavelength range"}
+- {key: sed_extension, type: any, default: null, group: Surveys,
+   help: "true or {index: 2, max_wavelength: null}: extend spectra past their red edge so infrared bands are kept"}
+# --------------------------------------------------------------------------------- Redshift
+- {key: redshift.distribution, type: choice, default: rate, choices: [rate, uniform, rate_weighted_uniform, mixture],
+   group: Redshift, common: true, help: "How redshifts are drawn (see the Rates page of the docs)"}
+- {key: redshift.min, type: float, default: 0.0, group: Redshift, common: true, help: "Lowest redshift"}
+- {key: redshift.max, type: float, default: 4.0, group: Redshift, common: true, help: "Highest redshift"}
+- {key: redshift.uniform_fraction, type: float, default: 0.5, group: Redshift,
+   help: "mixture: share of objects drawn uniformly in redshift"}
+- {key: redshift.zmax_cut, type: bool, default: true, group: Redshift,
+   help: "Stop at the redshift where the class can no longer be detected"}
+- {key: redshift.zmax_margin_mag, type: float, default: 0.5, unit: mag, group: Redshift,
+   help: "Margin added to the detection limit when finding that redshift"}
+- {key: redshift.zmax_bright_quantile, type: float, default: 0.01, group: Redshift,
+   help: "Brightest share of the class used to find that redshift"}
+- {key: redshift.zmax_samples, type: int, default: 400, group: Redshift,
+   help: "Objects drawn to find that redshift"}
+- {key: cosmology.H0, type: float, default: 70.0, unit: km/s/Mpc, group: Redshift, help: "Hubble constant"}
+- {key: cosmology.Om0, type: float, default: 0.315, group: Redshift, help: "Matter density"}
+# -------------------------------------------------------------------------------------- Sky
+- {key: sky.dec_min, type: float, default: -32.0, unit: deg, group: Sky, help: "Southern edge of the sky area"}
+- {key: sky.dec_max, type: float, default: 15.0, unit: deg, group: Sky, help: "Northern edge of the sky area"}
+- {key: sky.min_abs_gal_lat, type: float, default: 0.0, unit: deg, group: Sky,
+   help: "Keep away from the Milky Way's plane by this much"}
+# ---------------------------------------------------------------------------------- Trigger
+- {key: trigger.surveys, type: any, default: [LSST], group: Trigger, common: true,
+   help: "Surveys whose detections count (labels such as LSST, ZTF), or any"}
+- {key: trigger.require, type: choice, default: any, choices: [any, all], group: Trigger,
+   help: "Detected by any of those surveys, or by all of them"}
+- {key: trigger.min_detections, type: int, default: 2, group: Trigger, help: "Detections needed to keep an object"}
+- {key: trigger.min_sep_days, type: float, default: 0.02, unit: days, group: Trigger,
+   help: "Smallest time between two detections that both count"}
+# ----------------------------------------------------------------------------------- Window
+- {key: window.pre_detection_days, type: float, default: null, unit: days, group: Window,
+   help: "Keep observations from this long before the first detection (null: all)"}
+- {key: window.post_detection_days, type: float, default: null, unit: days, group: Window,
+   help: "Keep observations until this long after the last detection (null: all)"}
+- {key: window.baseline_days, type: list, default: null, unit: days, group: Window,
+   help: "[start, end] around the peak: the same time span for every class"}
+- {key: window.random_offset_days, type: float, default: null, unit: days, group: Window,
+   help: "Shift that span by up to this much, at random"}
+# ------------------------------------------------------------------------------------ Hosts
+- {key: hosts.enabled, type: bool, default: true, group: Hosts, common: true, help: "Give objects host galaxies"}
+- {key: hosts.library, type: str, default: hosts/cosmos2020_hostlib.parquet, group: Hosts,
+   help: "Host library, inside the data folder"}
+- {key: hosts.highz_library, type: str, default: hosts/cosmos2020_hostlib_highz.parquet, group: Hosts,
+   help: "Hosts above z = 4.6 (used if the file exists)"}
+- {key: hosts.photoz_library, type: str, default: hosts/LSST_photoz_G18.HOSTLIB.gz, group: Hosts,
+   help: "Photometric-redshift library"}
+- {key: hosts.restframe_library, type: str, default: hosts/cosmos2020_restframe.parquet, group: Hosts,
+   help: "Rest-frame host properties"}
+- {key: hosts.dz, type: float, default: 0.02, group: Hosts, help: "Redshift window when matching a host"}
+- {key: hosts.nearby, type: choice, default: null, choices: [null, nsa], group: Hosts,
+   help: "nsa: NSA galaxies as hosts at low redshift"}
+- {key: hosts.nearby_library, type: str, default: hosts/nsa_hostlib.parquet, group: Hosts, help: "The NSA host library"}
+- {key: hosts.nearby_zmax, type: float, default: 0.12, group: Hosts, help: "Use NSA hosts below this redshift"}
+- {key: hosts.class_models, type: bool, default: false, group: Hosts,
+   help: "Use each class's host_model section (SCOTCH-style hosts, placement, hostless)"}
+- {key: hosts.sed, type: bool, default: false, group: Hosts, help: "Store each host's spectrum"}
+- {key: hosts.safe_columns, type: bool, default: false, group: Hosts,
+   help: "Extra host-truth columns (SIM_HOST_ZLIB, SIM_HOST_OBJID, REDSHIFT_FINAL_SOURCE)"}
+- {key: hosts.specz.model, type: choice, default: simple, choices: [simple, tides], group: Hosts, common: true,
+   help: "Which hosts get a spectroscopic redshift: simple (magnitude limit) or tides (4MOST TiDES)"}
+- {key: hosts.specz.mag_limit, type: float, default: 22.5, unit: mag, group: Hosts,
+   help: "simple: hosts brighter than this can get a spec-z"}
+- {key: hosts.specz.efficiency, type: float, default: 0.5, group: Hosts, help: "simple: share of those that do"}
+- {key: hosts.specz.scatter, type: float, default: null, group: Hosts, help: "Spec-z error of scatter x (1 + z)"}
+- {key: hosts.specz.outlier_fraction, type: float, default: null, group: Hosts, help: "Share of wrong spec-z values"}
+- {key: hosts.specz.survey, type: str, default: LSST, group: Hosts, help: "tides: survey whose light curve is used"}
+- {key: hosts.specz.bands, type: list, default: [g, r, i, z], group: Hosts, help: "tides: bands used"}
+- {key: hosts.specz.nsigma, type: float, default: 5.0, group: Hosts, help: "tides: S/N of a detection"}
+- {key: hosts.specz.nbands, type: int, default: 3, group: Hosts, help: "tides: bands with detections"}
+- {key: hosts.specz.nnights, type: int, default: 2, group: Hosts, help: "tides: nights with detections"}
+- {key: hosts.specz.nrise_fall, type: int, default: 2, group: Hosts, help: "tides: bands seen to rise and fade"}
+- {key: hosts.specz.faded_days, type: float, default: 50.0, unit: days, group: Hosts,
+   help: "tides: time after the peak to have faded"}
+- {key: hosts.specz.mag_max, type: float, default: 24.0, unit: mag, group: Hosts, help: "tides: faintest host targeted"}
+- {key: hosts.specz.m50, type: float, default: 23.5, unit: mag, group: Hosts,
+   help: "tides: host magnitude with a 50% chance of a redshift"}
+- {key: hosts.specz.tau, type: float, default: 0.3, unit: mag, group: Hosts, help: "tides: width of that drop"}
+- {key: hosts.specz.dec_max, type: float, default: 5.0, unit: deg, group: Hosts, help: "tides: northern edge of 4MOST's sky"}
+- {key: hosts.specz.b_min, type: float, default: 15.0, unit: deg, group: Hosts,
+   help: "tides: distance from the Milky Way's plane"}
+# ---------------------------------------------------------------------------------- Effects
+- {key: mw_dust.enabled, type: bool, default: true, group: Effects, help: "Milky Way dust"}
+- {key: mw_dust.sfd_scale, type: float, default: 0.86, group: Effects, help: "Scale of the SFD dust map"}
+- {key: host_noise, type: bool, default: false, group: Effects,
+   help: "The host's light under the transient adds noise, every survey"}
+- {key: peculiar_velocity.sigma, type: float, default: null, unit: km/s, group: Effects,
+   help: "Spread of peculiar velocities (ELAsTiCC: 300; null: off)"}
+- {key: weak_lensing.map, type: choice, default: null, choices: [null, PLANCKCOSMO, MICECAT], group: Effects,
+   help: "Weak-lensing map (or a file path); null: off"}
+# ---------------------------------------------------------------------------------- Spectra
+- {key: spectra, type: section, default: null, group: Spectra, common: true,
+   help: "One 4MOST spectrum for objects picked by TiDES's live selection (null: off)"}
+- {key: spectra.visits, type: choice, default: random, choices: [random, all], group: Spectra,
+   help: "random: 4MOST visits a field every visit_gap_days; all: every picked object gets one"}
+- {key: spectra.visit_gap_days, type: float, default: 14.0, unit: days, group: Spectra, help: "Mean time between 4MOST visits"}
+- {key: spectra.delay_days, type: float, default: 2.0, unit: days, group: Spectra, help: "Wait after selection before a visit can take it"}
+- {key: spectra.queue_days, type: float, default: 4.0, unit: days, group: Spectra, help: "How long an object stays in the queue"}
+- {key: spectra.queue_extend, type: choice, default: add, choices: [add, renew], group: Spectra,
+   help: "add: each bright observation adds queue_days; renew: the queue restarts"}
+- {key: spectra.exptime, type: float, default: 2700.0, unit: s, group: Spectra, help: "Exposure time"}
+- {key: spectra.host_light, type: bool, default: true, group: Spectra, help: "Add the host's light in the fibre"}
+- {key: spectra.fibre_diameter, type: float, default: 1.45, unit: arcsec, group: Spectra, help: "Fibre size"}
+- {key: spectra.seeing, type: float, default: 0.8, unit: arcsec, group: Spectra, help: "Seeing for the light in the fibre"}
+- {key: spectra.specz, type: bool, default: true, group: Spectra,
+   help: "A classifiable spectrum gives a redshift when the host has none"}
+- {key: spectra.specz_err, type: float, default: 0.005, group: Spectra, help: "That redshift's error x (1 + z)"}
+- {key: spectra.snr_classify, type: float, default: 5.0, group: Spectra, help: "S/N for a spectrum to be classifiable"}
+- {key: spectra.snr_wave, type: list, default: [4500.0, 8000.0], unit: Å, group: Spectra, help: "Wavelength range of that S/N"}
+- {key: spectra.mag_limit, type: float, default: 22.5, unit: mag, group: Spectra, help: "Live selection: brightest point must pass this"}
+- {key: spectra.survey, type: str, default: LSST, group: Spectra, help: "Live selection: survey used"}
+- {key: spectra.bands, type: list, default: [g, r, i, z], group: Spectra, help: "Live selection: bands used"}
+- {key: spectra.nsigma, type: float, default: 5.0, group: Spectra, help: "Live selection: S/N of a detection"}
+- {key: spectra.nbands, type: int, default: 3, group: Spectra, help: "Live selection: bands with detections"}
+- {key: spectra.nnights, type: int, default: 2, group: Spectra, help: "Live selection: nights with detections"}
+- {key: spectra.dec_max, type: float, default: 5.0, unit: deg, group: Spectra, help: "Northern edge of 4MOST's sky"}
+- {key: spectra.b_min, type: float, default: 15.0, unit: deg, group: Spectra, help: "Distance from the Milky Way's plane"}
+- {key: spectra.table, type: str, default: sndata_root/extracted/spectrograph_tables/4MOST_SPECTROGRAPH.DAT,
+   group: Spectra, help: "SNANA spectrograph table (inside the data folder)"}
+# ------------------------------------------------------------------------------------ Truth
+- {key: truth.grid, type: bool, default: true, group: Truth, help: "Store noiseless light curves on a time grid (TRUEGRID)"}
+- {key: truth.grid_step_days, type: float, default: 0.5, unit: days, group: Truth, help: "Step of that grid"}
+- {key: truth.grid_span, type: choice, default: lightcurve, choices: [lightcurve, model], group: Truth,
+   help: "lightcurve: first to last kept observation; model: the class's time window"}
+- {key: truth.template_key, type: bool, default: false, group: Truth, help: "Store which template each object used"}
+# ----------------------------------------------------------------------------------- Output
+- {key: format, type: choice, default: both, choices: [fits, parquet, both], group: Output, common: true,
+   help: "File format: Parquet only is about half the size"}
+- {key: objects_per_file, type: int, default: 1000, unit: objects, group: Output, help: "Objects per file pair"}
+# ------------------------------------------------------------------------------------ Speed
+- {key: jobs, type: int, default: 8, group: Speed, common: true, help: "Worker processes (at most 16)"}
+- {key: niceness, type: int, default: 10, group: Speed, help: "CPU priority, 0 (normal) to 19 (lowest)"}
+- {key: batch_size, type: int, default: 50, unit: objects, group: Speed, help: "Objects per batch sent to a worker"}
+- {key: max_attempt_factor, type: int, default: 300, group: Speed,
+   help: "Give up after simulating this many times the class size"}

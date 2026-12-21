@@ -1657,7 +1657,7 @@ def ui_cmd(
     port: int = typer.Option(8765, help="Port on this machine (0: any free port)."),
     browser: bool = typer.Option(True, "--browser/--no-browser", help="Open the browser."),
 ) -> None:
-    """The dashboard in your browser: explore datasets and benchmark results (read-only).
+    """The dashboard in your browser: datasets, benchmark results, and following and starting runs.
 
     Needs elynx_interactive.
     """

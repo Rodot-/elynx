@@ -199,13 +199,12 @@ def test_resource_checks(tmp_path, monkeypatch):
     need = runs.estimate_needs(
         ["generate", "-o", out, "--class", "A", "--class", "B", "--n", "10"]
     )
-    assert need["objects"] == 20 and need["disk_bytes"] == 20 * 0.6e6
+    assert need["objects"] == 20 and need["disk_bytes"] == pytest.approx(20 * 0.3e6)
     cfg = tmp_path / "run.yaml"
-    cfg.write_text("class_sizes: {n_total: 1000}\n")
-    assert (
-        runs.estimate_needs(["generate", "-c", str(cfg), "--format", "parquet"])["disk_bytes"]
-        == 3e8
-    )
+    cfg.write_text("classes: [A, B]\nn_per_class: 500\nclass_sizes: {mode: fixed}\n")
+    assert runs.estimate_needs(["generate", "-c", str(cfg), "--format", "parquet"])[
+        "disk_bytes"
+    ] == pytest.approx(1000 * 0.3e6 * 0.55)
     assert runs.estimate_needs(["bench", "classify"])["disk_bytes"] is None
     assert runs.check_resources(["generate", "-o", out, "--n-total", "10"]) == []
     huge = runs.check_resources(["generate", "-o", out, "--n-total", "10000000000"],

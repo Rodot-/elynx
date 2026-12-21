@@ -35,8 +35,8 @@ fakes = [
     subprocess.Popen(
         [sys.executable, str(Path(__file__).with_name("fake_run.py")), str(folder), b]
     )
-    for b in ("chromium", "firefox")
-]
+    for b in ("chromium", "firefox", "stop_chromium", "stop_firefox")
+]  # stop_*: test_run_buttons cancels them with the Cancel button
 app = create_app([ds], token=token, benchmarks=[bench])
 try:
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning", timeout_graceful_shutdown=1)
