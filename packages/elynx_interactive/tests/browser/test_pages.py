@@ -146,7 +146,9 @@ def test_scatter_filter_and_link(page, server, browser):
     page.wait_for_function(
         "document.querySelector('[role=status]').textContent.startsWith('30 objects')"
     )
-    assert page.locator(".chip").count() == 1
+    # the TDE filter, and missing(HOSTGAL_LOGMASS) added for the plotted host column
+    assert page.locator(".filters .chip").count() == 2
+    assert page.locator(".chip em:has-text('missing(HOSTGAL_LOGMASS)')").count() == 1
     shot(page, "explorer_scatter", browser)
     # the same link gives the same view in a new page
     url = page.url
@@ -156,6 +158,60 @@ def test_scatter_filter_and_link(page, server, browser):
         "document.querySelector('[role=status]')?.textContent.startsWith('30 objects')"
     )
     assert page.locator("select[aria-label='x axis']").input_value() == "REDSHIFT_FINAL"
+    assert not page.errors, page.errors
+
+
+def test_filters_columns_and_regions(page, server, browser):
+    """#154: a computed column, filter states, an automatic missing filter and a box filter."""
+    page.goto(f"{server}/?token={TOKEN}")
+    page.wait_for_selector("#explorer-plot .main-svg", timeout=20000)
+    page.select_option("select[aria-label='x axis']", "REDSHIFT_FINAL")
+    page.wait_for_function(
+        "document.querySelector('[role=status]').textContent.includes('160 objects')"
+    )
+    page.click("button:has-text('New column')")
+    page.fill("dialog.newcol input[aria-label='New column name']", "zz")
+    page.select_option("dialog.newcol select[aria-label='a']", "REDSHIFT_FINAL")
+    page.select_option("dialog.newcol select[aria-label='Operation']", "*")
+    page.select_option("dialog.newcol select[aria-label='b']", "#")
+    page.fill("dialog.newcol input[aria-label='b number']", "2")
+    page.click("dialog.newcol button:has-text('Add column')")
+    page.wait_for_selector(".filters.computed .chip:has-text('zz = REDSHIFT_FINAL × 2')")
+    page.wait_for_selector("#explorer-plot .main-svg")
+    page.select_option("select[aria-label='y axis']", "zz")
+    page.select_option("select[aria-label='Filter column']", "zz")
+    page.fill("input[aria-label='Filter min or values']", "1")
+    page.click("button:has-text('Add filter')")
+    status = "document.querySelector('[role=status]').textContent"
+    page.wait_for_function(
+        f"!{status}.startsWith('160 objects') && !{status}.startsWith('Loading')"
+    )
+    n_on = int(page.locator("p.status").inner_text().split()[0])
+    assert 0 < n_on < 160
+    assert page.locator(".selbar strong").inner_text() == f"{n_on} pass the filters"
+    # on -> faded: every object is drawn again, those failing it faded
+    page.click(".filters .chip button.state:has-text('on')")
+    page.wait_for_function(f"{status}.includes('faded (they fail a faded filter)')")
+    assert page.locator(".filters .chip.state-faded").count() == 1
+    page.click(".filters .chip button.state:has-text('faded')")  # -> off
+    page.wait_for_function(f"{status}.startsWith('160 objects')")
+    # a box drawn on the plot becomes a filter on every object
+    page.evaluate("""() => document.getElementById('explorer-plot').emit('plotly_selected',
+        { range: { x: [0, 0.5], y: [0, 1] } })""")
+    page.wait_for_selector(".filters .chip:has-text('box(REDSHIFT_FINAL, zz, ')")
+    page.wait_for_function(
+        f"!{status}.startsWith('160 objects') && !{status}.startsWith('Loading')"
+    )
+    assert "%22computed%22" in page.url  # computed columns and filters are in the link
+    shot(page, "explorer_filters", browser)
+    page.click(".selbar button:has-text('box/lasso filter')")
+    page.wait_for_function(f"{status}.startsWith('160 objects')")
+    # automatic missing filter: removing it keeps it removed
+    page.select_option("select[aria-label='Colour by']", "HOSTGAL_LOGMASS")
+    page.wait_for_selector(".chip em:has-text('missing(HOSTGAL_LOGMASS)')")
+    page.click("button[aria-label='Remove filter missing(HOSTGAL_LOGMASS)']")
+    page.wait_for_function(f"!{status}.startsWith('Loading')")
+    assert page.locator(".chip em:has-text('missing(HOSTGAL_LOGMASS)')").count() == 0
     assert not page.errors, page.errors
 
 
