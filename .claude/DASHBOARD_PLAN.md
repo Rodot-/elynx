@@ -170,3 +170,15 @@ page, caps pre-filled with half the machine, shipped table + "Measure now" pilot
   docs/references.bib: keys = anchors; two names had ADS's combining breve, written as \v{c}.
 - Next (7b): data exports from the page (subset --ids, export-hats, export-dozynki, alerts, SELDON) as recorded
   runs, gated by data_exports.
+
+## #154 plan: explorer enhancements (draft PR)
+- Missing values: rules table in elynx_data/missing.py (NaN/null always; -999 host columns; -9 spec-z and
+  spectrum columns; measured on TRAIN_03_dev). Auto chips "missing(COL)" for plotted columns; setting
+  ui.auto_filter_missing (default on).
+- Computed columns: dropdown builder (a, operator, b or number, c for cond), JSON expression tree evaluated
+  server-side with numpy; stored in the view; usable in x, y, colour, filters.
+- Lasso/box: become filter chips lasso(x, y, HASH) with the polygon in plotted coordinates, applied to all
+  objects server-side.
+- Filter states on / faded / off.
+- Object panel: DS9-like image scales and limits; truth curves shown / faded / hidden.
+- Export panel (item 6): after #155 (step 7b) merges; table exports + #155's dialog.
