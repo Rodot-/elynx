@@ -29,6 +29,7 @@ import pandas as pd
 from .classes import BenchClassMap
 from .classify import scores, split
 from .features import object_features
+from .progress import Steps
 from .report import Report
 
 logger = logging.getLogger(__name__)
@@ -238,7 +239,9 @@ def run_surveys(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
     key = df["MODEL"] + "/" + df["SNID"]
     x = df[feats].to_numpy(float)
     rows, counts = [], []
+    steps = Steps("T8", len(seeds))
     for seed in seeds:
+        steps(f"seed {seed}")
         test_obj = set((obj["MODEL"] + "/" + obj["SNID"])[split(obj["MODEL"], frac, seed)])
         is_test = key.isin(test_obj).to_numpy()
         for level in ("fine", "broad"):

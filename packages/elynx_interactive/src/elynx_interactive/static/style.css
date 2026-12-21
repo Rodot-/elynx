@@ -3,11 +3,13 @@
   color-scheme: light dark;
   --surface-1: #ffffff; --page: #f9f9f9; --text-primary: #191919; --text-secondary: #666666;
   --border: #dddddd; --accent: #257de0; --error: #dc3c3d;
+  --status-good: #1f8a4c; --status-warning: #b7791f; --status-critical: #dc3c3d;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px;
 }
 @media (prefers-color-scheme: dark) {
   :root { --surface-1: #191919; --page: #0b0b0b; --text-primary: #efefef; --text-secondary: #9c9c9c;
-          --border: #383838; --accent: #338ced; }
+          --border: #383838; --accent: #338ced;
+          --status-good: #3fb070; --status-warning: #e0a43a; --status-critical: #ef5a5b; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--text-primary); }
@@ -83,3 +85,25 @@ th[aria-sort="descending"] button::after { content: " ▼"; }
 .gallery img { width: 100%; border: 1px solid var(--border); background: #fff; }
 .gallery figcaption { font-size: .8rem; color: var(--text-secondary); }
 .plot.bench { height: 55vh; min-height: 380px; }
+
+/* Runs page: status icons carry the colour, the words stay in the text colour */
+.state { white-space: nowrap; }
+.state .icon { display: inline-block; width: 1.1em; text-align: center; font-weight: 700; }
+.state-running .icon, .state-starting .icon, .state-stopping .icon { color: var(--accent); }
+.state-finished .icon { color: var(--status-good); }
+.state-unresponsive .icon, .state-interrupted .icon, .state-cancelled .icon { color: var(--status-warning); }
+.state-failed .icon { color: var(--status-critical); }
+table.runs, table.classes, table.facts { border-collapse: collapse; width: 100%; }
+table.runs td, table.runs th, table.classes td, table.classes th, table.facts td, table.facts th {
+  padding: .25rem .5rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+table.facts th { width: 12rem; color: var(--text-secondary); font-weight: 500; }
+table.runs tr.clickable { cursor: pointer; }
+table.runs tr.clickable:hover td, table.runs tr.clickable:focus td { background: var(--page); }
+table.runs tr[aria-selected="true"] td { background: var(--page); font-weight: 600; }
+.progress { white-space: nowrap; }
+.progress progress { width: 9rem; height: .6rem; vertical-align: middle; accent-color: var(--accent); }
+pre.log { max-height: 24rem; overflow: auto; background: var(--page); border: 1px solid var(--border);
+          border-radius: 4px; padding: .5rem; font-size: .8rem; white-space: pre-wrap; word-break: break-all; }
+.cmd { display: flex; gap: .5rem; align-items: center; margin: .2rem 0; flex-wrap: wrap; }
+.cmd .hint { min-width: 14rem; }
+.cmd pre { margin: 0; padding: .2rem .5rem; background: var(--page); border-radius: 4px; flex: 1; overflow-x: auto; }

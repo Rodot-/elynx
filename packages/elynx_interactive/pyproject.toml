@@ -9,8 +9,8 @@ description = "A dashboard in the browser for elynx: explore datasets, follow ru
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-# conda-forge: fastapi-core, uvicorn (the "fastapi" metapackage adds tools we don't need)
-dependencies = ["fastapi", "uvicorn", "numpy", "pyarrow", "markdown-it-py", "elynx_data"]
+# conda-forge: fastapi-core, uvicorn, psutil (the "fastapi" metapackage adds tools we don't need)
+dependencies = ["fastapi", "uvicorn", "numpy", "pyarrow", "markdown-it-py", "psutil", "elynx_data"]
 
 [tool.setuptools.dynamic]
 version = {attr = "elynx_interactive.__version__"}

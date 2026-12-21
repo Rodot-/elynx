@@ -995,7 +995,7 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
         prov["APPEND_DATE"] = run["date"]
 
     summary = []
-    for cname in todo:
+    for i_class, cname in enumerate(todo, 1):
         tc = time.time()
         ccfg = load_class_config(cname)
         prefix = f"{genversion}_{cname}"
@@ -1011,7 +1011,8 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
         zmin, zmax = ctx.zrange
         n_target = int(sizes[cname])
         log(f"[{cname}] z range [{zmin:.3f}, {zmax:.3f}] ({zs.mode}), N = {n_target}")
-        runs.event("class_start", cls=cname, target=n_target, message=f"[{cname}] started")
+        runs.event("class_start", cls=cname, target=n_target, index=i_class, total=len(todo),
+                   message=f"[{cname}] started ({i_class}/{len(todo)})")  # fmt: skip
 
         def progress(n_acc, n_sim, _c=cname, _n=n_target):
             runs.event("progress", every=10.0, cls=_c, accepted=n_acc, target=_n,
