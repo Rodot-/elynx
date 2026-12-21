@@ -269,7 +269,9 @@ def run_model_transfer(
     return write_report(cfg, rows)
 
 
-def write_report(cfg: dict, rows: list[dict]) -> Path:
+def write_report(
+    cfg: dict, rows: list[dict], folder: str = "T10", title: str = "T10: model transfer"
+) -> Path:
     """Write T10's report from its fold rows.
 
     Parameters
@@ -278,6 +280,8 @@ def write_report(cfg: dict, rows: list[dict]) -> Path:
         Run settings.
     rows : list of dict
         One row per (window, setting, fold, model kind, seed).
+    folder, title : str, optional
+        Report folder under the run folder, and title (``T10nn`` for the networks).
 
     Returns
     -------
@@ -285,7 +289,7 @@ def write_report(cfg: dict, rows: list[dict]) -> Path:
         The report file.
     """
     res = pd.DataFrame(rows)
-    rep = Report(Path(cfg["run_dir"]) / "T10", "T10: model transfer", cfg)
+    rep = Report(Path(cfg["run_dir"]) / folder, title, cfg)
     rep.section(
         "How to read this",
         "In each broad class with more than one model, one model (`unit` = model) or one family "
@@ -320,5 +324,5 @@ def write_report(cfg: dict, rows: list[dict]) -> Path:
     rep.add_numbers("folds", res.to_dict("records"))
     rep.add_numbers("summary", summ.to_dict("records"))
     path = rep.write()
-    logger.info("T10 report: %s", path)
+    logger.info("%s report: %s", folder, path)
     return path

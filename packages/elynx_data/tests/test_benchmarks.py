@@ -3,6 +3,7 @@
 import gzip
 import io
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -473,6 +474,45 @@ def test_object_features_any_band_names():
                           np.ones_like(t), np.full(len(t), 4096), bands=("b1",))  # fmt: skip
     assert out["ndet_b1"] == len(t) and out["tpeak_b1"] == pytest.approx(10.0)
     assert "peak_r" not in out
+
+
+def test_model_transfer_nn_folds_and_scores(tmp_path, monkeypatch):
+    """T10nn's wiring: family folds per side, held-out models dropped, scores per setting."""
+    pytest.importorskip("torch")
+    from elynx_data.benchmarks import model_transfer_nn as mt
+    from elynx_data.benchmarks.classes import BenchClassMap
+
+    cmap = BenchClassMap.load(None)
+    groups = cmap.group_of("elynx")
+    ia = sorted(m for m, g in groups.items() if g == "SNIa")[:3]  # one broad class, 3 models
+    tde = next(m for m, g in groups.items() if g == "TDE")
+    models = {"elynx": ia + [tde], "elasticc": ia[:1] + [tde]}
+    monkeypatch.setattr(mt, "make_exports", lambda cfg, paths: {s: tmp_path / s for s in models})
+    monkeypatch.setattr(mt, "_export_models", lambda d, side, cm: np.array(models[Path(d).name]))
+    calls = []
+
+    def fake(train_dir, side, held, tests, kind, seed, cm, sc, dev):
+        calls.append((side, tuple(held)))
+        out = {}
+        for name, (d, _side) in tests.items():
+            ms = np.repeat(models[Path(d).name], 10)
+            true = np.array([groups[m] for m in ms])
+            pred = np.where(np.isin(ms, held), "TDE", true)  # held-out models go to TDE
+            out[name] = (true, pred, ms)
+        return out
+
+    monkeypatch.setattr(mt, "train_predict", fake)
+    cfg = {"run_dir": str(tmp_path / "run"), "class_map": None,
+           "model_transfer": {"families": {"F": ia[:2]}},
+           "model_transfer_nn": {"settings": ["elynx", "cross"], "seeds": [0]}}  # fmt: skip
+    path = mt.run_model_transfer_nn(cfg, {})
+    assert path.parent.name == "T10nn"
+    # elynx only (no elasticc setting): one baseline and the family fold F
+    assert calls == [("elynx", ()), ("elynx", tuple(ia[:2]))]
+    res = json.loads((tmp_path / "run" / "T10nn" / "results.json").read_text())["results"]
+    rows = {(r["setting"], r["held_out"]): r for r in res["folds"]}
+    assert rows[("elynx", "F")]["recall_in"] == 1.0 and rows[("elynx", "F")]["recall_out"] == 0.0
+    assert rows[("cross", "F")]["n_held"] == 10  # ELAsTiCC has only the first of the two
 
 
 def test_sequence_networks_shapes_and_padding():

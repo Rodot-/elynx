@@ -574,6 +574,7 @@ number and the provenance: the run file, the git commit, and each dataset's name
 
 ```bash
 elynx bench model-transfer     # report in <out>/<name>/T10/
+elynx bench model-transfer-nn  # the same with T4's GRU (family-out folds); report in <out>/<name>/T10nn/
 ```
 
 T8 asks how well a classifier works on a survey it never saw; T10 asks how well it works on an astrophysical
@@ -596,6 +597,12 @@ simulation model exactly, so this is a proxy for what to expect on real data.
   balanced accuracy on all other test objects, with and without it; and where its objects go instead.
 - **Model:** T3's LightGBM on the light-curve features (`host_features: true` adds the host ones), 3 seeds, full
   light curves and the run file's `windows`.
+- **With networks (`model-transfer-nn`):** T4's GRU on the light-curve points (T4's exports: LSST points; train 70%,
+  val 10%, test 20% per model), broad classes ELAsTiCC has, family-out folds only (to keep GPU time down). For each
+  seed and training side, one network is trained with everything and one without each family; held-out objects are
+  left out of both training and validation. `cross` tests the elynx-trained networks on the test split of
+  ELAsTiCC's export. Settings in the run file's `model_transfer_nn` section; the families come from
+  `model_transfer`.
 
 A small drop means the classifier doesn't lean on one model's quirks; it doesn't prove good results on real data,
 where every model can be wrong in the same way. Models that share most of their physics (the V19 and `-Templates`

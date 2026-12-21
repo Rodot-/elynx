@@ -89,6 +89,15 @@ model_transfer:           # T10: leave one model (or family) of a broad class ou
     POSSIS: [KN_B19, KN-GW]
     redback: [SNIb-CSMShock, SNIbn-CSM, SNIcn-CSM, SNIIb-ShockCooling, FBOT-Magnetar, LFBOT-Magnetar,
               GRB-Afterglow, SLSN-I-Magnetar, SLSN-II-CSM, SLSN-II-Magnetar, ILRT]
+model_transfer_nn:        # T10 with T4's networks: family-out folds only (families from model_transfer)
+  settings: [elynx, elasticc, cross]
+  models: [gru]
+  seeds: [0]
+  epochs: 100             # upper limit; early stopping usually ends sooner
+  patience: 8
+  batch_size: 128
+  lr: 0.001
+  gpu_memory_gb: 8
 surveys:                  # T8: survey transfer within elynx (the training dataset only)
   held_out: [ZTF, PS1, ATLAS, SKYMAPPER, BLACKGEM, ROMAN, JWST, DECAM, EUCLID]
   base: LSST              # training set (a)
