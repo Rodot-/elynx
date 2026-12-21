@@ -468,7 +468,8 @@ def export_figure(ex: Export, tmp: Path) -> None:
     wide = ex.view.get("width") == "double"
     width = STYLES[ex.style]["width"]["double" if wide else "single"]
     pdf = tmp / "explorer.pdf"
-    _run_plot(view_code(ds.path, view), pdf, width)
+    text = [c["name"] for c in ds.columns() if c["type"] == "text"]
+    _run_plot(view_code(ds.path, view, text), pdf, width)
     ex.files["explorer.pdf"] = pdf.read_bytes()
     x, y = view.get("x", "SKY"), view.get("y")
     what = "Sky positions" if x == "SKY" else f"{tex(y or 'count')} against {tex(x)}"
