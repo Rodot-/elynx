@@ -170,3 +170,22 @@ page, caps pre-filled with half the machine, shipped table + "Measure now" pilot
   docs/references.bib: keys = anchors; two names had ADS's combining breve, written as \v{c}.
 - Next (7b): data exports from the page (subset --ids, export-hats, export-dozynki, alerts, SELDON) as recorded
   runs, gated by data_exports.
+
+## Step 7b plan: data exports started from the page (draft PR)
+- New CLI `elynx export-selection DS -o DIR [--ids FILE] --formats subset,hats,dozynki,alerts,seldon`: one
+  recorded run that makes the subset (if ids) then each format in turn, one run event per step; resume skips
+  finished steps. Folder: `$ELYNX_OUTPUT_DIR/exports/data/<name>/{SUBSET,HATS,DOZYNKI,ALERTS,SELDON}`.
+- Server: `POST /api/exports/data/preview` (read: sizes, commands, warnings) and `POST /api/exports/data`
+  (guarded by data_exports; delete_overwrite to replace). Writes the ids file, then starts the run detached.
+- Page: shared `views/dataexport.js` dialog; buttons on Datasets (whole dataset) and the explorer's selection
+  bar (replaces "How to export…", one-line change so #154's explorer work doesn't conflict).
+- Coordination with #154 (explorer enhancements): #154 owns explorer.js filters (missing values, derived
+  columns, lasso filters, on/fade/off) and its item 6 export panel, which reuses this dialog for dataset
+  formats and adds table exports (CSV/Parquet/FITS of chosen and derived columns) with the same box.
+- Answers on #155: one recorded run with a warning before overwriting; keep SUBSET; default folder
+  $ELYNX_OUTPUT_DIR/exports/data/<name>; table exports in #154's panel; exporting the filtered set is an option.
+- Built: src/elynx/export_selection.py (FORMATS, steps, existing, export_selection, estimate_bytes;
+  export_state.json with done/started), CLI export-selection (TRACKED, RESUMABLE, STEPPED, NO_LOCK),
+  routes /api/exports/data/formats|preview and /api/exports/data (data_exports; delete_overwrite to replace;
+  returns {exists} first), views/dataexport.js. HATS pictures fail for tiny catalogues ("Invalid vmin or
+  vmax" from hats-import): retried without pictures. Size factors measured on TRAIN_03_dev.

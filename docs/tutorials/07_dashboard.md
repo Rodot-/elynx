@@ -98,13 +98,16 @@ In the plot's toolbar, choose the box or lasso tool and draw around some points.
 many are selected:
 
 1. **Download ids** saves `selection_ids.txt`.
-2. **How to export…** shows the commands. The first makes a dataset of only the selection:
+2. **Export data…** exports the selected objects. Tick *ELAsTiCC-style alerts*, keep the name, and press
+   *Start export*: after you confirm, it runs in the background. It first makes a dataset of only the selection
+   (`SUBSET`), then the alerts from it, in `$ELYNX_OUTPUT_DIR/exports/data/<name>/`. The *Runs* page shows it; see
+   {doc}`../sharing` for the formats.
+
+   The same in a terminal:
 
    ```bash
-   elynx subset $ELYNX_OUTPUT_DIR/ELYNX_TUTORIAL $ELYNX_OUTPUT_DIR/ELYNX_TUTORIAL_SELECTION --ids selection_ids.txt
+   elynx export-selection $ELYNX_OUTPUT_DIR/ELYNX_TUTORIAL -o MY_EXPORT --ids selection_ids.txt --format alerts
    ```
-
-   The others turn that dataset into HATS, dozynki, alert or SELDON files (see {doc}`../sharing`).
 
 ## 8. The Datasets page
 
