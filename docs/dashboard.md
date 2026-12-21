@@ -71,9 +71,28 @@ regions are outside the LSST footprint.
   or *Sky map* for RA and Dec. *Colour by* can be the broad class (`GROUP`, as in the benchmarks), the class
   (`MODEL`) or any column. Known columns are shown with a plain name and unit; the others with their own name.
 - **Filters:** pick a column and give a range (`min`, `max`) or, for text columns, values separated by commas
-  (`SNIa,TDE`). Each filter shows as a chip; × removes it.
+  (`SNIa,TDE`). Each filter shows as a chip; × removes it. The button at the start of a chip switches it between
+  three states:
+  - **on:** objects that fail it are hidden;
+  - **faded:** they are drawn faded in grey, to see where they were (at most 50,000 faded points are drawn);
+  - **off:** it is ignored but kept, to switch back later.
+- **Missing values** of the plotted columns are hidden automatically, with a chip in italics such as
+  `missing(HOSTGAL_LOGMASS)`. Missing means NaN or a filler value: -999 in host columns (objects without a host),
+  -9 in spec-z and spectrum columns. A value of -1 is never treated as missing, because some columns really
+  reach -1. Removing such a chip keeps it removed for that column; the setting *Hide missing values
+  automatically* (Settings page, or `elynx settings set ui.auto_filter_missing false`) turns them off.
+- **New columns:** *New column…* makes a column from others, for every object: for example `color_gr` =
+  `MAG_g - MAG_r`, `log10(a)`, a comparison such as `REDSHIFT_FINAL > 0.5` (1 or 0), or *if a then b else c*. `a`,
+  `b` and `c` are columns (earlier new columns too) or numbers; `MODEL = TDE` compares with text. Missing values
+  stay missing. New columns can be used for the axes, the colour and filters. They live in the view and its link,
+  not in the dataset; × on their chip removes them once nothing uses them.
+- **Box and lasso filters:** choose the box or lasso tool in the plot's toolbar and draw. The shape becomes a filter
+  chip such as `lasso(REDSHIFT_FINAL, HOSTGAL_LOGMASS, 3f2a9c10)` (the plotted columns and an id) and applies to
+  every object, not only the sample drawn on a big dataset. On the sky map it is `box(sky, ...)`.
+- **The objects that pass the filters:** with any filter of your own, the bar under the plot gives their number,
+  with *Download ids*, *Export data…* and *Table for a paper…* (the first 200).
 - **Hover** a point for a short summary; **click** it to open the object's panel.
-- **Zoom** by dragging; double-click to zoom out. **Select** points with the box or lasso tool in the plot's toolbar.
+- **Zoom** by dragging; double-click to zoom out.
 - **Big datasets:** above 200,000 points, the plot shows a random sample in which each class keeps its share
   (small classes keep at least one point), with grey shading underneath that counts all of them. The line under the
   filters says how many are shown.
@@ -85,7 +104,15 @@ regions are outside the LSST footprint.
 :width: 100%
 :alt: Redshift against host stellar mass for SNe Ia, TDEs and SLSNe
 
-Redshift against host stellar mass, filtered to three broad classes.
+Redshift against host stellar mass, filtered to TDEs; the automatic `missing(HOSTGAL_LOGMASS)` filter hides
+hostless objects.
+```
+
+```{figure} _static/dashboard/explorer_filters.png
+:width: 100%
+:alt: A new column zz, a filter switched off, and a box filter drawn on the plot
+
+A new column (`zz = REDSHIFT_FINAL × 2`), a filter switched off, and a box drawn on the plot as a filter.
 ```
 
 ### Object panel
@@ -338,13 +365,13 @@ The Settings page: the main box, one box per kind of action with what it allows,
   paste it into your paper. *Export for a paper* (below) writes the table and its macros as files.
 - **Save the plot** as PNG, SVG, or one standalone HTML file that keeps the plot interactive and works offline (it
   includes the plotting library, so it is about 5 MB).
-- **Selections:** after a box or lasso selection, *Download ids* saves the selected objects' ids, one per line, and
-  *Export data…* exports them (see "Exporting data" below).
+- **Selections:** a box or lasso becomes a filter; the bar under the plot then has *Download ids* (one id per line)
+  and *Export data…* for all the objects that pass the filters (see "Exporting data" below).
 
 ### Exporting data
 
-**Export data…** on the Datasets page (the whole dataset) and in the explorer's selection bar (the selected
-objects) starts an export in the background:
+**Export data…** on the Datasets page (the whole dataset) and in the bar under the explorer's plot (the objects that
+pass the filters) starts an export in the background:
 
 ```{figure} _static/dashboard/export_data.png
 :width: 100%
@@ -356,7 +383,7 @@ Choose the formats; the dialog shows the objects, the steps, a rough size and th
 - **Formats:** HATS catalogues (for LSDB), a dozynki vetting database, ELAsTiCC-style alerts with DIA tables, and the
   SELDON training file (see {doc}`sharing`). A format whose packages aren't installed is greyed out, with what to
   install.
-- **Selected objects:** a smaller dataset of only them is made first (`SUBSET`, a normal dataset with its own
+- **Filtered objects:** a smaller dataset of only them is made first (`SUBSET`, a normal dataset with its own
   recipe, kept), and every format is made from it. The whole dataset is exported as it is, without a copy.
 - **Folder:** `$ELYNX_OUTPUT_DIR/exports/data/<name>/`, one folder per format (`SUBSET`, `HATS`, `DOZYNKI`,
   `ALERTS`, `SELDON`), plus `selection_ids.txt`. Another folder can be typed in the dialog.
@@ -384,7 +411,7 @@ Every page has an **Export for a paper…** button that writes LaTeX for a journ
 |---|---|---|
 | Datasets | *Export for a paper…* | a table of the classes (objects, median redshift and the range of 90%, model reference) and one of the surveys |
 | Explorer | *Export for a paper…* | the plot as a PDF figure (matplotlib, the same code as *Copy as code*) and its `figure` block |
-| Explorer, after a selection | *Table for a paper…* | a table of the first 200 selected objects (id, class, redshift and the plotted columns, with units) |
+| Explorer, with filters | *Table for a paper…* | a table of the first 200 objects that pass the filters (id, class, redshift and the plotted columns, with units) |
 | Object panel | *Export for a paper…* | its light curves as a PDF figure and a table of its values |
 | Benchmarks | *Export for a paper…* | the table under the chart, and a macro for every number in it (`macros.tex`) |
 | New run (after saving) | *Settings table for a paper…* | the settings that differ from the defaults, with what each does |

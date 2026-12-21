@@ -1,4 +1,5 @@
-// Settings: what assistants (agents) may do through the dashboard, and what they did.
+// Settings: the explorer's own setting, and what assistants (agents) may do through the
+// dashboard, and what they did.
 // Only this page (the browser's token) can change the boxes; an assistant never can.
 // The boxes are stored in agent_permissions.yaml next to the elynx settings.
 
@@ -11,8 +12,18 @@ export async function render(root, ctx) {
   const log = await api("/api/settings/agents/log?n=100");
   root.replaceChildren();
 
+  const ui = await api("/api/settings/ui");
+  const explorer = el("div", { class: "card", id: "explorer-settings" },
+    el("h2", {}, "Explorer"),
+    el("label", { class: "check-row" },
+      el("input", { type: "checkbox", id: "auto-missing", checked: ui.auto_filter_missing, onchange: async (e) => {
+        await api("/api/settings/ui", { method: "PUT", body: { auto_filter_missing: e.target.checked } });
+        toast("Saved");
+      } }),
+      el("span", {}, el("strong", {}, "Hide missing values automatically"), " ",
+        el("span", { class: "hint" }, "Plotted columns with missing values (NaN, or fillers such as -999 for objects without a host) get a removable missing(COLUMN) filter. Stored as ui.auto_filter_missing in the elynx settings."))));
   const card = el("div", { class: "card", id: "agent-settings" });
-  root.append(card);
+  root.append(explorer, card);
 
   async function store(values) {
     s = await api("/api/settings/agents", { method: "PUT", body: { values } });

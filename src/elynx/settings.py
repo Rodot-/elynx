@@ -33,6 +33,12 @@ SETTINGS: dict[str, dict[str, Any]] = {
         "help": "Before 'elynx runs start', compare the run's needs with free disk, memory and "
         "cores, and ask to confirm when they don't fit.",
     },
+    "ui.auto_filter_missing": {
+        "default": True,
+        "type": bool,
+        "help": "Dashboard explorer: hide missing values (NaN, -999, -9 fillers) of the plotted "
+        "columns with a removable 'missing(COLUMN)' filter.",
+    },
 }
 
 

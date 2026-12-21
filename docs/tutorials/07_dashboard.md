@@ -94,12 +94,13 @@ Open *Made-up surveys (N)* to draw the same object as the made-up surveys saw it
 
 ## 7. Select objects and export them
 
-In the plot's toolbar, choose the box or lasso tool and draw around some points. The bar under the plot shows how
-many are selected:
+In the plot's toolbar, choose the box or lasso tool and draw around some points. The shape becomes a filter chip,
+`box(...)` or `lasso(...)`, so only the objects inside remain (all of them, not only those drawn). The bar under the
+plot shows how many objects pass the filters:
 
 1. **Download ids** saves `selection_ids.txt`.
-2. **Export data…** exports the selected objects. Tick *ELAsTiCC-style alerts*, keep the name, and press
-   *Start export*: after you confirm, it runs in the background. It first makes a dataset of only the selection
+2. **Export data…** exports those objects. Tick *ELAsTiCC-style alerts*, keep the name, and press
+   *Start export*: after you confirm, it runs in the background. It first makes a dataset of only these objects
    (`SUBSET`), then the alerts from it, in `$ELYNX_OUTPUT_DIR/exports/data/<name>/`. The *Runs* page shows it; see
    {doc}`../sharing` for the formats.
 

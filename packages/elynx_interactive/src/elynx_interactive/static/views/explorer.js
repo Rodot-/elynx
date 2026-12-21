@@ -1,10 +1,20 @@
 // Explorer: every object as a point (sky map, or any column against any other), coloured by a
-// column, with filters, hover summaries, click-to-open and box/lasso selection. Big datasets are
+// column, with filters, hover summaries, click-to-open and box/lasso filters. Big datasets are
 // sampled on the server (each class keeps its share) with a density layer underneath.
+// Filters (#154) can be on, faded (failing objects drawn faded) or off; missing values of the
+// plotted columns are hidden by automatic missing(COLUMN) filters; computed columns are made
+// from others with a small builder and evaluated on the server (viewdata.py).
 
 import { CATEGORICAL, OTHER, SEQUENTIAL, categoryColor, plotLayout, PLOT_CONFIG, TEXT2, GRID } from "../colors.js";
 
-let selection = [];
+const STATES = ["on", "faded", "off"];
+
+// a short, stable id for a drawn region: 8 hex characters of a 32-bit FNV-1a hash
+function hash8(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
 
 function columnSelect(columns, value, { allowNone = false, sky = false, numericOnly = false, label }) {
   const sel = document.createElement("select");
@@ -20,7 +30,9 @@ function columnSelect(columns, value, { allowNone = false, sky = false, numericO
   return sel;
 }
 
-function describeFilter(f) {
+export function describeFilter(f) {
+  if (f.kind === "missing") return `missing(${f.column})`;
+  if (f.kind === "region") return `${f.shape}(${f.x === "SKY" ? "sky" : `${f.x}, ${f.y ?? "-"}`}, ${f.id})`;
   if (f.values) return `${f.column} is ${f.values.join(" or ")}`;
   const parts = [];
   if (f.min !== null && f.min !== undefined) parts.push(`≥ ${f.min}`);
@@ -31,7 +43,21 @@ function describeFilter(f) {
 export async function render(root, ctx) {
   const { api, state, el, saveState, copyText, download, toast } = ctx;
   const v = state.view;
-  const columns = await api(`/api/datasets/${state.dataset}/columns`);
+  v.filters = v.filters || [];
+  v.computed = v.computed || [];
+  const [base, uiSet, ops] = await Promise.all([api(`/api/datasets/${state.dataset}/columns`),
+    api("/api/settings/ui"), api("/api/explorer/operators")]);
+  let extra = [];
+  if (v.computed.length) {
+    try {
+      extra = await api("/api/explorer/computed", { method: "POST", body: { dataset: state.dataset, computed: v.computed } });
+    } catch (e) {
+      toast(`Computed columns dropped: ${e.message}`);
+      v.computed = [];
+      saveState();
+    }
+  }
+  const columns = [...base, ...extra];
   const colByName = Object.fromEntries(columns.map((c) => [c.name, c]));
 
   const xSel = columnSelect(columns, v.x, { sky: true, numericOnly: true, label: "x axis" });
@@ -41,7 +67,8 @@ export async function render(root, ctx) {
   const status = el("p", { class: "status", role: "status" });
   const filtersBox = el("div", { class: "filters", "aria-label": "Filters" });
   const plotDiv = el("div", { class: "plot", id: "explorer-plot" });
-  const selBar = el("div", { class: "controls", hidden: true });
+  const selBar = el("div", { class: "controls selbar", hidden: true });
+  const computedBox = el("div", { class: "filters computed", "aria-label": "Computed columns" });
 
   // ---------------------------------------------------------------- filters
   const fCol = columnSelect(columns, "GROUP", { label: "Filter column" });
@@ -64,7 +91,7 @@ export async function render(root, ctx) {
       }
       f = { column: c, min, max };
     }
-    v.filters = [...(v.filters || []), f];
+    v.filters = [...v.filters, { ...f, state: "on" }];
     fA.value = ""; fB.value = "";
     saveState();
     update();
@@ -72,13 +99,100 @@ export async function render(root, ctx) {
   fCol.addEventListener("change", () => { fB.hidden = colByName[fCol.value]?.type === "text"; });
   fB.hidden = colByName[fCol.value]?.type === "text";
 
+  // missing(COLUMN) filters for the plotted columns that have missing values, unless removed
+  function autoFilters() {
+    const plotted = [v.x, v.y, v.color].filter((c, i, a) => c && c !== "SKY" && a.indexOf(c) === i);
+    v.filters = v.filters.filter((f) => !f.auto || plotted.includes(f.column));
+    if (!uiSet.auto_filter_missing) { v.filters = v.filters.filter((f) => !f.auto); return; }
+    for (const c of plotted) {
+      if (!colByName[c]?.missing?.length || (v.noAuto || []).includes(c)) continue;
+      if (v.filters.some((f) => f.kind === "missing" && f.column === c)) continue;
+      v.filters.push({ kind: "missing", column: c, auto: true, state: "on" });
+    }
+  }
+
   function drawFilters() {
-    filtersBox.replaceChildren(...(v.filters || []).map((f, i) => el("span", { class: "chip" }, describeFilter(f),
-      el("button", { type: "button", "aria-label": `Remove filter ${describeFilter(f)}`, onclick: () => {
-        v.filters.splice(i, 1);
-        saveState();
-        update();
-      } }, "×"))));
+    filtersBox.replaceChildren(...v.filters.map((f, i) => {
+      const st = f.state || "on";
+      const text = describeFilter(f);
+      return el("span", { class: `chip state-${st}`, title: f.auto ? "Added automatically: hides missing values (fillers such as -999)" : "" },
+        el("button", { type: "button", class: "state", "aria-label": `Filter ${text}: ${st}. Change`, title: "on: hide objects that fail; faded: draw them faded; off: ignore", onclick: () => {
+          f.state = STATES[(STATES.indexOf(st) + 1) % STATES.length];
+          saveState();
+          update();
+        } }, st), " ", f.auto ? el("em", {}, text) : text,
+        el("button", { type: "button", "aria-label": `Remove filter ${text}`, onclick: () => {
+          if (f.auto) v.noAuto = [...(v.noAuto || []), f.column];
+          v.filters.splice(i, 1);
+          saveState();
+          update();
+        } }, "×"));
+    }));
+    computedBox.replaceChildren(...(v.computed.length ? [el("span", { class: "hint" }, "New columns:")] : []),
+      ...v.computed.map((c, i) => el("span", { class: "chip" }, el("strong", {}, c.name), ` = ${colByName[c.name]?.computed ?? ""}`,
+        el("button", { type: "button", "aria-label": `Remove column ${c.name}`, onclick: () => {
+          const users = [v.x, v.y, v.color, ...v.filters.map((f) => f.column ?? f.x), ...v.filters.map((f) => f.y),
+            ...v.computed.filter((d) => d !== c).flatMap((d) => [d.a, d.b, d.c])];
+          if (users.includes(c.name)) { toast(`${c.name} is still used (axis, colour, filter or another column)`); return; }
+          v.computed.splice(i, 1);
+          saveState();
+          ctx.renderAll();
+        } }, "×"))));
+  }
+
+  // ---------------------------------------------------------------- computed columns
+  async function newColumnDialog() {
+    const named = columns.filter((c) => c.name !== "SKY");
+    const pick = (label, allowNumber = true) => {
+      const sel = columnSelect(named, null, { label });
+      if (allowNumber) sel.prepend(new Option("a number…", "#"));
+      const num = el("input", { type: "number", step: "any", "aria-label": `${label} number`, size: 8, hidden: true });
+      const text = el("input", { type: "text", "aria-label": `${label} text`, size: 10, hidden: true, placeholder: "text" });
+      sel.value = named.find((c) => c.type === "number")?.name ?? "";
+      const box = el("span", { class: "operand" }, sel, num, text);
+      return { box, sel, num, text, value() {
+        if (sel.value === "#") return num.value === "" ? null : Number(num.value);
+        return sel.value;
+      } };
+    };
+    const name = el("input", { type: "text", "aria-label": "New column name", placeholder: "color_gr", size: 14, spellcheck: "false" });
+    const op = el("select", { "aria-label": "Operation" }, ops.map((o) => new Option(o.text, o.op)));
+    const a = pick("a"), b = pick("b"), c = pick("c");
+    const err = el("p", { class: "error", role: "alert" });
+    const sync = () => {
+      const n = ops.find((o) => o.op === op.value)?.args ?? 2;
+      b.box.hidden = n < 2; c.box.hidden = n < 3;
+      for (const o of [a, b, c]) o.num.hidden = o.sel.value !== "#";
+      // MODEL = "TDE": a text column compared with a text value
+      const textCmp = ["==", "!="].includes(op.value) && colByName[a.sel.value]?.type === "text";
+      b.text.hidden = !textCmp; b.sel.hidden = textCmp; b.num.hidden = textCmp || b.sel.value !== "#";
+    };
+    for (const s of [op, a.sel, b.sel, c.sel]) s.addEventListener("change", sync);
+    sync();
+    const d = el("dialog", { class: "newcol", "aria-label": "New column" },
+      el("h2", {}, "New column"),
+      el("p", { class: "hint" }, "Made from other columns, for every object. Missing values (NaN, -999 or -9 fillers) stay missing. It can be used for the axes, the colour and filters; it lives in this view (and its link) and is not written to the dataset."),
+      el("div", { class: "controls" }, el("label", {}, "Name", name), el("label", {}, "a", a.box), el("label", {}, "Operation", op),
+        el("label", {}, "b", b.box), el("label", {}, "c", c.box)),
+      err,
+      el("div", { class: "actions" },
+        el("button", { type: "button", class: "primary", onclick: async () => {
+          const n = ops.find((o) => o.op === op.value).args;
+          const spec = { name: name.value.trim(), op: op.value, a: a.value() };
+          if (n >= 2) spec.b = b.sel.hidden ? b.text.value : b.value();
+          if (n >= 3) spec.c = c.value();
+          try {
+            await api("/api/explorer/computed", { method: "POST", body: { dataset: state.dataset, computed: [...v.computed, spec] } });
+          } catch (e) { err.textContent = e.message; return; }
+          v.computed.push(spec);
+          d.close(); d.remove();
+          saveState();
+          ctx.renderAll();
+        } }, "Add column"),
+        el("button", { type: "button", onclick: () => { d.close(); d.remove(); } }, "Cancel")));
+    document.body.append(d);
+    d.showModal();
+    name.focus();
   }
 
   // ---------------------------------------------------------------- tools
@@ -106,8 +220,9 @@ export async function render(root, ctx) {
     el("div", { class: "controls" },
       el("label", {}, "x axis", xSel), el("label", {}, "y axis", ySel), el("label", {}, "Colour by", cSel)),
     el("div", { class: "controls toolbar" }, codeBtn, paperBtn, el("span", { class: "hint" }, "Save the plot:"), pngBtn, svgBtn, htmlBtn),
-    el("div", { class: "controls" }, el("label", {}, "Filter", fCol), fA, fB, addFilter),
-    filtersBox, status, plotDiv, selBar));
+    el("div", { class: "controls" }, el("label", {}, "Filter", fCol), fA, fB, addFilter,
+      el("button", { type: "button", title: "A column made from others, for example a colour (MAG_g - MAG_r)", onclick: newColumnDialog }, "New column…")),
+    filtersBox, computedBox, status, plotDiv, selBar));
 
   for (const [s, key] of [[xSel, "x"], [ySel, "y"], [cSel, "color"]]) {
     s.addEventListener("change", () => {
@@ -118,28 +233,38 @@ export async function render(root, ctx) {
     });
   }
 
-  // ---------------------------------------------------------------- selection and exports
-  function showSelection() {
-    if (!selection.length) { selBar.hidden = true; return; }
+  // ---------------------------------------------------------------- the objects that pass the filters
+  async function shownIds() {
+    return (await api(`/api/datasets/${state.dataset}/ids`, { method: "POST", body: v })).snids;
+  }
+
+  function showSelection(n) {
+    const active = v.filters.some((f) => (f.state || "on") !== "off" && !f.auto);
+    if (!active) { selBar.hidden = true; return; }
     selBar.hidden = false;
+    const label = `${n.toLocaleString()} objects that pass the filters`;
+    const regions = v.filters.filter((f) => f.kind === "region");
     selBar.replaceChildren(
-      el("strong", {}, `${selection.length.toLocaleString()} selected`),
-      el("button", { type: "button", onclick: () => download("selection_ids.txt", selection.map((p) => p.snid).join("\n") + "\n") }, "Download ids"),
-      el("button", { type: "button", onclick: async () => (await import("./dataexport.js")).dataExportDialog(ctx, { snids: selection.map((p) => p.snid), label: `${selection.length.toLocaleString()} selected objects` }) }, "Export data…"),
-      el("button", { type: "button", title: "A LaTeX table of the first 200 selected objects", onclick: async () => {
+      el("strong", {}, `${n.toLocaleString()} pass the filters`),
+      el("button", { type: "button", onclick: async () => download("selection_ids.txt", (await shownIds()).join("\n") + "\n") }, "Download ids"),
+      el("button", { type: "button", onclick: async () => (await import("./dataexport.js")).dataExportDialog(ctx, { snids: await shownIds(), label }) }, "Export data…"),
+      el("button", { type: "button", title: "A LaTeX table of the first 200 of these objects", onclick: async () => {
         const { exportDialog } = await import("./export.js");
-        const cols = ["SNID", "MODEL", "REDSHIFT_FINAL", ...[v.x, v.y].filter((c) => c && c !== "SKY" && !["SNID", "MODEL", "REDSHIFT_FINAL"].includes(c))];
-        exportDialog(ctx, { kind: "columns", dataset: state.dataset, snids: selection.slice(0, 200).map((p) => p.snid), columns: cols }, "selected objects");
+        const cols = ["SNID", "MODEL", "REDSHIFT_FINAL", ...[v.x, v.y].filter((c) => c && c !== "SKY" && !colByName[c]?.computed && !["SNID", "MODEL", "REDSHIFT_FINAL"].includes(c))];
+        exportDialog(ctx, { kind: "columns", dataset: state.dataset, snids: (await shownIds()).slice(0, 200), columns: cols }, "filtered objects");
       } }, "Table for a paper…"),
-      el("button", { type: "button", onclick: () => { selection = []; Plotly.restyle(plotDiv, { selectedpoints: [null] }); showSelection(); } }, "Clear"),
+      regions.length ? el("button", { type: "button", onclick: () => {
+        v.filters = v.filters.filter((f) => f.kind !== "region");
+        saveState();
+        update();
+      } }, regions.length > 1 ? "Remove box/lasso filters" : "Remove the box/lasso filter") : null,
     );
   }
 
   // ---------------------------------------------------------------- the plot
   async function update() {
+    autoFilters();
     drawFilters();
-    selection = [];
-    showSelection();
     status.textContent = "Loading…";
     let p;
     try {
@@ -148,7 +273,9 @@ export async function render(root, ctx) {
     const sampled = p.n_shown < p.n_total;
     status.textContent = `${p.n_total.toLocaleString()} objects` +
       (sampled ? ` (showing a sample of ${p.n_shown.toLocaleString()}, each class keeps its share; shading shows all)` : "") +
-      ". Hover for a summary, click to open, drag to zoom; box or lasso in the toolbar to select.";
+      (p.faded.n_total ? `, and ${p.faded.n_total.toLocaleString()} faded (they fail a faded filter)` : "") +
+      ". Hover for a summary, click to open, drag to zoom; box or lasso in the toolbar makes a filter.";
+    showSelection(p.n_total);
     const title = (name) => {
       const c = colByName[name];
       if (!c) return name || "";
@@ -191,6 +318,10 @@ export async function render(root, ctx) {
         marker: v.color ? { size: 4, color: p.color, colorscale: SEQUENTIAL, showscale: true,
           colorbar: { title: { text: title(v.color) } } } : { size: 4, color: CATEGORICAL[0] } });
     }
+    if (p.faded.x.length) {
+      traces.push({ type: "scattergl", mode: "markers", name: "faded", x: p.faded.x, y: p.faded.y,
+        hoverinfo: "skip", marker: { size: 3, color: OTHER, opacity: 0.25 } });
+    }
     const first = traces.length;
     traces.push(...pointTraces);
     const xTitle = sky ? "" : title(v.x);
@@ -208,10 +339,17 @@ export async function render(root, ctx) {
       const pt = ev.points.find((q) => q.curveNumber >= first && q.customdata !== undefined);
       if (pt) ctx.openObject(p.snid[pt.customdata]);
     });
+    // a box or lasso becomes a filter on every object (not only the plotted sample)
     plotDiv.on("plotly_selected", (ev) => {
-      selection = (ev?.points || []).filter((q) => q.customdata !== undefined)
-        .map((q) => ({ snid: p.snid[q.customdata], model: p.model[q.customdata] }));
-      showSelection();
+      let shape, points;
+      if (ev?.lassoPoints) { shape = "lasso"; points = ev.lassoPoints.x.map((x, i) => [x, ev.lassoPoints.y[i]]); }
+      else if (ev?.range) { shape = "box"; points = [[ev.range.x[0], ev.range.y[0]], [ev.range.x[1], ev.range.y[1]]]; }
+      else return;
+      const f = { kind: "region", shape, x: v.x, y: v.x === "SKY" ? null : v.y, points, state: "on" };
+      f.id = hash8(JSON.stringify([f.x, f.y, points]));
+      v.filters.push(f);
+      saveState();
+      update();
     });
   }
 

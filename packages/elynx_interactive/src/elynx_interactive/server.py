@@ -218,9 +218,53 @@ def create_app(
                 body.get("color", "MODEL"),
                 body.get("filters"),
                 int(body.get("max_points", 200_000)),
+                computed=body.get("computed"),
             )
-        except KeyError as e:
+        except (KeyError, ValueError) as e:
             raise HTTPException(400, str(e)) from e
+
+    @app.post("/api/datasets/{i}/ids")
+    def view_ids(i: int, body: dict) -> dict:
+        """Ids of every object a view shows (all of them, not the plotted sample)."""
+        try:
+            snids = ds(i).ids(body)
+        except (KeyError, ValueError) as e:
+            raise HTTPException(400, str(e)) from e
+        return {"snids": snids, "n": len(snids)}
+
+    @app.get("/api/explorer/operators")
+    def explorer_operators() -> list[dict]:
+        """The operators for computed columns."""
+        from .viewdata import operators
+
+        return operators()
+
+    @app.post("/api/explorer/computed")
+    def explorer_computed(body: dict) -> list[dict]:
+        """Check computed columns and describe them like HEAD columns (for the page's menus)."""
+        from .viewdata import View
+
+        try:
+            return View(ds(int(body.get("dataset", 0))), body).columns()
+        except (KeyError, ValueError) as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.get("/api/settings/ui")
+    def ui_settings() -> dict:
+        """The dashboard's own settings (for now: hide missing values automatically)."""
+        from elynx import settings
+
+        return {"auto_filter_missing": bool(settings.get("ui.auto_filter_missing"))}
+
+    @app.put("/api/settings/ui")
+    def ui_settings_set(body: dict, request: Request) -> dict:
+        """Change the dashboard's settings: ``{"auto_filter_missing": false}``. Browser only."""
+        from elynx import settings
+
+        user_only(request, "changing settings")
+        if "auto_filter_missing" in body:
+            settings.set_value("ui.auto_filter_missing", bool(body["auto_filter_missing"]))
+        return ui_settings()
 
     @app.get("/api/datasets/{i}/objects/{snid}")
     def obj(i: int, snid: str) -> dict:
@@ -243,7 +287,9 @@ def create_app(
     @app.post("/api/datasets/{i}/code")
     def code(i: int, view: dict) -> Response:
         """Python that reproduces a view with ``elynx_data`` ("copy as code")."""
-        return Response(codegen.view_code(ds(i).path, view), media_type="text/x-python")
+        d = ds(i)
+        text = [c["name"] for c in d.columns() if c["type"] == "text"]
+        return Response(codegen.view_code(d.path, view, text), media_type="text/x-python")
 
     @app.post("/api/datasets/{i}/export_commands")
     def export_commands(i: int, body: dict) -> list[dict]:

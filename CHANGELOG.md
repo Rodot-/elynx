@@ -21,6 +21,17 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   `elynx settings show/set/reset` (stored in `~/.config/elynx/settings.yaml`): where the records live
   (`runs.state_dir`), how cancel stops a run (`runs.cancel`: at once, the default, or after the current class), and
   the resource check (`runs.check_resources`).
+- **Explorer filters, part 2 of #154.** In `elynx ui`'s explorer:
+  - **Filter states:** each filter chip switches between on (hide), faded (draw grey) and off (ignore).
+  - **Missing values:** plotted columns get a removable `missing(COLUMN)` filter (NaN, -999 host fillers, -9
+    spec-z and spectrum fillers, from `elynx_data.missing`); setting `ui.auto_filter_missing`, also on the
+    Settings page.
+  - **New columns:** *New column…* builds columns from others (arithmetic, log10, comparisons, and/or, if/else),
+    evaluated on the server with numpy and kept in the view's link.
+  - **Box and lasso filters:** a drawn shape becomes a filter `box(x, y, ID)` or `lasso(x, y, ID)` applied to every
+    object; the bar under the plot exports or downloads all objects that pass the filters (replacing the
+    selection of plotted points).
+  - **Copy as code** and *Export for a paper* reproduce all of these.
 - **Dashboard step 7b: data exports from the page (#144).** *Export data…* on the Datasets page (whole dataset) and
   in the explorer's selection bar (selected objects; replaces *How to export…*) starts a recorded run.
   - **New command `elynx export-selection DS -o DIR -f FORMAT [--ids FILE]`:** with ids, first a smaller dataset of

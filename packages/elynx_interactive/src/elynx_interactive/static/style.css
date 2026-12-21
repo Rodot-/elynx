@@ -40,6 +40,12 @@ table.facts th { padding-right: 2rem; }
 .filters { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
 .chip { border: 1px solid var(--border); border-radius: 999px; padding: .1rem .5rem; font-size: .85rem; }
 .chip button { border: 0; padding: 0 .2rem; background: transparent; }
+.chip button.state { font-size: .75rem; border: 1px solid var(--border); border-radius: 999px; padding: 0 .35rem; margin-right: .15rem; }
+.chip.state-faded { opacity: .75; border-style: dashed; }
+.chip.state-off { opacity: .5; text-decoration: line-through; }
+.chip.state-off button { text-decoration: none; }
+.filters.computed:empty { display: none; }
+.operand { display: inline-flex; gap: .25rem; }
 .status { color: var(--text-secondary); font-size: .85rem; margin: .3rem 0; }
 .plot { width: 100%; height: 70vh; min-height: 420px; }
 .plot.small { height: 300px; min-height: 260px; }
