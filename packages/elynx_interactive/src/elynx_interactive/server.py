@@ -586,6 +586,104 @@ def create_app(
         return Response(buf.getvalue(), media_type="application/zip", headers={
             "Content-Disposition": f'attachment; filename="{p.name}.zip"'})  # fmt: skip
 
+    # --------------------------------------------------------- data exports (step 7b, #155)
+    def data_export_plan(body: dict) -> dict:
+        """The command, folder and checks of a data export, from the dialog's choices."""
+        import shutil as _shutil
+
+        import elynx
+        from elynx import export_selection as xs
+
+        d = ds(int(body.get("dataset", 0)))
+        snids = body.get("snids")
+        ids = [str(s) for s in snids] if snids is not None else None
+        if ids is not None and not ids:
+            raise HTTPException(400, "no objects chosen")
+        formats = [str(f) for f in body.get("formats") or []]
+        name = str(body.get("name") or "").strip()
+        if not name or not all(c.isalnum() or c in "-_." for c in name) or name.startswith("."):
+            raise HTTPException(400, "give a name of letters, digits, - _ or .")
+        base = Path(body["folder"]).expanduser() if body.get("folder") else (
+            Path(elynx.OUTPUT_DIR) / "exports" / "data")  # fmt: skip
+        out = (base / name).resolve()
+        try:
+            plan = xs.steps(formats, ids is not None)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        if not plan:
+            raise HTTPException(400, "choose at least one format")
+        s = d.summary()
+        argv = ["export-selection", str(d.path), "-o", str(out)]
+        argv += [a for f in formats for a in ("--format", f)]
+        if ids is not None:
+            argv += ["--ids", str(out / "selection_ids.txt")]
+        need = xs.estimate_bytes(s["size_bytes"], s["objects"], len(ids) if ids else None, plan)
+        probe = out
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
+        free = _shutil.disk_usage(probe).free
+        warnings = []
+        if need > free:
+            warnings.append(f"disk: needs about {need / 1e9:.1f} GB, but only "
+                            f"{free / 1e9:.1f} GB is free at {probe}")  # fmt: skip
+        missing = [f for f in plan if f != "subset" and not xs.available(f)]
+        warnings += [
+            f"{f}: not installed here (needs {xs.FORMATS[f]['install']})" for f in missing
+        ]
+        return {
+            "argv": argv, "command": "elynx " + " ".join(argv), "folder": str(out), "ids": ids,
+            "steps": plan, "objects": len(ids) if ids is not None else s["objects"],
+            "disk_bytes": need, "free_bytes": free, "existing": xs.existing(out, plan),
+            "warnings": warnings, "missing": missing,
+        }  # fmt: skip
+
+    @app.get("/api/exports/data/formats")
+    def data_export_formats() -> dict:
+        """The formats (and whether each is installed here) and the default folder."""
+        import elynx
+        from elynx import export_selection as xs
+
+        return {
+            "formats": [{"key": k, **{x: v[x] for x in ("title", "note", "install")},
+                         "available": xs.available(k)} for k, v in xs.FORMATS.items()],
+            "folder": str(Path(elynx.OUTPUT_DIR) / "exports" / "data"),
+        }  # fmt: skip
+
+    @app.post("/api/exports/data/preview")
+    def data_export_preview(body: dict) -> dict:
+        """What an export would do: command, folder, estimate, warnings, folders to replace."""
+        p = data_export_plan(body)
+        p.pop("ids")
+        return p
+
+    @app.post("/api/exports/data")
+    def data_export_start(body: dict, request: Request) -> dict:
+        """Start an export as a recorded run (after the page's confirmation)."""
+        from elynx import runs
+
+        p = data_export_plan(body)
+        guard(request, "data_exports", f"export {p['folder']}")
+        if p["existing"]:
+            if not body.get("overwrite"):
+                return {"exists": True, "existing": p["existing"], "folder": p["folder"]}
+            guard(
+                request, "delete_overwrite", f"replace {', '.join(p['existing'])} in {p['folder']}"
+            )
+        if p["missing"]:
+            raise HTTPException(400, "; ".join(w for w in p["warnings"] if "not installed" in w))
+        if body.get("confirmed") is not True:
+            raise HTTPException(400, "confirm first (send confirmed: true)")
+        argv = list(p["argv"]) + (["--overwrite"] if body.get("overwrite") else [])
+        out = Path(p["folder"])
+        if p["ids"] is not None:
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "selection_ids.txt").write_text("\n".join(p["ids"]) + "\n")
+        try:
+            r = runs.start(argv, nice=10)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"run_id": r.id, "command": "elynx " + " ".join(argv), "folder": p["folder"]}
+
     # ------------------------------------------------------- assistants and settings (step 6)
     @app.get("/api/view")
     def view_get() -> dict:

@@ -125,7 +125,7 @@ export async function render(root, ctx) {
     selBar.replaceChildren(
       el("strong", {}, `${selection.length.toLocaleString()} selected`),
       el("button", { type: "button", onclick: () => download("selection_ids.txt", selection.map((p) => p.snid).join("\n") + "\n") }, "Download ids"),
-      el("button", { type: "button", onclick: showExports }, "How to export…"),
+      el("button", { type: "button", onclick: async () => (await import("./dataexport.js")).dataExportDialog(ctx, { snids: selection.map((p) => p.snid), label: `${selection.length.toLocaleString()} selected objects` }) }, "Export data…"),
       el("button", { type: "button", title: "A LaTeX table of the first 200 selected objects", onclick: async () => {
         const { exportDialog } = await import("./export.js");
         const cols = ["SNID", "MODEL", "REDSHIFT_FINAL", ...[v.x, v.y].filter((c) => c && c !== "SKY" && !["SNID", "MODEL", "REDSHIFT_FINAL"].includes(c))];
@@ -133,22 +133,6 @@ export async function render(root, ctx) {
       } }, "Table for a paper…"),
       el("button", { type: "button", onclick: () => { selection = []; Plotly.restyle(plotDiv, { selectedpoints: [null] }); showSelection(); } }, "Clear"),
     );
-  }
-
-  async function showExports() {
-    const cmds = await api(`/api/datasets/${state.dataset}/export_commands`, { method: "POST", body: { ids_file: "selection_ids.txt" } });
-    const d = el("dialog", { "aria-label": "Export the selection" },
-      el("h2", {}, "Export the selection"),
-      el("p", { class: "hint" }, "Download the ids, then run these in a terminal. First make a dataset of only the selection; every other export works on that folder. Starting them from this page comes in a later step."),
-      el("ol", {}, cmds.map((c) => el("li", {}, el("strong", {}, c.title),
-        c.needs ? el("span", { class: "hint" }, ` (needs ${c.needs})`) : null,
-        c.note ? el("div", { class: "hint" }, c.note) : null,
-        el("pre", {}, c.command),
-        el("button", { type: "button", onclick: () => copyText(c.command, "Command copied") }, "Copy")))),
-      el("div", { class: "actions" }, el("button", { type: "button", onclick: () => d.close() }, "Close")));
-    document.body.append(d);
-    d.addEventListener("close", () => d.remove());
-    d.showModal();
   }
 
   // ---------------------------------------------------------------- the plot
