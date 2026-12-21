@@ -3,12 +3,29 @@
 // type has its own viewer below, so new kinds of products only need a new viewer.
 
 import { bandColor, bandSymbol, plotLayout, PLOT_CONFIG, TEXT2, CATEGORICAL } from "../colors.js";
+import { SCALES, LIMITS, COLORMAPS, DEFAULT_DISPLAY, limits, stretch, colormap } from "../imagescale.js";
 
 const ZP = 27.5;
 
+// How the noiseless truth is drawn: shown, faded (behind the observations) or hidden.
+const TRUTH = { shown: { opacity: 1, visible: true }, faded: { opacity: 0.25, visible: true }, hidden: { opacity: 1, visible: false } };
+
 function lightCurves(o, ctx, surveys) {
-  const { el } = ctx;
-  const box = el("div");
+  const { el, state, saveState } = ctx;
+  const mode = () => (TRUTH[state.display.truth] ? state.display.truth : "shown");
+  const plots = [];
+  const truthControl = el("div", { class: "controls display", role: "radiogroup", "aria-label": "Noiseless truth" },
+    el("span", { class: "hint" }, "Noiseless truth:"),
+    ...Object.keys(TRUTH).map((m) => el("label", {},
+      el("input", { type: "radio", name: `truth-${o.snid}-${surveys.join("")}`, value: m, checked: m === mode(), onchange: () => {
+        state.display.truth = m;
+        saveState();
+        for (const { div, idx } of plots) {
+          if (idx.length) Plotly.restyle(div, { opacity: TRUTH[m].opacity, visible: TRUTH[m].visible }, idx);
+        }
+      } }), " ", m)));
+  const hasTruth = surveys.some((s) => o.truth?.[s] && Object.keys(o.truth[s]).length);
+  const box = el("div", {}, hasTruth ? truthControl : null);
   for (const survey of surveys) {
     const bands = o.light_curves[survey];
     const pivots = o.bands[survey] || {};
@@ -32,10 +49,14 @@ function lightCurves(o, ctx, surveys) {
       const t = o.truth?.[survey]?.[b];
       if (t) {
         traces.push({ type: "scatter", mode: "lines", name: `${b} true`, legendgroup: b, x: t.mjd, y: t.flux,
-          line: { color, width: 2 }, hoverinfo: "skip", showlegend: false });
+          line: { color, width: 2 }, hoverinfo: "skip", showlegend: false, meta: "truth",
+          opacity: TRUTH[mode()].opacity, visible: TRUTH[mode()].visible });
       }
     });
     const div = el("div", { class: "plot small" });
+    // truth lines go first in the drawing order, so faded ones sit behind the observations
+    traces.sort((a, b) => (b.meta === "truth") - (a.meta === "truth"));
+    plots.push({ div, idx: traces.map((t, i) => (t.meta === "truth" ? i : -1)).filter((i) => i >= 0) });
     box.append(el("h4", {}, `${survey}`, el("span", { class: "hint" }, " — filled: detected; open (hidden, click legend): not detected; line: noiseless truth")), div);
     requestAnimationFrame(() => Plotly.newPlot(div, traces, plotLayout({
       xaxis: { title: { text: "MJD" } }, yaxis: { title: { text: `flux (FLUXCAL, zero point ${ZP})` } },
@@ -73,23 +94,19 @@ function hostSpectrum(o, ctx) {
   return el("div", {}, el("h4", {}, "Host spectrum"), div);
 }
 
-function drawImage(canvas, img) {
+function drawImage(canvas, img, disp, lims) {
   const h = img.length;
   const w = img[0].length;
   canvas.width = w;
   canvas.height = h;
-  const flat = img.flat().filter((x) => x !== null && Number.isFinite(x)).sort((a, b) => a - b);
-  const lo = flat[Math.floor(flat.length * 0.01)] ?? 0;
-  const hi = flat[Math.floor(flat.length * 0.995)] ?? 1;
+  const t = stretch(img.flat(), disp.scale, lims);
   const g = canvas.getContext("2d");
   const data = g.createImageData(w, h);
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      const v = img[y][x] ?? 0;
-      const t = Math.asinh(Math.max(0, v - lo) / Math.max(hi - lo, 1e-12) * 10) / Math.asinh(10);
-      const c = Math.round(255 * Math.min(1, Math.max(0, t)));
+      const [r, gr, b] = colormap(disp.cmap, t[y * w + x], disp.invert);
       const i = 4 * ((h - 1 - y) * w + x); // north up
-      data.data[i] = c; data.data[i + 1] = c; data.data[i + 2] = c; data.data[i + 3] = 255;
+      data.data[i] = r; data.data[i + 1] = gr; data.data[i + 2] = b; data.data[i + 3] = 255;
     }
   }
   g.putImageData(data, 0, 0);
@@ -102,23 +119,60 @@ function hostImages(o, product, ctx) {
     el("option", { value: "hst" }, "real HST pictures"), el("option", { value: "sersic" }, "smooth models"));
   const grid = el("div", { class: "grid" });
   const note = el("p", { class: "hint" });
+  const disp = { ...DEFAULT_DISPLAY, ...(state.display.image || {}) };
+  const sel = (label, opts, key) => {
+    const s = el("select", { "aria-label": label }, Object.entries(opts).map(([k, t]) =>
+      el("option", { value: k, selected: String(disp[key]) === k }, typeof t === "string" ? t : t.title)));
+    s.addEventListener("change", () => { disp[key] = s.value; changed(); });
+    return s;
+  };
+  const num = (label, key) => {
+    const i = el("input", { type: "number", step: "any", size: 7, "aria-label": label, placeholder: label, value: disp[key] ?? "" });
+    i.addEventListener("change", () => { disp[key] = i.value === "" ? null : Number(i.value); changed(); });
+    return i;
+  };
+  const minIn = num("min (nJy)", "min");
+  const maxIn = num("max (nJy)", "max");
+  const check = (label, key) => el("label", {}, el("input", { type: "checkbox", checked: !!disp[key],
+    onchange: (e) => { disp[key] = e.target.checked; changed(); } }), " ", label);
+  const display = el("div", { class: "controls display", "aria-label": "Image display" },
+    el("span", { class: "hint" }, "Scale"), sel("Image scale", SCALES, "scale"),
+    el("span", { class: "hint" }, "Limits"), sel("Image limits", LIMITS, "limits"), minIn, maxIn,
+    el("span", { class: "hint" }, "Colours"), sel("Colour map", COLORMAPS, "cmap"),
+    check("invert", "invert"), check("same limits for all bands", "shared"));
+  let last = null;
+  function changed() {
+    minIn.hidden = maxIn.hidden = disp.limits !== "user";
+    state.display.image = { ...disp };
+    ctx.saveState();
+    if (last) paint(last);
+  }
+  function paint(r) {
+    grid.replaceChildren();
+    const all = r.bands.flatMap((b) => r.images[b].flat());
+    const common = limits(all, disp.limits, disp);
+    for (const b of r.bands) {
+      const c = el("canvas", { role: "img", "aria-label": `${r.survey} ${b} host image` });
+      const lims = disp.shared ? common : limits(r.images[b].flat(), disp.limits, disp);
+      grid.append(el("div", { class: "imgcell" }, c, `${r.survey} ${b}`,
+        el("span", { class: "hint" }, ` ${lims[0].toPrecision(3)} to ${lims[1].toPrecision(3)} nJy`)));
+      drawImage(c, r.images[b], disp, lims);
+    }
+  }
+  minIn.hidden = maxIn.hidden = disp.limits !== "user";
   async function load() {
     grid.replaceChildren(el("p", { class: "status" }, "Drawing…"));
     try {
       const r = await api(`/api/datasets/${state.dataset}/objects/${encodeURIComponent(o.snid)}/host_images?survey=${encodeURIComponent(surveySel.value)}&source=${sourceSel.value}`);
-      grid.replaceChildren();
       note.textContent = r.has_host ? `Noiseless reference images, ${r.bands.length} bands; the object is at the centre. North up.` : "This object has no host galaxy.";
-      for (const b of r.bands) {
-        const c = el("canvas", { role: "img", "aria-label": `${r.survey} ${b} host image` });
-        grid.append(el("div", { class: "imgcell" }, c, `${r.survey} ${b}`));
-        drawImage(c, r.images[b]);
-      }
+      last = r;
+      paint(r);
     } catch (e) { grid.replaceChildren(el("p", { class: "error" }, e.message)); }
   }
   surveySel.addEventListener("change", load);
   sourceSel.addEventListener("change", load);
   load();
-  return el("div", {}, el("h4", {}, "Host images"), el("div", { class: "controls" }, surveySel, sourceSel), note, grid);
+  return el("div", {}, el("h4", {}, "Host images"), el("div", { class: "controls" }, surveySel, sourceSel), display, note, grid);
 }
 
 function headTable(o, ctx) {
