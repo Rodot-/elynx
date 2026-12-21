@@ -189,6 +189,7 @@ def test_export_data_dialog(page, server, browser):
     assert page.locator("dialog.confirm").count() == 0
     assert not page.errors, page.errors
 
+
 def test_folder_picker(page, server, browser):
     page.goto(f"{server}/?token={TOKEN}")
     page.wait_for_selector("#explorer-plot .main-svg", timeout=20000)
