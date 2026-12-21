@@ -97,11 +97,22 @@ Opens on the right when you click a point (and comes back with the same link):
   (when the dataset has it). Each band's colour follows its wavelength (ultraviolet magenta, *u* violet, *g* blue,
   *r* green, *i* yellow, *z*/*y* orange, near infrared red, infrared aqua), and bands also differ in marker shape.
   Fluxes are FLUXCAL (zero point 27.5), the same for every survey. Made-up surveys are folded under
-  *Made-up surveys (N)* and drawn only when you open it.
+  *Made-up surveys (N)* and drawn only when you open it. *Noiseless truth: shown / faded / hidden* draws the line
+  normally, faintly behind the observations, or not at all, so you can see what the observations alone look like.
 - **Spectra** (if the dataset has 4MOST spectra, see {doc}`spectra`): the observed spectrum, the noiseless
   transient and the host light in the fibre.
 - **Host spectrum** and **host images** (if added, see {doc}`hosts` and {doc}`host_images`): the host as each survey
-  would see it (noiseless reference images, north up), from the real HST pictures or the smooth models.
+  would see it (noiseless reference images, north up), from the real HST pictures or the smooth models. The display
+  works like SAOImage DS9:
+  - **Limits** (the values shown as black and white): min–max, zscale, 99.5% to 90% of the pixels, or your own
+    min and max in nJy. The limits are printed under each image. On these noiseless images most of the background
+    is exactly 0, so zscale (made for noisy images) gives a very narrow range.
+  - **Scale** (how values in between are stretched): linear, log, power, square root, squared, asinh (the default),
+    sinh, or histogram equalization.
+  - **Colours:** grey, heat, cool or viridis, optionally inverted; and the same limits for all bands (the default,
+    so bands can be compared) or each band its own.
+
+  These choices are kept in the link, like the rest of the view.
 - **All values:** every HEAD column of the object, with a search box.
 
 ### Datasets
