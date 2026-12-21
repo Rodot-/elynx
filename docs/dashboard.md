@@ -287,7 +287,7 @@ The Settings page: the main box, one box per kind of action with what it allows,
   | Box | Allows | Risk |
   |---|---|---|
   | LaTeX and paper exports | *Export for a paper* (see below) | can replace a paper's generated files |
-  | Data exports | exporting datasets or selections (next step) | disk space |
+  | Data exports | *Export data…* (see "Exporting data") | disk space |
   | Edit run files | saving run files on the New run page | later runs use the saved file |
   | Start dataset runs | `generate`, the `add-*` commands and `yields` | cores, memory and disk for hours |
   | Start benchmark runs | `elynx bench` tests | cores, memory and GPU for hours |
@@ -327,16 +327,42 @@ The Settings page: the main box, one box per kind of action with what it allows,
   paste it into your paper. *Export for a paper* (below) writes the table and its macros as files.
 - **Save the plot** as PNG, SVG, or one standalone HTML file that keeps the plot interactive and works offline (it
   includes the plotting library, so it is about 5 MB).
-- **Selections:** after a box or lasso selection, *Download ids* saves the selected objects' ids, one per line.
-  *How to export…* lists the commands that turn the selection into a dataset of its own and then into the other
-  formats (see {doc}`sharing`):
+- **Selections:** after a box or lasso selection, *Download ids* saves the selected objects' ids, one per line, and
+  *Export data…* exports them (see "Exporting data" below).
+
+### Exporting data
+
+**Export data…** on the Datasets page (the whole dataset) and in the explorer's selection bar (the selected
+objects) starts an export in the background:
+
+```{figure} _static/dashboard/export_data.png
+:width: 100%
+:alt: The Export data dialog with four formats, the name, the folder, the estimate and the command
+
+Choose the formats; the dialog shows the objects, the steps, a rough size and the exact command before anything starts.
+```
+
+- **Formats:** HATS catalogues (for LSDB), a dozynki vetting database, ELAsTiCC-style alerts with DIA tables, and the
+  SELDON training file (see {doc}`sharing`). A format whose packages aren't installed is greyed out, with what to
+  install.
+- **Selected objects:** a smaller dataset of only them is made first (`SUBSET`, a normal dataset with its own
+  recipe, kept), and every format is made from it. The whole dataset is exported as it is, without a copy.
+- **Folder:** `$ELYNX_OUTPUT_DIR/exports/data/<name>/`, one folder per format (`SUBSET`, `HATS`, `DOZYNKI`,
+  `ALERTS`, `SELDON`), plus `selection_ids.txt`. Another folder can be typed in the dialog.
+- **Before starting:** the dialog asks to confirm with the exact command. If the folder already has a format's
+  folder that this export didn't make, it says so and asks again before deleting and remaking it.
+- **While it runs:** it is one recorded run (`elynx export-selection`), so the Runs page shows which format it is
+  on, with notifications when it ends. Cancel stops it; *Resume* (or running the same command again) skips the
+  formats already made and redoes the one that was interrupted.
+- **Size:** the estimate is rough (measured on TRAIN_03_dev: alerts about 0.2, HATS about 0.6 of the chosen objects'
+  share of the dataset). A class with long light curves can be twice that.
+- **Without the browser:** the same command works in a terminal:
 
   ```bash
-  elynx subset $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev SELECTION --ids selection_ids.txt
-  elynx export-hats SELECTION SELECTION_HATS          # and export-dozynki, alerts, SELDON
+  elynx export-selection $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev -o MY_EXPORT --ids selection_ids.txt \
+      --format hats --format alerts
   ```
-
-  Starting these from the page comes in the next step; for now copy them into a terminal.
+- **Assistants** need the *Data exports* box, and *Delete or overwrite* to replace folders.
 
 ### Exporting for a paper
 
@@ -386,8 +412,7 @@ The dialog: journal style, units with siunitx, the files it will write and the f
 - **Live updates:** the live channel looks at the run records every 2 seconds, and a run's resources every 2
   seconds while it is open. Reading them takes a few milliseconds for hundreds of runs; `elynx runs prune` removes
   old records.
-- **Not yet:** images at each observation (`draw_visits`) and starting data exports from the page; see the next
-  section.
+- **Not yet:** images at each observation (`draw_visits`); see the next section.
 - **Starting runs:** the page can start, cancel and resume runs for whoever has its link (the token), as the
   terminal can. Assistants have their own token and only the permissions ticked on Settings. Comparing two
   benchmark folders side by side is planned as an extra.
@@ -403,7 +428,8 @@ The dashboard grows in steps, one pull request each (plan in [#144](https://gith
 5. **Making run files and starting runs**, with estimates of time, disk and memory (this page).
 6. **Assistants and the Settings page** (this page). An MCP server on top of the same API and permissions comes
    later.
-7. Extras, one pull request each: **LaTeX exports for papers** (this page); data exports started from the page;
+7. Extras, one pull request each: **LaTeX exports for papers** and **data exports started from the page** (this
+   page);
    side-by-side comparison, a data-quality page, animated observing plans, an alert-broker playground and a
    "virtual observatory" for teaching.
 

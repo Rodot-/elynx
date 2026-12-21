@@ -1,6 +1,6 @@
 # Sharing datasets and large-scale use
 
-Five commands help when a dataset leaves the machine it was made on. None of them changes
+Six commands help when a dataset leaves the machine it was made on. None of them changes
 the dataset folder unless it says so.
 
 | Command | What it does | Changes the dataset? |
@@ -10,6 +10,10 @@ the dataset folder unless it says so.
 | `elynx package-zenodo` | the files for a Zenodo record, uploaded by hand | no |
 | `elynx export-dozynki` | some objects as a database for the dozynki vetting tool | no |
 | `elynx alerts` | LSST alerts and DIA tables in ELAsTiCC's format, for testing alert brokers | no |
+| `elynx export-selection` | several of these (and SELDON) in one resumable run, optionally of listed objects only | no |
+
+The dashboard's *Export data…* button starts `elynx export-selection` for the whole dataset or the objects selected
+in the explorer (see {doc}`dashboard`).
 
 ## Checking copies: `elynx checksums`
 

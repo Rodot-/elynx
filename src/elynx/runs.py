@@ -49,17 +49,17 @@ STALE_SECONDS = 300.0  # no heartbeat for this long while the process exists: "u
 TRACKED = {
     "generate", "add-survey", "add-host-images", "add-host-seds", "add-spectra",
     "add-real-host-images", "checksums", "subset", "export-hats", "export-dozynki", "alerts",
-    "visit-stamps", "package-zenodo", "rebuild", "bench", "yields",
+    "visit-stamps", "package-zenodo", "rebuild", "bench", "yields", "export-selection",
 }  # fmt: skip
 #: Commands that accept ``--resume`` (``elynx runs resume`` adds it).
-RESUMABLE = {"generate", "add-survey"}
+RESUMABLE = {"generate", "add-survey", "export-selection"}
 #: Commands that check for a stop request between steps (``runs.cancel: after_step``).
-STEPPED = {"generate"}
+STEPPED = {"generate", "export-selection"}
 #: Options that name the folder a command writes to (used for the folder lock).
 OUTPUT_OPTIONS = ("--output-dir", "-o", "--dataset", "-d", "--out")
 #: Commands that don't write into the dataset given by ``--dataset``/``-d`` (no folder lock).
-NO_LOCK = {"checksums", "subset", "export-hats", "export-dozynki", "alerts", "visit-stamps",
-           "package-zenodo", "bench", "yields"}  # fmt: skip
+NO_LOCK = {"checksums", "subset", "export-hats", "export-dozynki", "alerts", "export-selection",
+           "visit-stamps", "package-zenodo", "bench", "yields"}  # fmt: skip
 
 _current: Run | None = None
 _stop_reason = ""  # set when the current run is being cancelled (signal or checkpoint)

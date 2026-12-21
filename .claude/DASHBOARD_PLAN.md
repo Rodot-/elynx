@@ -182,3 +182,10 @@ page, caps pre-filled with half the machine, shipped table + "Measure now" pilot
 - Coordination with #154 (explorer enhancements): #154 owns explorer.js filters (missing values, derived
   columns, lasso filters, on/fade/off) and its item 6 export panel, which reuses this dialog for dataset
   formats and adds table exports (CSV/Parquet/FITS of chosen and derived columns) with the same box.
+- Answers on #155: one recorded run with a warning before overwriting; keep SUBSET; default folder
+  $ELYNX_OUTPUT_DIR/exports/data/<name>; table exports in #154's panel; exporting the filtered set is an option.
+- Built: src/elynx/export_selection.py (FORMATS, steps, existing, export_selection, estimate_bytes;
+  export_state.json with done/started), CLI export-selection (TRACKED, RESUMABLE, STEPPED, NO_LOCK),
+  routes /api/exports/data/formats|preview and /api/exports/data (data_exports; delete_overwrite to replace;
+  returns {exists} first), views/dataexport.js. HATS pictures fail for tiny catalogues ("Invalid vmin or
+  vmax" from hats-import): retried without pictures. Size factors measured on TRAIN_03_dev.

@@ -424,3 +424,21 @@ def test_export_for_a_paper(page, server, browser):
                            timeout=120000)  # fmt: skip
     assert page.locator("dialog.export a:has-text('Download zip')").count() == 1
     assert not page.errors, page.errors
+
+
+def test_export_data_dialog(page, server, browser):
+    """Datasets page: Export data… shows the plan and asks before starting (not started here)."""
+    page.goto(f"{server}/?token={TOKEN}")
+    page.click("nav a:has-text('Datasets')")
+    page.click("button:has-text('Export data')")
+    page.wait_for_selector("dialog.export[open] :text('Choose one or more formats')")
+    assert page.locator("dialog.export button:has-text('Start export')").is_disabled()
+    page.locator("dialog.export input[value=seldon]").check()
+    page.wait_for_selector("dialog.export .export-summary code:has-text('export-selection')")
+    assert "steps: seldon" in page.locator("dialog.export .export-summary").inner_text()
+    shot(page, "export_data", browser)
+    page.click("dialog.export button:has-text('Start export')")
+    page.wait_for_selector("dialog.confirm[open] pre:has-text('--format seldon')")
+    page.click("dialog.confirm button:has-text('Go back')")
+    assert page.locator("dialog.confirm").count() == 0
+    assert not page.errors, page.errors
