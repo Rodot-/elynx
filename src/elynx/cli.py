@@ -1630,13 +1630,29 @@ def ui_cmd(
     ),
     port: int = typer.Option(8765, help="Port on this machine (0: any free port)."),
     browser: bool = typer.Option(True, "--browser/--no-browser", help="Open the browser."),
+    agent_skill: bool = typer.Option(
+        False,
+        "--agent-skill",
+        help="Print instructions for an assistant (a SKILL.md) and stop.",
+    ),
 ) -> None:
     """The dashboard in your browser: datasets, benchmark results, and following and starting runs.
 
-    Needs elynx_interactive.
+    Assistants connect with their own token (written to agent.json in the run-registry folder);
+    what they may do is set on the Settings page. Needs elynx_interactive.
     """
     import socket
     import webbrowser
+
+    if agent_skill:
+        try:
+            from importlib import resources
+
+            text = resources.files("elynx_interactive").joinpath("agent/SKILL.md").read_text()
+        except ImportError as e:
+            raise typer.BadParameter(f"needs elynx_interactive ({e})") from e
+        typer.echo(text, nl=False)
+        return
 
     try:
         import uvicorn
@@ -1657,7 +1673,11 @@ def ui_cmd(
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
     url = f"http://127.0.0.1:{port}/?token={application.state.token}"
+    from elynx_interactive import permissions
+
+    conn = permissions.write_connection(f"http://127.0.0.1:{port}", application.state.agent_token)
     typer.echo(f"elynx dashboard: {url}")
+    typer.echo(f"  assistants: connection file {conn} (elynx ui --agent-skill)")
     typer.echo(
         f"  from another computer: ssh -N -L {port}:127.0.0.1:{port} "
         f"{socket.gethostname()}, then open the same URL there"
@@ -1666,9 +1686,16 @@ def ui_cmd(
     if browser:
         webbrowser.open(url)
     # live pages keep a connection open; don't wait for them when stopping
-    uvicorn.run(
-        application, host="127.0.0.1", port=port, log_level="warning", timeout_graceful_shutdown=2
-    )
+    try:
+        uvicorn.run(
+            application,
+            host="127.0.0.1",
+            port=port,
+            log_level="warning",
+            timeout_graceful_shutdown=2,
+        )
+    finally:
+        permissions.remove_connection()
 
 
 settings_app = typer.Typer(add_completion=False, help="Your elynx settings (stored per user).")
