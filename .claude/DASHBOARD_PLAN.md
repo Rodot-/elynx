@@ -170,4 +170,3 @@ page, caps pre-filled with half the machine, shipped table + "Measure now" pilot
   docs/references.bib: keys = anchors; two names had ADS's combining breve, written as \v{c}.
 - Next (7b): data exports from the page (subset --ids, export-hats, export-dozynki, alerts, SELDON) as recorded
   runs, gated by data_exports.
-- Explorer enhancements (#154): see .claude/EXPLORER_PLAN.md.
