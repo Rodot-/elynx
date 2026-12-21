@@ -65,6 +65,10 @@ held out and tested on, each column what the model was trained on.
   Nothing is saved: paste it into your paper.
 - **Copy as code** copies pandas lines that make the same table from `results.json`.
 - **PNG** and **SVG** save the chart.
+- **Export for a paper…** writes the table and a macro for every number in it (`macros.tex`, for example
+  `\elynxTThreeBalancedAccuracyAllRf`), in your journal's style, with a `preview.tex` that checks they compile.
+  Rerun it on new results with `elynx export-latex view.json -o DIR` (see "Exporting for a paper" on
+  {doc}`../dashboard`).
 - The address bar holds the whole view (folder, test, tab and choices), so a link brings it back.
 
 Stop the dashboard with Ctrl-C in the terminal.

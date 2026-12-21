@@ -28,7 +28,7 @@ PERMISSIONS: list[dict[str, str]] = [
         "key": "latex_exports",
         "title": "LaTeX and paper exports",
         "allows": "Write LaTeX tables, macros, figures and .bib files for a paper.",
-        "writes": "the folder you name for the export",
+        "writes": "$ELYNX_OUTPUT_DIR/exports/latex/<name> (or a folder named on the page)",
         "risks": "Can replace a paper's generated files with new numbers. Copying a table as "
         "text needs no box.",
     },
@@ -97,6 +97,8 @@ ROUTES: dict[str, str | list[str]] = {
     "POST /api/builder/load": "read",
     "POST /api/builder/check": "read",
     "POST /api/launch/preview": "read",
+    "POST /api/export/preview": "read",
+    "POST /api/export": ["latex_exports", "delete_overwrite"],
     "POST /api/builder/save": ["edit_run_files", "delete_overwrite"],
     "POST /api/launch": ["start_dataset_runs", "start_benchmark_runs"],
     "POST /api/runs/{run_id}/cancel": ["cancel_resume"],

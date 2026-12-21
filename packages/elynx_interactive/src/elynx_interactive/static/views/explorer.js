@@ -86,6 +86,10 @@ export async function render(root, ctx) {
     const code = await api(`/api/datasets/${state.dataset}/code`, { method: "POST", body: v });
     copyText(code, "Python copied: it makes this plot with elynx_data");
   } }, "Copy as code");
+  const paperBtn = el("button", { type: "button", title: "This plot as a PDF figure with a LaTeX figure block", onclick: async () => {
+    const { exportDialog } = await import("./export.js");
+    exportDialog(ctx, { kind: "figure", dataset: state.dataset, view: v }, "this plot");
+  } }, "Export for a paper…");
   const pngBtn = el("button", { type: "button", onclick: () => Plotly.downloadImage(plotDiv, { format: "png", filename: "elynx_view", scale: 2 }) }, "PNG");
   const svgBtn = el("button", { type: "button", onclick: () => Plotly.downloadImage(plotDiv, { format: "svg", filename: "elynx_view" }) }, "SVG");
   const htmlBtn = el("button", { type: "button", title: "One HTML file with the plot, which works offline", onclick: async () => {
@@ -101,7 +105,7 @@ export async function render(root, ctx) {
   root.append(el("div", { class: "card" },
     el("div", { class: "controls" },
       el("label", {}, "x axis", xSel), el("label", {}, "y axis", ySel), el("label", {}, "Colour by", cSel)),
-    el("div", { class: "controls toolbar" }, codeBtn, el("span", { class: "hint" }, "Save the plot:"), pngBtn, svgBtn, htmlBtn),
+    el("div", { class: "controls toolbar" }, codeBtn, paperBtn, el("span", { class: "hint" }, "Save the plot:"), pngBtn, svgBtn, htmlBtn),
     el("div", { class: "controls" }, el("label", {}, "Filter", fCol), fA, fB, addFilter),
     filtersBox, status, plotDiv, selBar));
 
@@ -122,6 +126,11 @@ export async function render(root, ctx) {
       el("strong", {}, `${selection.length.toLocaleString()} selected`),
       el("button", { type: "button", onclick: () => download("selection_ids.txt", selection.map((p) => p.snid).join("\n") + "\n") }, "Download ids"),
       el("button", { type: "button", onclick: showExports }, "How to export…"),
+      el("button", { type: "button", title: "A LaTeX table of the first 200 selected objects", onclick: async () => {
+        const { exportDialog } = await import("./export.js");
+        const cols = ["SNID", "MODEL", "REDSHIFT_FINAL", ...[v.x, v.y].filter((c) => c && c !== "SKY" && !["SNID", "MODEL", "REDSHIFT_FINAL"].includes(c))];
+        exportDialog(ctx, { kind: "columns", dataset: state.dataset, snids: selection.slice(0, 200).map((p) => p.snid), columns: cols }, "selected objects");
+      } }, "Table for a paper…"),
       el("button", { type: "button", onclick: () => { selection = []; Plotly.restyle(plotDiv, { selectedpoints: [null] }); showSelection(); } }, "Clear"),
     );
   }

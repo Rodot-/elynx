@@ -20,6 +20,10 @@ export async function render(root, ctx) {
   root.replaceChildren();
   root.append(el("div", { class: "card" },
     el("h2", {}, s.name),
+    el("button", { type: "button", class: "export-btn", onclick: async () => {
+      const { exportDialog } = await import("./export.js");
+      exportDialog(ctx, { kind: "dataset", dataset: state.dataset }, s.name);
+    } }, "Export for a paper…"),
     el("p", { class: "status" }, s.path),
     el("table", { class: "facts" }, el("tbody", {},
       el("tr", {}, el("th", {}, "Objects"), el("td", { class: "num" }, s.objects.toLocaleString())),

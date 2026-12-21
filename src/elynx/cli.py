@@ -1639,6 +1639,61 @@ def runs_prune(
     typer.echo(f"deleted {len(gone)} run records")
 
 
+@app.command("export-latex")
+def export_latex_cmd(
+    view: Path | None = typer.Argument(
+        None, help="view.json from an earlier export (or made by hand; see the docs)."
+    ),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Folder to write."),
+    style: str | None = typer.Option(
+        None, help="aastex, mnras, aa or plain (default: the one in view.json, else aastex)."
+    ),
+    siunitx: bool = typer.Option(False, help="Write units with siunitx (if installed)."),
+    overwrite: bool = typer.Option(False, help="Replace files already in the folder."),
+    compile_: bool = typer.Option(
+        False, "--compile", help="Build preview.tex with pdflatex to check it."
+    ),
+    styles: bool = typer.Option(False, "--styles", help="List the styles and what they need."),
+) -> None:
+    """LaTeX tables, macros, figures and a .bib for a paper (same as the dashboard's export).
+
+    Rerun an export with its view.json, for example on a new dataset after changing its
+    ``dataset`` path. Needs elynx_interactive.
+    """
+    import json as _json
+
+    try:
+        from elynx_interactive import latex
+    except ImportError as e:
+        raise typer.BadParameter(f"needs elynx_interactive ({e})") from e
+    if styles:
+        for key, st in latex.styles().items():
+            mark = f"yes ({st['class'] or 'package'})" if st["available"] else "missing"
+            typer.echo(f"{key:8s} {st['title']:28s} {mark}")
+            if not st["available"]:
+                typer.echo(f"         install: {st['install']}")
+        return
+    if view is None or output is None:
+        raise typer.BadParameter("give VIEW.json and -o FOLDER (or --styles)")
+    v = _json.loads(view.read_text())
+    chosen = str(style or v.pop("style", None) or "aastex")
+    v.pop("style", None)
+    try:
+        ex = latex.make(v, chosen, siunitx)
+        out = latex.write(ex, output, overwrite)
+    except (ValueError, RuntimeError, FileExistsError, FileNotFoundError) as e:
+        raise typer.BadParameter(str(e)) from e
+    typer.echo(f"wrote {len(ex.files)} files to {out}")
+    for n in ex.notes:
+        typer.echo(f"  note: {n}")
+    if compile_:
+        r = latex.compile_preview(out)
+        typer.echo("preview.tex compiles" if r["ok"] else "preview.tex failed: " + "; ".join(
+            r["errors"][:3]))  # fmt: skip
+        if not r["ok"]:
+            raise typer.Exit(1)
+
+
 @app.command("ui")
 def ui_cmd(
     datasets: list[Path] | None = typer.Option(
