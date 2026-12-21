@@ -945,6 +945,55 @@ def export_selection_cmd(
         raise typer.Exit(2) from e
 
 
+@app.command("export-table")
+def export_table_cmd(
+    view: Path = typer.Argument(..., help="A view.json written by the dashboard's Export table."),
+    out: Path = typer.Option(..., "--out", "-o", help="Folder for the table files."),
+    formats: list[str] = typer.Option(
+        [], "--format", "-f", help="csv, parquet, fits or ecsv (repeat; default: those in VIEW)."
+    ),
+    dataset: Path | None = typer.Option(
+        None, "--dataset", "-d", help="Use this dataset instead of the one in VIEW."
+    ),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace table files in OUT."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """Write the explorer table described by VIEW (chosen columns of the filtered objects).
+
+    The same filters and new columns apply to another dataset with --dataset (for example
+    TRAIN_04). Writes one file per format plus view.json and README.md; never changes the dataset.
+    """
+    import json
+
+    from elynx_interactive.data import Dataset
+    from elynx_interactive.tables import write
+
+    from elynx import runs
+    from elynx.config import apply_niceness
+
+    apply_niceness(niceness)
+    spec = json.loads(view.read_text())
+    if dataset is not None:
+        spec["dataset"] = str(dataset)
+    fmts = [f.lower() for f in formats] or list(spec.get("formats") or [])
+    done: list[str] = []
+
+    def progress(step: str, frac: float) -> None:
+        if step not in done:
+            done.append(step)
+            runs.step(step, len(done))
+            typer.echo(f"{step} ({frac:.0%})")
+
+    try:
+        files = write(Dataset(Path(spec["dataset"])), spec, out, fmts, overwrite=overwrite,
+                      progress=progress)  # fmt: skip
+    except (FileExistsError, FileNotFoundError, ValueError, KeyError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+    for f in files:
+        typer.echo(str(f))
+
+
 @app.command("alerts")
 def alerts_cmd(
     dataset: Path = typer.Argument(..., help="Dataset folder (only read)."),

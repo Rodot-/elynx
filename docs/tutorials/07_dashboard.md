@@ -109,6 +109,9 @@ plot shows how many objects pass the filters:
    ```bash
    elynx export-selection $ELYNX_OUTPUT_DIR/ELYNX_TUTORIAL -o MY_EXPORT --ids selection_ids.txt --format alerts
    ```
+3. **Export table…** writes chosen columns of those objects as a table. Keep the folder the first dialog offers, tick
+   *Parquet* and *FITS* next to *CSV*, and press *Export*: a progress bar shows it being written, then the files are
+   listed. The folder also has `README.md`, which says which filters and new columns made the table.
 
 ## 8. The Datasets page
 

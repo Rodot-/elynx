@@ -50,6 +50,7 @@ TRACKED = {
     "generate", "add-survey", "add-host-images", "add-host-seds", "add-spectra",
     "add-real-host-images", "checksums", "subset", "export-hats", "export-dozynki", "alerts",
     "visit-stamps", "package-zenodo", "rebuild", "bench", "yields", "export-selection",
+    "export-table",
 }  # fmt: skip
 #: Commands that accept ``--resume`` (``elynx runs resume`` adds it).
 RESUMABLE = {"generate", "add-survey", "export-selection"}
@@ -59,7 +60,7 @@ STEPPED = {"generate", "export-selection"}
 OUTPUT_OPTIONS = ("--output-dir", "-o", "--dataset", "-d", "--out")
 #: Commands that don't write into the dataset given by ``--dataset``/``-d`` (no folder lock).
 NO_LOCK = {"checksums", "subset", "export-hats", "export-dozynki", "alerts", "export-selection",
-           "visit-stamps", "package-zenodo", "bench", "yields"}  # fmt: skip
+           "visit-stamps", "package-zenodo", "bench", "yields", "export-table"}  # fmt: skip
 
 _current: Run | None = None
 _stop_reason = ""  # set when the current run is being cancelled (signal or checkpoint)
