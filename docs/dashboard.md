@@ -1,8 +1,8 @@
 # The dashboard
 
-`elynx ui` opens a dashboard in your web browser for looking at datasets: every object on the sky or on any two
-columns, one object's light curves, spectra and host galaxy, and how the dataset was made. It only **reads** datasets;
-nothing is changed. It is being built in steps ([#144](https://github.com/Rodot-/elynx/issues/144)); this page
+`elynx ui` opens a dashboard in your web browser for looking at datasets and benchmark results: every object on the
+sky or on any two columns, one object's light curves, spectra and host galaxy, how the dataset was made, and the
+results of `elynx bench` as charts and tables. It only **reads** datasets and results; nothing is changed. It is being built in steps ([#144](https://github.com/Rodot-/elynx/issues/144)); this page
 describes what is there now and what comes next.
 
 ```{figure} _static/dashboard/object_panel.png
@@ -27,14 +27,15 @@ Then:
 ```bash
 elynx ui                                                   # pick a dataset in the page
 elynx ui -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev           # or open one (repeat -d for more)
+elynx ui -b $ELYNX_OUTPUT_DIR/benchmarks/train03dev        # benchmark results (repeat -b for more)
 ```
 
 It prints an address such as `http://127.0.0.1:8765/?token=...` and opens it in your browser. Options: `--port`
 (default 8765; `0` picks a free one) and `--no-browser`. Stop it with Ctrl-C.
 
-**Without `-d`**, the page opens a folder picker that starts at `$ELYNX_OUTPUT_DIR`. Dataset folders are marked
-*dataset*: click folders to move through them, click a dataset, then *Open this dataset*. The *Open dataset…* button
-at the top opens more datasets later; the *Dataset* menu switches between them.
+**Without `-d` or `-b`**, the page opens a folder picker that starts at `$ELYNX_OUTPUT_DIR`. Dataset folders are
+marked *dataset* and folders of benchmark results *benchmarks*: click folders to move through them, click one, then
+*Open*. The *Open folder…* button at the top opens more later; the *Dataset* menu switches between datasets.
 
 **On a computer without a screen** (a server, babybunny, a cluster login node), start it with `--no-browser` and
 forward the port from your own computer, as the printed line says:
@@ -47,8 +48,9 @@ ssh -N -L 8765:127.0.0.1:8765 SERVER        # then open the printed address on y
 
 **Safety.** The dashboard listens only on your own computer (`127.0.0.1`), not on the network, and every request
 needs the token in the printed address (the page keeps it in a cookie after the first visit). Anyone who can log in
-to the same computer as you can't use it without the token. It reads datasets and survey cards and nothing else;
-it never writes or runs anything in this version.
+to the same computer as you can't use it without the token. It reads datasets, survey cards and benchmark results
+and nothing else; it never writes or runs anything in this version. Benchmark reports are shown with raw HTML turned
+off, and only figure and report files inside a test's own folder are served.
 
 ## The pages
 
@@ -116,6 +118,50 @@ The Datasets page: facts, which optional parts the dataset has, and its classes.
 - **How it was made:** the recipe (`A_RECIPE.yaml`), the history file and the `elynx rebuild` command that makes the
   dataset again (see {doc}`datasets`).
 
+### Benchmarks
+
+```{figure} _static/dashboard/benchmarks_chart.png
+:width: 100%
+:alt: The Benchmarks page: the list of tests of train03dev, and T3's balanced accuracy per model and run
+
+The Benchmarks page on the TRAIN_03_dev pilot: every test with when it ran, and T3's balanced accuracy per model,
+coloured by run (transfer, elynx, upper, guess), for one window, level and feature set.
+```
+
+The *Benchmarks* page shows the results of `elynx bench` (see {doc}`benchmarks`). A benchmark folder
+(`<out>/<name>`, made by `elynx bench`) holds one folder per test, `T1`, `T2`, …, each with `results.json`,
+`report.md` and `figures/`. Open one with `elynx ui -b FOLDER` or the *Open folder…* button.
+
+- **Tests:** every test with what it measures, when it ran, the code version (git commit) and the datasets used.
+  Click one to open it.
+- **Chart, for every test.** Each `results.json` stores tables of rows (`runs`, `per_class`, `binned`, …). Columns
+  with text are *labels* (model, run, survey, window…), columns with numbers are *metrics* (balanced accuracy,
+  NMAD, …). Pick a table and a metric, *Group by* one label (the x-axis) and *Colour by* another (8 values at most).
+  - **No mixing by accident:** every other label is fixed to one value (its menus are under the chart's choices),
+    so different settings are never averaged together. Pick *(average all)* to average over a label on purpose.
+  - **Seeds:** rows that still repeat, usually the same setting with several seeds, are averaged; the line on each
+    bar shows the lowest and highest, and the table under the chart gives the numbers. Click a column title to sort.
+  - **New tests need nothing new:** since every test stores the same shape, T10, T11 and later tests appear here as
+    soon as they have run.
+- **Custom views** for tests where a special plot says more:
+  - **T3, gap closed:** how much of the gap between a class-frequency guess and training on ELAsTiCC itself is closed
+    by training on elynx, per model and feature set.
+  - **T8 and T8nn, held-out survey × training:** a matrix of the survey that was held out against what the model was
+    trained on.
+
+  More are planned in [#148](https://github.com/Rodot-/elynx/issues/148).
+- **Report:** the test's `report.md`, with its tables and figures.
+- **Figures:** the saved figures, larger on click.
+- **How it was made:** when it ran, the git commit, each dataset's folder and fingerprint (`A_DATASET.json`
+  checksum), and the full settings.
+
+```{figure} _static/dashboard/benchmarks_matrix.png
+:width: 100%
+:alt: T8's matrix of held-out survey against training set, coloured by balanced accuracy
+
+T8 on the TRAIN_03_dev pilot: balanced accuracy on each held-out survey (rows) for each training set (columns).
+```
+
 ## Saving and sharing
 
 - **The link is the view.** The address bar holds the whole view (dataset, axes, colours, filters and the open
@@ -123,6 +169,10 @@ The Datasets page: facts, which optional parts the dataset has, and its classes.
   the dataset open.
 - **Copy as code** copies a short Python script that makes the same plot with `elynx_data`, pandas and matplotlib,
   for a notebook or a paper. The object panel's *Copy as code* copies the lines that load that object.
+- **Benchmark tables:** *Copy as code* copies pandas lines that make the same table from `results.json`. *Copy as
+  LaTeX table* copies the table under the chart as a LaTeX `tabular` (with `booktabs`: `\toprule`, `\midrule`):
+  groups in rows, colours in columns, each cell the mean with the lowest and highest in brackets. Nothing is saved;
+  paste it into your paper. Exports that write files come with the Settings page (step 6).
 - **Save the plot** as PNG, SVG, or one standalone HTML file that keeps the plot interactive and works offline (it
   includes the plotting library, so it is about 5 MB).
 - **Selections:** after a box or lasso selection, *Download ids* saves the selected objects' ids, one per line.
@@ -143,8 +193,8 @@ The Datasets page: facts, which optional parts the dataset has, and its classes.
   from its own chunk file only.
 - **Speed:** on TRAIN_03_dev (28,554 objects, 20 GB) the sky map takes about 1 second the first time, and an object
   panel about 1 second.
-- **Not yet:** images at each observation (`draw_visits`), benchmark results, run monitoring, starting runs,
-  settings and assistants; see the next section.
+- **Not yet:** images at each observation (`draw_visits`), run monitoring, starting runs, settings and assistants;
+  see the next section. Comparing two benchmark folders side by side is planned as an extra.
 
 ## What comes next
 
@@ -152,7 +202,7 @@ The dashboard grows in steps, one pull request each (plan in [#144](https://gith
 
 1. Run registry and `elynx runs` (done: {doc}`runs`).
 2. **Dataset explorer** (this page).
-3. Benchmark result pages.
+3. **Benchmark result pages** (this page).
 4. Following runs and benchmarks live, with notifications and run history.
 5. Making run files and starting runs, with estimates of time, disk and memory.
 6. An interface for assistants (an HTTP API and a skill), with a Settings page where you choose what they may do.
@@ -168,8 +218,9 @@ The code is in `packages/elynx_interactive`:
 | Part | What it does |
 |---|---|
 | `data.py` | The only code that reads datasets: summary, columns, plot points (with sampling), one object |
+| `bench.py` | The only code that reads benchmark results: tests, tables (labels and metrics), averages, LaTeX |
 | `server.py` | The HTTP API (`/api/...`; the full list is at `/api/docs` while it runs) and the token check |
-| `registry.py` | Pages and exporters register here, so new ones need no changes elsewhere |
+| `registry.py` | Pages, exporters and custom benchmark views register here, so new ones need no changes elsewhere |
 | `codegen.py` | Copy as code |
 | `static/` | The pages: `index.html`, `app.js` (shell, view state, folder picker), `colors.js`, `views/*.js` |
 | `static/vendor/` | Plotly.js, copied in at a fixed version (`THIRD_PARTY.md`) |
@@ -185,8 +236,14 @@ The code is in `packages/elynx_interactive`:
 - A part a dataset lacks is shown as "not added", with the command that adds it.
 
 **Adding a page:** write `static/views/NAME.js` exporting `render(root, ctx)` and call
-`registry.add_page("NAME", "Title", "views/NAME.js", order)`. **Adding an export:** call `registry.add_exporter(...)`
-with its command.
+`registry.add_page("NAME", "Title", "views/NAME.js", order)` (`needs_dataset=False` for a page that works without a
+dataset). **Adding an export:** call `registry.add_exporter(...)` with its command.
+
+**Adding a custom benchmark view:** write `static/views/bench_NAME.js` exporting `render(root, ctx)` (`ctx.test`,
+`ctx.folder`, `ctx.table` and `ctx.desc`, the table's labels and metrics; fetch averages from
+`/api/benchmarks/{folder}/tests/{test}/tables/{table}/aggregate`) and call
+`registry.add_bench_view("NAME", "Title", "views/bench_NAME.js", ["T3"], "table")`. A test with no custom view still
+gets the generic chart, so a new benchmark test doesn't need one.
 
 **JavaScript:** plain modules, no framework, no build step and no npm. Libraries are copied into `static/vendor/` at
 a fixed version and listed in `THIRD_PARTY.md` with their checksum and licence; nothing is loaded from the internet.
@@ -194,7 +251,7 @@ Update one library per pull request, after running the browser tests.
 
 **Tests:**
 
-- `packages/elynx_interactive/tests`: the API on a tiny made-up dataset, and checks of the static files (every page
+- `packages/elynx_interactive/tests`: the API on a tiny made-up dataset and benchmark folder, and checks of the static files (every page
   and import exists, nothing loads from the internet, every library is listed).
 - `packages/elynx_interactive/tests/browser`: every page in Chromium and Firefox with Playwright, plus a syntax
   check of every JavaScript module. Playwright lives in its own small environment; see the `README.md` there. The

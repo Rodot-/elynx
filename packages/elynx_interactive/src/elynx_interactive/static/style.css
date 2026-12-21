@@ -67,3 +67,19 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .panel-head { display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
 .panel-head h2 { margin: 0; font-size: 1.1rem; }
 details summary { cursor: pointer; font-weight: 600; margin: .5rem 0; }
+/* benchmark pages */
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--border); margin: .5rem 0 1rem; }
+.tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }
+table.tests tr[aria-selected="true"] td { background: var(--page); font-weight: 600; }
+button.linklike { border: 0; background: transparent; padding: 0; font-weight: 600; }
+th[aria-sort="ascending"] button::after { content: " ▲"; }
+th[aria-sort="descending"] button::after { content: " ▼"; }
+.bench-table { max-height: 40vh; overflow-y: auto; margin-top: .5rem; }
+.report { max-width: 70rem; overflow-x: auto; }
+.report img { max-width: 100%; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.gallery figure { margin: 0; }
+.gallery img { width: 100%; border: 1px solid var(--border); background: #fff; }
+.gallery figcaption { font-size: .8rem; color: var(--text-secondary); }
+.plot.bench { height: 55vh; min-height: 380px; }

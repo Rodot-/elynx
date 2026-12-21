@@ -22,6 +22,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
+from .bench import is_benchmark_folder
+
 #: Optional parts a dataset may have, and the command that adds each.
 PARTS = {
     "spectra": ("*/parquet/*_SPEC.parquet", "elynx add-spectra -d {path}"),
@@ -94,8 +96,8 @@ def browse(path: str | None) -> dict:
     Returns
     -------
     dict
-        ``path``, ``parent``, ``is_dataset`` and ``folders`` (name, path, is_dataset), sorted with
-        datasets first.
+        ``path``, ``parent``, ``is_dataset``, ``is_benchmark`` and ``folders`` (name, path,
+        is_dataset, is_benchmark), sorted with datasets and benchmark folders first.
     """
     start = path or os.environ.get("ELYNX_OUTPUT_DIR") or str(Path.home())
     p = Path(start).expanduser().resolve()
@@ -109,12 +111,20 @@ def browse(path: str | None) -> dict:
     for d in entries:
         if d.name.startswith(".") or not d.is_dir():
             continue
-        out.append({"name": d.name, "path": str(d), "is_dataset": is_dataset(d)})
-    out.sort(key=lambda f: (not f["is_dataset"], f["name"].lower()))
+        out.append(
+            {
+                "name": d.name,
+                "path": str(d),
+                "is_dataset": is_dataset(d),
+                "is_benchmark": is_benchmark_folder(d),
+            }
+        )
+    out.sort(key=lambda f: (not (f["is_dataset"] or f["is_benchmark"]), f["name"].lower()))
     return {
         "path": str(p),
         "parent": str(p.parent) if p.parent != p else None,
         "is_dataset": is_dataset(p),
+        "is_benchmark": is_benchmark_folder(p),
         "folders": out,
     }
 

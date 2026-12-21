@@ -12,16 +12,20 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import codegen, data, registry
+from . import bench, codegen, data, registry
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "elynx_ui_token"
 
 
-def create_app(datasets: list[str | Path] | None = None, token: str | None = None) -> FastAPI:
+def create_app(
+    datasets: list[str | Path] | None = None,
+    token: str | None = None,
+    benchmarks: list[str | Path] | None = None,
+) -> FastAPI:
     """Make the dashboard app.
 
     Parameters
@@ -31,6 +35,8 @@ def create_app(datasets: list[str | Path] | None = None, token: str | None = Non
         starts at ``$ELYNX_OUTPUT_DIR``.
     token : str, optional
         Access token (default: a new random one, in ``app.state.token``).
+    benchmarks : list of str or Path, optional
+        Benchmark folders (``elynx bench`` output) to open at start.
 
     Returns
     -------
@@ -49,6 +55,7 @@ def create_app(datasets: list[str | Path] | None = None, token: str | None = Non
     app.state.datasets = []
     for p in datasets or []:
         app.state.datasets.append(data.Dataset(p))
+    app.state.benchmarks = [bench.BenchFolder(p) for p in benchmarks or []]
 
     @app.middleware("http")
     async def check_token(request: Request, call_next: Any) -> Any:
@@ -93,6 +100,7 @@ def create_app(datasets: list[str | Path] | None = None, token: str | None = Non
             "ui_version": elynx_interactive.__version__,
             "pages": registry.pages(),
             "exporters": registry.exporters(),
+            "bench_views": registry.bench_views(),
             "read_only": True,
         }
 
@@ -175,6 +183,94 @@ def create_app(datasets: list[str | Path] | None = None, token: str | None = Non
     def export_commands(i: int, body: dict) -> list[dict]:
         """The commands that would export a selection (copy them; starting them is step 5)."""
         return registry.export_commands(ds(i).path, body.get("ids_file", "selection_ids.txt"))
+
+    # ------------------------------------------------------------------------ benchmarks
+    def bf(i: int) -> bench.BenchFolder:
+        try:
+            return app.state.benchmarks[i]
+        except IndexError:
+            raise HTTPException(404, f"no benchmark folder {i}") from None
+
+    def bench_rows(i: int, test: str, table: str) -> list[dict]:
+        try:
+            return bf(i).rows(test, table)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @app.get("/api/benchmarks")
+    def benchmarks_list() -> list[dict]:
+        """The open benchmark folders."""
+        return [
+            {"id": i, "name": b.name, "path": str(b.path), "tests": len(b.tests())}
+            for i, b in enumerate(app.state.benchmarks)
+        ]
+
+    @app.post("/api/benchmarks")
+    def benchmarks_open(body: dict) -> dict:
+        """Open a benchmark folder (read-only). Opening one already open returns it."""
+        p = Path(str(body.get("path", ""))).expanduser().resolve()
+        for i, b in enumerate(app.state.benchmarks):
+            if b.path == p:
+                return {"id": i, "name": b.name}
+        try:
+            b = bench.BenchFolder(p)
+        except FileNotFoundError as e:
+            raise HTTPException(400, str(e)) from e
+        app.state.benchmarks.append(b)
+        return {"id": len(app.state.benchmarks) - 1, "name": b.name}
+
+    @app.get("/api/benchmarks/{i}/summary")
+    def bench_summary(i: int) -> dict:
+        """Every test in the folder: when it ran, code version, datasets, tables."""
+        return bf(i).summary()
+
+    @app.get("/api/benchmarks/{i}/tests/{test}")
+    def bench_test(i: int, test: str) -> dict:
+        """One test: provenance, tables (labels and metrics), figures, report, custom views."""
+        try:
+            out = bf(i).test(test)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        out["views"] = registry.bench_views(test)
+        return out
+
+    @app.get("/api/benchmarks/{i}/tests/{test}/tables/{table}/rows")
+    def bench_table_rows(i: int, test: str, table: str) -> list[dict]:
+        """A table's rows, as stored."""
+        return bench_rows(i, test, table)
+
+    @app.post("/api/benchmarks/{i}/tests/{test}/tables/{table}/aggregate")
+    def bench_aggregate(i: int, test: str, table: str, view: dict) -> list[dict]:
+        """Mean, lowest and highest of ``metric`` per ``group`` and ``color``, after ``fixed``."""
+        rows = bench_rows(i, test, table)
+        if not view.get("metric"):
+            raise HTTPException(400, "give a metric")
+        return bench.aggregate(
+            rows, view["metric"], view.get("group"), view.get("color"), view.get("fixed")
+        )
+
+    @app.post("/api/benchmarks/{i}/tests/{test}/tables/{table}/latex")
+    def bench_latex(i: int, test: str, table: str, view: dict) -> PlainTextResponse:
+        """The aggregated table as a LaTeX tabular (the page copies it; no file is written)."""
+        cells = bench_aggregate(i, test, table, view)
+        return PlainTextResponse(
+            bench.latex_table(cells, view["metric"], view.get("group"), view.get("color"))
+        )
+
+    @app.post("/api/benchmarks/{i}/tests/{test}/tables/{table}/code")
+    def bench_code(i: int, test: str, table: str, view: dict) -> Response:
+        """Python (pandas) that makes the same table from results.json ("copy as code")."""
+        bench_rows(i, test, table)
+        path = bf(i).file(test, "results.json")
+        return Response(bench.table_code(path, table, view), media_type="text/x-python")
+
+    @app.get("/api/benchmarks/{i}/tests/{test}/files/{name:path}")
+    def bench_file(i: int, test: str, name: str) -> FileResponse:
+        """A figure or the report of a test (only files inside the test's folder)."""
+        try:
+            return FileResponse(bf(i).file(test, name))
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app
