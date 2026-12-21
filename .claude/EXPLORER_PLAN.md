@@ -14,3 +14,4 @@ Plan and notes for PR #156; part of the dashboard (see DASHBOARD_PLAN.md).
 - Object panel: DS9-like image scales and limits; truth curves shown / faded / hidden.
 - Export panel (item 6): after #155 (step 7b) merges; table exports + #155's dialog.
 - Done (first commit): object panel, items 4 and 5 (static/imagescale.js, state.display).
+- Done: elynx_data/missing.py (rules per column pattern; checked against every TRAIN_03_dev column: no -9/-99/-999 filler left uncovered).
