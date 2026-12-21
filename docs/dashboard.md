@@ -326,7 +326,7 @@ The Settings page: the main box, one box per kind of action with what it allows,
   | Box | Allows | Risk |
   |---|---|---|
   | LaTeX and paper exports | *Export for a paper* (see below) | can replace a paper's generated files |
-  | Data exports | *Export data…* (see "Exporting data") | disk space |
+  | Data exports | *Export data…* and *Export table…* (see "Exporting data" and "Exporting a table") | disk space |
   | Edit run files | saving run files on the New run page | later runs use the saved file |
   | Start dataset runs | `generate`, the `add-*` commands and `yields` | cores, memory and disk for hours |
   | Start benchmark runs | `elynx bench` tests | cores, memory and GPU for hours |
@@ -402,6 +402,41 @@ Choose the formats; the dialog shows the objects, the steps, a rough size and th
       --format hats --format alerts
   ```
 - **Assistants** need the *Data exports* box, and *Delete or overwrite* to replace folders.
+
+### Exporting a table
+
+**Export table…** in the explorer's toolbar (and in the bar under the plot) writes chosen columns of the objects the
+view shows (on the plot and passing its filters) as a table, for TOPCAT, a spreadsheet or your own code:
+
+```{figure} _static/dashboard/export_table.png
+:width: 100%
+:alt: The Export table dialog with columns, formats, options, the folder, the estimate and the command
+
+Choose columns, formats and options; the dialog shows the rows, a rough size, warnings and the command.
+```
+
+- **Where:** a *Choose a folder* dialog opens first, starting at `$ELYNX_OUTPUT_DIR/exports/tables/`; the table goes
+  in a new folder `<name>/` there. *Choose…* changes it later. A folder that doesn't exist yet is made.
+- **Columns:** any dataset column and any new column (made with *New column…*). SNID, MODEL, the plotted columns
+  and the new columns are ticked to start with.
+- **Formats:** CSV, Parquet, FITS and ECSV (`table.csv`, `table.parquet`, ...), each one file.
+- **Faded objects:** left out unless *Include faded objects* is ticked; then a `FADED` column (true/false) says
+  which. The dialog warns how many objects that adds, and warns too when no filter of your own is on (the whole
+  dataset).
+- **Missing values:** kept as stored (-999, -9 fillers) unless *Write missing values as empty* is ticked (then NaN).
+- **Also written:** `view.json` (the view, columns and options) and `README.md` (in words: the dataset, the filters,
+  how each new column is made, the row count). The dataset itself is never changed.
+- **Before writing:** the dialog asks to confirm; if the folder already has these files, it asks again before
+  replacing them.
+- **Progress:** tables up to 5 million cells (rows × columns) are written at once with a progress bar; larger ones
+  run in the background as `elynx export-table` (on the Runs page).
+- **Without the browser, or for another dataset:**
+
+  ```bash
+  elynx export-table $ELYNX_OUTPUT_DIR/exports/tables/MY_TABLE/view.json -o NEW_FOLDER -f fits \
+      -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_04
+  ```
+- **Assistants** need the *Data exports* box, and *Delete or overwrite* to replace files.
 
 ### Exporting for a paper
 

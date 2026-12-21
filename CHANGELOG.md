@@ -11,6 +11,14 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Explorer table exports, part 3 of #154.** *Export table…* in `elynx ui`'s explorer writes chosen dataset and
+  new columns of the objects the view shows as CSV, Parquet, FITS or ECSV, in a new folder with `view.json` and a
+  plain-words `README.md` (never into the dataset). A folder dialog asks where first (default
+  `$ELYNX_OUTPUT_DIR/exports/tables/`); options to include faded objects (with a `FADED` column; the dialog warns how
+  many that adds, and when no filter is on) and to write missing values as empty. Small tables are written at once
+  with a progress bar; above 5 million cells it runs as `elynx export-table`, a recorded run. New command
+  `elynx export-table VIEW -o DIR [-d DATASET]` remakes a table, also for another dataset. *New column…* now offers
+  text columns only where they work (as *a* in = and ≠). *Export data…* also gets the *Choose…* folder dialog.
 - **Run registry and `elynx runs` (#144, first step of the dashboard).** Long commands (`generate`, `add-*`,
   exports, `bench ...`) record themselves in `~/.local/state/elynx/runs/`: command, folder, progress events,
   heartbeat and log. `elynx runs list/show/logs/cancel/resume/prune` works from any terminal, on runs started

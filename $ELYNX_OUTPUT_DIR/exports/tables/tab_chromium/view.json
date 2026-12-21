@@ -1,0 +1,22 @@
+{
+ "dataset": "/tmp/pytest-of-rodot/pytest-162/ds0/TINY_DS",
+ "view": {
+  "x": "SKY",
+  "y": null,
+  "color": "GROUP",
+  "filters": [],
+  "max_points": 200000,
+  "computed": []
+ },
+ "columns": [
+  "GROUP",
+  "MODEL",
+  "SNID"
+ ],
+ "include_faded": false,
+ "missing_empty": false,
+ "formats": [
+  "csv",
+  "parquet"
+ ]
+}

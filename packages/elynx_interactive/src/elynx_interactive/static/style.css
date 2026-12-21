@@ -150,3 +150,10 @@ a.button { display: inline-block; padding: .3rem .7rem; border: 1px solid var(--
 /* object panel: display choices (truth curves, image scales) sit on one line */
 .controls.display { align-items: center; gap: .5rem; }
 .controls.display label { flex-direction: row; align-items: center; gap: .25rem; }
+
+/* Export table dialog and folder chooser (#154 part 3) */
+dialog.table-export .col-list { max-height: 14rem; overflow-y: auto; columns: 2; }
+dialog.table-export .col-row { break-inside: avoid; }
+dialog.table-export progress { width: 20rem; }
+dialog.choose-folder .folder-list { list-style: none; padding: 0; max-height: 18rem; overflow-y: auto; min-width: 30rem; }
+dialog.choose-folder .folder-list button.link { background: none; border: none; padding: 0.15rem 0; cursor: pointer; text-decoration: underline; }

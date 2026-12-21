@@ -103,6 +103,8 @@ ROUTES: dict[str, str | list[str]] = {
     "POST /api/export/preview": "read",
     "POST /api/exports/data/preview": "read",
     "POST /api/exports/data": ["data_exports", "delete_overwrite"],
+    "POST /api/exports/table/preview": "read",
+    "POST /api/exports/table": ["data_exports", "delete_overwrite"],
     "POST /api/export": ["latex_exports", "delete_overwrite"],
     "POST /api/builder/save": ["edit_run_files", "delete_overwrite"],
     "POST /api/launch": ["start_dataset_runs", "start_benchmark_runs"],

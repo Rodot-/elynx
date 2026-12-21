@@ -31,3 +31,7 @@ Plan and notes for PR #156; part of the dashboard (see DASHBOARD_PLAN.md).
 - elynx export-table VIEW.json -o DIR -f FORMAT remakes it (for another dataset too, as export-latex).
 - The same panel links to Export data… (#155) for dataset formats.
 - Item 2 note: New column… limits columns by type (text only in = and ≠).
+- Decisions (2026-12-21, PR #158): direct write with a progress bar (job polled at /api/exports/table/jobs/ID),
+  a recorded `elynx export-table` run above DIRECT_CELLS = 5e6; fillers kept unless "missing as empty"; type check
+  in New column; a Choose-a-folder dialog first (default exports/tables); faded objects optional with warnings
+  (also when no filter is on).
