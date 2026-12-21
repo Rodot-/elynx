@@ -28,6 +28,7 @@ import pandas as pd
 from .classes import BenchClassMap
 from .classify import HOST_FEATURES, LC_FEATURES, make_model, split
 from .compare import derive
+from .progress import Steps
 from .report import Report
 
 logger = logging.getLogger(__name__)
@@ -237,6 +238,7 @@ def run_model_transfer(
         if k.startswith("elynx_") and f"elasticc_{k[6:]}" in paths:
             windows[k[6:]] = (k, f"elasticc_{k[6:]}")
     rows: list[dict] = []
+    steps = Steps("T10", len(windows) * len(mc["settings"]) * len(mc["models"]) * len(mc["seeds"]))
     for wname, (ka, kb) in windows.items():
         tabs = {}
         for setting in mc["settings"]:
@@ -263,6 +265,7 @@ def run_model_transfer(
             tabs[setting] = len(fds)
             for kind in mc["models"]:
                 for seed in [int(s) for s in mc["seeds"]]:
+                    steps(f"{wname} {setting} {kind} seed {seed} ({len(fds)} folds)")
                     for r in run_fold_set(setting, tr, te, cols, fds, kind, seed, frac, jobs):
                         rows.append({"window": wname, **r})
         logger.info("T10: window %s done (%s folds)", wname, tabs)
