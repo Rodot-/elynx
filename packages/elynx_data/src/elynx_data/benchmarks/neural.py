@@ -50,6 +50,7 @@ import pandas as pd
 
 from .classes import BenchClassMap
 from .classify import scores, split
+from .progress import Steps
 from .regress import TARGETS, common_range, metrics, targets
 from .report import Report
 from .sequence import _Encoder, build_network, make_exports
@@ -413,11 +414,17 @@ def run_regress_nn(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None 
          for s in ("elynx", "elasticc") for sp in ("train", "val", "test")}  # fmt: skip
     rows = []
     variants = [False, True] if rc.get("host_features", True) else [False]
+    n_models, n_seeds = (
+        len(rc.get("models", ["gru", "transformer"])),
+        len(rc.get("seeds", [0, 1, 2])),
+    )
+    steps = Steps("T5nn", n_models * len(variants) * n_seeds)
     for kind in rc.get("models", ["gru", "transformer"]):
         for use_photoz in variants:
             skip = {"z"} if use_photoz else set()
             feat = "lc+photoz" if use_photoz else "lc"
             for seed in [int(s) for s in rc.get("seeds", [0, 1, 2])]:
+                steps(f"{kind} {feat} seed {seed}")
                 common = dict(kind=kind, use_photoz=use_photoz, seed=seed, sc=rc, device=dev)
                 na, ea, ma, sa = train_regressor(ex["elynx"], y["elynx", "train"],
                                                  y["elynx", "val"], **common)  # fmt: skip
@@ -903,6 +910,12 @@ def run_surveys_nn(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
     groups = cmap.group_of("elynx")
     enc = _Encoder(ex, dev)
     rows, counts = [], []
+    steps = Steps(
+        "T8nn",
+        len(nc.get("levels", ["fine", "broad"]))
+        * len(nc.get("models", ["gru"]))
+        * len(nc.get("seeds", [0, 1, 2])),
+    )
     for level in nc.get("levels", ["fine", "broad"]):
         names = sorted(models) if level == "fine" else sorted({groups.get(m, "") for m in models}
                                                                - {""})  # fmt: skip
@@ -911,6 +924,7 @@ def run_surveys_nn(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
                         for m in models])  # fmt: skip
         for kind in nc.get("models", ["gru"]):
             for seed in [int(s) for s in nc.get("seeds", [0, 1, 2])]:
+                steps(f"{level} {kind} seed {seed}")
                 fixed: dict[str, Any] = {}
                 fixed_z: dict[str, Any] = {}
                 do_z = zs_ is not None and level == "fine"

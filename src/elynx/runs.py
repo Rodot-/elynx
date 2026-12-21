@@ -292,6 +292,30 @@ def event(kind: str, *, every: float = 0.0, **data: Any) -> None:
             _current.event(kind, every=every, **data)
 
 
+def step(label: str, index: int, total: int | None = None, *, every: float = 0.0) -> None:
+    """Record that step ``index`` (of ``total``) of the current run starts.
+
+    The Runs page and ``elynx runs show`` show it as "step 3/40: label". Does nothing outside a
+    recorded run.
+
+    Parameters
+    ----------
+    label : str
+        What the step is, for example a class name.
+    index : int
+        The step's number, from 1.
+    total : int, optional
+        How many steps there are, when known.
+    every : float, optional
+        Skip the event if the previous throttled one was less than this many seconds ago.
+    """
+    of = f"/{total}" if total else ""
+    event(
+        "step", every=every, step=label, index=index, total=total,
+        message=f"step {index}{of}: {label}",
+    )  # fmt: skip
+
+
 class StopRequested(KeyboardInterrupt):
     """Raised at a checkpoint when ``elynx runs cancel`` asked the run to stop after a step."""
 

@@ -28,6 +28,7 @@ import pandas as pd
 from .classes import BenchClassMap
 from .classify import HOST_FEATURES, LC_FEATURES, split
 from .compare import derive
+from .progress import Steps
 from .report import Report
 
 logger = logging.getLogger(__name__)
@@ -249,6 +250,7 @@ def run_regress(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = N
     rows, binned = [], []
     rep = Report(Path(cfg["run_dir"]) / "T5", "T5: regression of physical numbers", cfg)
     figs = []
+    steps = Steps("T5", len(TARGETS) * len(variants) * len(seeds))
     for target in TARGETS:
         ya_all, yb_all = ta[target].to_numpy(float), tb[target].to_numpy(float)
         oka, okb = np.isfinite(ya_all), np.isfinite(yb_all)
@@ -265,6 +267,7 @@ def run_regress(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = N
             zb = b.loc[okb, "SIM_REDSHIFT_CMB"].to_numpy(float)
             sb = snr_b[okb]
             for seed in seeds:
+                steps(f"{target} {vname} seed {seed}")
                 tra = ~split(cla.reset_index(drop=True), frac, seed)
                 teb = split(clb, frac, seed)
                 runs = {"mean": (yb[teb], np.full(teb.sum(), np.mean(ya[tra])))}

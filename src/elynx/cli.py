@@ -1670,7 +1670,7 @@ def ui_cmd(
     except ImportError as e:
         typer.echo(
             f"error: {e}. Install the dashboard: pip install -e packages/elynx_interactive "
-            "(and fastapi-core, uvicorn from conda-forge)",
+            "(and fastapi-core, uvicorn, psutil from conda-forge)",
             err=True,
         )
         raise typer.Exit(2) from e
@@ -1691,7 +1691,10 @@ def ui_cmd(
     typer.echo("  stop: Ctrl-C (runs started elsewhere keep going)")
     if browser:
         webbrowser.open(url)
-    uvicorn.run(application, host="127.0.0.1", port=port, log_level="warning")
+    # live pages keep a connection open; don't wait for them when stopping
+    uvicorn.run(
+        application, host="127.0.0.1", port=port, log_level="warning", timeout_graceful_shutdown=2
+    )
 
 
 settings_app = typer.Typer(add_completion=False, help="Your elynx settings (stored per user).")

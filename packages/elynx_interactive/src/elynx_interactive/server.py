@@ -7,18 +7,32 @@ printed at start carries it once, then a cookie holds it.
 
 from __future__ import annotations
 
+import asyncio
+import json
 import secrets
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    PlainTextResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 
-from . import bench, codegen, data, registry
+from . import bench, codegen, data, live, registry
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "elynx_ui_token"
+LIVE_SECONDS = 2.0  # how often the live channel looks at the run registry
+
+
+def _sse(kind: str, payload: object) -> str:
+    return f"event: {kind}\ndata: {json.dumps(payload, default=str)}\n\n"
 
 
 def create_app(
@@ -271,6 +285,82 @@ def create_app(
             return FileResponse(bf(i).file(test, name))
         except KeyError as e:
             raise HTTPException(404, str(e)) from e
+
+    # ------------------------------------------------------------------------ runs (live)
+    @app.get("/api/runs")
+    def runs_list() -> dict:
+        """Every run in the run registry on this machine, newest first."""
+        import socket
+
+        return {
+            "host": socket.gethostname(),
+            "registry": str(live.registry_folder()),
+            "runs": live.list_runs(),
+        }
+
+    @app.get("/api/runs/{run_id}")
+    def run_detail(run_id: str) -> dict:
+        """One run: record, state, progress, events, resources and the commands to copy."""
+        try:
+            return live.detail(run_id)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @app.get("/api/runs/{run_id}/log")
+    def run_log(run_id: str, offset: int | None = None) -> dict:
+        """Log text since ``offset`` (bytes), or the end of the log."""
+        try:
+            return live.log_tail(run_id, offset)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @app.get("/api/live")
+    async def live_stream(
+        request: Request, run: str | None = None, offset: int | None = None, once: bool = False
+    ) -> StreamingResponse:
+        """Server-Sent Events: the run list and, for ``run``, its details and new log text.
+
+        Events: ``runs`` (the list, when it changes), ``run`` (its details, when they
+        change), ``log`` (new log text) and ``error``. ``once`` sends one round, for tests.
+        """
+
+        async def stream() -> AsyncIterator[str]:
+            seen_runs = seen_run = None
+            off = offset
+            watched = run
+            while True:
+                lst = await asyncio.to_thread(live.list_runs)
+                fp = live.fingerprint(lst)
+                if fp != seen_runs:
+                    seen_runs = fp
+                    yield _sse("runs", lst)
+                if watched:
+                    try:
+                        d = await asyncio.to_thread(live.detail, watched)
+                        lg = await asyncio.to_thread(live.log_tail, watched, off)
+                    except KeyError as e:
+                        yield _sse("error", {"detail": str(e)})
+                        watched = None
+                    else:
+                        fp = live.fingerprint(d)
+                        if fp != seen_run:
+                            seen_run = fp
+                            yield _sse("run", d)
+                        if lg["text"] or off is None:
+                            yield _sse("log", lg)
+                        off = lg["offset"]
+                if once:
+                    return
+                yield ": still here\n\n"  # a comment line keeps proxies from closing the stream
+                await asyncio.sleep(LIVE_SECONDS)
+                if await request.is_disconnected():
+                    return
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

@@ -54,6 +54,18 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   - **Copy as code** (pandas from `results.json`) and **Copy as LaTeX table** (booktabs; to the clipboard, no file).
   - **Fixed:** quickly switching pages could add an older page's content to the new one.
 
+- **Dashboard step 4: follow runs live (#144).** A new *Runs* page in `elynx ui`, read-only.
+  - **Every recorded run** on this machine (`generate`, `add-*`, exports, `bench`), whatever started it, with its
+    live state, progress and rough time left; history filters by state and by command or folder.
+  - **One run:** progress per class (`generate`) or per step (`add-*`, benchmarks), memory, CPU and GPU memory of its
+    processes, the log as it grows, the timeline of events, and links to the dataset or benchmark results it made.
+    Cancel and resume are commands to copy; buttons come with step 5.
+  - **Notifications:** a message in the page, and a browser notification if allowed, when a run finishes, fails, is
+    cancelled, is interrupted or stops responding (only while a dashboard tab is open; #150 is for other ways).
+  - **Progress events:** benchmark tests report each step (usually one seed of one setting) and where their results
+    went; `add-survey`, `add-spectra` and `add-host-seds` report each class, `add-host-images` each batch of hosts,
+    and `generate` numbers its classes. New helper `elynx.runs.step()`.
+
 - **4MOST spectra (#37).** New run setting `spectra:` and command `elynx add-spectra`: objects picked by TiDES's
   live selection (LSST, 5σ in 3 bands over 2 nights, brighter than 22.5 mag, a 4-day queue that each later bright
   observation extends by 4 days) get one 4MOST spectrum

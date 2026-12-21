@@ -728,12 +728,18 @@ def add_host_seds(
     prefix = meta["genversion"]
     n_obj = n_host = 0
     done = {}
-    for mdir in sorted(
-        p for p in ddir.iterdir() if p.is_dir() and p.name.startswith(prefix + "_")
-    ):
+    from elynx import runs
+
+    mdirs = [
+        p
+        for p in sorted(ddir.iterdir())
+        if p.is_dir()
+        and p.name.startswith(prefix + "_")
+        and (not classes or p.name[len(prefix) + 1 :] in classes)
+    ]
+    for i_class, mdir in enumerate(mdirs, 1):
         cname = mdir.name[len(prefix) + 1 :]
-        if classes and cname not in classes:
-            continue
+        runs.step(cname, i_class, len(mdirs))
         heads = []
         for stem in chunk_stems(mdir):
             head = read_chunk(mdir, stem)["head"]

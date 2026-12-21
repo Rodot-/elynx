@@ -24,4 +24,5 @@ also needs the GalSim COSMOS sample (6 GB). Tutorials 7 and 8 are pages to follo
 06_host_images
 07_dashboard
 08_benchmark_pages
+09_runs_page
 ```

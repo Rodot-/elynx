@@ -75,7 +75,7 @@ module = ["lightcurvelynx.*", "sncosmo.*", "redback.*", "afterglowpy.*", "dustma
           "safetensors.*", "pyarrow.*", "astropy.*", "scipy.*", "matplotlib.*", "healpy.*",
           "typer.*", "yaml", "astroquery.*", "galsim.*", "lsdb.*", "hats.*", "joblib.*",
           "hats_import.*", "dask.*", "distributed.*", "sklearn.*", "lightgbm.*",
-          "synphot.*", "extinction"]
+          "synphot.*", "extinction", "psutil"]
 ignore_missing_imports = true
 
 # Fully typed modules: every function, private ones too, has type hints (issue #43). The

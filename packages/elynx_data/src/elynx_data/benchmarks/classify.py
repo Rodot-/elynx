@@ -27,6 +27,7 @@ import pandas as pd
 from .classes import BenchClassMap
 from .compare import derive
 from .features import BANDS
+from .progress import Steps
 from .report import Report
 
 logger = logging.getLogger(__name__)
@@ -287,6 +288,7 @@ def run_classify(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
     rows, per_class = [], []
     rep = Report(Path(cfg["run_dir"]) / "T3", "T3: classification from features", cfg)
     figs = []
+    steps = Steps("T3", len(windows) * 2 * len(variants) * len(seeds))
     for wname, (ka, kb) in windows.items():
         a = derive(pd.read_parquet(paths[ka]))
         b = derive(pd.read_parquet(paths[kb]))
@@ -301,6 +303,7 @@ def run_classify(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
                 xa = xa_all[cols].to_numpy(float)
                 xb = xb_all[cols].to_numpy(float)
                 for seed in seeds:
+                    steps(f"{wname} {level} {vname} seed {seed}")
                     ta, tb = split(ya, frac, seed), split(yb, frac, seed)
                     for kind in models + ["guess"]:
                         runs = {}

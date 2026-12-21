@@ -4,6 +4,8 @@
 // (/api/info) and are loaded as modules from /static/<module>; each exports render(root, ctx).
 
 const DEFAULT_VIEW = { x: "SKY", y: null, color: "GROUP", filters: [], max_points: 200000 };
+// Runs page: the selected run and the list's filters (see views/runs.js).
+const DEFAULT_RUNS = { selected: null, show: "all", search: "" };
 // Benchmark pages: folder, test, tab and the chart's choices (see views/benchmarks.js).
 const DEFAULT_BENCH = { folder: null, test: null, tab: "chart", table: null, metric: null, group: null, color: null, colorNone: false, fixed: {} };
 
@@ -70,7 +72,7 @@ export function download(name, text, type = "text/plain") {
 // ---------------------------------------------------------------------------- state
 const state = {
   info: null, datasets: [], dataset: null, page: "explorer", view: { ...DEFAULT_VIEW }, object: null,
-  benchmarks: [], bench: { ...DEFAULT_BENCH },
+  benchmarks: [], bench: { ...DEFAULT_BENCH }, runs: { ...DEFAULT_RUNS },
 };
 
 function readHash() {
@@ -82,12 +84,13 @@ function readHash() {
       dataset: s.dataset ?? state.dataset, page: s.page || state.page,
       view: { ...DEFAULT_VIEW, ...(s.view || {}) }, object: s.object || null,
       bench: { ...DEFAULT_BENCH, ...(s.bench || {}) },
+      runs: { ...DEFAULT_RUNS, ...(s.runs || {}) },
     });
   } catch (_) { /* a bad link: keep the defaults */ }
 }
 
 export function saveState() {
-  const s = { dataset: state.dataset, page: state.page, view: state.view, object: state.object, bench: state.bench };
+  const s = { dataset: state.dataset, page: state.page, view: state.view, object: state.object, bench: state.bench, runs: state.runs };
   history.replaceState(null, "", "#" + encodeURIComponent(JSON.stringify(s)));
 }
 
@@ -163,6 +166,49 @@ function setupPicker() {
 
 export function openPicker(path) { return picker.show(path); }
 
+// ---------------------------------------------------------------------------- live runs
+// One Server-Sent Events connection while the dashboard is open: the run list, whenever it
+// changes. Pages listen with onRuns(fn). When a run that was going ends or stops responding,
+// a message shows in the page and, if allowed, as a browser notification.
+const ACTIVE = ["starting", "running", "stopping", "unresponsive"];
+const ENDED = {
+  finished: "finished", failed: "failed", cancelled: "was cancelled",
+  interrupted: "was interrupted", unresponsive: "stopped responding",
+};
+const live = { listeners: new Set(), states: null, list: null };
+
+export function onRuns(fn) {
+  live.listeners.add(fn);
+  if (live.list) fn(live.list);
+  return () => live.listeners.delete(fn);
+}
+
+function notifyChanges(list) {
+  if (live.states) {
+    for (const r of list) {
+      const before = live.states.get(r.id);
+      if (!before || before === r.state || !ENDED[r.state] || !ACTIVE.includes(before)) continue;
+      const text = `Run ${r.kind || ""} ${ENDED[r.state]}: ${r.folder || r.command}`;
+      toast(text);
+      if (window.Notification && Notification.permission === "granted") {
+        new Notification("elynx", { body: text, tag: r.id });
+      }
+    }
+  }
+  live.states = new Map(list.map((r) => [r.id, r.state]));
+}
+
+function startLive() {
+  if (!window.EventSource) return;
+  const es = new EventSource("/api/live");
+  es.addEventListener("runs", (e) => {
+    const list = JSON.parse(e.data);
+    live.list = list;
+    notifyChanges(list);
+    for (const fn of live.listeners) fn(list);
+  });
+}
+
 // ---------------------------------------------------------------------------- pages
 function pageInfo(name) { return state.info.pages.find((p) => p.name === name); }
 
@@ -207,7 +253,7 @@ export async function renderAll() {
   root.replaceChildren(box);
   const mod = await import("/static/" + page.module);
   if (!box.isConnected) return;
-  await mod.render(box, { api, state, saveState, renderAll, openObject, openPicker, loadBenchmarks, el, toast, copyText, download });
+  await mod.render(box, { api, state, saveState, renderAll, openObject, openPicker, loadBenchmarks, loadDatasets, onRuns, el, toast, copyText, download });
   if (box.isConnected && state.object && page.needs_dataset !== false) openObject(state.object, false);
 }
 
@@ -231,6 +277,7 @@ async function start() {
   state.info = await api("/api/info");
   await loadDatasets();
   await loadBenchmarks();
+  startLive();
   document.getElementById("dataset").addEventListener("change", (e) => {
     state.dataset = Number(e.target.value);
     state.object = null;
