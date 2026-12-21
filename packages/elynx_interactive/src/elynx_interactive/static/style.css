@@ -132,11 +132,11 @@ dialog.confirm pre { max-height: 12rem; overflow: auto; }
 .perm.off { opacity: .6; }
 #agent-log tr.refused td { color: var(--status-critical); }
 
+/* Export data dialog: one row per format, box on the left */
+label.check-row { display: flex; gap: .5rem; align-items: baseline; margin: .3rem 0; }
+
 /* Export for a paper dialog */
 dialog.export { max-width: 56rem; width: 92vw; }
 dialog.export pre.yaml { max-height: 16rem; }
 .export-btn { float: right; }
 a.button { display: inline-block; padding: .3rem .7rem; border: 1px solid var(--border); border-radius: 4px; text-decoration: none; color: inherit; }
-
-/* Export data dialog: one row per format, box on the left */
-label.check-row { display: flex; gap: .5rem; align-items: baseline; margin: .3rem 0; }
