@@ -342,7 +342,7 @@ export async function openObject(snid, save = true) {
   panel.dataset.key = key;
   const mod = await import("/static/views/object.js");
   await mod.render(panel, snid, {
-    api, state, saveState, el, toast, copyText, download,
+    api, state, saveState, el, toast, copyText, download, confirmBox,
     close: () => { state.object = null; saveState(); panel.hidden = true; panel.dataset.key = ""; },
   });
 }

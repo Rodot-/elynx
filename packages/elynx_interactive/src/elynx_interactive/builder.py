@@ -61,6 +61,7 @@ LEFT_OUT = {
     "settings set": "the Settings page (step 6)",
     "settings reset": "the Settings page (step 6)",
     "ui": "starts this dashboard",
+    "export-latex": "the Export for a paper buttons do this (quick, not a run)",
 }
 
 #: Options never shown in a form: the page sets them, or they make no sense detached.

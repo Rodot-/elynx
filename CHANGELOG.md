@@ -61,6 +61,20 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
     went; `add-survey`, `add-spectra` and `add-host-seds` report each class, `add-host-images` each batch of hosts,
     and `generate` numbers its classes. New helper `elynx.runs.step()`.
 
+- **Dashboard step 7a: LaTeX exports for papers (#144).** *Export for a paper…* on the Datasets, Explorer, object,
+  Benchmarks and New run pages, and `elynx export-latex VIEW.json -o DIR` without the browser (module
+  `elynx_interactive.latex`).
+  - **Kinds:** class and survey tables of a dataset (with each model's reference), a table of selected objects
+    (with units), the explorer's plot and one object's light curves as PDF figures with `figure` blocks, benchmark
+    tables with one macro per number, and a table of a run file's settings.
+  - **Styles:** AASTeX (6.31 or 7), MNRAS, A&A and plain LaTeX, with siunitx units as an option; missing classes are
+    listed with what to install (`elynx export-latex --styles`), and the files are still written.
+  - **Each export** is a folder (`$ELYNX_OUTPUT_DIR/exports/latex/<name>`) with a `preview.tex` that compiles the
+    snippets, a `references.bib`, `view.json` to remake it and a README; downloadable as a zip.
+  - **New `docs/references.bib`:** BibTeX from NASA ADS for all 137 references on the references page, keyed by
+    their anchors; `tests/test_references.py` checks that each matches the page's DOI, arXiv id or ADS link.
+  - Assistants need *LaTeX and paper exports* (and *Delete or overwrite* to replace one). Tests build every kind in
+    every installed style with pdflatex.
 - **Dashboard step 6: assistants and the Settings page (#144).** An assistant (for example Claude Code) can use
   `elynx ui` through its HTTP API with its own token (header `X-Elynx-Agent-Token`; `elynx ui` writes the address
   and token to `~/.local/state/elynx/ui/agent.json`, readable only by you, and removes it when it stops).

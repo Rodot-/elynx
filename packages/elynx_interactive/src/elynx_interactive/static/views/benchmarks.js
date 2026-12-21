@@ -204,6 +204,10 @@ async function renderChart(body, ctx, test) {
     el("button", { type: "button", title: "A LaTeX tabular (booktabs) of the table below; nothing is saved", onclick: async () => {
       copyText(await api(base + "/latex", { method: "POST", body: view() }), "LaTeX table copied (needs \\usepackage{booktabs})");
     } }, "Copy as LaTeX table"),
+    el("button", { type: "button", title: "The table and a macro for every number, as files for a paper", onclick: async () => {
+      const { exportDialog } = await import("./export.js");
+      exportDialog(ctx, { kind: "bench", benchmarks: b.folder, test: b.test, table: b.table, bench: view() }, `${b.test} ${b.table}`);
+    } }, "Export for a paper…"),
     el("span", { class: "hint" }, "Save the chart:"),
     el("button", { type: "button", onclick: () => Plotly.downloadImage(plotDiv, { format: "png", filename: `${test.name}_${b.metric}`, scale: 2 }) }, "PNG"),
     el("button", { type: "button", onclick: () => Plotly.downloadImage(plotDiv, { format: "svg", filename: `${test.name}_${b.metric}` }) }, "SVG"));
