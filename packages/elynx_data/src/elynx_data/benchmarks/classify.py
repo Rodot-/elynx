@@ -214,6 +214,43 @@ def _matrix_figure(y, p, classes, title):
     return fig
 
 
+def model_path(folder: Path, window: str, level: str, features: str, kind: str) -> Path:
+    """File of one saved T3 model (see :func:`save_model`)."""
+    return Path(folder) / f"{window}_{level}_{features}_{kind}.joblib"
+
+
+def save_model(
+    folder: Path, model: Any, window: str, level: str, features: str, kind: str,
+    columns: list[str], seed: int,
+) -> Path:  # fmt: skip
+    """Save a classifier trained on elynx, with what is needed to use it again (T9).
+
+    Parameters
+    ----------
+    folder : Path
+        ``<run_dir>/T3/models``.
+    model : estimator
+        Fitted on elynx's training objects.
+    window, level, features, kind : str
+        Light-curve window (``all``, ``30d``, ...), class level, feature set and model kind.
+    columns : list of str
+        Feature columns, in the order the model expects.
+    seed : int
+
+    Returns
+    -------
+    Path
+        The file written (joblib, compressed).
+    """
+    import joblib
+
+    path = model_path(folder, window, level, features, kind)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump({"model": model, "columns": list(columns), "window": window, "level": level,
+                 "features": features, "kind": kind, "seed": seed}, path, compress=3)  # fmt: skip
+    return path
+
+
 def run_classify(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = None) -> Path:
     """Run T3 and write its report to ``<run_dir>/T3``.
 
@@ -247,6 +284,7 @@ def run_classify(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
         if k.startswith("elynx_") and f"elasticc_{k[6:]}" in paths:
             windows[k[6:]] = (k, f"elasticc_{k[6:]}")
     rates = class_rates(cfg["train"], cmap) if "train" in cfg else {"fine": {}, "broad": {}}
+    save_dir = Path(cfg["run_dir"]) / "T3" / "models" if cc.get("save_models", True) else None
     rows, per_class = [], []
     rep = Report(Path(cfg["run_dir"]) / "T3", "T3: classification from features", cfg)
     figs = []
@@ -270,6 +308,8 @@ def run_classify(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
                     for kind in models + ["guess"]:
                         runs = {}
                         m = make_model(kind, seed, jobs).fit(xa[~ta], ya[~ta])
+                        if save_dir is not None and seed == seeds[0] and kind != "guess":
+                            save_model(save_dir, m, wname, level, vname, kind, cols, seed)
                         runs["transfer"] = (yb[tb].to_numpy(), m.predict(xb[tb]))
                         if kind != "guess":
                             runs["elynx"] = (ya[ta].to_numpy(), m.predict(xa[ta]))

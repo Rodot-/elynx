@@ -4,7 +4,7 @@ Do models trained on elynx data work on other data? The benchmarks answer this w
 on an elynx dataset and tested on ELAsTiCC's training set (another LSST simulation) and on surveys left out
 of training. The plan is issue [#79](https://github.com/Rodot-/elynx/issues/79); each test has its own
 issue. This page describes the shared tools (T0, issue [#80](https://github.com/Rodot-/elynx/issues/80)).
-The tests themselves will be added here as they are built.
+The tests themselves are added here as they are built.
 
 ## Setting up
 
@@ -563,6 +563,42 @@ Redshift scatter (NMAD of Δz/(1+z)) and outlier share:
 - **Redshift:** training on randomized surveys gives the fewest outliers for both, and the networks beat the trees in
   every cell. The widths are honest (68% coverage 0.66-0.73) when the randomized surveys are in training, and too small
   (0.52-0.61) without them.
+
+## T9: unknown classes
+
+```bash
+elynx bench classify           # T3 first: it saves the models T9 uses
+elynx bench sequence           # T4 (optional): saves the networks, for the network scores
+elynx bench openset            # report in <out>/<name>/T9/
+```
+
+ELAsTiCC has 10 classes elynx doesn't simulate: AGN, Cepheids, δ Scuti stars, dwarf novae, eclipsing binaries,
+M-dwarf flares, RR Lyrae and three microlensing classes (`open_set` in the class map). A model trained on
+elynx's transients should flag them as "not one of mine" rather than put them into a transient class (issue
+[#88](https://github.com/Rodot-/elynx/issues/88)).
+
+- **Objects:** every ELAsTiCC object of the subsample in a shared class ("known") or an open-set class
+  ("unknown"). All of them are unseen, since the models were trained on elynx only.
+- **Models:** T3 and T4 keep the models they train on elynx for their first seed (`T3/models/*.joblib`,
+  `T4/models/*.pt`; `save_models: false` turns this off), so T9 tests exactly the models whose scores T3 and T4
+  report. A missing T3 model is an error; missing T4 networks are left out of the report.
+- **Scores** (higher = more likely unknown):
+  - **T3 classifiers:** one minus the highest class probability, and the entropy of the probabilities;
+  - **T4 networks:** the same two, and the distance in the network's internal representation to the nearest elynx
+    class centre (standardized with elynx's training objects);
+  - **isolation forest:** 300 trees on elynx's light-curve features (`openset.trees`); missing values take
+    elynx's median.
+- **Metrics per score:** the AUC (the chance that a random unknown object scores higher than a random known one;
+  0.5 is chance) and `caught`, the share of unknowns flagged when the threshold lets 95% of known objects pass
+  (`openset.keep_known`). Per unknown class, for the T3 classifier with the highest AUC on full light curves
+  (any class level and features): its AUC against all known objects, and the known class it is most often put in.
+- **Windows:** full light curves, and only the first days after the first detection (the run file's `windows`,
+  30 days by default), where the test is harder and closer to how alert brokers work. T3 uses its window models;
+  the networks see only the points up to the cut.
+
+Periodic and stochastic variables look very different from transients over a whole season, so the full-light-curve
+test is easy for some classes; the 30-day window is the more useful number. If elynx gets non-transient classes
+(#33), they become shared classes and this test should be rerun with what remains unseen.
 
 ## Reports
 

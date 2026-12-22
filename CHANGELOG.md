@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Benchmark T9, unknown classes (#88).** New `elynx bench openset`: models trained on elynx score ELAsTiCC's 10
+  non-transient classes (AGN, variable stars, dwarf novae, flares, microlensing) against the shared classes, with
+  T3's class probabilities, T4's probabilities and internal-representation distances, and an isolation forest;
+  AUC and the share of unknowns caught when 95% of known objects pass, for full light curves and the first 30
+  days. T3 and T4 now save their elynx-trained models of the first seed (`save_models`, on by default).
 - **Run registry and `elynx runs` (#144, first step of the dashboard).** Long commands (`generate`, `add-*`,
   exports, `bench ...`) record themselves in `~/.local/state/elynx/runs/`: command, folder, progress events,
   heartbeat and log. `elynx runs list/show/logs/cancel/resume/prune` works from any terminal, on runs started

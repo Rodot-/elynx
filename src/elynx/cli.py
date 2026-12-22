@@ -1450,6 +1450,32 @@ def bench_sequence(
     typer.echo(run_sequence(cfg, run_features(cfg)))
 
 
+@bench_app.command("openset")
+def bench_openset(
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file (default: the one shipped with elynx_data)."
+    ),
+    name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """T9: flag ELAsTiCC's non-transients as unknown with elynx-trained models; report in .../T9.
+
+    Needs the models saved by `elynx bench classify` (and `elynx bench sequence` for networks).
+    """
+    import logging
+
+    from elynx_data.benchmarks.config import load_config
+    from elynx_data.benchmarks.openset import run_openset
+    from elynx_data.benchmarks.run_features import run_features
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    cfg = load_config(config, name=name)
+    typer.echo(run_openset(cfg, run_features(cfg)))
+
+
 @bench_app.command("interpolate")
 def bench_interpolate(
     config: Path | None = typer.Option(
