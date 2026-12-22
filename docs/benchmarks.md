@@ -690,8 +690,15 @@ are trained and tested on X's observations of F's test objects:
   (`surveys.held_out`) and families to T10's (`model_transfer.families`).
 - **Time:** on TRAIN_03_dev (T8's features already computed, 3 seeds, 16 cores) it took 17 minutes. A cell can pass
   `min_test` in some seeds and not others; its `seeds` column says in how many it was scored.
-- **Later:** the same with T8's network ([#163](https://github.com/Rodot-/elynx/issues/163)) and a test on
-  ELAsTiCC's objects ([#164](https://github.com/Rodot-/elynx/issues/164)).
+- **ELAsTiCC's objects** ([#164](https://github.com/Rodot-/elynx/issues/164)): with `elasticc: true` (the
+  default) and the ELAsTiCC dataset in `tests.elasticc`, ELAsTiCC's LSST light curves of the models elynx shares
+  with it are one more test set, listed as `ELASTICC`. Their features are T8's, computed once
+  (`survey_features_elasticc.parquet`, up to `surveys.per_class` objects per ELAsTiCC class). No ELAsTiCC object
+  is trained on, so every one is tested in every seed. LSST is in training, so this tests a simulation elynx
+  didn't make, not a survey it never saw: `ref` and `t10` are trained on all real surveys. Only families with a
+  model ELAsTiCC has get a cell (for example SALT through SNIa-SALT2, V19, Templates, MOSFIT and POSSIS through
+  KN_B19).
+- **Later:** the same with T8's network ([#163](https://github.com/Rodot-/elynx/issues/163)).
 
 ## Caveats
 

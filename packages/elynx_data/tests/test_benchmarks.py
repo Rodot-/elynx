@@ -913,25 +913,31 @@ def test_survey_model_transfer_effects():
     assert e["drop_t11"] == pytest.approx(0.5) and e["interaction"] == pytest.approx(0.2)
 
 
-def test_run_survey_model_transfer_end_to_end(tmp_path):
-    """T11 on a made-up feature table: cells, effects, shared fits and skipped small cells."""
-    import json
+T11_MODELS = {"m1": "G1", "m2": "G1", "m3": "G1", "m4": "G2", "m5": "G2"}
 
-    from elynx_data.benchmarks.survey_model_transfer import run_survey_model_transfer
 
-    rng = np.random.default_rng(0)
-    models = {"m1": "G1", "m2": "G1", "m3": "G1", "m4": "G2", "m5": "G2"}
+def _t11_features(rng):
+    """A made-up T8 feature table: G1 and G2 separable; survey Y sees only 5 objects per model."""
     rows = []
-    for m, g in models.items():
+    for m, g in T11_MODELS.items():
         for i in range(60):
             for s in ("LSST", "X", "MU001", "MU002") + (("Y",) if i < 5 else ()):
                 f = {f"peak_w{k}": (1.0 if g == "G1" else -1.0) + rng.normal(0, 0.5)
                      for k in range(3)}  # fmt: skip
                 rows.append({"MODEL": m, "SNID": str(i), "SURVEY": s, "GROUP": g,
                              "SIM_REDSHIFT_CMB": 0.1, "ndet": 5, **f})  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def test_run_survey_model_transfer_end_to_end(tmp_path):
+    """T11 on a made-up feature table: cells, effects, shared fits and skipped small cells."""
+    import json
+
+    from elynx_data.benchmarks.survey_model_transfer import run_survey_model_transfer
+
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    pd.DataFrame(rows).to_parquet(run_dir / "survey_features.parquet")
+    _t11_features(np.random.default_rng(0)).to_parquet(run_dir / "survey_features.parquet")
     cfg = {"run_dir": str(run_dir), "class_map": None,
            "surveys": {"held_out": ["X", "Y"]},
            "model_transfer": {"families": {"F": ["m1", "m2"]}},
@@ -949,3 +955,76 @@ def test_run_survey_model_transfer_end_to_end(tmp_path):
     (sk,) = res["skipped"]  # Y sees only 5 objects per model: too few test objects
     assert (sk["held_out"], sk["family"]) == ("Y", "F") and sk["n_test"] < 20
     assert "Skipped cells" in path.read_text() and "| seeds |" in path.read_text()
+
+
+def test_t11_tests_on_elasticc(tmp_path):
+    """ELAsTiCC's objects of the family's shared models are one more test set, never trained on."""
+    import json
+
+    from elynx_data.benchmarks.survey_model_transfer import run_survey_model_transfer
+
+    rng = np.random.default_rng(1)
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _t11_features(rng).to_parquet(run_dir / "survey_features.parquet")
+    # ELAsTiCC: 30 objects of m1's twin, 10 of m4's (G2), 15 of an unshared class
+    ela = []
+    for model, shared, n in (("e1", "m1", 30), ("e4", "m4", 10), ("other", "", 15)):
+        g = T11_MODELS.get(shared, "")
+        for i in range(n):
+            f = {f"peak_w{k}": (1.0 if g == "G1" else -1.0) + rng.normal(0, 0.5) for k in range(3)}
+            ela.append({"MODEL": model, "SNID": f"{model}:{i}", "SURVEY": "LSST", "SHARED": shared,
+                        "GROUP": g, "SIM_REDSHIFT_CMB": 0.1, "ndet": 5, **f})  # fmt: skip
+    pd.DataFrame(ela).to_parquet(run_dir / "survey_features_elasticc.parquet")
+    cfg = {"run_dir": str(run_dir), "class_map": None, "tests": {"elasticc": str(tmp_path)},
+           "surveys": {"held_out": ["X"]},
+           "model_transfer": {"families": {"F": ["m1", "m2"], "H": ["m4", "m5"]}},
+           "survey_model_transfer": {"seeds": [0, 1], "rounds": 20, "jobs": 1,
+                                     "min_test": 20}}  # fmt: skip
+    path = run_survey_model_transfer(cfg)
+    res = json.loads((path.parent / "results.json").read_text())["results"]
+    e = [c for c in res["cells"] if c["held_out"] == "ELASTICC"]
+    assert [(c["family"], c["seed"]) for c in e] == [("F", 0), ("F", 1)]
+    assert all(c["n_test"] == 30 for c in e)  # every e1 object, in every seed (none is trained on)
+    assert all(c["recall_ref"] > 0.8 and 0 <= c["false_in_t11"] <= 1 for c in e)
+    assert "ELASTICC" in path.read_text()
+    # G2 has one family of two models out of two: no fold (a fold never holds out a whole class)
+    assert not [c for c in res["cells"] if c["family"] == "H"]
+
+    # no ELAsTiCC dataset: the test is skipped
+    cfg["tests"] = {"elasticc": str(tmp_path / "missing")}
+    path = run_survey_model_transfer(cfg)
+    res = json.loads((path.parent / "results.json").read_text())["results"]
+    assert {c["held_out"] for c in res["cells"]} == {"X"}
+
+
+def test_elasticc_survey_features_from_converted_data(tmp_path):
+    """T8's grid features for a converted ELAsTiCC dataset: LSST pivots, shared model, class."""
+    import tarfile
+
+    from elynx_data.benchmarks.survey_transfer import elasticc_survey_features
+
+    head, phot = _snana_pair()
+    tar_path = tmp_path / "t.tar"
+    with tarfile.open(tar_path, "w") as tar:
+        for kind, df in (("HEAD", head), ("PHOT", phot)):
+            raw = _fits_bytes(df)
+            info = tarfile.TarInfo(
+                f"ELASTICC_TRAIN_TDE/ELASTICC_TRAIN_NONIaMODEL0-0001_{kind}.FITS.gz"
+            )
+            info.size = len(raw)
+            tar.addfile(info, io.BytesIO(raw))
+    elasticc.convert(tar_path, tmp_path / "ela")
+    (tmp_path / "train").mkdir()
+    cfg = {"run_dir": str(tmp_path / "run"), "train": str(tmp_path / "train"), "workers": 1,
+           "tests": {"elasticc": str(tmp_path / "ela")}, "subsample": {"seed": 0},
+           "surveys": {"grid": [3500, 25000, 8], "per_class": 10}}  # fmt: skip
+    path = elasticc_survey_features(cfg, BenchClassMap.load())
+    df = pd.read_parquet(path)
+    assert sorted(df["SNID"]) == ["TDE:101", "TDE:7"]
+    assert (df["SHARED"] == "TDE").all() and (df["SURVEY"] == "LSST").all()
+    assert (df["GROUP"] == BenchClassMap.load().group_of("elynx")["TDE"]).all()
+    assert {f"peak_w{k}" for k in range(8)} <= set(df.columns)
+    assert sorted(df["SIM_REDSHIFT_CMB"]) == [0.1, 0.5]
+    assert np.isfinite(df.filter(like="peak_w")).to_numpy().any(axis=1).all()
+    assert elasticc_survey_features(cfg, BenchClassMap.load()) == path  # reused

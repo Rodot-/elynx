@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **T11 tested on ELAsTiCC (#164).** `elynx bench survey-model-transfer` also tests on ELAsTiCC's LSST objects of
+  the models elynx shares with it (`survey_model_transfer.elasticc`, on by default; skipped without the ELAsTiCC
+  dataset). T8's wavelength-grid features are computed for them once (`survey_features_elasticc.parquet`).
 - **A different atmosphere for every visit (#57).** Made-up ground surveys can give each visit its own airmass
   (from the site's latitude, the object's declination and the hour angle) and water vapour (per night), with
   `atmosphere: {per_visit: true}` or `atmosphere_per_visit: true` in the run file (off by default). Each visit is

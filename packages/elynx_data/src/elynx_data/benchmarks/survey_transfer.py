@@ -197,6 +197,60 @@ def survey_features(cfg: dict, cmap: BenchClassMap, force: bool = False) -> Path
     return path
 
 
+def elasticc_survey_features(cfg: dict, cmap: BenchClassMap, force: bool = False) -> Path:
+    """Compute (or reuse) the wavelength-grid features of ELAsTiCC's objects of shared models.
+
+    Only ELAsTiCC classes made with the same model as an elynx class are used (``shared`` in the
+    class map), up to ``surveys.per_class`` objects each. Bands are placed at LSST's pivots
+    (elynx's LSST card), as for elynx's own LSST rows.
+
+    Parameters
+    ----------
+    cfg : dict
+        Run settings (``tests.elasticc`` is the converted ELAsTiCC dataset; ``surveys`` section).
+    cmap : BenchClassMap
+    force : bool
+        Recompute even if the file exists.
+
+    Returns
+    -------
+    Path
+        ``<run_dir>/survey_features_elasticc.parquet``: one row per object, with ``MODEL`` (the
+        ELAsTiCC class), ``SHARED`` (the elynx model) and ``GROUP`` (its broad class).
+    """
+    from ..catalog import Catalog
+    from .run_features import subsample
+
+    sc = cfg.get("surveys") or {}
+    path = Path(cfg["run_dir"]) / "survey_features_elasticc.parquet"
+    if path.exists() and not force:
+        return path
+    grid = wavelength_grid(*sc.get("grid", [3500, 25000, 8]))
+    shared = cmap.elasticc_to_elynx()
+    ds = Path(cfg["tests"]["elasticc"])
+    cat = Catalog.open(ds, columns=["SIM_REDSHIFT_CMB"], models=sorted(shared))
+    sub = subsample(cat, int(sc.get("per_class", 1000)), int(cfg["subsample"]["seed"]))
+    pivots = {"LSST": survey_pivots(cfg["train"], ["LSST"])["LSST"]}
+    jobs = []
+    for model, t in sub.groupby("MODEL"):
+        folder = Path(cat.paths[t["DATASET"].iloc[0]]) / f"{t['DATASET'].iloc[0]}_{model}"
+        snids = set(t["SNID"].astype(str))
+        for f in sorted((folder / "parquet").glob("*_PHOT.parquet")):
+            jobs.append((str(f), str(model), snids, pivots, grid))
+    with ProcessPoolExecutor(max_workers=int(cfg.get("workers", 8))) as ex:
+        parts = [p for p in ex.map(_chunk, jobs, chunksize=1) if len(p)]
+    df = pd.concat(parts, ignore_index=True)
+    z = sub.assign(SNID=sub["SNID"].astype(str))[["MODEL", "SNID", "SIM_REDSHIFT_CMB"]]
+    df = df.merge(z, on=["MODEL", "SNID"], how="left")
+    df["SHARED"] = df["MODEL"].map(shared).fillna("")
+    df["GROUP"] = df["SHARED"].map(cmap.group_of("elynx")).fillna("")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(path.with_suffix(".tmp"))
+    path.with_suffix(".tmp").rename(path)
+    logger.info("T8 features of ELAsTiCC: %d objects -> %s", len(df), path)
+    return path
+
+
 def _fit(x, y, w, seed, jobs, rounds, regress=False) -> Any:
     from lightgbm import LGBMClassifier, LGBMRegressor
 

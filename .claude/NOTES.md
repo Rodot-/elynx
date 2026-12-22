@@ -462,3 +462,9 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - elynx: grid_sed_template uses the new constructor when present (signature check), else the 0.8.5 fast path with
   baseline_interp = None; sorts unsorted/repeated axes itself. All 37 template libraries pass the new checks.
 - Once a release with #1123 is the minimum, drop the __new__ fast path.
+
+## 2026-12-22: T11 on ELAsTiCC (#164)
+- `survey_model_transfer.elasticc` (default true): ELAsTiCC's shared-model objects are one more T11 test set
+  (`held_out = ELASTICC`); features from `survey_transfer.elasticc_survey_features` (LSST pivots from elynx's
+  card; cached as `survey_features_elasticc.parquet`). No ELAsTiCC object is trained on; ref/t10 use all real
+  surveys. T8 itself has no ELAsTiCC test (the issue's "optionally T8" was left out).
