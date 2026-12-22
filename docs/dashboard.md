@@ -206,9 +206,22 @@ The *Benchmarks* page shows the results of `elynx bench` (see {doc}`benchmarks`)
   - **Seed spread (T3 to T8nn):** each seed's value as a dot next to the mean, to see which differences are larger
     than chance.
 
-  Each has *Copy as code*, PNG and SVG, and a table of its numbers. Views that need numbers the tests don't store
-  yet (confusion matrices, ROC curves, results per object) are planned in
-  [#148](https://github.com/Rodot-/elynx/issues/148).
+  - **T3, T4, T8 and T9, confusion matrix:** the true class (rows) against the class it was put in (columns), as
+    counts or as the share of each row. For T9, where each unknown class is put. Click a cell to list its objects,
+    most confident first (T3, T4 and T8; first seed only, and for T3 full light curves only). An elynx object opens
+    in the explorer when its dataset is open; any other object has a *Copy ID* button.
+  - **T3 and T9, ROC curves:** the share of a class found against the share of other objects wrongly flagged, as
+    the threshold moves, with the AUC in the legend. T3: one class against the rest; T9: unknown against known.
+  - **T5, score vs redshift:** bias, scatter or outlier share in bins of the true redshift, a line per run, so it's
+    clear where along redshift the estimate goes wrong.
+  - **T9, unknown classes:** the AUC (or share caught) of every score and model, then the same per unknown class
+    as a heatmap.
+  - **T10 and T10nn, drop per family:** how much a held-out family's recall drops, one bar per family grouped by
+    broad class, one colour per setting.
+
+  Each has *Copy as code*, PNG and SVG, and a table of its numbers. Tests run before these views were added don't
+  have the confusion, ROC and per-object numbers: rerun them to fill those tabs. Learning curves are
+  [#165](https://github.com/Rodot-/elynx/issues/165).
 
 ```{figure} _static/dashboard/bench_heatmap.png
 :width: 100%
@@ -567,7 +580,8 @@ dataset). **Adding an export:** call `registry.add_exporter(...)` with its comma
 
 **Adding a custom benchmark view:** write `static/views/bench_NAME.js` exporting `render(root, ctx)` (`ctx.test`,
 `ctx.folder`, `ctx.table` and `ctx.desc`, the table's labels and metrics; fetch averages from
-`/api/benchmarks/{folder}/tests/{test}/tables/{table}/aggregate`) and call
+`/api/benchmarks/{folder}/tests/{test}/tables/{table}/aggregate`, and a test's objects from
+`POST /api/benchmarks/{folder}/tests/{test}/predictions` with `{"fixed": {...}}`) and call
 `registry.add_bench_view("NAME", "Title", "views/bench_NAME.js", ["T3"], "table")`. A test with no custom view still
 gets the generic chart, so a new benchmark test doesn't need one.
 

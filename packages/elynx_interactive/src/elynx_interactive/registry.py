@@ -117,6 +117,15 @@ add_bench_view(
     "seed_spread", "Seed spread", "views/bench_seeds.js",
     ["T3", "T4", "T5", "T5nn", "T6", "T7", "T8", "T8nn"], "runs",
 )  # fmt: skip
+# #148 part 2: views of the numbers the tests store from now on, and of T5, T9 and T10
+add_bench_view(
+    "confusion", "Confusion matrix", "views/bench_confusion.js", ["T3", "T4", "T8", "T9"],
+    "confusion",
+)  # fmt: skip
+add_bench_view("roc", "ROC curves", "views/bench_roc.js", ["T3", "T9"], "roc")
+add_bench_view("binned", "Score vs redshift", "views/bench_binned.js", ["T5"], "binned")
+add_bench_view("openset", "Unknown classes", "views/bench_openset.js", ["T9"], "summary")
+add_bench_view("drop", "Drop per family", "views/bench_drop.js", ["T10", "T10nn"], "folds")
 
 # ---------------------------------------------------------------------------- built-in exports
 # A selection becomes a small dataset first (`elynx subset --ids`); every other export then runs on

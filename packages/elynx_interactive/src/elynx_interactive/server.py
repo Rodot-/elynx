@@ -397,6 +397,14 @@ def create_app(
         path = bf(i).file(test, "results.json")
         return Response(bench.table_code(path, table, view), media_type="text/x-python")
 
+    @app.post("/api/benchmarks/{i}/tests/{test}/predictions")
+    def bench_predictions(i: int, test: str, body: dict) -> dict:
+        """Test objects of one setting (``fixed``), for example one confusion-matrix cell."""
+        try:
+            return bf(i).predictions(test, body.get("fixed"), int(body.get("limit", 500)))
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+
     @app.get("/api/benchmarks/{i}/tests/{test}/files/{name:path}")
     def bench_file(i: int, test: str, name: str) -> FileResponse:
         """A figure or the report of a test (only files inside the test's folder)."""

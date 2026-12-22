@@ -60,8 +60,16 @@ Back on **T3**, three more tabs look at the same results another way:
 - **Seed spread:** the dots are runs with different random starts. If two models' dots overlap, the difference
   between them may be chance.
 
-Other tests have their own: **T7** *Forecast error*, **T5nn** and **T6** *Coverage*, **T1** *elynx vs ELAsTiCC*
-and **T2** *Feature leakage* (see {doc}`../dashboard`).
+Two more show single objects and thresholds:
+
+- **Confusion matrix:** each row is a true class, each column the class it was put in. Click a cell, for example
+  SN Ibc put in SN II, to list those objects; if their dataset is open in the explorer, *Open* shows the light curve.
+- **ROC curves:** for one class, how many of its objects are found for each share of other objects wrongly
+  flagged. The closer to the top left, the better.
+
+Other tests have their own: **T7** *Forecast error*, **T5nn** and **T6** *Coverage*, **T5** *Score vs redshift*,
+**T9** *Unknown classes*, **T10** *Drop per family*, **T1** *elynx vs ELAsTiCC* and **T2** *Feature leakage* (see
+{doc}`../dashboard`).
 
 ## 4. Report, figures and how it was made
 

@@ -44,7 +44,8 @@ def test_test_detail_is_generic(client):
     assert t["other"] == {"class_rates": {"fine": {"TDE": 3.0}}}
     assert t["figures"] == ["cm.png"]  # only figure and report file types
     assert [v["name"] for v in t["views"]] == [
-        "gap_closed", "class_heatmap", "precision_recall", "by_window", "seed_spread"
+        "gap_closed", "class_heatmap", "precision_recall", "by_window", "seed_spread", "confusion",
+        "roc",
     ]  # fmt: skip
     assert client.get("/api/benchmarks/0/tests/T8").json()["views"][0]["name"] == "survey_matrix"
 
@@ -168,3 +169,43 @@ def test_views_of_148_registered_and_their_tables_exist(tmp_path):
         assert table in folder.test(test)["tables"]
     assert "T6" in views["coverage"]["tests"]
     assert (Path(__file__).parents[1] / "src/elynx_interactive/static/views/bench_kit.js").exists()
+
+
+def test_views_of_148_part2_and_predictions(tmp_path):
+    """#148 part 2: the new views, the per-object list behind a confusion cell, NaN as null."""
+    from conftest import write_view_bench
+    from elynx_interactive import registry
+    from elynx_interactive.bench import BenchFolder
+
+    bdir = write_view_bench(tmp_path)
+    folder = BenchFolder(bdir)
+    want = {"confusion": ("T3", "confusion"), "roc": ("T3", "roc"), "binned": ("T5", "binned"),
+            "openset": ("T9", "summary"), "drop": ("T10", "folds")}  # fmt: skip
+    views = {v["name"]: v for v in registry.bench_views()}
+    static = Path(__file__).parents[1] / "src/elynx_interactive/static"
+    for name, (test, table) in want.items():
+        v = views[name]
+        assert test in v["tests"] and v["table"] == table and (static / v["module"]).exists()
+        assert table in folder.test(test)["tables"]
+    assert {"T4", "T8", "T9"} <= set(views["confusion"]["tests"])
+    assert folder.test("T3")["predictions"] and not folder.test("T9")["predictions"]
+
+    # one confusion cell: TDE put in KN, for rf
+    fixed = {"window": "all", "level": "fine", "features": "lc", "model": "rf", "run": "transfer"}
+    got = folder.predictions("T3", {**fixed, "true": "TDE", "pred": "KN"}, limit=3)
+    assert got["n"] == 5 and len(got["rows"]) == 3
+    p = [r["p_max"] for r in got["rows"]]
+    assert p == sorted(p, reverse=True)  # most confident first
+    assert {r["MODEL"] for r in got["rows"]} == {"TDE"}
+    with pytest.raises(KeyError):
+        folder.predictions("T9")
+
+    client = TestClient(create_app(benchmarks=[bdir], token="t"), headers={"x-elynx-token": "t"})
+    r = client.post("/api/benchmarks/0/tests/T3/predictions",
+                    json={"fixed": {**fixed, "true": "KN", "pred": "KN"}})  # fmt: skip
+    assert r.status_code == 200 and r.json()["n"] == 40
+    assert client.post("/api/benchmarks/0/tests/T9/predictions", json={}).status_code == 404
+    # T9's per_class has a NaN: it's sent as null instead of breaking the page
+    rows = client.get("/api/benchmarks/0/tests/T9/tables/per_class/rows").json()
+    assert [r["caught"] for r in rows if r["class"] == "Mdwarf-flare"] == [None]
+    assert client.get("/api/benchmarks/0/tests/T9").status_code == 200

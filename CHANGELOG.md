@@ -21,6 +21,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   T3's class probabilities, T4's probabilities and internal-representation distances, and an isolation forest;
   AUC and the share of unknowns caught when 95% of known objects pass, for full light curves and the first 30
   days. T3 and T4 now save their elynx-trained models of the first seed (`save_models`, on by default).
+- **More benchmark views, part 2 of #148.** T3, T4, T8 and T9 now also store confusion counts; T3 and T9 store ROC
+  curves; T3, T4 and T8 store each test object's result (`predictions.parquet`). New tabs on `elynx ui`'s
+  Benchmarks page: a confusion matrix (click a cell to list its objects; elynx objects open in the explorer), ROC
+  curves, T5's scores against redshift, a T9 summary, and T10's drop per family. Rerun a test to fill its new tabs.
+- **Fix:** the Benchmarks page no longer fails on results with NaN in them (T9's per-class table had some).
 - **Run registry and `elynx runs` (#144, first step of the dashboard).** Long commands (`generate`, `add-*`,
   exports, `bench ...`) record themselves in `~/.local/state/elynx/runs/`: command, folder, progress events,
   heartbeat and log. `elynx runs list/show/logs/cancel/resume/prune` works from any terminal, on runs started

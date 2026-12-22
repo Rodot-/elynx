@@ -199,3 +199,12 @@ registry.add_bench_view; each is one JS module (like bench_gap.js).
   static/views/bench_*.js with shared bench_kit.js; T7 stores horizon bins only with cut=all and cut bins only with
   horizon=all, so the forecast view fixes the other to "all". Test folder: conftest.write_view_bench ("views_bench",
   also served in the browser tests).
+- #148 part 2 plan (2026-12-21, draft PR): store confusion counts (T3, T4, T8, T9), binned ROC curves (T3 one-vs-rest,
+  T9) and per-object predictions (Parquet next to results.json, first seed only); views: confusion matrix (click a
+  cell: elynx objects open in the explorer), ROC curves, T5 bias/scatter vs z (binned is already stored), T9
+  summary, T10 drop per family. Learning curves: own issue (need new runs).
+- Part 2 answers (Rodot-, PR #162, 2026-12-22): all agreed (first seed and full light curves only; ELAsTiCC by ID
+  with Copy ID; learning curves #165; build alongside #161). Built: benchmarks/stored.py (confusion_rows,
+  roc_rows with None at the end thresholds, Predictions), BenchFolder.predictions + POST .../predictions, views
+  bench_confusion/roc/binned/openset/drop.js. BenchFolder.results reads NaN/Infinity as None (FastAPI can't send
+  NaN; T9's per_class had NaN).

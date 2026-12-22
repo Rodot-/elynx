@@ -317,6 +317,44 @@ def test_benchmark_views_148(page, server, browser):
     assert not page.errors, page.errors
 
 
+VIEWS_148_2 = [
+    ("T3", "Confusion matrix"), ("T3", "ROC curves"), ("T5", "Score vs redshift"),
+    ("T9", "Unknown classes"), ("T9", "Confusion matrix"), ("T10", "Drop per family"),
+]  # fmt: skip
+
+
+def test_benchmark_views_148_part2(page, server, browser):
+    """#148 part 2: the new views draw; a confusion cell lists its objects."""
+    page.goto(f"{server}/?token={TOKEN}")
+    page.click("nav a:has-text('Benchmarks')")
+    page.select_option("select[aria-label='Benchmark folder']", label="views_bench")
+    for test, tab in VIEWS_148_2:
+        page.click(f"table.tests a:text-is('{test}')")
+        page.click(f"[role=tab]:has-text('{tab}')")
+        page.wait_for_selector(".tab-body .main-svg", timeout=20000)
+        page.wait_for_selector(".tab-body .bench-table tbody tr")
+        assert "No " not in page.locator(".tab-body p.status").first.inner_text(), (test, tab)
+        if (test, tab) == ("T9", "Unknown classes"):
+            page.wait_for_selector("#bench-openset-classes .main-svg")
+            shot(page, "bench_openset", browser)
+        if (test, tab) == ("T9", "Confusion matrix"):  # T9 stores no objects: says so
+            page.evaluate("document.getElementById('bench-confusion-plot')"
+                          ".emit('plotly_click', {points: [{x: 'TDE', y: 'AGN'}]})")  # fmt: skip
+            page.wait_for_selector(".bench-list p:has-text('only T3, T4 and T8')")
+    # T3: click the cell "TDE put in KN"; its 5 objects are listed, most confident first
+    page.click("table.tests a:text-is('T3')")
+    page.click("[role=tab]:has-text('Confusion matrix')")
+    page.wait_for_selector("#bench-confusion-plot .main-svg", timeout=20000)
+    page.select_option("select[aria-label='model']", "rf")
+    page.evaluate("document.getElementById('bench-confusion-plot')"
+                  ".emit('plotly_click', {points: [{x: 'KN', y: 'TDE'}]})")  # fmt: skip
+    page.wait_for_selector(".bench-list h3:has-text('TDE put in KN: 5 objects')")
+    assert page.locator(".bench-list tbody tr").count() == 5
+    assert page.locator(".bench-list button:has-text('Copy ID')").count() == 5  # not open here
+    shot(page, "bench_confusion", browser)
+    assert not page.errors, page.errors
+
+
 def test_folder_picker(page, server, browser):
     page.goto(f"{server}/?token={TOKEN}")
     page.wait_for_selector("#explorer-plot .main-svg", timeout=20000)
