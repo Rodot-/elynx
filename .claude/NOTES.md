@@ -468,3 +468,11 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   (`held_out = ELASTICC`); features from `survey_transfer.elasticc_survey_features` (LSST pivots from elynx's
   card; cached as `survey_features_elasticc.parquet`). No ELAsTiCC object is trained on; ref/t10 use all real
   surveys. T8 itself has no ELAsTiCC test (the issue's "optionally T8" was left out).
+
+## 2026-12-22: false (bogus) detections (#90)
+- User's answers: host term as a second number (`host_factor`, off unless set); add the false flux to FLUXCAL;
+  defaults LSST 450 (design value), ZTF 160, others 0; real/bogus score -> separate issue #176.
+- `elynx.bogus`: run-file `bogus` section (compat key), survey files hold the default density
+  (`bogus.density_per_deg2` in rubin.yaml, ztf.yaml). Own random stream `detection_rng(seed, i, survey, "bogus")`.
+- SIM_BOGUS 1 = detected only because of it (not counted for trigger/window/2048 flag); 2 = on a real detection
+  (counted). A first version used a single flag and moved one trigger in the end-to-end test.

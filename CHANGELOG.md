@@ -14,6 +14,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - **T11 tested on ELAsTiCC (#164).** `elynx bench survey-model-transfer` also tests on ELAsTiCC's LSST objects of
   the models elynx shares with it (`survey_model_transfer.elasticc`, on by default; skipped without the ELAsTiCC
   dataset). T8's wavelength-grid features are computed for them once (`survey_features_elasticc.parquet`).
+- **False (bogus) detections (#90).** A run file's `bogus` section adds false detections at the object's position:
+  each visit has a small chance (LSST 450 per square degree per visit, ZTF 160; other surveys none unless set),
+  with an S/N just above the detection limit added to `FLUXCAL`. Optionally more on bright hosts
+  (`host_factor`). They look like real detections in `PHOTFLAG`; the truth is in `SIM_BOGUS` (PHOT) and
+  `SIM_NBOGUS_<SURVEY>` (HEAD). They never set off the trigger unless `count_for_trigger: true`. Off by
+  default; own random numbers, so nothing else changes.
 - **Fixed: `add-survey` crashed** (`'list' object has no attribute 'step'`) since the dashboard's live runs (#149):
   a local list of the dataset's runs hid the progress module. It stopped before writing any data, leaving the run
   marked unfinished; running the same `add-survey` again continues it.

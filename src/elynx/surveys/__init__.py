@@ -70,6 +70,7 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
     # run-file atmosphere_per_visit: every made-up ground survey with an atmosphere (#57)
     if cfg.pop("_atmosphere_per_visit", False) and isinstance(cfg.get("atmosphere"), dict):
         cfg["atmosphere"] = {**cfg["atmosphere"], "per_visit": True}
+    run_bogus = cfg.pop("_bogus", None)  # the run file's bogus section (#90)
     builder = _BUILDERS[cfg.get("builder", name)]
     setup = builder(cfg)
     setup.plain_text_columns()
@@ -78,6 +79,10 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
         from elynx.detection import DetectionEfficiency
 
         setup.detection = DetectionEfficiency.from_cfg(cfg["detection"], DATA_DIR)
+    if run_bogus:
+        from elynx.bogus import BogusDetections
+
+        setup.bogus = BogusDetections.for_survey(run_bogus, setup.name, cfg)
     return wrap_noise_model(setup, cfg)
 
 
