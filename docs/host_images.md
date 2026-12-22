@@ -238,14 +238,14 @@ TRAIN_03 (62,593 hosts):
 | SDSS DR17 (single visits) | u g r i z | 0.396" | about 1.2–1.5" (typical values) | all | 2.5 GB | 136 fields, 2.3 GB |
 | ZTF reference images | g r i | 1.0" | 2.3–3.1" | 98% (i: 80%) | 1.5 GB | 30 images, 2.5 GB |
 
-**JWST (COSMOS-Web).** The COSMOS-Web survey imaged 0.54 deg² of COSMOS with JWST's NIRCam, about a quarter of the
+**JWST (COSMOS-Web).** The COSMOS-Web survey imaged 0.54 deg² of COSMOS with JWST's NIRCam, about a third of the
 hosts. Its DR1 mosaics ({ref}`Franco et al. 2026 <ref-franco2026>`, {ref}`Casey et al. 2023 <ref-casey2023>`) have 0.06" pixels, 4 to 17 times finer than the
 ground-based surveys', so the stamps are 256×256 (15" across) and show spiral arms, bars and faint neighbours. JWST
-stamps were made for TRAIN_03_dev only (17,533 hosts), not TRAIN_03.
+stamps were made for TRAIN_03_dev only: 5,936 of its 17,533 hosts (34%) have one, cut in 28 minutes with 8 jobs.
 
 | Survey | Bands | Pixel | Blur (FWHM) | Hosts with a stamp | Size | Tiles |
 |---|---|---|---|---|---|---|
-| COSMOS-Web DR1 (JWST NIRCam, 60 mas) | F115W F150W F277W F444W | 0.06" | 0.04–0.15" (instrument values) | TODO | TODO | 20 tiles × 4 bands, 59 GB |
+| COSMOS-Web DR1 (JWST NIRCam, 60 mas) | F115W F150W F277W F444W | 0.06" | 0.04–0.15" (instrument values) | 34% (TRAIN_03_dev) | 9.8 GB (TRAIN_03_dev) | 20 tiles × 4 bands, 59 GB |
 
 How the stamps are made:
 
@@ -265,14 +265,14 @@ How the stamps are made:
 **Calibration check.** For every tile and band, compact bright hosts are measured in a 6" aperture and compared with
 the COSMOS2020 catalogue (HSC, or CFHT for u; for JWST, UltraVISTA J for F115W and H for F150W). The median offsets are
 within ±0.15 mag (Legacy Surveys −0.10 to +0.02; Pan-STARRS1 +0.04 to +0.10; SDSS −0.03 to +0.15, noisy; ZTF −0.01 to
-+0.10; JWST TODO). No catalogue band is close to F277W or F444W, so those two aren't checked. This is the usual spread between surveys'
++0.10; JWST −0.02 to +0.07). No catalogue band is close to F277W or F444W, so those two aren't checked. This is the usual spread between surveys'
 filters and the catalogue's own magnitudes, so no survey is corrected; each tile's offset is stored
 (`TILE_ZP_OFFSET`) for anyone who wants to apply it.
 
 **Limits of real stamps.** They show the host at the catalogue redshift (only its brightness is matched), carry real
 neighbours that can overlap the host, and use one tile per host (where the stamp sits furthest inside). The PSF size
 of Pan-STARRS1, SDSS and JWST is a typical value per band, not measured per tile; for JWST it's the instrument's
-in-flight value, and the 60 mas mosaics are somewhat blurrier. JWST covers only the COSMOS-Web area, about a quarter of
+in-flight value, and the 60 mas mosaics are somewhat blurrier. JWST covers only the COSMOS-Web area, about a third of
 the hosts.
 
 ## Limits

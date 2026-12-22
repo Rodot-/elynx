@@ -124,7 +124,7 @@ SOURCES: dict[str, Source] = {
         typical_psf_fwhm={"g": 2.1, "r": 2.0, "i": 2.0},
     ),
     # COSMOS-Web DR1 NIRCam mosaics (issue #25): 20 tiles of 0.06" pixels covering 0.54 deg²,
-    # about a quarter of the COSMOS hosts. The mosaics are rotated by 20°, so stamps are
+    # about a third of the COSMOS hosts. The mosaics are rotated by 20°, so stamps are
     # resampled. Bigger stamps than the ground-based surveys, since the pixels are 4-17x smaller.
     "jwst": Source(
         name="jwst",

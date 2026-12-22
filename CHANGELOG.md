@@ -18,7 +18,7 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   `SIM_SPEC_CONFIRMED`. New `elynx add-specz` gives a finished dataset the same values a new run would. `simple`
   stays the default and the training run file keeps `tides`.
 - **Real JWST host images (#25).** `elynx add-real-host-images -s jwst` cuts 256×256 stamps (0.06" pixels) in F115W,
-  F150W, F277W and F444W from the COSMOS-Web DR1 NIRCam mosaics, for the quarter of hosts they cover.
+  F150W, F277W and F444W from the COSMOS-Web DR1 NIRCam mosaics, for the third of hosts they cover (TRAIN_03_dev: 5,936 of 17,533).
   `scripts/fetch_host_image_sources.py jwst` downloads the mosaics (59 GB). When a source's tiles are tilted and
   resampled, the stamp now also keeps the noise image.
 - **Benchmark T11, survey and model transfer together (#142).** New `elynx bench survey-model-transfer`: for each
