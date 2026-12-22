@@ -29,6 +29,7 @@ from .compare import derive
 from .features import BANDS
 from .progress import Steps
 from .report import Report
+from .stored import Predictions, confusion_rows, roc_rows
 
 logger = logging.getLogger(__name__)
 
@@ -285,8 +286,9 @@ def run_classify(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
             windows[k[6:]] = (k, f"elasticc_{k[6:]}")
     rates = class_rates(cfg["train"], cmap) if "train" in cfg else {"fine": {}, "broad": {}}
     save_dir = Path(cfg["run_dir"]) / "T3" / "models" if cc.get("save_models", True) else None
-    rows, per_class = [], []
+    rows, per_class, confusion, roc = [], [], [], []
     rep = Report(Path(cfg["run_dir"]) / "T3", "T3: classification from features", cfg)
+    preds = Predictions(rep.folder)
     figs = []
     steps = Steps("T3", len(windows) * 2 * len(variants) * len(seeds))
     for wname, (ka, kb) in windows.items():
@@ -317,12 +319,28 @@ def run_classify(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
                         runs["upper" if kind != "guess" else "guess"] = (
                             yb[tb].to_numpy(), mu.predict(xb[tb]),
                         )  # fmt: skip
+                        fitted = {"transfer": (m, xb[tb], xb_all.iloc[tb]),
+                                  "elynx": (m, xa[ta], xa_all.iloc[ta]),
+                                  "upper": (mu, xb[tb], xb_all.iloc[tb])}  # fmt: skip
                         if kind == "guess":
                             runs.pop("transfer")
                         for rname, (yt, yp) in runs.items():
                             rows.append({"window": wname, "level": level, "features": vname,
                                          "model": kind, "run": rname, "seed": seed,
                                          **scores(yt, yp, w)})  # fmt: skip
+                            if seed == seeds[0] and kind != "guess":
+                                lab = {"window": wname, "level": level, "features": vname,
+                                       "model": kind, "run": rname}  # fmt: skip
+                                confusion += confusion_rows(yt, yp, lab)
+                                if wname == "all":
+                                    fm, fx, fids = fitted[rname]
+                                    proba = fm.predict_proba(fx)
+                                    preds.add(lab, fids, yt, yp, proba.max(axis=1))
+                                    if rname != "elynx":
+                                        for j, c in enumerate(fm.classes_):
+                                            roc += roc_rows(
+                                                yt == c, proba[:, j], {**lab, "class": str(c)}, 50
+                                            )
                             if seed == seeds[0] and kind != "guess" and rname != "elynx":
                                 cl = sorted(np.unique(yt))
                                 pr, rc, f1, n = precision_recall_fscore_support(
@@ -396,6 +414,9 @@ def run_classify(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
     rep.add_numbers("gap_closed", gap.to_dict(orient="records"))
     rep.add_numbers("per_class", pc.to_dict(orient="records"))
     rep.add_numbers("class_rates", rates)
+    rep.add_numbers("confusion", confusion)
+    rep.add_numbers("roc", roc)
+    preds.write()
     path = rep.write()
     logger.info("T3 report: %s", path)
     return path

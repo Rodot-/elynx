@@ -31,6 +31,7 @@ from .classes import BenchClassMap
 from .classify import LC_FEATURES, model_path
 from .compare import derive
 from .report import Report
+from .stored import confusion_rows, roc_rows
 
 logger = logging.getLogger(__name__)
 
@@ -320,6 +321,37 @@ def summarize(scores: pd.DataFrame, keep_known: float = 0.95) -> tuple[pd.DataFr
     return pd.DataFrame(rows), pd.DataFrame(per)
 
 
+def curves(scores: pd.DataFrame) -> tuple[list[dict], list[dict]]:
+    """ROC curves of every score, and where the unknown objects are put (full light curves).
+
+    Parameters
+    ----------
+    scores : DataFrame
+        From :func:`score_features` and :func:`score_networks`.
+
+    Returns
+    -------
+    (roc, confusion)
+        ``roc``: binned ROC curves (unknown = positive), one per (window, source, level,
+        features, model, score). ``confusion``: for window "all" and the classifiers' scores,
+        counts of each unknown class (``true``) by the known class it is put in (``pred``).
+    """
+    keys = ["window", "source", "level", "features", "model", "score"]
+    roc: list[dict] = []
+    confusion: list[dict] = []
+    seen: set[tuple] = set()
+    for k, g in scores.groupby(keys, sort=False):
+        lab = dict(zip(keys, k, strict=True))
+        roc += roc_rows(g["UNKNOWN"].to_numpy(), g["value"].to_numpy(), lab)
+        un = g[g["UNKNOWN"] & (g["PREDICTED"].astype(str) != "")]
+        # every score of one classifier puts objects in the same class: count them once
+        if lab["window"] == "all" and len(un) and k[:-1] not in seen:
+            seen.add(k[:-1])
+            lab = {c: v for c, v in lab.items() if c != "score"}
+            confusion += confusion_rows(un["MODEL"], un["PREDICTED"], lab)
+    return roc, confusion
+
+
 def run_openset(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = None) -> Path:
     """Run T9 and write its report to ``<run_dir>/T9``.
 
@@ -406,6 +438,9 @@ def run_openset(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = N
     rep.table(per_class.set_index("class"))
     rep.add_numbers("summary", summary.to_dict("records"))
     rep.add_numbers("per_class", per_class.to_dict("records"))
+    roc, confusion = curves(scores)
+    rep.add_numbers("roc", roc)
+    rep.add_numbers("confusion", confusion)
     path = rep.write()
     logger.info("T9 report: %s", path)
     return path

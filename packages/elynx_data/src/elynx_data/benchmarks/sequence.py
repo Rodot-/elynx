@@ -29,6 +29,7 @@ from .classes import BenchClassMap
 from .classify import scores
 from .progress import Steps
 from .report import Report
+from .stored import Predictions, confusion_rows
 
 logger = logging.getLogger(__name__)
 
@@ -259,7 +260,7 @@ def train_and_predict(
     sc: dict,
     device: Any,
     save_to: Path | None = None,
-) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+) -> dict[str, tuple[np.ndarray, np.ndarray, pd.DataFrame]]:
     """Train one network on one export and predict the test split of others.
 
     Parameters
@@ -284,7 +285,9 @@ def train_and_predict(
     Returns
     -------
     dict
-        Name -> (true labels, predicted labels), as class names.
+        Name -> (true labels, predicted labels, objects), labels as class names; ``objects`` has
+        ``DATASET``, ``MODEL``, ``SNID`` and ``p_max`` (the predicted class's probability) of each
+        test object, in the same order.
     """
     import torch
 
@@ -315,7 +318,7 @@ def train_and_predict(
     lossf = torch.nn.CrossEntropyLoss(weight=weight)
     best, best_state, bad, epoch = -1.0, None, 0, 0
 
-    def run(loader, table, train, enc):
+    def run(loader, table, train, enc, collect=None):
         net.train(train)
         ys, ps = [], []
         for b in loader:
@@ -335,6 +338,12 @@ def train_and_predict(
                     opt.step()
             ys.append(y[keep].cpu().numpy())
             ps.append(out.argmax(-1).detach().cpu().numpy())
+            if collect is not None:
+                k = keep.cpu().numpy()
+                collect["index"].append(b["index"].cpu().numpy()[k])
+                collect["cls"].append(b["class"].long().cpu().numpy()[k])
+                prob = torch.softmax(out.detach(), -1).max(-1).values
+                collect["p_max"].append(prob.cpu().numpy())
         return np.concatenate(ys), np.concatenate(ps)
 
     for epoch in range(int(sc.get("epochs", 100))):
@@ -359,8 +368,16 @@ def train_and_predict(
     for name, (d, s) in test_dirs.items():
         table = torch.as_tensor(_label_table(d, s, level, cmap, names), device=device)
         te = make_loader(d, "test", batch_size=ebs, in_memory=True)
-        y, p = run(te, table, False, enc if d == train_dir else _Encoder(d, device))
-        out[name] = (np.array(names)[y], np.array(names)[p])
+        got: dict[str, list] = {"index": [], "cls": [], "p_max": []}
+        y, p = run(te, table, False, enc if d == train_dir else _Encoder(d, device), got)
+        keys = te.dataset.keys(np.concatenate(got["index"]))
+        models = json.loads((Path(d) / "manifest.json").read_text())["class_map"]["labels"]
+        objs = pd.DataFrame({
+            "DATASET": [k[0] for k in keys], "SNID": [str(k[1]) for k in keys],
+            "MODEL": np.array(models)[np.concatenate(got["cls"])],
+            "p_max": np.concatenate(got["p_max"]),
+        })  # fmt: skip
+        out[name] = (np.array(names)[y], np.array(names)[p], objs)
     logger.info("T4 %s %s %s photoz=%s seed %d: best val %.3f, %d epochs", side, level, kind,
                 use_photoz, seed, best, epoch + 1)  # fmt: skip
     return out
@@ -399,7 +416,9 @@ def run_sequence(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
         torch.cuda.set_per_process_memory_fraction(min(frac, 1.0))
     ex = make_exports(cfg, paths)
     tests = {"elynx": (ex["elynx"], "elynx"), "elasticc": (ex["elasticc"], "elasticc")}
-    rows = []
+    rows: list[dict] = []
+    confusion: list[dict] = []
+    preds = Predictions(Path(cfg["run_dir"]) / "T4")
     photoz = [False, True] if sc.get("host_features", True) else [False]
     n_seeds = len(sc.get("seeds", [0, 1, 2]))
     steps = Steps("T4", 2 * len(sc.get("models", ["gru", "transformer"])) * len(photoz) * n_seeds)
@@ -420,14 +439,26 @@ def run_sequence(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
                                            side="elasticc", **common)  # fmt: skip
                     runs = {"transfer": pa["elasticc"], "elynx": pa["elynx"],
                             "upper": pb["elasticc"]}  # fmt: skip
-                    for rn, (yt, yp) in runs.items():
-                        rows.append({"level": level, "model": kind,
-                                     "features": "lc+photoz" if use_photoz else "lc",
-                                     "run": rn, "seed": seed, **scores(yt, yp)})  # fmt: skip
-    return write_report(cfg, rows, {lv: len(_names(cmap, lv)) for lv in ("fine", "broad")})
+                    first = seed == int(sc.get("seeds", [0])[0])
+                    for rn, (yt, yp, objs) in runs.items():
+                        lab = {
+                            "level": level,
+                            "model": kind,
+                            "features": "lc+photoz" if use_photoz else "lc",
+                            "run": rn,
+                        }
+                        rows.append({**lab, "seed": seed, **scores(yt, yp)})  # fmt: skip
+                        if first:
+                            confusion += confusion_rows(yt, yp, lab)
+                            preds.add(lab, objs, yt, yp, objs["p_max"])
+    preds.write()
+    n_classes = {lv: len(_names(cmap, lv)) for lv in ("fine", "broad")}
+    return write_report(cfg, rows, n_classes, confusion)
 
 
-def write_report(cfg: dict, rows: list[dict], n_classes: dict[str, int]) -> Path:
+def write_report(
+    cfg: dict, rows: list[dict], n_classes: dict[str, int], confusion: list[dict] | None = None
+) -> Path:
     """Write T4's report from its runs.
 
     Parameters
@@ -438,6 +469,8 @@ def write_report(cfg: dict, rows: list[dict], n_classes: dict[str, int]) -> Path
         One row per (level, model, features, run, seed) with its scores.
     n_classes : dict
         Level -> number of classes (guessing scores 1 / n in balanced accuracy).
+    confusion : list of dict, optional
+        Confusion counts of the first seed (:func:`~.stored.confusion_rows`).
 
     Returns
     -------
@@ -470,6 +503,7 @@ def write_report(cfg: dict, rows: list[dict], n_classes: dict[str, int]) -> Path
     rep.section("All runs")
     rep.table(summ.set_index("level"))
     rep.add_numbers("runs", rows)
+    rep.add_numbers("confusion", confusion or [])
     path = rep.write()
     logger.info("T4 report: %s", path)
     return path

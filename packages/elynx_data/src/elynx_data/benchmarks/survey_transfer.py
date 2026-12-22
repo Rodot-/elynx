@@ -31,6 +31,7 @@ from .classify import scores, split
 from .features import object_features
 from .progress import Steps
 from .report import Report
+from .stored import Predictions, confusion_rows
 
 logger = logging.getLogger(__name__)
 
@@ -238,7 +239,8 @@ def run_surveys(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
     obj = df[["MODEL", "SNID"]].drop_duplicates().reset_index(drop=True)
     key = df["MODEL"] + "/" + df["SNID"]
     x = df[feats].to_numpy(float)
-    rows, counts = [], []
+    rows, counts, confusion = [], [], []
+    preds = Predictions(Path(cfg["run_dir"]) / "T8")
     steps = Steps("T8", len(seeds))
     for seed in seeds:
         steps(f"seed {seed}")
@@ -280,7 +282,13 @@ def run_surveys(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
                     yt = y[te].to_numpy()
                     r = {"seed": seed, "level": level, "held_out": held, "train": name,
                          "n_train_rows": int(tr.sum())}  # fmt: skip
-                    r.update(scores(yt, clf.predict(x[te])))
+                    yp = clf.predict(x[te])
+                    r.update(scores(yt, yp))
+                    if seed == seeds[0]:
+                        lab = {"level": level, "held_out": held, "train": name}
+                        confusion += confusion_rows(yt, yp, lab)
+                        pmax = clf.predict_proba(x[te]).max(axis=1)
+                        preds.add(lab, df[te], yt, yp, pmax)
                     if reg is not None:
                         zt = df["SIM_REDSHIFT_CMB"][te].to_numpy(float)
                         mz = metrics(zt, reg.predict(x[te]), "z")
@@ -317,6 +325,8 @@ def run_surveys(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
     rep.table(pd.DataFrame(counts).set_index("survey"))
     rep.add_numbers("runs", rows)
     rep.add_numbers("test_counts", counts)
+    rep.add_numbers("confusion", confusion)
+    preds.write()
     path = rep.write()
     logger.info("T8 report: %s", path)
     return path

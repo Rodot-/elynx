@@ -376,6 +376,16 @@ def test_run_classify_end_to_end(tmp_path):
     g = [r for r in res["gap_closed"] if r["level"] == "fine"][0]
     assert g["upper"] > 0.9 and g["transfer"] > 0.8 and 0.5 < g["gap_closed"] <= 1.2
     assert "Confusion matrix" in path.read_text()
+    # #148 part 2: confusion counts, ROC curves, per-object results
+    cm = [r for r in res["confusion"] if r["level"] == "fine" and r["run"] == "upper"]
+    assert sum(r["n"] for r in cm) == 40  # 20% of 2 x 100 ELAsTiCC objects
+    assert {r["true"] for r in cm} == {"TDE", "KN_K17"}
+    assert {r["run"] for r in res["roc"]} == {"transfer", "upper"}
+    assert {r["class"] for r in res["roc"] if r["level"] == "fine"} == {"TDE", "KN_K17"}
+    pred = pd.read_parquet(tmp_path / "run" / "T3" / "predictions.parquet")
+    one = pred[(pred["level"] == "fine") & (pred["run"] == "upper") & (pred["features"] == "lc")]
+    assert len(one) == 40 and one["SNID"].astype(str).str.match(r"(TDE|KN_K17)\d+").all()
+    assert (one["p_max"] >= 0.5).all()  # two classes: the top probability is at least 1/2
 
 
 def test_domain_auc_finds_the_shifted_feature():
@@ -835,6 +845,15 @@ def test_run_openset_end_to_end(tmp_path):
     assert by[("isolation forest", "", "isolation score")]["auc"] > 0.95
     assert by[("isolation forest", "", "isolation score")]["n_unknown"] == 150
     assert {r["class"] for r in res["per_class"]} == {"AGN"}
+    roc = [r for r in res["roc"] if r["source"] == "isolation forest"]
+    assert roc and roc[0]["auc"] == pytest.approx(
+        by[("isolation forest", "", "isolation score")]["auc"]
+    )
+    cm = res["confusion"]
+    assert cm and {r["true"] for r in cm} == {"AGN"} and "score" not in cm[0]
+    # each classifier is counted once: its 150 unknown objects
+    per = pd.DataFrame(cm).groupby(["level", "features", "model"])["n"].sum()
+    assert (per == 150).all()
 
 
 def test_network_embed_feeds_the_head_and_saves(tmp_path):
@@ -851,3 +870,36 @@ def test_network_embed_feeds_the_head_and_saves(tmp_path):
         assert torch.allclose(net.head(z), net(x, mask, obj))
     p = network_path(tmp_path, "fine", "gru", True)
     assert p.name == "fine_gru_lc+photoz.pt"
+
+
+def test_stored_confusion_roc_predictions(tmp_path):
+    """The extra numbers for the dashboard's views (#148 part 2)."""
+    from elynx_data.benchmarks.stored import Predictions, confusion_rows, roc_rows
+
+    rows = confusion_rows(["a", "a", "b", "b", "b"], ["a", "b", "b", "b", "a"], {"run": "x"})
+    got = {(r["true"], r["pred"]): r["n"] for r in rows}
+    assert got == {("a", "a"): 1, ("a", "b"): 1, ("b", "a"): 1, ("b", "b"): 2}
+    assert all(r["run"] == "x" for r in rows)
+
+    rng = np.random.default_rng(0)
+    pos = np.r_[np.ones(500, bool), np.zeros(500, bool)]
+    score = rng.normal(0, 1, 1000) + pos  # separable on average
+    roc = roc_rows(pos, score, {"k": 1}, points=50)
+    assert 40 <= len(roc) <= 53
+    assert (roc[0]["fpr"], roc[0]["tpr"]) == (0.0, 0.0)
+    assert (roc[-1]["fpr"], roc[-1]["tpr"]) == (1.0, 1.0)
+    fpr = [r["fpr"] for r in roc]
+    assert fpr == sorted(fpr)  # thresholds go down, so rates go up
+    from sklearn.metrics import roc_auc_score
+
+    assert roc[0]["auc"] == pytest.approx(roc_auc_score(pos, score))
+    assert np.trapezoid([r["tpr"] for r in roc], fpr) == pytest.approx(roc[0]["auc"], abs=0.02)
+    assert roc_rows(np.ones(5, bool), np.arange(5.0), {}) == []
+
+    pr = Predictions(tmp_path)
+    ids = pd.DataFrame({"DATASET": ["D"] * 3, "MODEL": ["m1", "m2", "m2"], "SNID": [1, 2, 3]})
+    pr.add({"run": "x"}, ids, ["a", "b", "b"], ["a", "a", "b"], [0.9, 0.6, 0.7])
+    out = pd.read_parquet(pr.write())
+    assert list(out.columns) == ["run", "DATASET", "MODEL", "SNID", "true", "pred", "p_max"]
+    assert out["SNID"].astype(str).tolist() == ["1", "2", "3"]
+    assert Predictions(tmp_path / "none").write() is None
