@@ -79,6 +79,7 @@ COMPAT_KEYS = (
     "negative_flux",
     "training",
     "sed_extension",
+    "atmosphere_per_visit",
 )
 
 
@@ -127,6 +128,8 @@ def compat_value(cfg: dict, key: str) -> object:
         return training_settings(cfg)
     if key == "sed_extension":
         return sed_extension_settings(cfg)
+    if key == "atmosphere_per_visit":  # datasets made before #57 have no key: off
+        return bool(cfg.get(key))
     return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
 
 
@@ -361,8 +364,29 @@ def build_surveys(cfg: dict) -> list:
     list of Survey
         In the order of ``cfg["surveys"]``; the first sets the reference time axis.
     """
-    overrides = cfg.get("survey_overrides", {}) or {}
-    return [build_survey(name, overrides.get(name)) for name in cfg["surveys"]]
+    return [build_survey(name, survey_overrides(cfg, name)) for name in cfg["surveys"]]
+
+
+def survey_overrides(cfg: dict, name: str) -> dict:
+    """The run file's changes to one survey: ``survey_overrides`` and run-wide switches.
+
+    Parameters
+    ----------
+    cfg : dict
+        The run configuration.
+    name : str
+        The survey's configuration name.
+
+    Returns
+    -------
+    dict
+        Passed to :func:`elynx.surveys.build_survey`. ``atmosphere_per_visit: true`` adds
+        ``_atmosphere_per_visit`` (only made-up ground surveys with an atmosphere use it).
+    """
+    out = dict((cfg.get("survey_overrides", {}) or {}).get(name) or {})
+    if cfg.get("atmosphere_per_visit"):
+        out["_atmosphere_per_visit"] = True
+    return out
 
 
 def class_seed(seed: int, cname: str, purpose: str = "sim") -> int:
@@ -943,6 +967,14 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
                 cols.append("SIM_HOSTGAL_PSFFLUXCAL")
             else:
                 log("  note: this dataset has no SIM_HOSTGAL_PSFFLUXCAL column; it isn't written")
+    if any(getattr(s, "visit_atmosphere", None) is not None for s in surveys):
+        cols = meta.setdefault("phot_columns", [])
+        for c in ("SIM_AIRMASS", "SIM_PWV_MM", "SIM_ATM_DMAG"):
+            if c not in cols:
+                if run["run_id"] == 1:
+                    cols.append(c)
+                else:
+                    log(f"  note: this dataset has no {c} column; it isn't written")
     if sed_extension_settings(cfg) is not None:  # a compatibility key: the same in every run
         cols = meta.setdefault("phot_columns", [])
         if "SIM_SEDEXT" not in cols:

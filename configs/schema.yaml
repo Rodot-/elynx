@@ -63,6 +63,8 @@ settings:
    help: "Share of a band that must lie inside the model's wavelength range"}
 - {key: sed_extension, type: any, default: null, group: Surveys,
    help: "true or {index: 2, max_wavelength: null}: extend spectra past their red edge so infrared bands are kept"}
+- {key: atmosphere_per_visit, type: bool, default: false, group: Surveys,
+   help: "Made-up ground surveys: a different airmass and water vapour for every visit, calibrated on a G star"}
 # --------------------------------------------------------------------------------- Redshift
 - {key: redshift.distribution, type: choice, default: rate, choices: [rate, uniform, rate_weighted_uniform, mixture],
    group: Redshift, common: true, help: "How redshifts are drawn (see the Rates page of the docs)"}

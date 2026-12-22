@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **A different atmosphere for every visit (#57).** Made-up ground surveys can give each visit its own airmass
+  (from the site's latitude, the object's declination and the hour angle) and water vapour (per night), with
+  `atmosphere: {per_visit: true}` or `atmosphere_per_visit: true` in the run file (off by default). Each visit is
+  calibrated on a G star (the Sun's CALSPEC spectrum; `scripts/fetch_star_spectrum.py`), so only the colour error is
+  left. New PHOT columns `SIM_AIRMASS`, `SIM_PWV_MM`, `SIM_ATM_DMAG`. New made-up ground surveys record a site
+  `latitude`.
 - **HST host stamps on the sky's frame (#167).** GalSim's COSMOS pictures (and their bulge+disk fits) came in the
   HST camera's frame; they are now mirrored and turned by 260.2°, so a stored stamp has north up like the real
   survey stamps (exact matches: median 0.4° from Legacy Surveys, was 40.5°). `HOSTIMG.json` and `BULGE.json` are

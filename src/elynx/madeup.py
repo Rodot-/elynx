@@ -19,6 +19,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 import yaml
 
+from elynx.visit_atmosphere import LATITUDE_RANGE
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from typing import Any
@@ -242,10 +244,16 @@ def _atmosphere(recipe: dict, site: str, seed: int, index: int, attempt: int) ->
     if spec in (True, "default"):
         spec = DEFAULT_ATMOSPHERE
     rng = np.random.default_rng(np.random.SeedSequence([seed, index, attempt, 55]))
-    return {
+    out = {
         "airmass": round(float(_pick(rng, spec.get("airmass", DEFAULT_ATMOSPHERE["airmass"]))), 3),
         "pwv_mm": round(float(_pick(rng, spec.get("pwv_mm", DEFAULT_ATMOSPHERE["pwv_mm"]))), 2),
     }
+    # site latitude (issue #57; drawn after the values above, so they don't change)
+    lat = float(rng.uniform(*LATITUDE_RANGE))
+    out["latitude"] = round(lat if rng.random() < 0.5 else -lat, 2)
+    if spec.get("per_visit"):
+        out["per_visit"] = True
+    return out
 
 
 def _plain(x: Any) -> Any:

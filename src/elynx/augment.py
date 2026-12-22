@@ -67,6 +67,7 @@ from elynx.pipeline import (
     compat_value,
     git_commit,
     negative_flux,
+    survey_overrides,
     write_madeup_files,
 )
 from elynx.simulate import (
@@ -430,6 +431,7 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                         rng,
                         det_key,
                         host_i,
+                        dec=float(h["DEC"]),
                     )
             elif s.kind == "followup":
                 trig_label = s.meta["followup"].get("trigger_survey", "LSST")
@@ -645,7 +647,7 @@ def add_surveys(
     old_labels = {s.name for s in old_surveys}
     added_before = {a["label"] for a in meta.get("added_surveys", [])}
     overrides = cfg.get("survey_overrides", {}) or {}
-    new_surveys = [build_survey(n, overrides.get(n)) for n in survey_names]
+    new_surveys = [build_survey(n, survey_overrides(cfg, n)) for n in survey_names]
     labels = [s.name for s in new_surveys]
     for s in new_surveys:
         if s.name in old_labels and not (overwrite_survey and s.name in added_before):
