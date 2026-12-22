@@ -5,7 +5,7 @@
 # (checks a run file before it starts) and by the docs (the settings table on the Configuration
 # page). tests/test_schema.py checks it against configs/default.yaml, every run file in
 # configs/runs/, and the defaults the code uses (elynx.spectra.SPECTRA_DEFAULTS,
-# elynx.specz.TIDES_DEFAULTS), so a new setting can't be left out.
+# elynx.specz.TIDES_DEFAULTS and ELASTICC_DEFAULTS), so a new setting can't be left out.
 #
 # Fields:
 #   key      dotted name (class_sizes.mode = class_sizes: {mode: ...})
@@ -122,8 +122,8 @@ settings:
 - {key: hosts.sed, type: bool, default: false, group: Hosts, help: "Store each host's spectrum"}
 - {key: hosts.safe_columns, type: bool, default: false, group: Hosts,
    help: "Extra host-truth columns (SIM_HOST_ZLIB, SIM_HOST_OBJID, REDSHIFT_FINAL_SOURCE)"}
-- {key: hosts.specz.model, type: choice, default: simple, choices: [simple, tides], group: Hosts, common: true,
-   help: "Which hosts get a spectroscopic redshift: simple (magnitude limit) or tides (4MOST TiDES)"}
+- {key: hosts.specz.model, type: choice, default: simple, choices: [simple, tides, elasticc], group: Hosts, common: true,
+   help: "Which objects get a spectroscopic redshift: simple (magnitude limit), tides (4MOST TiDES) or elasticc (as ELAsTiCC)"}
 - {key: hosts.specz.mag_limit, type: float, default: 22.5, unit: mag, group: Hosts,
    help: "simple: hosts brighter than this can get a spec-z"}
 - {key: hosts.specz.efficiency, type: float, default: 0.5, group: Hosts, help: "simple: share of those that do"}
@@ -144,6 +144,16 @@ settings:
 - {key: hosts.specz.dec_max, type: float, default: 5.0, unit: deg, group: Hosts, help: "tides: northern edge of 4MOST's sky"}
 - {key: hosts.specz.b_min, type: float, default: 15.0, unit: deg, group: Hosts,
    help: "tides: distance from the Milky Way's plane"}
+- {key: hosts.specz.ddf_by, type: choice, default: position, choices: [position, visits], group: Hosts,
+   help: "elasticc: how an LSST deep field is found (near a field centre, or many LSST visits)"}
+- {key: hosts.specz.ddf_radius, type: float, default: 1.75, unit: deg, group: Hosts,
+   help: "elasticc: distance from a deep-field centre (ddf_by position)"}
+- {key: hosts.specz.ddf_visits_per_day, type: float, default: 1.0, group: Hosts,
+   help: "elasticc: LSST visits per day that mark a deep field (ddf_by visits)"}
+- {key: hosts.specz.spec_confirm, type: bool, default: true, group: Hosts,
+   help: "elasticc: also classify some transients from their own spectrum (they get its redshift)"}
+- {key: hosts.specz.class_factors, type: dict, default: {}, group: Hosts,
+   help: "elasticc: class name -> chance factor of that classification (default: by broad class, as ELAsTiCC)"}
 # ---------------------------------------------------------------------------------- Effects
 - {key: mw_dust.enabled, type: bool, default: true, group: Effects, help: "Milky Way dust"}
 - {key: mw_dust.sfd_scale, type: float, default: 0.86, group: Effects, help: "Scale of the SFD dust map"}

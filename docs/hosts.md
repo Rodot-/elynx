@@ -285,8 +285,47 @@ if all of these hold:
 
 `SIM_SPECZ_SELECTED` is 1 when steps 1 and 2 pass, before the host brightness and the success chance. The
 selection uses the light curve as stored, so a `window` that keeps fewer than 50 days after the last detection
-means no host passes step 2. ELAsTiCC used 4MOST efficiency files from LSST DESC that aren't public; issue #135 is
-about adding them later.
+means no host passes step 2.
+
+`model: elasticc` gives objects the redshift information ELAsTiCC's objects have
+([issue #135](https://github.com/Rodot-/elynx/issues/135)). It reads the three efficiency files of PLAsTiCC
+([Kessler et al. 2019](#ref-kessler2019), Sec. 6), which ELAsTiCC used under other names
+(`PLASTICC_ORIGINAL_*`; that they are the same files is assumed, see
+[issue #141](https://github.com/Rodot-/elynx/issues/141)). `python scripts/fetch_plasticc_searcheff.py` downloads them.
+
+1. **Deep field or not** (`SIM_LSST_DDF`): within 1.75° of one of LSST's six deep-field pointings (COSMOS, ECDFS,
+   XMM-LSS, ELAIS-S1 and the two EDFS pointings; centres measured from the Rubin cadence), `ddf_radius`. With
+   `ddf_by: visits`, an object is in a deep field when LSST visits it at least once a day on average over its light
+   curve (`ddf_visits_per_day`). On TRAIN_03_dev the two rules agree on 164 of the 165 objects found by position;
+   the visit rule adds 88 more just outside the circles.
+2. **The transient is classified from its own spectrum** (`SIM_SPEC_CONFIRMED`, `spec_confirm`) with a chance that
+   depends on its true peak magnitude in LSST's i band (`SIM_PEAKMAG_LSST_i`, from the noiseless curve): 100% to
+   i = 20.7, 50% at about 22.2, none past 24.2 (DES's curve made 0.2 mag deeper), times a factor per class. The
+   factors are ELAsTiCC's (`SEARCHEFF_SPEC_SCALE` in its public run file), set by broad class: SN Ia 0.003, other
+   supernovae and SLSNe 0.008, TDE 0.2, kilonovae 1.0, and 0 for ILOT, CART and PISN (ELAsTiCC never classified
+   those). elynx's own broad classes (fast transients, SLSN-II) get 0.008. A class file can set its own
+   `spec_confirm_factor`, and a run file `class_factors: {CLASS: factor}`. A classified object takes its redshift
+   from its own spectrum.
+3. **The host gets a spec-z** with a chance that depends only on the true redshift: in the wide survey 100% below
+   z = 0.02, about 7% at z = 0.1–0.25, 2% at 0.5 and none past 0.9; in the deep fields about 80% to z = 0.35, 50% at
+   0.55 and none past 1.3 ("from J. Newman's 4MOST projections").
+
+The redshift then comes from the transient's spectrum, else the host's spec-z, else the photo-z
+(`REDSHIFT_FINAL_SOURCE`: `specz_confirmed`, `specz`, `photoz`). `scatter` and `outlier_fraction` work as for the
+other models. Each object draws from its own random numbers, so `elynx add-specz -d DIR` gives a finished dataset
+exactly what a new run with `model: elasticc` would (a test checks this). It rewrites only the redshift columns
+and adds the three new ones.
+
+Share of TRAIN_03_dev's 28,554 objects with a spectroscopic redshift (elasticc and tides computed without changing
+the dataset; tides with its own random numbers):
+
+| Model | Any spec-z redshift | z < 0.1 | 0.1–0.3 | 0.5–1 | Kilonovae classified |
+|---|---|---|---|---|---|
+| `simple` (as stored) | 31.3% | 43% | 42% | 23% | — |
+| `tides` | 10.3% | 13% | 16% | 7% | — |
+| `elasticc` | 4.6% (host 4.3%, classified 0.5%) | 40% | 8% | 1% | 42% |
+
+The training run file keeps `tides`, which follows 4MOST's newer survey plan.
 
 ## New columns
 

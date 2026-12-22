@@ -37,7 +37,7 @@ import yaml
 from . import recipe
 
 KINDS = ("generate", "resume", "append", "add_survey", "subset", "host_images", "host_bulges",
-         "real_host_images", "host_seds", "spectra")  # fmt: skip
+         "real_host_images", "host_seds", "spectra", "specz")  # fmt: skip
 
 
 def _read_manifest(path: Path) -> dict[str, tuple[str, str]]:
@@ -354,6 +354,10 @@ def replay(task: dict) -> None:
         add_spectra(folder, cfg=opts.get("spectra") or {}, classes=opts.get("classes"),
                     jobs=jobs or 1, seed=int(opts.get("seed", 0)),
                     set_redshift=bool(opts.get("set_redshift")))  # fmt: skip
+    elif kind == "specz":
+        from .specz import add_specz
+
+        add_specz(folder, settings=opts.get("specz") or {}, classes=opts.get("classes"))
     else:
         raise RuntimeError(f"unknown step kind {kind!r}")
 

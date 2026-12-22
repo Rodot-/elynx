@@ -9,7 +9,7 @@ import yaml
 
 from elynx import CONFIG_DIR, schema
 from elynx.spectra import SPECTRA_DEFAULTS
-from elynx.specz import TIDES_DEFAULTS
+from elynx.specz import ELASTICC_DEFAULTS, TIDES_DEFAULTS
 
 
 def test_fields_are_valid():
@@ -41,11 +41,11 @@ def test_run_files_pass(path):
 
 
 def test_code_defaults():
-    """spectra.* and hosts.specz.* (TiDES) defaults are the ones the code uses."""
+    """spectra.* and hosts.specz.* (TiDES, elasticc) defaults are the ones the code uses."""
     known = schema.by_key()
     for k, v in SPECTRA_DEFAULTS.items():
         assert known[f"spectra.{k}"]["default"] == v, k
-    for k, v in TIDES_DEFAULTS.items():
+    for k, v in {**TIDES_DEFAULTS, **ELASTICC_DEFAULTS}.items():
         assert known[f"hosts.specz.{k}"]["default"] == v, k
 
 

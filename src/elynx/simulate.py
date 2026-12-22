@@ -840,6 +840,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     pre, post = win.get("pre_detection_days"), win.get("post_detection_days")
     truth_cfg = cfg.get("truth", {})
     min_cov = cfg.get("min_band_coverage", 0.95)
+    # hosts.specz.model elasticc needs each object's true LSST i-band peak (issue #135)
+    specz_elasticc = (((cfg.get("hosts") or {}).get("specz") or {}).get("model")) == "elasticc"
+    lsst_setup = next((s for s in surveys if s.name == "LSST"), None)
     obs_surveys = [s for s in surveys if s.kind == "survey"]
     followups = [s for s in surveys if s.kind == "followup"]
     by_label = {s.name: s for s in obs_surveys}
@@ -1148,6 +1151,13 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             head["SIM_GW_SNR"] = float(gw_snr_all[i])
         if win.get("baseline_days"):
             head["SIM_WINDOW_LO"], head["SIM_WINDOW_HI"] = float(w_lo[i]), float(w_hi[i])
+        if specz_elasticc:
+            from .specz import peak_mag_from_grid
+
+            pk = peak_mag_from_grid(grid)
+            if grid is None and lsst_setup is not None and band_valid.get("LSST", {}).get("i"):
+                pk = peak_mag(lsst_setup, spec, state, params_i, ["i"], w_lo[i], w_hi[i], 0.5)
+            head["SIM_PEAKMAG_LSST_i"] = pk
         if truth_cfg.get("template_key"):
             tk = params_i.get("selected_template")
             head["SIM_TEMPLATE_KEY"] = (
@@ -1222,13 +1232,52 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
 
             tides = tides_settings(specz_cfg)
             in_fp = in_footprint(rr, dd, tides["dec_max"], tides["b_min"])
+        elif specz_model == "elasticc":  # ELAsTiCC's PLAsTiCC efficiency files (issue #135)
+            from .specz import (
+                eff_tables,
+                elasticc_draw,
+                elasticc_rng,
+                elasticc_settings,
+                in_ddf_position,
+                lsst_visits_per_day,
+                spec_confirm_factor,
+            )
+
+            ela = elasticc_settings(specz_cfg)
+            ela_tables = eff_tables()
+            ela_factor = spec_confirm_factor(
+                ctx.class_cfg["name"], ctx.class_cfg.get("classid", -9), ctx.class_cfg, ela
+            )
+            ela_ddf_pos = in_ddf_position(rr, dd, float(ela["ddf_radius"]))
         elif specz_model != "simple":
-            raise ValueError(f"Unknown hosts.specz.model {specz_model!r} (use simple or tides)")
+            raise ValueError(
+                f"Unknown hosts.specz.model {specz_model!r} (use simple, tides or elasticc)"
+            )
         for j, r in enumerate(records):
             h = hosts.iloc[j].to_dict()
             r["head"].update(h)
             mag_r = h.get("HOSTGAL_MAG_r", 99)
-            if specz_model == "tides":
+            ela_out = None
+            if specz_model == "elasticc":
+                if ela["ddf_by"] == "position":
+                    in_ddf = bool(ela_ddf_pos[j])
+                else:
+                    p_l = r["phot"][r["phot"]["SURVEY"] == "LSST"]["MJD"].to_numpy(float)
+                    in_ddf = lsst_visits_per_day(p_l) >= float(ela["ddf_visits_per_day"])
+                ela_out = elasticc_draw(
+                    elasticc_rng(cfg.get("seed", 0), ctx.class_cfg["name"], r["head"]["SNID"]),
+                    float(r["head"]["REDSHIFT_HELIO"]),
+                    0 < mag_r < 90,
+                    in_ddf,
+                    float(r["head"].get("SIM_PEAKMAG_LSST_i", np.inf)),
+                    ela_factor,
+                    {**ela, **specz_cfg},
+                    ela_tables,
+                )
+                r["head"]["SIM_LSST_DDF"] = int(in_ddf)
+                r["head"]["SIM_SPEC_CONFIRMED"] = int(ela_out["confirmed"])
+                has_specz = ela_out["host_specz"]
+            elif specz_model == "tides":
                 selected = bool(in_fp[j]) and tides_host_selected(r["phot"], tides)
                 u = rng.uniform()  # always drawn, so later draws don't depend on the selection
                 has_specz = (
@@ -1242,11 +1291,17 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                     0 < mag_r < specz_cfg.get("mag_limit", 22.5)
                 ) and rng.uniform() < specz_cfg.get("efficiency", 0.5)
             zspec, zerr = r["head"]["REDSHIFT_HELIO"], 1e-4
+            if ela_out is not None and ela_out["z"] is not None:
+                # elasticc: the draws (and any measurement error) are already done
+                zspec, zerr = ela_out["z"], ela_out["z_err"]
+                r["head"]["REDSHIFT_HELIO"] = r["head"]["REDSHIFT_FINAL"] = zspec
             scat, fout = (
                 float(specz_cfg.get("scatter") or 0.0),
                 float(specz_cfg.get("outlier_fraction") or 0.0),
             )
-            if has_specz and (scat or fout):  # measurement error (and wrong redshifts)
+            if (
+                ela_out is None and has_specz and (scat or fout)
+            ):  # measurement error (and outliers)
                 zerr = scat * (1 + zspec) if scat else zerr
                 zspec = zspec + rng.normal(0.0, scat * (1 + zspec)) if scat else zspec
                 if fout and rng.uniform() < fout:
@@ -1262,10 +1317,18 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                 ):
                     r["head"][new] = r["head"].pop(old)
                 r["head"]["REDSHIFT_FINAL_SOURCE"] = (
-                    "specz" if has_specz else ("photoz" if h["HOSTGAL_PHOTOZ"] >= 0 else "none")
+                    "specz_confirmed"
+                    if ela_out is not None and ela_out["confirmed"]
+                    else (
+                        "specz"
+                        if has_specz
+                        else ("photoz" if h["HOSTGAL_PHOTOZ"] >= 0 else "none")
+                    )
                 )
-            # SNANA convention: best redshift = specz, else photo-z
-            if not has_specz:
+            # SNANA convention: best redshift = the transient's spectrum, the host specz, photo-z
+            if ela_out is not None and ela_out["confirmed"]:
+                r["head"]["REDSHIFT_HELIO_ERR"] = zerr
+            elif not has_specz:
                 r["head"]["REDSHIFT_HELIO"] = h["HOSTGAL_PHOTOZ"]
                 r["head"]["REDSHIFT_FINAL"] = h["HOSTGAL_PHOTOZ"]
                 r["head"]["REDSHIFT_HELIO_ERR"] = h["HOSTGAL_PHOTOZ_ERR"]

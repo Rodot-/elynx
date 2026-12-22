@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Spec-z like ELAsTiCC's (#135).** New `hosts.specz.model: elasticc`, from PLAsTiCC's public efficiency files
+  (Kessler et al. 2019): host spec-z chance by true redshift, separate for LSST deep fields (by position, or
+  `ddf_by: visits`), and a spectroscopic classification of the transient by its true i-band peak times ELAsTiCC's
+  per-class factor (by broad class; settable per class). New HEAD columns `SIM_PEAKMAG_LSST_i`, `SIM_LSST_DDF`,
+  `SIM_SPEC_CONFIRMED`. New `elynx add-specz` gives a finished dataset the same values a new run would. `simple`
+  stays the default and the training run file keeps `tides`.
 - **Benchmark T11, survey and model transfer together (#142).** New `elynx bench survey-model-transfer`: for each
   held-out real survey and family of models, four classifiers (real or randomized surveys × with or without the
   family) are tested on the family's objects seen by that survey. The report gives each effect on its own, both
