@@ -647,6 +647,43 @@ A small drop means the classifier doesn't lean on one model's quirks; it doesn't
 where every model can be wrong in the same way. Models that share most of their physics (the V19 and `-Templates`
 sets start from the same observed spectra) make model-out folds easy, which is why family folds exist.
 
+## T11: survey and model transfer together
+
+```bash
+elynx bench survey-model-transfer  # report in <out>/<name>/T11/
+```
+
+T8 holds out a survey and T10 holds out a family of models; T11 does both at once (issue
+[#142](https://github.com/Rodot-/elynx/issues/142)). A classifier trained on the randomized surveys only, without
+one family of a broad class, is tested on that family's objects as seen by a real survey. That's the closest elynx
+gets to "real transients of a kind no model quite matches, seen by a survey not in training".
+
+For each held-out real survey X (T8's list) and family F (T10's families; family-out folds only), four classifiers
+are trained and tested on X's observations of F's test objects:
+
+| Training surveys | All models | Family F left out |
+|---|---|---|
+| Real surveys except X | reference | T10 alone |
+| Randomized surveys only | T8 alone | T11 |
+
+- **Scores:** each cell's recall (the share of F's objects put in the right broad class); the drops from the
+  reference (`drop_t10`, `drop_t8`, `drop_t11`); and `interaction` = drop_t11 − drop_t8 − drop_t10. Above 0, the
+  two effects make each other worse; below 0, they overlap (for example, randomized surveys also soften the missing
+  family). `false_in_*`: the share of X's objects of other broad classes put in F's class, so a classifier
+  that calls nearly everything one class can't look good by recall alone. Also the balanced accuracy on X's other
+  test objects, for the reference and T11 cells.
+- **Model:** T8's wavelength-grid features and LightGBM, broad classes, 3 seeds. The randomized-only classifiers
+  don't depend on X, so they're trained once per seed and shared.
+- **Small cells:** a survey and family with fewer than `min_test` test objects (20 by default) are skipped and
+  listed in the report. On TRAIN_03_dev the ground surveys (ZTF, ATLAS, SkyMapper, PS1) see few of these
+  LSST-triggered objects, so most cells left are JWST's and Roman's.
+- **Settings:** the run file's `survey_model_transfer` section. Held-out surveys default to T8's list
+  (`surveys.held_out`) and families to T10's (`model_transfer.families`).
+- **Time:** on TRAIN_03_dev (T8's features already computed, 3 seeds, 16 cores) it took 17 minutes. A cell can pass
+  `min_test` in some seeds and not others; its `seeds` column says in how many it was scored.
+- **Later:** the same with T8's network ([#163](https://github.com/Rodot-/elynx/issues/163)) and a test on
+  ELAsTiCC's objects ([#164](https://github.com/Rodot-/elynx/issues/164)).
+
 ## Caveats
 
 - elynx's transient classes use the same SED models as ELAsTiCC's, so these tests mostly measure

@@ -111,6 +111,14 @@ surveys:                  # T8: survey transfer within elynx (the training datas
   rounds: 300             # LightGBM boosting rounds
   redshift: true          # also a redshift regressor per run (T5 scores)
   jobs: 16
+survey_model_transfer:    # T11: T8's survey transfer and T10's family-out folds together (T8's features)
+  held_out: null          # null: T8's held_out list
+  families: null          # null: model_transfer's families
+  seeds: [0, 1, 2]
+  min_test: 20            # skip a survey and family with fewer test objects (listed in the report)
+  test_fraction: 0.2
+  rounds: 300             # LightGBM boosting rounds
+  jobs: 16
 regress_nn:               # T5 with networks (issue #107; uses T4's exports)
   models: [gru, transformer]
   seeds: [0, 1, 2]

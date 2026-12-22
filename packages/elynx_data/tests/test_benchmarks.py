@@ -851,3 +851,49 @@ def test_network_embed_feeds_the_head_and_saves(tmp_path):
         assert torch.allclose(net.head(z), net(x, mask, obj))
     p = network_path(tmp_path, "fine", "gru", True)
     assert p.name == "fine_gru_lc+photoz.pt"
+
+
+def test_survey_model_transfer_effects():
+    from elynx_data.benchmarks.survey_model_transfer import effects
+
+    e = effects({"ref": 0.9, "t10": 0.7, "t8": 0.8, "t11": 0.4})
+    assert e["drop_t10"] == pytest.approx(0.2) and e["drop_t8"] == pytest.approx(0.1)
+    assert e["drop_t11"] == pytest.approx(0.5) and e["interaction"] == pytest.approx(0.2)
+
+
+def test_run_survey_model_transfer_end_to_end(tmp_path):
+    """T11 on a made-up feature table: cells, effects, shared fits and skipped small cells."""
+    import json
+
+    from elynx_data.benchmarks.survey_model_transfer import run_survey_model_transfer
+
+    rng = np.random.default_rng(0)
+    models = {"m1": "G1", "m2": "G1", "m3": "G1", "m4": "G2", "m5": "G2"}
+    rows = []
+    for m, g in models.items():
+        for i in range(60):
+            for s in ("LSST", "X", "MU001", "MU002") + (("Y",) if i < 5 else ()):
+                f = {f"peak_w{k}": (1.0 if g == "G1" else -1.0) + rng.normal(0, 0.5)
+                     for k in range(3)}  # fmt: skip
+                rows.append({"MODEL": m, "SNID": str(i), "SURVEY": s, "GROUP": g,
+                             "SIM_REDSHIFT_CMB": 0.1, "ndet": 5, **f})  # fmt: skip
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    pd.DataFrame(rows).to_parquet(run_dir / "survey_features.parquet")
+    cfg = {"run_dir": str(run_dir), "class_map": None,
+           "surveys": {"held_out": ["X", "Y"]},
+           "model_transfer": {"families": {"F": ["m1", "m2"]}},
+           "survey_model_transfer": {"seeds": [0], "rounds": 20, "jobs": 1,
+                                     "min_test": 20}}  # fmt: skip
+    path = run_survey_model_transfer(cfg)
+    res = json.loads((path.parent / "results.json").read_text())["results"]
+    cells = res["cells"]
+    assert [(c["held_out"], c["family"]) for c in cells] == [("X", "F")]
+    c = cells[0]
+    assert c["n_test"] == 24  # 20% of 60 objects of each of the family's two models, seen by X
+    assert {"recall_ref", "recall_t10", "recall_t8", "recall_t11", "interaction"} <= set(c)
+    assert c["interaction"] == pytest.approx(c["drop_t11"] - c["drop_t8"] - c["drop_t10"])
+    assert all(0 <= c[f"false_in_{k}"] <= 1 for k in ("ref", "t10", "t8", "t11"))
+    (sk,) = res["skipped"]  # Y sees only 5 objects per model: too few test objects
+    assert (sk["held_out"], sk["family"]) == ("Y", "F") and sk["n_test"] < 20
+    assert "Skipped cells" in path.read_text() and "| seeds |" in path.read_text()

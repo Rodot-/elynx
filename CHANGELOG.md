@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Benchmark T11, survey and model transfer together (#142).** New `elynx bench survey-model-transfer`: for each
+  held-out real survey and family of models, four classifiers (real or randomized surveys × with or without the
+  family) are tested on the family's objects seen by that survey. The report gives each effect on its own, both
+  together, and their interaction. Uses T8's features and T10's families; small cells are skipped and listed
+  (`survey_model_transfer.min_test`).
 - **Benchmark T9, unknown classes (#88).** New `elynx bench openset`: models trained on elynx score ELAsTiCC's 10
   non-transient classes (AGN, variable stars, dwarf novae, flares, microlensing) against the shared classes, with
   T3's class probabilities, T4's probabilities and internal-representation distances, and an isolation forest;
