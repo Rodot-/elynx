@@ -590,8 +590,8 @@ elynx's transients should flag them as "not one of mine" rather than put them in
     elynx's median.
 - **Metrics per score:** the AUC (the chance that a random unknown object scores higher than a random known one;
   0.5 is chance) and `caught`, the share of unknowns flagged when the threshold lets 95% of known objects pass
-  (`openset.keep_known`). Per unknown class: its AUC against all known objects, and the known class it is most
-  often put in.
+  (`openset.keep_known`). Per unknown class, for the T3 classifier with the highest AUC on full light curves
+  (any class level and features): its AUC against all known objects, and the known class it is most often put in.
 - **Windows:** full light curves, and only the first days after the first detection (the run file's `windows`,
   30 days by default), where the test is harder and closer to how alert brokers work. T3 uses its window models;
   the networks see only the points up to the cut.

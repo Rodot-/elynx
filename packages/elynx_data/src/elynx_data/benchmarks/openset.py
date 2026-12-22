@@ -368,8 +368,8 @@ def run_openset(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = N
         rep.section("Networks", "No saved T4 networks: run `elynx bench sequence` for them.")
     rep.section("Scores")
     rep.table(summary.set_index("window"))
-    main = summary[(summary["source"] == "T3") & (summary["level"] == "fine")
-                   & (summary["features"] == "lc") & (summary["window"] == "all")]  # fmt: skip
+    # the best T3 classifier on full light curves, whatever its class level and features
+    main = summary[(summary["source"] == "T3") & (summary["window"] == "all")]
     if len(main):
         best = main.sort_values("auc", ascending=False).iloc[0]
         sel = (per_class["window"] == "all") & (per_class["source"] == "T3")
@@ -377,14 +377,14 @@ def run_openset(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = N
             sel &= per_class[k] == best[k]
         rep.section(
             "Per unknown class",
-            f"For the best T3 score on full light curves ({best['model']}, {best['score']}, fine "
-            "classes, light-curve features): each unknown class against all known objects, and "
-            "the known class it is most often put in.",
+            f"For the best T3 score on full light curves ({best['model']}, {best['score']}, "
+            f"{best['level']} classes, {best['features']} features): each unknown class against "
+            "all known objects, and the known class it is most often put in.",
         )
         rep.table(per_class[sel][["class", "n", "auc", "caught", "put_in", "put_in_share"]]
                   .set_index("class"))  # fmt: skip
         pick = (scores["window"] == "all") & (scores["source"] == "T3")
-        pick &= (scores["level"] == "fine") & (scores["features"] == "lc")
+        pick &= (scores["level"] == best["level"]) & (scores["features"] == best["features"])
         pick &= (scores["model"] == best["model"]) & (scores["score"] == best["score"])
         g = scores[pick]
         fig, ax = plt.subplots(figsize=(6, 3.5))
@@ -395,7 +395,12 @@ def run_openset(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = N
         ax.set_xlabel(best["score"])
         ax.set_ylabel("density")
         ax.legend()
-        rep.figure(fig, "scores_best_t3", f"{best['model']}, {best['score']}: known and unknown")
+        rep.figure(
+            fig,
+            "scores_best_t3",
+            f"{best['model']}, {best['score']} ({best['level']}, "
+            f"{best['features']}): known and unknown",
+        )
         plt.close(fig)
     rep.section("All per-class results")
     rep.table(per_class.set_index("class"))
