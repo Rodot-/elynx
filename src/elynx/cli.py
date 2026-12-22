@@ -1545,6 +1545,28 @@ def bench_model_transfer_nn(
     typer.echo(run_model_transfer_nn(cfg, run_features(cfg)))
 
 
+@bench_app.command("survey-model-transfer")
+def bench_survey_model_transfer(
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file (default: the one shipped with elynx_data)."
+    ),
+    name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """T11: unseen survey and unseen models together (T8 + T10); report in .../T11."""
+    import logging
+
+    from elynx_data.benchmarks.config import load_config
+    from elynx_data.benchmarks.survey_model_transfer import run_survey_model_transfer
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    cfg = load_config(config, name=name)
+    typer.echo(run_survey_model_transfer(cfg))
+
+
 @bench_app.command("model-transfer")
 def bench_model_transfer(
     config: Path | None = typer.Option(

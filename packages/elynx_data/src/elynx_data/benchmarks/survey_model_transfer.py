@@ -1,0 +1,239 @@
+"""T11 (issue #142): survey transfer and model transfer together.
+
+A classifier trained on the randomized surveys only, with one family of models of a broad class
+left out, is tested on that family's objects seen by a real survey it never saw. That is the
+closest elynx comes to "real transients seen by a real survey". Three other cells separate the
+two effects, for each held-out real survey X (T8's list) and family F (T10's families):
+
+========================  ======================  =====================
+training surveys          all models              family F left out
+========================  ======================  =====================
+real surveys except X     reference               T10 alone
+randomized surveys only   T8 alone                T11 (both)
+========================  ======================  =====================
+
+Features are T8's (per-band features on a wavelength grid, so any filter set can be read), with
+T8's LightGBM; labels are broad classes (a left-out family's fine class can't be learned). The
+test rows are X's observations of F's test objects; objects are split once per seed into training
+and test objects, so no object is in both.
+
+Each cell's score is the recall of F's objects (the share put in the right broad class). The drops
+from the reference: ``drop_t10`` (family left out), ``drop_t8`` (randomized surveys), ``drop_t11``
+(both), and ``interaction`` = drop_t11 - drop_t8 - drop_t10: above 0 the two effects compound,
+below 0 they overlap.
+
+The randomized-only fits don't depend on X, so they are shared across held-out surveys. Cells
+with fewer than ``min_test`` test objects are skipped and listed in the report.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from .classes import BenchClassMap
+from .classify import split
+from .model_transfer import folds
+from .progress import Steps
+from .report import Report
+from .survey_transfer import OVERALL, _fit, survey_features
+
+logger = logging.getLogger(__name__)
+
+DEFAULTS: dict[str, Any] = {
+    "held_out": None,  # default: T8's held-out surveys (``surveys.held_out``)
+    "families": None,  # default: T10's families (``model_transfer.families``)
+    "seeds": [0, 1, 2],
+    "min_test": 20,
+    "test_fraction": 0.2,
+    "rounds": 300,
+    "jobs": 16,
+}
+
+CELLS = ("ref", "t10", "t8", "t11")
+
+
+def effects(recall: dict[str, float]) -> dict[str, float]:
+    """The drops from the reference cell, and their interaction.
+
+    Parameters
+    ----------
+    recall : dict
+        Recall of the held-out family's objects in each cell: ``ref`` (real surveys, all models),
+        ``t10`` (real surveys, family left out), ``t8`` (randomized surveys, all models), ``t11``
+        (randomized surveys, family left out).
+
+    Returns
+    -------
+    dict
+        ``drop_t10``, ``drop_t8``, ``drop_t11`` and ``interaction``.
+    """
+    d10 = recall["ref"] - recall["t10"]
+    d8 = recall["ref"] - recall["t8"]
+    d11 = recall["ref"] - recall["t11"]
+    return {"drop_t10": d10, "drop_t8": d8, "drop_t11": d11, "interaction": d11 - d8 - d10}
+
+
+def run_survey_model_transfer(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
+    """Run T11 and write its report to ``<run_dir>/T11``.
+
+    Parameters
+    ----------
+    cfg : dict
+        Run settings (``survey_model_transfer`` section; held-out surveys default to
+        ``surveys.held_out`` and families to ``model_transfer.families``).
+    cmap : BenchClassMap, optional
+
+    Returns
+    -------
+    Path
+        The report file.
+    """
+    from sklearn.metrics import balanced_accuracy_score
+
+    cmap = cmap or BenchClassMap.load(cfg.get("class_map"))
+    sc = {**DEFAULTS, **(cfg.get("survey_model_transfer") or {})}
+    held_out = sc["held_out"] or (cfg.get("surveys") or {}).get("held_out", [])
+    held_out = [str(s).upper() for s in held_out]
+    families = sc["families"]
+    if families is None:
+        families = (cfg.get("model_transfer") or {}).get("families") or {}
+    seeds = [int(s) for s in sc["seeds"]]
+    frac, jobs, rounds = float(sc["test_fraction"]), int(sc["jobs"]), int(sc["rounds"])
+    min_test = int(sc["min_test"])
+
+    df = pd.read_parquet(survey_features(cfg, cmap))
+    feats = [str(c) for c in df.columns if str(c).rsplit("_w", 1)[-1].isdigit() or c in OVERALL]
+    y = df["GROUP"].astype(str)
+    ok = (y != "").to_numpy()
+    df, y = df[ok].reset_index(drop=True), y[ok].reset_index(drop=True)
+    x = df[feats].to_numpy(float)
+    yv = y.to_numpy()
+    models = df["MODEL"].astype(str).to_numpy()
+    rand = df["SURVEY"].astype(str).str.startswith("MU").to_numpy()
+    real = ~rand
+    survey = df["SURVEY"].astype(str).str.upper().to_numpy()
+    key = df["MODEL"].astype(str) + "/" + df["SNID"].astype(str)
+    obj = df[["MODEL", "SNID"]].astype(str).drop_duplicates().reset_index(drop=True)
+    groups = dict(zip(df["MODEL"].astype(str), y, strict=True))
+    fds = folds(groups, families, ["family"])
+    if not fds:
+        logger.warning("T11: no broad class has two families; nothing to do")
+
+    def fit(mask: np.ndarray, seed: int) -> Any:
+        w = 1.0 / key[mask].map(key[mask].value_counts()).to_numpy(float)
+        return _fit(x[mask], yv[mask], w, seed, jobs, rounds)
+
+    rows: list[dict] = []
+    skipped: list[dict] = []
+    steps = Steps("T11", len(seeds) * max(len(held_out), 1))
+    for seed in seeds:
+        test_obj = set((obj["MODEL"] + "/" + obj["SNID"])[split(obj["MODEL"], frac, seed)])
+        is_test = key.isin(test_obj).to_numpy()
+        train = ~is_test
+        c_fits: dict[str, Any] = {}  # randomized-only fits, shared across held-out surveys
+        for held in held_out:
+            steps(f"seed {seed}: held-out survey {held}")
+            at_x = survey == held
+            b = real & ~at_x & train
+            ref = None
+            for fd in fds:
+                fam = np.isin(models, fd["held"])
+                te = at_x & is_test & fam
+                n = int(te.sum())
+                if n < min_test:
+                    if seed == seeds[0]:
+                        skipped.append({"held_out": held, "group": fd["group"],
+                                        "family": fd["name"], "n_test": n})  # fmt: skip
+                    continue
+                ref = ref if ref is not None else fit(b, seed)
+                fkey = f"{fd['name']}/{fd['group']}"
+                if "all" not in c_fits:
+                    c_fits["all"] = fit(rand & train, seed)
+                if fkey not in c_fits:
+                    c_fits[fkey] = fit(rand & train & ~fam, seed)
+                cells = {"ref": ref, "t10": fit(b & ~fam, seed), "t8": c_fits["all"],
+                         "t11": c_fits[fkey]}  # fmt: skip
+                recall = {k: float((m.predict(x[te]) == fd["group"]).mean())
+                          for k, m in cells.items()}  # fmt: skip
+                r: dict[str, Any] = {
+                    "seed": seed, "held_out": held, "group": fd["group"], "family": fd["name"],
+                    "models": "+".join(fd["held"]), "n_test": n,
+                    **{f"recall_{k}": v for k, v in recall.items()}, **effects(recall),
+                }  # fmt: skip
+                other = at_x & is_test & ~fam
+                if other.any():
+                    for k in ("ref", "t11"):
+                        r[f"others_bacc_{k}"] = float(
+                            balanced_accuracy_score(yv[other], cells[k].predict(x[other]))
+                        )
+                rows.append(r)
+            logger.info("T11 seed %d %s done", seed, held)
+    return write_report(cfg, rows, skipped, min_test)
+
+
+def write_report(cfg: dict, rows: list[dict], skipped: list[dict], min_test: int) -> Path:
+    """Write T11's report.
+
+    Parameters
+    ----------
+    cfg : dict
+        Run settings.
+    rows : list of dict
+        One row per (seed, held-out survey, family).
+    skipped : list of dict
+        Cells with too few test objects (first seed).
+    min_test : int
+        The threshold they missed.
+
+    Returns
+    -------
+    Path
+        The report file.
+    """
+    res = pd.DataFrame(rows)
+    rep = Report(Path(cfg["run_dir"]) / "T11", "T11: survey and model transfer together", cfg)
+    rep.section(
+        "How to read this",
+        "For each real survey X held out of training and each family F of models left out of a "
+        "broad class: the share of F's objects, as seen by X, put in the right broad class "
+        "(`recall_*`), by four classifiers: `ref` (trained on the real surveys except X, all "
+        "models), `t10` (the same without F), `t8` (trained on the randomized surveys only, all "
+        "models) and `t11` (randomized surveys only, without F: the estimate for real transients "
+        "of an unseen kind seen by an unseen survey). `drop_*` = recall_ref - recall_*. "
+        "`interaction` = drop_t11 - drop_t8 - drop_t10: above 0 the two effects compound, below 0 "
+        "they overlap. `others_bacc_*`: balanced accuracy on X's other test objects. Features are "
+        "T8's (tied to wavelength); labels are broad classes. Means over seeds.",
+    )
+    if len(res):
+        keys = ["held_out", "group", "family", "models"]
+        num = [c for c in res if c not in keys and c != "seed"]
+        per = res.groupby(keys, sort=False)[num].mean().reset_index()
+        summ = (per.groupby("held_out", sort=False)
+                .agg(families=("family", "size"), n_test=("n_test", "sum"),
+                     drop_t10=("drop_t10", "mean"), drop_t8=("drop_t8", "mean"),
+                     drop_t11=("drop_t11", "mean"), interaction=("interaction", "mean"),
+                     recall_t11=("recall_t11", "mean"))
+                .reset_index())  # fmt: skip
+        rep.section("Mean over families, per held-out survey")
+        rep.table(summ.set_index("held_out"))
+        rep.section("Every cell")
+        rep.table(per.set_index("held_out"))
+        rep.add_numbers("cells", res.to_dict("records"))
+        rep.add_numbers("summary", summ.to_dict("records"))
+    else:
+        rep.section("Results", f"No cell had {min_test} or more test objects.")
+    if skipped:
+        rep.section(
+            "Skipped cells",
+            f"Fewer than {min_test} test objects of the family at that survey (`min_test`).",
+        )
+        rep.table(pd.DataFrame(skipped).set_index("held_out"))
+        rep.add_numbers("skipped", skipped)
+    path = rep.write()
+    logger.info("T11 report: %s", path)
+    return path
