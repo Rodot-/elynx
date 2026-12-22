@@ -676,10 +676,10 @@ def add_surveys(
     write_madeup_files(ddir, new_surveys, log)
 
     # ---- run record (an unfinished add-survey run of the same labels is continued)
-    runs = meta.setdefault("runs", [])
+    run_records = meta.setdefault("runs", [])
     prev = [
         r
-        for r in runs
+        for r in run_records
         if r.get("mode") == "add_survey"
         and r.get("labels") == labels
         and r.get("status") != "done"
@@ -702,7 +702,7 @@ def add_surveys(
         )
     else:
         run = {
-            "run_id": len(runs) + 1,
+            "run_id": len(run_records) + 1,
             "date": _now(),
             "mode": "add_survey",
             "git": git_commit(),
@@ -715,7 +715,7 @@ def add_surveys(
             "force": bool(force),
         }
         git_now = run["git"]
-        runs.append(run)
+        run_records.append(run)
         _save_meta(ddir, meta)
         _history(
             ddir,
@@ -734,6 +734,8 @@ def add_surveys(
     present = [c for c in all_classes if (ddir / f"{genversion}_{c}").is_dir()]
     classes = [c for c in (classes or all_classes) if (ddir / f"{genversion}_{c}").is_dir()]
     jobs = max(1, min(int(jobs), MAX_JOBS))
+    from elynx import runs  # progress events (the dashboard's live runs, #144)
+
     summary = {}
     for i_class, cname in enumerate(classes, 1):
         runs.step(cname, i_class, len(classes))
