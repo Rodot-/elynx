@@ -450,6 +450,12 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - Every object is still turned by ANGLE_DEG (best light), so drawn images were never "wrong place"; orientation only
   matters next to real images. add-host-images --overwrite used to delete real_* stamps; now kept if hosts are same.
 
+## 2026-12-22: per-visit atmosphere (issue #57, branch atmosphere-per-visit)
+- User's answers (chat, 2026-12-22): airmass from a site latitude + object dec + random hour angle; calibrate on stars;
+  G-type star (CALSPEC sun_mod_001 in $ELYNX_DATA_DIR/stars); real surveys' airmass later as a separate option (issue).
+- Method: 6 basis curves at (X, PWV) in {1, 1.8, 3} x {2.3, 10}; per-band least-squares weights on a 21 x 6 grid,
+  interpolated. Measured: worst 0.04% band-flux error over 224 ground bands of sets A+B (proto scripts in scratch).
+- 4-m example at X=2.8: b1 (4300 A) 3000 K -21 mmag, 30000 K +43 mmag; star within 0.3 mmag.
 ## 2026-12-22: LightCurveLynx PR #1123 (user's issue #1122), merged 2026-12-21, not in 0.8.5
 - New SEDTemplate(grid, times=, wavelengths=) constructor; from_components deprecated and no longer sorts; new checks
   (finite, >= 2 points, strictly increasing); evaluate_sed reads self.baseline_interp.

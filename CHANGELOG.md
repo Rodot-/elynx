@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **A different atmosphere for every visit (#57).** Made-up ground surveys can give each visit its own airmass
+  (from the site's latitude, the object's declination and the hour angle) and water vapour (per night), with
+  `atmosphere: {per_visit: true}` or `atmosphere_per_visit: true` in the run file (off by default). Each visit is
+  calibrated on a G star (the Sun's CALSPEC spectrum; `scripts/fetch_star_spectrum.py`), so only the colour error is
+  left. New PHOT columns `SIM_AIRMASS`, `SIM_PWV_MM`, `SIM_ATM_DMAG`. New made-up ground surveys record a site
+  `latitude`.
 - **Ready for the next LightCurveLynx (#102).** SED templates are built with LightCurveLynx's new grid constructor
   when it has one (their PR #1123, after 0.8.5), and the 0.8.5 fast path also sets `baseline_interp`, which the
   new `evaluate_sed` reads. Unsorted or repeated axes are sorted here (first value kept), because `from_components`

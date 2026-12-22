@@ -67,6 +67,9 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
         _register()
     base = load_survey_config(name)
     cfg = deep_merge(base, cfg or {})
+    # run-file atmosphere_per_visit: every made-up ground survey with an atmosphere (#57)
+    if cfg.pop("_atmosphere_per_visit", False) and isinstance(cfg.get("atmosphere"), dict):
+        cfg["atmosphere"] = {**cfg["atmosphere"], "per_visit": True}
     builder = _BUILDERS[cfg.get("builder", name)]
     setup = builder(cfg)
     setup.plain_text_columns()

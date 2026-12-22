@@ -681,6 +681,11 @@ def build_custom(cfg: dict) -> SurveySetup:
         ]
     )
     groups = sorted(table["field_group"].unique()) if not spatial else []
+    from elynx.visit_atmosphere import build as build_visit_atmosphere
+
+    visit_atm = build_visit_atmosphere(
+        cfg, label, setup, {b: filter_curve(spec or {}) for b, spec in cfg["bands"].items()}
+    )
     return SurveySetup(
         name=label,
         obstable=obstable,
@@ -691,6 +696,7 @@ def build_custom(cfg: dict) -> SurveySetup:
         snr_detect=float(cfg.get("snr_detect", 5.0)),
         min_visits=int(cfg.get("min_visits", 1)),
         truegrid=bool(cfg.get("truegrid", False)),
+        visit_atmosphere=visit_atm,
         meta={
             "source": "made-up survey"
             + (f" (visit table {cfg['table']})" if cfg.get("table") else ""),
