@@ -38,10 +38,10 @@ case, such as the ``sncosmo`` map of ``ModularSELDON.yaml``. Two choices:
 Examples::
 
     # LSST only, SELDON's default band map (like ELAsTiCC)
-    python scripts/to_seldon_parquet.py ELYNX_TRAIN_03 -o train_03_lsst.parquet
+    python scripts/to_seldon_parquet.py ELYNX_TRAIN_03_dev -o t03dev_lsst.parquet
 
     # every survey, one number per survey and band
-    python scripts/to_seldon_parquet.py ELYNX_TRAIN_03 -o train_03_all.parquet --surveys all \\
+    python scripts/to_seldon_parquet.py ELYNX_TRAIN_03_dev -o t03dev_all.parquet --surveys all \\
         --band-names survey
 
 The file is written one dataset chunk at a time, so memory stays at about one chunk.

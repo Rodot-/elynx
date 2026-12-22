@@ -30,7 +30,7 @@ All planned phases are done. Next: docstrings, type hints and code style (plan H
 ```python
 from elynx_data import Catalog, ClassMap, ExportReader, Prepare, Split, export, shortcut_check
 
-cat = Catalog.open(["ELYNX_TRAIN_03"])   # HEAD tables only; a folder path, or a name inside $ELYNX_OUTPUT_DIR
+cat = Catalog.open(["ELYNX_TRAIN_03_dev"])   # HEAD tables only; a folder path, or a name inside $ELYNX_OUTPUT_DIR
 cat = cat.filter(surveys=["LSST"], min_detections=2, z_true=(0, 1))
 labels = ClassMap.load("broad").assign(cat)          # 12 classes; -1 = left out
 split = Split.make(cat, "template", fractions=(0.8, 0.1, 0.1), seed=0)
@@ -195,7 +195,7 @@ per host galaxy. `host_images.py` draws them as any survey would see them (from 
 from elynx_data.host_images import HostImages, HostImageLoader
 from elynx_data.splits import Split
 
-H = HostImages("ELYNX_TRAIN_03").to("cuda")
+H = HostImages("ELYNX_TRAIN_03_dev").to("cuda")
 split = Split.make(catalog, method="host", host_images=H)   # no galaxy picture in two parts
 loader = HostImageLoader(make_loader(...), H, surveys=["LSST", "EUCLID"])
 batch["host_image"]["LSST"]                                 # (B, 6, 64, 64), nJy per pixel

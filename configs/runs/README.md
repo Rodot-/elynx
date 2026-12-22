@@ -4,5 +4,6 @@ Every run needs `--output-dir DIR` (see docs/datasets.md).
 - `final_10k.yaml`: ELYNX_TRAIN_01, 21 ELAsTiCC2 classes x 10,000, uniform z, 4 surveys (frozen)
 - `train_02.yaml`: ELYNX_TRAIN_02, all classes, 200,000 objects split by expected rates, rate-based z, 6 surveys
 - `train_03.yaml`: ELYNX_TRAIN_03, as TRAIN_02 with new objects, DECam from the start and the redback classes
+  (the dataset was deleted on 2026-12-22, issue #168; ELYNX_TRAIN_03_dev is a subset of it)
 - `training.yaml`: balanced preset for training data (tempered class sizes, mixed redshifts, one time span for all classes)
 - `example_snia_rubin_lowz.yaml`: 400 SNe Ia, Rubin only, 0.1<z<0.5, 30/100-day windows

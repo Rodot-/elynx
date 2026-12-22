@@ -2,10 +2,11 @@
 
 Usage::
 
-    python scripts/make_docs_figures.py $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 [--out docs/_static/intro]
+    python scripts/make_docs_figures.py $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev \
+        [--out docs/_static/intro]
 
 Needs a dataset with made-up surveys (sets A and B) and host images (``elynx add-host-images``
-and ``elynx add-real-host-images --source legacysurveys``), like ELYNX_TRAIN_03. Only reads the
+and ``elynx add-real-host-images --source legacysurveys``), like ELYNX_TRAIN_03_dev. Only reads the
 dataset.
 """
 

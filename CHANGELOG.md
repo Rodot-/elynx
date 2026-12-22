@@ -16,6 +16,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   family) are tested on the family's objects seen by that survey. The report gives each effect on its own, both
   together, and their interaction. Uses T8's features and T10's families; small cells are skipped and listed
   (`survey_model_transfer.min_test`).
+- **TRAIN_03 deleted (#168).** The docs now call TRAIN_01 to TRAIN_03 development datasets (TRAIN_04 is the one to be
+  released, #28) and say TRAIN_03 was deleted on 2026-12-22. Examples, `--help` texts and docstrings use TRAIN_03_dev,
+  and the slow real-dataset tests use TRAIN_03_dev in place of TRAIN_03. Numbers measured on TRAIN_03 stay as they
+  were.
 - **Benchmark T9, unknown classes (#88).** New `elynx bench openset`: models trained on elynx score ELAsTiCC's 10
   non-transient classes (AGN, variable stars, dwarf novae, flares, microlensing) against the shared classes, with
   T3's class probabilities, T4's probabilities and internal-representation distances, and an isolation forest;

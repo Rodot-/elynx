@@ -423,3 +423,11 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - Tools that rebuild models from HEAD (add-spectra, add-survey) must not read whole PHOT files on babybunny:
   SLSN-I's PHOT in TRAIN_03_dev is 532 MB compressed (80 randomized surveys). add-spectra reads only LSST griz rows.
 - Details and numbers: `.claude/SPECTRA_37_PLAN.md`; docs "Spectra (4MOST)".
+
+## TRAIN_03 deleted (2026-12-22, issue #168)
+- The user deleted `ELYNX_TRAIN_03` (167 GB) from the NVMe drive. Before that: all 9,972 input data files in its recipe
+  were checked present in the data folder (3 rebuilt since: `hosts/cosmos2020_restframe.parquet`, `hosts/README.md`,
+  `derived/zmax_table.json`), the host-image tiles are on disk, and nothing linked into it.
+- `ELYNX_TRAIN_03_record/` (next to the datasets, 3.7 MB) keeps its `A_*` files, recipe files and HOSTIMG summaries.
+- TRAIN_01-03 are development datasets; the paper uses only TRAIN_04 and datasets made from it, with TRAIN_03_dev as a
+  placeholder. Numbers in these notes marked TRAIN_03 were measured on it before it was deleted.

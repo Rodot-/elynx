@@ -1,6 +1,14 @@
 # Datasets, run modes and provenance
 
-## Finished datasets
+## Development datasets
+
+TRAIN_01 to TRAIN_03 were made to develop elynx and aren't released; TRAIN_03_dev took over that role. The dataset
+to be released, with the paper, is **TRAIN_04** (`configs/runs/training.yaml`;
+[#28](https://github.com/Rodot-/elynx/issues/28)). **TRAIN_03 was deleted** on 2026-12-22 to free 167 GB
+([#168](https://github.com/Rodot-/elynx/issues/168)). Every input data file it used is still in the data folder, its
+run file is `configs/runs/train_03.yaml`, and its description and recipe files (`A_*`, `A_RECIPE_FILES/`, the host
+image summaries) are kept in `ELYNX_TRAIN_03_record/` next to the other datasets. The numbers below and elsewhere in
+these docs that say "TRAIN_03" were measured on it before it was deleted.
 
 | | ELYNX_TRAIN_01 | ELYNX_TRAIN_02 | ELYNX_TRAIN_03 |
 |---|---|---|---|
@@ -11,7 +19,7 @@
 | Redshifts, class sizes | uniform, 10,000 each | rate-based | rate-based |
 | Size on disk | 36 GB | 56 GB | 178 GB with host images (55 GB before set A) |
 | Run file | `final_10k.yaml` | `train_02.yaml` | `train_03.yaml` |
-| Status | frozen, 489 NaN rows removed | finished, 300 NaN rows removed | finished, 270 NaN rows removed |
+| Status | frozen, 489 NaN rows removed | finished, 300 NaN rows removed | 270 NaN rows removed; **deleted** 2026-12-22 |
 
 **Size per object**, for planning bigger runs: the real surveys alone take about 0.3 MB per object (270–295 kB,
 see {doc}`roadmap`). With 80 made-up surveys and host images, as in TRAIN_03, it is about 0.9 MB per object with
@@ -45,7 +53,7 @@ are identical; `elynx_data` opens, exports and loads it.
 28,336 of the 28,554 objects got observations, 17.8 million rows in all (ATLAS keeps every exposure). In every
 class the rebuilt noiseless curves of the check objects matched the stored ones exactly, and no existing value
 changed. The dataset is now 18 GB. One worker needs up to about 9.4 GB for a 1,000-object chunk (the made-up
-surveys make the chunks large), so use machines with at least 10 GB per worker. TRAIN_03 itself stays as it was.
+surveys make the chunks large), so use machines with at least 10 GB per worker. TRAIN_03 itself wasn't changed.
 
 **BlackGEM in TRAIN_03_dev** (December 2026, `elynx add-survey -s blackgem`, issue #36; default schedule):
 25,908 of the 28,554 objects got observations, 1.15 million rows in all; 11 minutes with 3 workers, at most 8.4 GB
@@ -171,7 +179,7 @@ date changed.
 
 ```bash
 elynx recipe show $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev          # the steps, in plain words
-elynx recipe reconstruct $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03       # for datasets made before recipes
+elynx recipe reconstruct $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_02       # for datasets made before recipes
 ```
 
 `reconstruct` builds a recipe from `A_DATASET.json`. Each step's configs come from git at the commit the step

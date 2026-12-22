@@ -19,7 +19,7 @@ datasets -> Catalog -> Split -> Prepare -> export -> make_loader -> your model
 ```python
 from elynx_data import Balance, Catalog, Prepare, Split, export, make_loader, shortcut_check
 
-cat = Catalog.open(["ELYNX_TRAIN_03"])                       # HEAD tables only
+cat = Catalog.open(["ELYNX_TRAIN_03_dev"])                   # HEAD tables only
 split = Split.make(cat, "template", seed=0)                  # 80 / 10 / 10 by default
 prep = Prepare(points=["flux", "flux_err", "band"], objects=["photoz"],
                targets=["class", "redshift"], band_features=["curve", "depth"])
@@ -201,8 +201,8 @@ with a row per object and the points as lists, in the columns SELDON reads (`MJD
 `PHOTFLAG`, `ELASTICC_class`, `REDSHIFT_FINAL`, ...):
 
 ```bash
-python scripts/to_seldon_parquet.py ELYNX_TRAIN_03 -o train_03_lsst.parquet          # LSST, SELDON's band map
-python scripts/to_seldon_parquet.py ELYNX_TRAIN_03 -o train_03_all.parquet --surveys all --band-names survey
+python scripts/to_seldon_parquet.py ELYNX_TRAIN_03_dev -o train_03_dev_lsst.parquet  # LSST, SELDON's band map
+python scripts/to_seldon_parquet.py ELYNX_TRAIN_03_dev -o train_03_dev_all.parquet --surveys all --band-names survey
 ```
 
 - **Bands:** SELDON numbers bands with a band map. Several surveys share letters (LSST `g` and ZTF `g`), and Euclid
