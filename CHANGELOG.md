@@ -423,6 +423,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - Post-starburst host option `psb_boost: {factor}`: flags galaxies above 10^9.5 Msun with the UVJ selection of
   Whitaker et al. 2012, from EAZY rest-frame colours (`scripts/fetch_cosmos2020_restframe.py`). Off for TDEs
   (too few such galaxies in COSMOS2020 at low redshift; docs/hosts.md).
+- **Docs brought up to date (review, Dec 22).** The roadmap lists only open issues; the per-visit atmosphere
+  (#57) is no longer described as planned in the roadmap or the limitations.
 
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per
