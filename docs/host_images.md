@@ -240,7 +240,8 @@ TRAIN_03 (62,593 hosts):
 
 **JWST (COSMOS-Web).** The COSMOS-Web survey imaged 0.54 deg² of COSMOS with JWST's NIRCam, about a quarter of the
 hosts. Its DR1 mosaics ({ref}`Franco et al. 2026 <ref-franco2026>`, {ref}`Casey et al. 2023 <ref-casey2023>`) have 0.06" pixels, 4 to 17 times finer than the
-ground-based surveys', so the stamps are 256×256 (15" across) and show spiral arms, bars and faint neighbours.
+ground-based surveys', so the stamps are 256×256 (15" across) and show spiral arms, bars and faint neighbours. JWST
+stamps were made for TRAIN_03_dev only (17,533 hosts), not TRAIN_03.
 
 | Survey | Bands | Pixel | Blur (FWHM) | Hosts with a stamp | Size | Tiles |
 |---|---|---|---|---|---|---|
