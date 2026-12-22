@@ -1,5 +1,6 @@
 # Settings for data made to train models (balanced; not survey-like). See .claude/ML_API_PLAN.md section 7.
 # Trial:  elynx generate -c configs/runs/training.yaml -o output/DEV_TRAINING --n 100
+# Paper dataset ELYNX_01 (#28; same name for every rebuild): elynx generate -c configs/runs/training.yaml -o $ELYNX_OUTPUT_DIR/ELYNX_01
 seed: 20261204
 classes: transients
 class_sizes: {mode: tempered, power: 0.5, group_by: classid, n_total: 200000, min_per_class: 1000, max_per_class: 20000,

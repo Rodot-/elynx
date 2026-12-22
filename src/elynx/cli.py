@@ -999,7 +999,7 @@ def export_table_cmd(
     """Write the explorer table described by VIEW (chosen columns of the filtered objects).
 
     The same filters and new columns apply to another dataset with --dataset (for example
-    TRAIN_04). Writes one file per format plus view.json and README.md; never changes the dataset.
+    ELYNX_01). Writes one file per format plus view.json and README.md; never changes the dataset.
     """
     import json
 

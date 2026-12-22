@@ -425,6 +425,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   (too few such galaxies in COSMOS2020 at low redshift; docs/hosts.md).
 - **Docs brought up to date (review, Dec 22).** The roadmap lists only open issues; the per-visit atmosphere
   (#57) is no longer described as planned in the roadmap or the limitations.
+- **TRAIN_04 is now called ELYNX_01 (#28).** The dataset for the paper keeps this name through rebuilds during
+  development; its splits will be `ELYNX_TRAIN_01`, `ELYNX_VAL_01` and `ELYNX_TEST_01`. Docs, comments and the
+  benchmark run file say ELYNX_01; older entries in this changelog and in the plan files still say TRAIN_04.
 
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per

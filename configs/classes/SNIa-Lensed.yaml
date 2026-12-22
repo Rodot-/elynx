@@ -17,7 +17,7 @@ model:
   x1: {peak: 0.973, sigma_minus: 1.472, sigma_plus: 0.222, range: [-3.0, 3.0]}
   c:  {peak: -0.054, sigma_minus: 0.043, sigma_plus: 0.101, range: [-0.3, 0.5]}
 lensing:
-  # Inputs chosen so that the objects kept by the TRAIN_04 trigger (LSST or ZTF) have the published LSST
+  # Inputs chosen so that the objects kept by the ELYNX_01 trigger (LSST or ZTF) have the published LSST
   # medians: quad fraction 0.3 (Oguri & Marshall 2010), total magnification 6 and longest delay 25 d
   # (Goldstein+2019). Found with scripts/calibrate_lensing.py (3,000 kept objects; PR #96).
   enabled: true

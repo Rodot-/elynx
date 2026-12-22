@@ -11,7 +11,7 @@ formation, or the Sullivan et al. 2006 mix for SNe Ia) and sit in them the same 
 - **where in the galaxy** it sits, and whether it is too far out to be matched to its host;
 - **how the transient depends on its host** (SN Ia stretch and brightness, dust).
 
-The training run file (`configs/runs/training.yaml`, used for TRAIN_04) turns this on. TRAIN_01–03 were
+The training run file (`configs/runs/training.yaml`, used for ELYNX_01) turns this on. TRAIN_01–03 were
 made without it, and existing run files still give exactly the same results.
 
 ## Turning it on
