@@ -209,10 +209,10 @@ Done (not yet released; issue #20, see {doc}`host_images`):
   with smooth models as an option, drawn on the fly for any survey (its blur, pixel size, bands and depth);
 - added to TRAIN_03; split by picture, augmentations and a loader for training;
 - real survey stamps of every TRAIN_03 host from Legacy Surveys DR10, Pan-STARRS1, SDSS DR17 and ZTF
-  (`elynx add-real-host-images`).
+  (`elynx add-real-host-images`), and JWST stamps from COSMOS-Web for the third of hosts it covers.
 
 Still to do:
-- real JWST stamps from COSMOS-Web (about a quarter of the hosts; [issue #25](https://github.com/Rodot-/elynx/issues/25));
+- real JWST stamps from COSMOS-Web (about a third of the hosts; [issue #25](https://github.com/Rodot-/elynx/issues/25));
 - long GRBs and superluminous supernovae on the brightest regions of their hosts (per-class hosts,
   central TDEs, outlying kilonovae, hostless objects and dwarf hosts are done for new datasets:
   {doc}`hosts`);

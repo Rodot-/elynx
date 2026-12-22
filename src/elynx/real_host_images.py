@@ -8,8 +8,8 @@ noise, depth and neighbouring objects.
 
 Stamps are oriented like the other host pictures: column = east, row = north, with the host in
 the centre pixel (its sub-pixel position is stored). Sources whose pixels are already aligned with
-north and east (Legacy Surveys, Pan-STARRS1) are cut without resampling; tilted ones (SDSS) are
-resampled with a cubic spline. Values are in nJy per pixel.
+north and east (Legacy Surveys, Pan-STARRS1) are cut without resampling; tilted ones (SDSS, the
+JWST COSMOS-Web mosaics) are resampled with a cubic spline. Values are in nJy per pixel.
 
 Nothing about the object is changed: the stamp shows the host as it is in the sky. The object's
 small differences in redshift and brightness from its catalogue host (``SCALE``, ``DMAG`` in
@@ -123,6 +123,26 @@ SOURCES: dict[str, Source] = {
         credit="Bellm et al. 2019, PASP 131, 018002; Masci et al. 2019, PASP 131, 018003",
         typical_psf_fwhm={"g": 2.1, "r": 2.0, "i": 2.0},
     ),
+    # COSMOS-Web DR1 NIRCam mosaics (issue #25): 20 tiles of 0.06" pixels covering 0.54 deg²,
+    # about a third of the COSMOS hosts. The mosaics are rotated by 20°, so stamps are
+    # resampled. Bigger stamps than the ground-based surveys, since the pixels are 4-17x smaller.
+    "jwst": Source(
+        name="jwst",
+        title="JWST NIRCam, COSMOS-Web DR1 mosaics (60 mas)",
+        bands=("F115W", "F150W", "F277W", "F444W"),
+        pivot_nm=(1154.0, 1501.0, 2762.0, 4404.0),  # as elynx's JWST survey card
+        pixel_scale=0.06,
+        pixels=256,
+        folder="cosmosweb_dr1",
+        credit=(
+            "Casey et al. 2023, ApJ 954, 31 (COSMOS-Web); Franco et al. 2026, ApJ 999, 200 "
+            "(NIRCam mosaics); Shuntov et al. 2025, A&A 704, A339 (COSMOS2025); data from the "
+            "COSMOS2025 portal, hosted on the CANDIDE cluster at the IAP"
+        ),
+        # in-flight FWHM of the instrument (JWST user documentation, from P330E); the 60 mas
+        # mosaics are somewhat broader, mostly in the short-wavelength bands
+        typical_psf_fwhm={"F115W": 0.040, "F150W": 0.050, "F277W": 0.092, "F444W": 0.145},
+    ),
 }
 
 
@@ -185,8 +205,9 @@ def list_tiles(source: Source, images: Path) -> dict[str, list[Path]]:
         "panstarrs1": "rings.v3.skycell.*.stk.{b}.unconv.fits",
         "sdss": "frame-{b}-*.fits.bz2",
         "ztf": "ztf_*_z{b}_c*_q*_refimg.fits",
+        "jwst": "mosaic_nircam_{bl}_COSMOS-Web_60mas_*_sci.fits.gz",
     }[source.name]
-    return {b: sorted(d.glob(pats.format(b=b))) for b in source.bands}
+    return {b: sorted(d.glob(pats.format(b=b, bl=b.lower()))) for b in source.bands}
 
 
 def _ps1_unscale(a: np.ndarray, h: fits.Header) -> np.ndarray:
@@ -287,6 +308,25 @@ def _read_tile(source: Source, path: Path) -> Tile:
                 psf = float(h[key])
                 break
         return Tile(path.name, img, zsig, bad, wcs, psf)
+    if source.name == "jwst":
+        # MJy/sr; one pixel covers PIXAR_SR steradians, and 1 MJy = 1e15 nJy
+        with fits.open(path) as hl:
+            h = hl[0].header
+            sci = hl[0].data.astype(np.float32)
+            wcs = WCS(h)
+        k = float(h["PIXAR_SR"]) * 1e15
+        epath = Path(str(path).replace("_sci.fits", "_err.fits"))
+        err: np.ndarray | None = None
+        if epath.exists():
+            with fits.open(epath) as hl:
+                err = hl[0].data.astype(np.float32)
+        # no data: exactly 0 in both images (no NaN in these mosaics)
+        bad = ~np.isfinite(sci) | (sci == 0)
+        if err is not None:
+            bad |= ~(err > 0)
+        img = np.where(bad, 0.0, sci * k).astype(np.float32)
+        jsig = None if err is None else np.where(bad, np.inf, err * k).astype(np.float32)
+        return Tile(path.name, img, jsig, bad, wcs, np.nan)
     raise ValueError(f"unknown source {source.name}")
 
 
@@ -422,6 +462,11 @@ def cut_stamp(
         bad = b > 0.01
         img = np.where(bad, 0.0, img)
         sig = None
+        if tile.sigma is not None:  # the nearest pixel's noise (resampling hardly changes it)
+            sig = ndimage.map_coordinates(
+                tile.sigma, coords, order=0, mode="constant", cval=np.inf
+            ).reshape(pixels, pixels)
+            sig = np.where(bad, np.inf, sig)
         centre = (half, half)
         edge = float(min(xs.min(), ys.min(), nx - 1 - xs.max(), ny - 1 - ys.max()))
     return img.astype(np.float32), bad, sig, centre, edge
@@ -462,6 +507,10 @@ CATALOGUE_MAG = {
     "i": "hsc_i_mag_auto",
     "z": "hsc_z_mag_auto",
     "y": "hsc_y_mag_auto",
+    # JWST: the nearest UltraVISTA bands (J at 1.25 µm, H at 1.65 µm). No catalogue band is
+    # close to F277W or F444W, so those aren't checked.
+    "F115W": "uvista_j_mag_auto",
+    "F150W": "uvista_h_mag_auto",
 }
 APERTURE_RADIUS = 6.0  # arcsec: wide enough that the blur of any of these surveys hardly matters
 SKY_RING = (9.0, 12.0)  # arcsec
@@ -587,7 +636,8 @@ def add_real_host_images(
         Folder with the downloaded tiles (default: ``ELYNX_HOST_IMAGE_SOURCES``, see
         ``elynx paths``).
     jobs : int, default 1
-        Worker processes (each holds one tile in memory, up to ~1 GB for Pan-STARRS1).
+        Worker processes (each holds one tile in memory: up to ~1 GB for Pan-STARRS1, ~3 GB
+        for a JWST mosaic).
     overwrite : bool, default False
         Replace this source's files if they exist.
     log : callable, default print

@@ -95,8 +95,8 @@ set B (MUB) adds lopsided and real-like filters and reaches 5 micron.
 
 **Host galaxies.** Every object has a host galaxy from the COSMOS2020 catalogue, with its brightness, colours and
 redshift. `elynx add-host-images` adds a picture of each host, from Hubble images, which `elynx_data` turns into the
-images any survey would take. Real survey cut-outs from the Legacy Surveys, Pan-STARRS1, SDSS and ZTF can be added
-too (see {doc}`host_images`).
+images any survey would take. Real survey cut-outs from the Legacy Surveys, Pan-STARRS1, SDSS, ZTF and JWST
+(COSMOS-Web) can be added too (see {doc}`host_images`).
 
 ```{figure} _static/intro/hosts.png
 :width: 85%

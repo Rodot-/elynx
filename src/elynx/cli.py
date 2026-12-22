@@ -685,7 +685,7 @@ def add_spectra_cmd(
 def add_real_host_images_cmd(
     dataset: Path = typer.Option(..., "--dataset", "-d", help="Dataset with HOSTIMG/."),
     source: str = typer.Option(
-        ..., "--source", "-s", help="legacysurveys, panstarrs1, sdss or ztf."
+        ..., "--source", "-s", help="legacysurveys, panstarrs1, sdss, ztf or jwst."
     ),
     images: Path | None = typer.Option(
         None,

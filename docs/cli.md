@@ -92,7 +92,7 @@ Other commands:
   does (see {doc}`hosts`); the same values a new run would give. Rewrites the redshift columns and adds
   `SIM_PEAKMAG_LSST_i`, `SIM_LSST_DDF` and `SIM_SPEC_CONFIRMED`; light curves don't change. Needs the noiseless
   curves (TRUEGRID).
-* `elynx add-real-host-images -d DIR -s {legacysurveys,panstarrs1,sdss,ztf} [--images DIR] [--jobs N] [--overwrite]`
+* `elynx add-real-host-images -d DIR -s {legacysurveys,panstarrs1,sdss,ztf,jwst} [--images DIR] [--jobs N] [--overwrite]`
   cuts a real stamp of each host from that survey's downloaded tiles (`HOSTIMG/real_<survey>.*`; run
   `add-host-images` first; tiles from `scripts/fetch_host_image_sources.py`, kept in `ELYNX_HOST_IMAGE_SOURCES`).
   `elynx_data` draws survey images from it (see {doc}`host_images`).

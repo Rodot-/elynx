@@ -259,3 +259,16 @@ classes (a few hundred API calls, rate-limited).
 - 2026-12-10: the portal was still down at 08:23 CST (all retries since 22:40). User decision: mark PR #21 ready
   without JWST; JWST is a follow-up PR, tracked in issue #25. After #21 is merged: open issues for all planned
   future features.
+
+## JWST / COSMOS-Web (issue #25, branch jwst-host-images, 2026-12-22)
+- Downloaded 2026-12-21/22: 160 files (60 mas sci+err, A1-A10/B1-B10, F115W F150W F277W F444W), 59 GB, NVMe
+  `HostImageSources/cosmosweb_dr1` (portal https://cosmos2025.iap.fr/data/nircam/extensions/...). `done/` holds markers.
+- Mosaics: 9600x12455 float32, MJy/sr, PIXAR_SR 8.4616e-14 (84.6 nJy per pixel per MJy/sr), rotated 20 deg (resampled),
+  no-data = exactly 0 in sci and err (no NaN). One band read: 10 s, 1.9 GB; a worker peaks at 3.1 GB.
+- Source `jwst`: 256 px at 0.06" (as decided in PR #21); pivots from elynx's JWST card; typical PSF = JDox in-flight
+  FWHM (0.040/0.050/0.092/0.145"), the mosaics are broader. Calibration check: F115W vs UltraVISTA J, F150W vs H.
+- Test on tile A1 (413 hosts, scratch copy): 401 with stamps, offsets +0.08 (F115W-J), -0.03 (F150W-H); position
+  angles match Legacy Surveys (median 0.8 deg). HST stamps don't match either (median 40-50 deg at any rotation):
+  pre-existing, raised in the PR.
+- Credits: Casey 2023 ApJ 954 31; Franco 2026 ApJ 999 200; Shuntov 2025 A&A 704 A339; portal hosted on CANDIDE (no
+  acknowledgement text requested on the portal).

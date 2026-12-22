@@ -14,7 +14,7 @@
 - `to_seldon_parquet.py DATASET... -o FILE [--surveys LSST|all] [--band-names plain|survey]`: one Parquet file that
   SELDON's `FlexibleLightCurveDataLoader(mode="parquet")` reads (see the docs page "Training data for PyTorch").
 - `drop_nan_rows.py DATASET REMOVED.csv [--apply BACKUP_DIR]`: removes PHOT rows with NaN flux (used once on TRAIN_03); dry run by default.
-- `fetch_host_image_sources.py {legacysurveys,panstarrs1,sdss,ztf}`: downloads the survey tiles covering the COSMOS hosts
+- `fetch_host_image_sources.py {legacysurveys,panstarrs1,sdss,ztf,jwst}`: downloads the survey tiles covering the COSMOS hosts
   (one file at a time, resumable) into `ELYNX_HOST_IMAGE_SOURCES`, for `elynx add-real-host-images`.
 - `make_docs_figures.py DATASET [--out docs/_static/intro]`: the example figures of the docs' Introduction page (needs a
   dataset with made-up surveys and host images, such as ELYNX_TRAIN_03_dev; only reads it).
