@@ -106,6 +106,15 @@ def test_add_host_images_end_to_end(tmp_path):
     # running again needs --overwrite
     r = subprocess.run(cmd + ["add-host-images", "-d", str(ddir)], capture_output=True)
     assert r.returncode == 2
+    # --overwrite remakes the stamps but keeps real survey stamps (same hosts; #167)
+    (hi / "real_test.json").write_text("{}")
+    subprocess.run(
+        cmd + ["add-host-images", "-d", str(ddir), "--jobs", "2", "--overwrite"],
+        check=True,
+        capture_output=True,
+    )
+    assert (hi / "real_test.json").read_text() == "{}"
+    assert json.loads((hi / "HOSTIMG.json").read_text())["version"] == 2
     # colour gradients (issue #30): bulge maps now; bulge spectra once there are host spectra
     b = pd.read_parquet(hi / "bulge.parquet")
     share = np.load(hi / "bulge_share.npy", mmap_mode="r")
@@ -145,3 +154,27 @@ def test_add_host_images_end_to_end(tmp_path):
         assert f["SCIENCE"].data.shape[1:] == (32, 32)
         assert len(f["VISITS"].data) == f["SCIENCE"].data.shape[0] <= 3
         assert np.allclose(f["DIFFERENCE"].data, f["SCIENCE"].data - f["REFERENCE"].data)
+
+
+def test_hst_to_sky_mirrors_and_turns():
+    """GalSim's +x axis ends up at 80.2 deg from east toward north, mirrored (#167)."""
+    galsim = pytest.importorskip("galsim")
+    from elynx.host_images import HST_TO_SKY_TURN_DEG, hst_to_sky
+
+    y, x = np.mgrid[0:64, 0:64] - 31.5
+
+    def draw(g):
+        a = hst_to_sky(g).drawImage(nx=64, ny=64, scale=0.1, method="no_pixel").array
+        return a / a.sum()
+
+    # a galaxy long along +x: its long axis turns to 260.2 = 80.2 deg (mod 180)
+    w = draw(galsim.Gaussian(sigma=1.0).shear(q=0.3, beta=0.0 * galsim.radians))
+    xx, yy, xy = (w * x * x).sum(), (w * y * y).sum(), (w * x * y).sum()
+    theta = np.degrees(0.5 * np.arctan2(2 * xy, xx - yy)) % 180
+    assert abs(theta - HST_TO_SKY_TURN_DEG % 180) < 0.5
+    # a spot at (+2, +1) arcsec: mirrored to (-2, +1), then turned by 260.2 deg
+    w = draw(galsim.Gaussian(sigma=0.2).shift(2.0, 1.0))
+    t = np.radians(HST_TO_SKY_TURN_DEG)
+    want = (-2.0 * np.cos(t) - np.sin(t), -2.0 * np.sin(t) + np.cos(t))
+    got = ((w * x).sum() * 0.1, (w * y).sum() * 0.1)
+    assert np.allclose(got, want, atol=0.05)

@@ -80,6 +80,7 @@ Other commands:
   them, and until then each call with the same surveys continues the same run.
 * `elynx add-host-images -d DIR [--class NAME] [--jobs N] [--seed S] [--overwrite]` adds a picture of each
   object's host galaxy (`HOSTIMG/`; needs the GalSim COSMOS sample, see {doc}`data`). No stored value changes.
+  `--overwrite` remakes them and keeps the real survey stamps (`real_*`) when the hosts are the same.
 * `elynx add-host-seds -d DIR [--class NAME] [--fit FILE]` adds each object's host-galaxy spectrum: 13 template
   weights in HEAD and the DUMP, and a spectrum file per chunk (needs `scripts/fit_host_seds.py` once; see
   {doc}`hosts`). No other value changes; running it again replaces them.

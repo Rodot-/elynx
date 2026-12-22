@@ -440,3 +440,12 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   for 95% of WFD objects -> `ddf_visits_per_day: 1.0`.
 - TRAIN_03_dev (read-only comparison): any spec-z 31.3% simple / 10.3% tides / 4.6% elasticc; KN classified 42%.
 - add-specz reproduces a new run exactly (per-object SeedSequence([seed, crc32(class), crc32("specz:elasticc"), SNID])).
+
+## 2026-12-22: HST stamps on the sky's frame (issue #167, branch hst-orientation)
+- GalSim COSMOS 'real' galaxies (and the parametric bulge/disk betas) are in the HST frame. Fix: mirror x, then turn
+  260.2 deg CCW (`hst_to_sky`). Measured with scratch scripts on TRAIN_03_dev exact matches vs Legacy Surveys r:
+  PA test gives mirror + 80.2 mod 180 (IQR 79.8-80.6, n=39); full-image correlation picks 260 over 80 (329 hosts).
+- After the fix: median PA difference 0.4 deg (HST), 0.7 (sersic); before 40.5.
+- My #166-era scan only tried turns of -60..+60 deg, which is why it was missed.
+- Every object is still turned by ANGLE_DEG (best light), so drawn images were never "wrong place"; orientation only
+  matters next to real images. add-host-images --overwrite used to delete real_* stamps; now kept if hosts are same.

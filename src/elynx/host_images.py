@@ -56,6 +56,7 @@ import time
 from collections.abc import Callable
 from multiprocessing import get_context
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -88,12 +89,12 @@ STAMP_HALF_WIDTH_HLR = 8.0  # a stamp spans +- this many half-light radii
 MIN_PIXEL_SCALE, MAX_PIXEL_SCALE = 0.03, 0.2  # arcsec
 REF_PSF_FWHM = 0.12  # arcsec; just wider than the HST PSF, so GalSim can re-blur exactly
 N_ANGLES = 72
-VERSION = 1
+VERSION = 2  # 2: HST galaxies turned to the sky (#167); 1 kept GalSim's HST frame
 #: EAZY template used for bulges: the oldest star-formation history, least dust.
 BULGE_TEMPLATE = "corr_sfhz_13_bin3_av0.01.fits"
 #: GalSim's file for the HST ACS F814W filter (the band of the COSMOS pictures and fits).
 F814W_BANDPASS = "ACS_wfc_F814W.dat"
-BULGE_VERSION = 1
+BULGE_VERSION = 2  # 2: on the sky, as VERSION 2 (#167)
 
 
 def galsim_dir() -> Path:
@@ -225,6 +226,30 @@ def match_hosts(hosts: pd.DataFrame, gal: pd.DataFrame) -> pd.DataFrame:
 # ----------------------------------------------------------------------------- stamps
 _CAT = None
 
+#: GalSim's COSMOS galaxies come in the HST pixel frame, not north-up (issue #167). Mirroring
+#: x and turning by this angle (counter-clockwise, east toward north) puts them on the sky
+#: (column = east, row = north). Measured on 329 exact matches in TRAIN_03_dev against their
+#: Legacy Surveys stamps; position angles then agree to a median 0.5 degrees.
+HST_TO_SKY_TURN_DEG = 260.2
+
+
+def hst_to_sky(gal: Any) -> Any:
+    """Turn a GalSim COSMOS galaxy from the HST frame to the sky (column east, row north).
+
+    Parameters
+    ----------
+    gal : galsim.GSObject
+        A galaxy from ``galsim.COSMOSCatalog`` (or a model with its fitted angles).
+
+    Returns
+    -------
+    galsim.GSObject
+        The same galaxy mirrored in x and turned by :data:`HST_TO_SKY_TURN_DEG`.
+    """
+    import galsim
+
+    return gal.transform(-1.0, 0.0, 0.0, 1.0).rotate(HST_TO_SKY_TURN_DEG * galsim.degrees)
+
 
 def _init_worker(gdir: str) -> None:
     global _CAT
@@ -244,15 +269,16 @@ def _draw_one(gidx: int, dilate: float, scale: float, psf_fwhm: float, kind: str
             q=float(rng.uniform(0.3, 1.0)), beta=float(rng.uniform(0, np.pi)) * galsim.radians
         )
     else:
-        gal = _CAT.makeGalaxy(
-            int(gidx), gal_type="real" if kind == "hst" else "parametric", noise_pad_size=0
+        gal = hst_to_sky(
+            _CAT.makeGalaxy(
+                int(gidx), gal_type="real" if kind == "hst" else "parametric", noise_pad_size=0
+            )
         ).dilate(float(dilate))
     method = "no_pixel" if kind == "hst" else "auto"
     im = galsim.Convolve(gal, galsim.Gaussian(fwhm=psf_fwhm)).drawImage(
         nx=STAMP_PIXELS, ny=STAMP_PIXELS, scale=scale, method=method
     )
-    # GalSim's array: row = +y, column = +x. We call +x east and +y north; a galaxy's
-    # handedness on the sky is arbitrary, so no flip is needed.
+    # GalSim's array: row = +y, column = +x; after hst_to_sky, +x is east and +y north.
     return im.array.astype(np.float32)
 
 
@@ -280,6 +306,28 @@ def _draw_chunk(rows: list[tuple]) -> list[tuple[int, np.ndarray, np.ndarray, st
                 b = _draw_one(gidx, r50, scale, psf, "sersic_size", seed)
             out.append((hi, a, b, src))
     return out
+
+
+def _keep_real_stamps(old: Path, new: Path, hosts: pd.DataFrame, log: Callable) -> None:
+    """Move real survey stamps (``real_*``) from the old HOSTIMG folder to the new one.
+
+    They depend only on the host list (rows of ``hosts.parquet``), not on the HST pictures, so
+    they are kept when the host list is the same; otherwise they are dropped, with a message.
+    """
+    real = sorted(old.glob("real_*"))
+    if not real:
+        return
+    same = False
+    if (old / "hosts.parquet").exists():
+        prev = pd.read_parquet(old / "hosts.parquet", columns=["HOST_INDEX", "HOSTGAL_OBJID"])
+        cur = hosts[["HOST_INDEX", "HOSTGAL_OBJID"]].reset_index(drop=True)
+        same = prev.reset_index(drop=True).astype(str).equals(cur.astype(str))
+    if same:
+        for f in real:
+            os.replace(f, new / f.name)
+        log(f"  kept {len(real)} real-survey stamp files (same hosts)")
+    else:
+        log("  host list changed: real-survey stamps removed; rerun elynx add-real-host-images")
 
 
 def _scale_to_peak(a: np.ndarray) -> tuple[np.ndarray, float, float]:
@@ -345,6 +393,7 @@ def _bulge_share_one(gidx: int, dilate: float, scale: float, psf_fwhm: float) ->
         bulge = bulge.shear(q=float(b[11]), beta=float(b[15]) * galsim.radians)
     if b[3] < 1:
         disk = disk.shear(q=float(b[3]), beta=float(b[7]) * galsim.radians)
+    bulge, disk = hst_to_sky(bulge), hst_to_sky(disk)
     psf = galsim.Gaussian(fwhm=psf_fwhm)
 
     def draw(g):
@@ -726,6 +775,7 @@ def add_host_images(
     (tmp / "HOSTIMG.json").write_text(json.dumps(summary, indent=1))
     (tmp / "README").write_text(README)
     if out_dir.exists():
+        _keep_real_stamps(out_dir, tmp, hosts, log)
         shutil.rmtree(out_dir)
     os.replace(tmp, out_dir)
     # colour gradients (issue #30): bulge maps, and bulge spectra when there are host spectra
