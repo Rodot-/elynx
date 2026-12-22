@@ -40,8 +40,9 @@ Bugs are listed separately in {doc}`known_bugs`.
   hosts with a usable bulge+disk fit (TRAIN_03_dev only), Gaussian PSFs, HST noise kept in the pictures, and look-alike pictures for the 69% of objects whose host isn't in the HST sample (see
   {doc}`host_images`). Real survey stamps show the host at its catalogue redshift (only its brightness is matched to
   the object's), include real neighbours, and agree with the catalogue to about ±0.15 mag.
-* **Atmosphere of made-up ground surveys** is fixed for the whole survey (one airmass and water vapour; per visit is
-  [#57](https://github.com/Rodot-/elynx/issues/57)), uses one site (Cerro Pachón) and keeps the optical water vapour
+* **Atmosphere of made-up ground surveys** is fixed for the whole survey (one airmass and water vapour) unless a
+  different atmosphere for every visit is turned on (off by default; [#57](https://github.com/Rodot-/elynx/issues/57)),
+  uses one site's absorption curves (Cerro Pachón) and keeps the optical water vapour
   fixed. Sets A and B have no atmosphere at all. Among the real surveys, the ZTF curves have no atmosphere while the
   LSST, Pan-STARRS1 and DECam curves do.
 * **Saturation** uses LightCurveLynx defaults (LSST, ZTF) and 13.5 mag for PS1.

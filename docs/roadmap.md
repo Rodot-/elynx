@@ -19,25 +19,22 @@ Each planned feature has a GitHub issue, where the work is discussed:
 
 | Issue | Feature |
 |---|---|
-| [#22](https://github.com/Rodot-/elynx/issues/22) | Swift photometry as a survey |
-| [#25](https://github.com/Rodot-/elynx/issues/25) | Real JWST (COSMOS-Web) host-galaxy stamps |
-| [#26](https://github.com/Rodot-/elynx/issues/26) | Made-up surveys: close the gap on real surveys |
 | [#27](https://github.com/Rodot-/elynx/issues/27) | Made-up surveys: a different random survey for each object |
 | [#28](https://github.com/Rodot-/elynx/issues/28) | Full balanced training dataset (TRAIN_04) |
-| [#30](https://github.com/Rodot-/elynx/issues/30) | Host-galaxy images: colour gradients and a stamp per observation (in review: PR #133) |
 | [#31](https://github.com/Rodot-/elynx/issues/31) | Host light in the photometry and other host effects |
 | [#32](https://github.com/Rodot-/elynx/issues/32) | More transient models and classes |
 | [#33](https://github.com/Rodot-/elynx/issues/33) | Non-transient classes: AGN, variable stars, flares, microlensing |
 | [#34](https://github.com/Rodot-/elynx/issues/34) | Survey-wide test-set mode |
-| [#35](https://github.com/Rodot-/elynx/issues/35) | ELAsTiCC-style alerts and DIA tables (done: PR #132, `elynx alerts`) |
-| [#36](https://github.com/Rodot-/elynx/issues/36) | More surveys: ATLAS, Argus, SkyMapper, LS4, BlackGEM, ULTRASAT/UVEX |
-| [#37](https://github.com/Rodot-/elynx/issues/37) | Spectra and a realistic spec-z selection (spec-z selection done: PR #134; spectra in review: PR #136) |
-| [#38](https://github.com/Rodot-/elynx/issues/38) | Detection efficiency curves (in review: PR #75); bogus detections: [#90](https://github.com/Rodot-/elynx/issues/90) |
-| [#39](https://github.com/Rodot-/elynx/issues/39) | HATS/LSDB export and Zenodo packaging (in review: PR #53) |
-| [#40](https://github.com/Rodot-/elynx/issues/40) | Automated comparison with ELAsTiCC (test T1 of the generalization test suite, [#79](https://github.com/Rodot-/elynx/issues/79)) |
-| [#41](https://github.com/Rodot-/elynx/issues/41) | Faster model building: cached interpolators and GPU evaluation |
+| [#36](https://github.com/Rodot-/elynx/issues/36) | More surveys: Argus, LS4, ULTRASAT/UVEX (ATLAS, SkyMapper and BlackGEM are done) |
 | [#42](https://github.com/Rodot-/elynx/issues/42) | SELDON compatibility: later steps |
-| [#43](https://github.com/Rodot-/elynx/issues/43) | Type checking for the remaining modules |
+| [#77](https://github.com/Rodot-/elynx/issues/77) | SN Ia class from SUGAR fits |
+| [#115](https://github.com/Rodot-/elynx/issues/115) | Host spectra: rebuild the LePhare best fit |
+| [#124](https://github.com/Rodot-/elynx/issues/124) | Model spectra beyond about 2.5 micron |
+| [#126](https://github.com/Rodot-/elynx/issues/126) | Silicon/sulfur-rich supernovae (SN 2021yfj-like) |
+| [#172](https://github.com/Rodot-/elynx/issues/172) | Per-visit atmosphere for real ground surveys |
+| [#176](https://github.com/Rodot-/elynx/issues/176) | A simulated real/bogus score for every detection |
+| [#79](https://github.com/Rodot-/elynx/issues/79) | Benchmarks against ELAsTiCC and unseen surveys (T1-T11 built; more variants: #138, #143, #165) |
+| [#144](https://github.com/Rodot-/elynx/issues/144) | Interactive dashboard (more views: #148, #150) |
 
 (training-data-settings)=
 ## Training-data settings
@@ -185,8 +182,8 @@ Set B doubles the score on made-up surveys the model never saw, and helps most o
 to cover (DECam, Euclid, JWST). Real surveys still score well below unseen made-up ones (0.23 against 0.61), so the
 gap is smaller but not closed. One seed each; the A+B model made fewer passes over the data in the same time (103
 against 148). Made-up ground surveys can now have an atmosphere ([#55](https://github.com/Rodot-/elynx/issues/55)); it
-is off in sets A and B and will be turned on for the TRAIN_04 surveys. A per-visit atmosphere is
-[#57](https://github.com/Rodot-/elynx/issues/57).
+is off in sets A and B and will be turned on for the TRAIN_04 surveys. A different atmosphere for every visit is
+built and off by default ([#57](https://github.com/Rodot-/elynx/issues/57), {doc}`madeup_surveys`).
 
 (seldon)=
 ## SELDON compatibility
@@ -212,7 +209,6 @@ Done (not yet released; issue #20, see {doc}`host_images`):
   (`elynx add-real-host-images`), and JWST stamps from COSMOS-Web for the third of hosts it covers.
 
 Still to do:
-- real JWST stamps from COSMOS-Web (about a third of the hosts; [issue #25](https://github.com/Rodot-/elynx/issues/25));
 - long GRBs and superluminous supernovae on the brightest regions of their hosts (per-class hosts,
   central TDEs, outlying kilonovae, hostless objects and dwarf hosts are done for new datasets:
   {doc}`hosts`);
@@ -223,7 +219,7 @@ Still to do:
 ## Other ideas
 
 * Non-transient classes: AGN, variable stars, flares and microlensing ([#33](https://github.com/Rodot-/elynx/issues/33)).
-* Everything else in the table above: more transient classes, more surveys, alerts, spectra and more ([#31](https://github.com/Rodot-/elynx/issues/31), [#32](https://github.com/Rodot-/elynx/issues/32), [#34](https://github.com/Rodot-/elynx/issues/34)-[#41](https://github.com/Rodot-/elynx/issues/41)).
+* Everything else in the table above: more transient classes, more surveys and more ([#31](https://github.com/Rodot-/elynx/issues/31), [#32](https://github.com/Rodot-/elynx/issues/32), [#34](https://github.com/Rodot-/elynx/issues/34), [#36](https://github.com/Rodot-/elynx/issues/36)).
 * A full balanced dataset (TRAIN_04), if the trial looks good ([#28](https://github.com/Rodot-/elynx/issues/28)).
 * An interactive dashboard in the browser: explore datasets and benchmark results, follow and start runs, export
   for papers, and let an assistant help, with permissions you control
