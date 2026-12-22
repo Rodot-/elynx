@@ -11,6 +11,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Fixed: `add-survey` crashed** (`'list' object has no attribute 'step'`) since the dashboard's live runs (#149):
+  a local list of the dataset's runs hid the progress module. It stopped before writing any data, leaving the run
+  marked unfinished; running the same `add-survey` again continues it.
 - **A different atmosphere for every visit (#57).** Made-up ground surveys can give each visit its own airmass
   (from the site's latitude, the object's declination and the hour angle) and water vapour (per night), with
   `atmosphere: {per_visit: true}` or `atmosphere_per_visit: true` in the run file (off by default). Each visit is
