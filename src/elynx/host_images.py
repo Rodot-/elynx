@@ -56,6 +56,7 @@ import time
 from collections.abc import Callable
 from multiprocessing import get_context
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -232,8 +233,19 @@ _CAT = None
 HST_TO_SKY_TURN_DEG = 260.2
 
 
-def hst_to_sky(gal):
-    """Turn a GalSim COSMOS galaxy from the HST frame to the sky (column east, row north)."""
+def hst_to_sky(gal: Any) -> Any:
+    """Turn a GalSim COSMOS galaxy from the HST frame to the sky (column east, row north).
+
+    Parameters
+    ----------
+    gal : galsim.GSObject
+        A galaxy from ``galsim.COSMOSCatalog`` (or a model with its fitted angles).
+
+    Returns
+    -------
+    galsim.GSObject
+        The same galaxy mirrored in x and turned by :data:`HST_TO_SKY_TURN_DEG`.
+    """
     import galsim
 
     return gal.transform(-1.0, 0.0, 0.0, 1.0).rotate(HST_TO_SKY_TURN_DEG * galsim.degrees)
