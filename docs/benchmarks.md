@@ -669,7 +669,9 @@ are trained and tested on X's observations of F's test objects:
 - **Scores:** each cell's recall (the share of F's objects put in the right broad class); the drops from the
   reference (`drop_t10`, `drop_t8`, `drop_t11`); and `interaction` = drop_t11 − drop_t8 − drop_t10. Above 0, the
   two effects make each other worse; below 0, they overlap (for example, randomized surveys also soften the missing
-  family). Also the balanced accuracy on X's other test objects, for the reference and T11 cells.
+  family). `false_in_*`: the share of X's objects of other broad classes put in F's class, so a classifier
+  that calls nearly everything one class can't look good by recall alone. Also the balanced accuracy on X's other
+  test objects, for the reference and T11 cells.
 - **Model:** T8's wavelength-grid features and LightGBM, broad classes, 3 seeds. The randomized-only classifiers
   don't depend on X, so they're trained once per seed and shared.
 - **Small cells:** a survey and family with fewer than `min_test` test objects (20 by default) are skipped and
@@ -677,6 +679,8 @@ are trained and tested on X's observations of F's test objects:
   LSST-triggered objects, so most cells left are JWST's and Roman's.
 - **Settings:** the run file's `survey_model_transfer` section. Held-out surveys default to T8's list
   (`surveys.held_out`) and families to T10's (`model_transfer.families`).
+- **Time:** on TRAIN_03_dev (T8's features already computed, 3 seeds, 16 cores) it took 17 minutes. A cell can pass
+  `min_test` in some seeds and not others; its `seeds` column says in how many it was scored.
 - **Later:** the same with T8's network ([#163](https://github.com/Rodot-/elynx/issues/163)) and a test on
   ELAsTiCC's objects ([#164](https://github.com/Rodot-/elynx/issues/164)).
 

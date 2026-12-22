@@ -893,6 +893,7 @@ def test_run_survey_model_transfer_end_to_end(tmp_path):
     assert c["n_test"] == 24  # 20% of 60 objects of each of the family's two models, seen by X
     assert {"recall_ref", "recall_t10", "recall_t8", "recall_t11", "interaction"} <= set(c)
     assert c["interaction"] == pytest.approx(c["drop_t11"] - c["drop_t8"] - c["drop_t10"])
+    assert all(0 <= c[f"false_in_{k}"] <= 1 for k in ("ref", "t10", "t8", "t11"))
     (sk,) = res["skipped"]  # Y sees only 5 objects per model: too few test objects
     assert (sk["held_out"], sk["family"]) == ("Y", "F") and sk["n_test"] < 20
-    assert "Skipped cells" in path.read_text()
+    assert "Skipped cells" in path.read_text() and "| seeds |" in path.read_text()

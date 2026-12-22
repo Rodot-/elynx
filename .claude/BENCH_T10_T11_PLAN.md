@@ -53,3 +53,11 @@ transients seen by a real survey; the other cells separate the two effects and t
   T11 total = recall(b, all) - recall(c, -F); interaction = total - T8 alone - T10 alone.
 - TRAIN_03_dev counts: ATLAS/ZTF/SkyMapper/PS1 see 1-166 objects per family (0-33 in a 20% test split); JWST and
   Roman see almost all; DECam/BlackGEM/Euclid tens to ~100.
+
+## T11 decisions (Rodot-, PR #161, 2026-12-22) and status
+- Agreed: min_test 20 with skipped cells listed; ELAsTiCC test later (#164); trees first, network later (#163);
+  broad classes only. Learning curves (from #148 part 2): #165.
+- Built: `benchmarks/survey_model_transfer.py`, `elynx bench survey-model-transfer`, `survey_model_transfer:` in
+  the run file; also `false_in_*` (other classes put in F's class) and a `seeds` column per cell.
+- Pilot (TRAIN_03_dev, 3 seeds, 17 min here): run file `benchmarks/runfiles/train03dev_t11.yaml`, report in
+  `benchmarks/train03dev/T11` on the NVMe drive. 29 cells; most of the weight is in Roman and JWST.

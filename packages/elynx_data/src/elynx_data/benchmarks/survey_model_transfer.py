@@ -20,7 +20,8 @@ and test objects, so no object is in both.
 Each cell's score is the recall of F's objects (the share put in the right broad class). The drops
 from the reference: ``drop_t10`` (family left out), ``drop_t8`` (randomized surveys), ``drop_t11``
 (both), and ``interaction`` = drop_t11 - drop_t8 - drop_t10: above 0 the two effects compound,
-below 0 they overlap.
+below 0 they overlap. ``false_in_*`` is the share of X's objects of other classes put in F's class,
+so a classifier that calls everything one class doesn't look good by recall alone.
 
 The randomized-only fits don't depend on X, so they are shared across held-out surveys. Cells
 with fewer than ``min_test`` test objects are skipped and listed in the report.
@@ -166,8 +167,14 @@ def run_survey_model_transfer(cfg: dict, cmap: BenchClassMap | None = None) -> P
                     **{f"recall_{k}": v for k, v in recall.items()}, **effects(recall),
                 }  # fmt: skip
                 other = at_x & is_test & ~fam
-                if other.any():
-                    for k in ("ref", "t11"):
+                # X's objects of other classes put in F's class: a high recall means little if
+                # the classifier puts everything there
+                not_g = at_x & is_test & (yv != fd["group"])
+                for k in CELLS:
+                    if not_g.any():
+                        pred = cells[k].predict(x[not_g])
+                        r[f"false_in_{k}"] = float((pred == fd["group"]).mean())
+                    if other.any() and k in ("ref", "t11"):
                         r[f"others_bacc_{k}"] = float(
                             balanced_accuracy_score(yv[other], cells[k].predict(x[other]))
                         )
@@ -206,18 +213,23 @@ def write_report(cfg: dict, rows: list[dict], skipped: list[dict], min_test: int
         "models) and `t11` (randomized surveys only, without F: the estimate for real transients "
         "of an unseen kind seen by an unseen survey). `drop_*` = recall_ref - recall_*. "
         "`interaction` = drop_t11 - drop_t8 - drop_t10: above 0 the two effects compound, below 0 "
-        "they overlap. `others_bacc_*`: balanced accuracy on X's other test objects. Features are "
-        "T8's (tied to wavelength); labels are broad classes. Means over seeds.",
+        "they overlap. `false_in_*`: the share of X's test objects of other broad classes put in "
+        "F's class; a high recall with a high `false_in` means the classifier calls most objects "
+        "that class. `others_bacc_*`: balanced accuracy on X's other test objects. Features are "
+        "T8's (tied to wavelength); labels are broad classes. Means over the seeds in which the "
+        "cell had enough test objects (`seeds`).",
     )
     if len(res):
         keys = ["held_out", "group", "family", "models"]
         num = [c for c in res if c not in keys and c != "seed"]
         per = res.groupby(keys, sort=False)[num].mean().reset_index()
+        # a cell can pass min_test in some seeds only
+        per.insert(len(keys), "seeds", res.groupby(keys, sort=False).size().to_numpy())
         summ = (per.groupby("held_out", sort=False)
                 .agg(families=("family", "size"), n_test=("n_test", "sum"),
                      drop_t10=("drop_t10", "mean"), drop_t8=("drop_t8", "mean"),
                      drop_t11=("drop_t11", "mean"), interaction=("interaction", "mean"),
-                     recall_t11=("recall_t11", "mean"))
+                     recall_t11=("recall_t11", "mean"), false_in_t11=("false_in_t11", "mean"))
                 .reset_index())  # fmt: skip
         rep.section("Mean over families, per held-out survey")
         rep.table(summ.set_index("held_out"))
