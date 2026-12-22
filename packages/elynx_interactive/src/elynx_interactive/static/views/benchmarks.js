@@ -58,6 +58,7 @@ const FRESH = { table: null, metric: null, group: null, color: null, colorNone: 
 export async function render(root, ctx) {
   const { api, state, el, saveState, renderAll, openPicker, loadBenchmarks } = ctx;
   await loadBenchmarks();
+  if (!root.isConnected) return; // a newer render replaced this one while it waited
   const b = state.bench;
   if (b.folder === null) {
     root.replaceChildren(el("div", { class: "card" },
@@ -68,6 +69,7 @@ export async function render(root, ctx) {
     return;
   }
   const summary = await api(`/api/benchmarks/${b.folder}/summary`);
+  if (!root.isConnected) return;
   const tests = summary.tests.map((t) => t.name);
   if (!tests.includes(b.test)) Object.assign(b, FRESH, { test: tests[0], tab: "chart" });
   saveState();
@@ -104,6 +106,7 @@ export async function render(root, ctx) {
 
   // ---------------------------------------------------------------- one test
   const test = await api(`/api/benchmarks/${b.folder}/tests/${encodeURIComponent(b.test)}`);
+  if (!root.isConnected) return;
   const tabs = [
     { name: "chart", title: "Chart" },
     ...test.views.map((v) => ({ name: "view:" + v.name, title: v.title, view: v })),
@@ -125,6 +128,7 @@ export async function render(root, ctx) {
   if (tab.name === "chart") await renderChart(body, ctx, test);
   else if (tab.view) {
     const mod = await import("/static/" + tab.view.module);
+    if (!root.isConnected) return;
     await mod.render(body, { ...ctx, test, folder: b.folder, table: tab.view.table, desc: test.tables[tab.view.table] });
   } else if (tab.name === "report") {
     if (!test.report_html) body.append(el("p", { class: "missing" }, "This test has no report.md."));
@@ -183,7 +187,7 @@ async function renderChart(body, ctx, test) {
   const colorSel = select("Colour by", colorable.filter((n) => n !== b.group), b.color, { none: "(none)" });
   const fixedBox = el("div", { class: "controls" });
   for (const [name, value] of Object.entries(b.fixed)) {
-    const s = select(name, [{ text: "(average all)", value: "*" }, ...labelByName[name].values], value);
+    const s = select(name, [{ text: "(average all)", value: "*" }, ...(labelByName[name]?.values ?? [])], value);
     s.addEventListener("change", () => { b.fixed[name] = s.value; saveState(); update(); });
     fixedBox.append(el("label", {}, name, s));
   }
@@ -224,6 +228,7 @@ async function renderChart(body, ctx, test) {
     try {
       cells = await api(base + "/aggregate", { method: "POST", body: view() });
     } catch (e) { status.textContent = "Error: " + e.message; return; }
+    if (!body.isConnected) return; // the page moved on while this chart loaded
     if (!cells.length) {
       status.textContent = "No rows match these choices.";
       Plotly.purge(plotDiv);
@@ -235,8 +240,8 @@ async function renderChart(body, ctx, test) {
       ? `Each bar is the mean of ${nMin === nMax ? nMax : `${nMin}–${nMax}`} rows (usually seeds); the line shows the lowest to highest.`
       : "One row per bar.") + " Hover for the numbers.";
     // colours follow the label's values in their order in the whole table, never this view's
-    const colorValues = b.color ? labelByName[b.color].values : [""];
-    const groupValues = b.group ? labelByName[b.group].values : [""];
+    const colorValues = b.color ? labelByName[b.color]?.values ?? [] : [""];
+    const groupValues = b.group ? labelByName[b.group]?.values ?? [] : [""];
     const traces = colorValues.filter((cv) => cells.some((c) => c.color === cv)).map((cv) => {
       const cs = groupValues.map((g) => cells.find((c) => c.group === g && c.color === cv)).filter(Boolean);
       return {

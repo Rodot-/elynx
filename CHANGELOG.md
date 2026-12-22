@@ -45,6 +45,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   already store: T3 per-class heatmap, precision vs recall and score vs window; T7 forecast error against horizon or
   cut (error and coverage in two panels); T5nn/T6 coverage against its targets; T1 elynx vs ELAsTiCC per class; T2
   feature leakage; and seed spread for T3–T8nn. Each has copy as code, PNG/SVG and a table of its numbers.
+- **Fix: Benchmarks page error on quick clicks.** Clicking another test or tab while the *Chart* tab was still
+  loading could show a "Cannot read properties of undefined" error, because the older render carried on with
+  choices that no longer matched its table. Older renders now stop as soon as a newer one starts. Found as a
+  browser test that failed about one run in ten while the machine was busy.
 - **Dashboard step 7b: data exports from the page (#144).** *Export data…* on the Datasets page (whole dataset) and
   in the explorer's selection bar (selected objects; replaces *How to export…*) starts a recorded run.
   - **New command `elynx export-selection DS -o DIR -f FORMAT [--ids FILE]`:** with ids, first a smaller dataset of
