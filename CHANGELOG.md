@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **TRAIN_03 deleted (#168).** The docs now call TRAIN_01 to TRAIN_03 development datasets (TRAIN_04 is the one to be
+  released, #28) and say TRAIN_03 was deleted on 2026-12-22. Examples, `--help` texts and docstrings use TRAIN_03_dev,
+  and the slow real-dataset tests use TRAIN_03_dev in place of TRAIN_03. Numbers measured on TRAIN_03 stay as they
+  were.
 - **Benchmark T11, survey and model transfer together (#142).** New `elynx bench survey-model-transfer`: for each
   held-out real survey and family of models, four classifiers (real or randomized surveys × with or without the
   family) are tested on the family's objects seen by that survey. The report gives each effect on its own, both

@@ -118,6 +118,7 @@ Other commands:
 ## `elynx subset`
 
 ```bash
+# how TRAIN_03_dev was made from TRAIN_03 (TRAIN_03 has since been deleted)
 elynx subset $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev --per-class 1000 --seed 0
 ```
 

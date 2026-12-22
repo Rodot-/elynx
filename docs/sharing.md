@@ -18,8 +18,8 @@ in the explorer (see {doc}`dashboard`).
 ## Checking copies: `elynx checksums`
 
 ```bash
-elynx checksums $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03            # write the lists
-elynx checksums /copy/of/ELYNX_TRAIN_03 --verify             # check a copy
+elynx checksums $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev        # write the lists
+elynx checksums /copy/of/ELYNX_TRAIN_03_dev --verify         # check a copy
 ```
 
 The first command writes two files at the top of the dataset folder:
@@ -50,7 +50,7 @@ memory, on a laptop or a cluster. This is the layout LightCurveLynx's own
 
 ```bash
 conda install -c conda-forge lsdb hats-import      # optional packages, or: pip install -e ".[hats]"
-elynx export-hats $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 output/hats/TRAIN_03 --jobs 2 --memory-per-job 3GB
+elynx export-hats $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev output/hats/TRAIN_03_dev --jobs 2 --memory-per-job 3GB
 elynx export-hats DATASET OUT --class SNIa-SALT3 --survey LSST --survey ZTF   # a part only
 ```
 
@@ -58,8 +58,8 @@ Reading it back, with each object's light curve nested inside its row:
 
 ```python
 import lsdb
-objects = lsdb.open_catalog("output/hats/TRAIN_03/objects")
-sources = lsdb.open_catalog("output/hats/TRAIN_03/sources")
+objects = lsdb.open_catalog("output/hats/TRAIN_03_dev/objects")
+sources = lsdb.open_catalog("output/hats/TRAIN_03_dev/sources")
 lc = objects.join_nested(sources, left_on="SNID", right_on="SNID", nested_column_name="lc")
 sn = lc.query("CLASS == 'SNIa-SALT3'").cone_search(ra=150.1, dec=2.2, radius_arcsec=3600).compute()
 ```
@@ -79,8 +79,8 @@ Things to know:
 ## Publishing: `elynx package-zenodo`
 
 ```bash
-elynx package-zenodo $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 output/zenodo/TRAIN_03 --dry-run   # sizes only
-elynx package-zenodo $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 output/zenodo/TRAIN_03 --version 1.0
+elynx package-zenodo $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_04 output/zenodo/TRAIN_04 --dry-run   # sizes only
+elynx package-zenodo $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_04 output/zenodo/TRAIN_04 --version 1.0
 ```
 
 This builds the files for one [Zenodo](https://zenodo.org) record; nothing is uploaded. The
@@ -103,8 +103,8 @@ Then create a new upload on Zenodo, add the files, and copy the fields from `.ze
 (or use it with a Zenodo upload tool).
 
 Zenodo normally allows **50 GB and 100 files per record**. The command warns when a package is
-larger. TRAIN_03 with made-up sets A and B is well over 50 GB even as Parquet only, so ask
-Zenodo for more space for that record first (their support form; larger records for research
+larger. A 200,000-object dataset with made-up surveys (TRAIN_03 with sets A and B was one) is well over 50 GB even as
+Parquet only, so ask Zenodo for more space for such a record first (their support form; larger records for research
 data are usually granted). Datasets aren't split across records.
 
 ## Looking at objects like real ones: `elynx export-dozynki`

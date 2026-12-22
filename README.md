@@ -100,11 +100,14 @@ There are more examples in [Quick start](http://jackobrien.info/elynx/quickstart
 
 ## Datasets
 
+Development datasets (not released; the released dataset will be TRAIN_04,
+[#28](https://github.com/Rodot-/elynx/issues/28)):
+
 | Dataset | Classes | Objects | Surveys |
 |---|---|---|---|
 | ELYNX_TRAIN_01 | 21 | 210,000 | Rubin, ZTF, Pan-STARRS1, Roman (frozen) |
 | ELYNX_TRAIN_02 | 32 | 199,992 | + Euclid, JWST, DECam |
-| ELYNX_TRAIN_03 | 40 | 200,002 | + 80 made-up surveys and host images (178 GB) |
+| ELYNX_TRAIN_03 | 40 | 200,002 | + 80 made-up surveys and host images (178 GB); deleted 2026-12-22, see TRAIN_03_dev |
 | ELYNX_TRAIN_03_dev | 40 | 28,554 | a smaller copy of TRAIN_03 for development, + ATLAS, SkyMapper and BlackGEM |
 
 See [Datasets](http://jackobrien.info/elynx/datasets.html) for sizes, settings and how each one was made.

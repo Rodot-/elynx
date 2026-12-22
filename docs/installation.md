@@ -67,7 +67,7 @@ conda env config vars set -p ./env ELYNX_OUTPUT_DIR=/path/to/big/disk   # or kee
 `elynx paths` shows the folders in use, and the library cache folders (LightCurveLynx, sncosmo, dust maps, ...). The
 download scripts in `scripts/` save into `ELYNX_DATA_DIR` too. `elynx generate` still writes exactly where `-o` says; use
 `-o $ELYNX_OUTPUT_DIR/NAME` to write into that folder. `elynx_data` can open datasets in that folder by name
-(`Catalog.open(["ELYNX_TRAIN_03"])`), and its slow tests look for TRAIN_01-03 there.
+(`Catalog.open(["ELYNX_TRAIN_03_dev"])`), and its slow tests look for TRAIN_01, TRAIN_02 and TRAIN_03_dev there.
 
 ### Moving the data folder to a big disk
 

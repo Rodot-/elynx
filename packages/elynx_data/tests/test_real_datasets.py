@@ -12,7 +12,7 @@ from elynx_data import Catalog, ClassMap, Split
 
 pytestmark = pytest.mark.slow
 ROOT = Path(os.environ.get("ELYNX_OUTPUT_DIR", "/nonexistent"))
-NAMES = ["ELYNX_TRAIN_01", "ELYNX_TRAIN_02", "ELYNX_TRAIN_03"]
+NAMES = ["ELYNX_TRAIN_01", "ELYNX_TRAIN_02", "ELYNX_TRAIN_03_dev"]  # TRAIN_03 was deleted (#168)
 
 
 @pytest.fixture(scope="module")
@@ -26,7 +26,7 @@ def cat():
 
 
 def test_all_objects_read(cat):
-    assert len(cat) > 500_000 and cat.table["MODEL"].nunique() == 40
+    assert len(cat) > 400_000 and cat.table["MODEL"].nunique() == 40
     assert (ClassMap.load("broad").assign(cat) >= 0).all()
 
 
@@ -40,9 +40,9 @@ def test_no_leaks(cat, method):
 def test_export_two_models(tmp_path):
     from elynx_data import ExportReader, Prepare, export
 
-    if not (ROOT / "ELYNX_TRAIN_03").is_dir():
-        pytest.skip("TRAIN_03 not found: set ELYNX_OUTPUT_DIR to the folder that holds it")
-    c = Catalog.open([ROOT / "ELYNX_TRAIN_03"], models=["TDE", "SNIa-91bg"])
+    if not (ROOT / "ELYNX_TRAIN_03_dev").is_dir():
+        pytest.skip("TRAIN_03_dev not found: set ELYNX_OUTPUT_DIR to the folder that holds it")
+    c = Catalog.open([ROOT / "ELYNX_TRAIN_03_dev"], models=["TDE", "SNIa-91bg"])
     man = export(
         c, Split.make(c, seed=0), Prepare(objects=["photoz"]), tmp_path / "ex", log=lambda *a: None
     )
@@ -61,9 +61,9 @@ def test_loaders_on_real_export(tmp_path):
     from elynx_data import Balance, ExportReader, Prepare, export, leave_out, make_loader
     from elynx_data.encodings import band_table
 
-    if not (ROOT / "ELYNX_TRAIN_03").is_dir():
-        pytest.skip("TRAIN_03 not found: set ELYNX_OUTPUT_DIR to the folder that holds it")
-    c = Catalog.open([ROOT / "ELYNX_TRAIN_03"], models=["TDE", "SNIa-91bg", "SNIax"])
+    if not (ROOT / "ELYNX_TRAIN_03_dev").is_dir():
+        pytest.skip("TRAIN_03_dev not found: set ELYNX_OUTPUT_DIR to the folder that holds it")
+    c = Catalog.open([ROOT / "ELYNX_TRAIN_03_dev"], models=["TDE", "SNIa-91bg", "SNIax"])
     prep = Prepare(
         points=["flux", "flux_err", "band", "psf_fwhm"],
         targets=["class", "redshift"],

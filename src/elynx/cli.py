@@ -751,7 +751,7 @@ def make_surveys_cmd(
 @app.command()
 def checksums(
     dataset: Path = typer.Argument(
-        ..., help="Dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03)."
+        ..., help="Dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev)."
     ),
     verify: bool = typer.Option(
         False, "--verify", help="Check the folder against its A_FILES.json instead of writing it."
@@ -774,10 +774,10 @@ def checksums(
 @app.command()
 def subset(
     dataset: Path = typer.Argument(
-        ..., help="Source dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03)."
+        ..., help="Source dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_02)."
     ),
     out: Path = typer.Argument(
-        ..., help="New dataset folder (must not exist), e.g. .../ELYNX_TRAIN_03_dev."
+        ..., help="New dataset folder (must not exist), e.g. .../ELYNX_TRAIN_02_dev."
     ),
     per_class: int = typer.Option(1000, "--per-class", "-n", help="Most objects kept per class."),
     seed: int = typer.Option(0, "--seed", help="Seed of the random choice of objects."),
@@ -823,7 +823,7 @@ def subset(
 @app.command("export-hats")
 def export_hats_cmd(
     dataset: Path = typer.Argument(
-        ..., help="Dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03)."
+        ..., help="Dataset folder (e.g. $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev)."
     ),
     out: Path = typer.Argument(..., help="Output folder for the objects and sources catalogs."),
     classes: list[str] | None = typer.Option(
