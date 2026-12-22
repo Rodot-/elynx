@@ -470,3 +470,8 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   (`bogus.density_per_deg2` in rubin.yaml, ztf.yaml). Own random stream `detection_rng(seed, i, survey, "bogus")`.
 - SIM_BOGUS 1 = detected only because of it (not counted for trigger/window/2048 flag); 2 = on a real detection
   (counted). A first version used a single flag and moved one trigger in the end-to-end test.
+
+## 2026-12-22: TRAIN_04 renamed ELYNX_01 (#28)
+- User: final paper dataset is ELYNX_01; the name stays while it is rebuilt during development (no ELYNX_02 per
+  iteration). Splits ELYNX_TRAIN_01 / ELYNX_VAL_01 / ELYNX_TEST_01 (asked on #28 whether ELYNX_01_TRAIN is preferred).
+  Old plan files and CHANGELOG entries keep "TRAIN_04".
