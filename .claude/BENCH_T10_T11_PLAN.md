@@ -40,3 +40,16 @@ transients seen by a real survey; the other cells separate the two effects and t
 ## Done (T10 trees)
 - `benchmarks/model_transfer.py`, `elynx bench model-transfer`, `model_transfer:` in the run file; tests; docs.
 - Next in this PR: pilot on TRAIN_03_dev (here, allowed period: LightGBM with 16 cores); GRU family-out variant.
+
+## T11 build plan (issue #142, PR draft 2026-12-21)
+- New `elynx bench survey-model-transfer` (report `T11`), module `benchmarks/survey_model_transfer.py`; reuses T8's
+  `survey_features` (wavelength-grid features, same subsample) and T10's `family_of`/families.
+- Broad classes only (as T10). For each seed, held-out real survey X (T8's list, skipped when a family has fewer
+  than `min_test` test objects at X), and family F in a broad class with more than one family:
+  b = real surveys except X, c = randomized only; with all models and without F. c fits don't depend on X, so they
+  are shared across X (1 + n_families per seed); b fits are per X.
+- Test: X's observations of F's test objects. recall(train set) = share put in the right broad class.
+  T10 alone = recall(b, all) - recall(b, -F); T8 alone = recall(b, all) - recall(c, all);
+  T11 total = recall(b, all) - recall(c, -F); interaction = total - T8 alone - T10 alone.
+- TRAIN_03_dev counts: ATLAS/ZTF/SkyMapper/PS1 see 1-166 objects per family (0-33 in a 20% test split); JWST and
+  Roman see almost all; DECam/BlackGEM/Euclid tens to ~100.
