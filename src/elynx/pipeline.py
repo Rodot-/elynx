@@ -80,6 +80,7 @@ COMPAT_KEYS = (
     "training",
     "sed_extension",
     "atmosphere_per_visit",
+    "bogus",
 )
 
 
@@ -130,6 +131,10 @@ def compat_value(cfg: dict, key: str) -> object:
         return sed_extension_settings(cfg)
     if key == "atmosphere_per_visit":  # datasets made before #57 have no key: off
         return bool(cfg.get(key))
+    if key == "bogus":  # datasets made before #90 have no key: off (None)
+        from elynx.bogus import settings as bogus_settings
+
+        return bogus_settings(cfg)
     return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
 
 
@@ -381,11 +386,17 @@ def survey_overrides(cfg: dict, name: str) -> dict:
     -------
     dict
         Passed to :func:`elynx.surveys.build_survey`. ``atmosphere_per_visit: true`` adds
-        ``_atmosphere_per_visit`` (only made-up ground surveys with an atmosphere use it).
+        ``_atmosphere_per_visit`` (only made-up ground surveys with an atmosphere use it); a
+        ``bogus`` section adds ``_bogus`` (its settings, :func:`elynx.bogus.settings`).
     """
+    from elynx.bogus import settings as bogus_settings
+
     out = dict((cfg.get("survey_overrides", {}) or {}).get(name) or {})
     if cfg.get("atmosphere_per_visit"):
         out["_atmosphere_per_visit"] = True
+    bogus = bogus_settings(cfg)
+    if bogus is not None:
+        out["_bogus"] = bogus
     return out
 
 
@@ -975,6 +986,10 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
                     cols.append(c)
                 else:
                     log(f"  note: this dataset has no {c} column; it isn't written")
+    if any(getattr(s, "bogus", None) is not None for s in surveys):  # a compatibility key (#90)
+        cols = meta.setdefault("phot_columns", [])
+        if "SIM_BOGUS" not in cols:
+            cols.append("SIM_BOGUS")
     if sed_extension_settings(cfg) is not None:  # a compatibility key: the same in every run
         cols = meta.setdefault("phot_columns", [])
         if "SIM_SEDEXT" not in cols:

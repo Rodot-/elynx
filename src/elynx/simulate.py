@@ -29,6 +29,7 @@ import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
 import elynx
+from elynx.bogus import settings as bogus_settings
 from elynx.detection import detection_rng
 from elynx.gw import gw_settings, gw_snr
 from elynx.host_noise import apply_host_noise, host_info
@@ -163,6 +164,31 @@ def passband_rest_ok(pb: Any, z: float, wave_range: tuple, min_cov: float) -> bo
     inside = (rest >= wave_range[0]) & (rest <= wave_range[1])
     tot = np.trapezoid(trans, waves)
     return bool(tot > 0 and np.trapezoid(trans * inside, waves) / tot >= min_cov)
+
+
+def counted_detections(phot: pd.DataFrame, bogus: dict | None) -> np.ndarray:
+    """The detections that count for the trigger and the detection window.
+
+    Points detected only because of a false detection (``SIM_BOGUS`` = 1, issue #90) count only
+    with ``bogus.count_for_trigger``; a real detection with a false one on top (2) counts.
+
+    Parameters
+    ----------
+    phot : pandas.DataFrame
+        Photometry with ``DETECT`` (and ``SIM_BOGUS`` when there are false detections).
+    bogus : dict or None
+        The run's bogus settings (:func:`elynx.bogus.settings`).
+
+    Returns
+    -------
+    numpy.ndarray of bool
+    """
+    if len(phot) == 0:
+        return np.zeros(0, bool)
+    det = phot["DETECT"].to_numpy(bool)
+    if "SIM_BOGUS" in phot and not (bogus or {}).get("count_for_trigger", False):
+        det = det & (phot["SIM_BOGUS"].fillna(0).to_numpy() != 1)
+    return det
 
 
 def find_trigger(
@@ -306,7 +332,8 @@ def observe(
     pandas.DataFrame
         One row per observation: the PHOT columns (FLUXCAL, FLUXCALERR, true flux, detection
         and saturation flags, noise columns, ...). With a detection efficiency also
-        ``SIM_DETECT_PROB``, each point's detection probability.
+        ``SIM_DETECT_PROB``, each point's detection probability; with false detections
+        (:mod:`elynx.bogus`) ``SIM_BOGUS``.
     """
     flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
     extra: dict = {}
@@ -358,6 +385,7 @@ def observe(
     else:
         flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
     flux = flux + (flux_obs - flux_pos)
+    hpsf = None
     if host is not None:  # host light under the transient (issue #31); own random numbers
         if det_key is None:
             raise ValueError(f"{s.name}: host noise needs det_key")
@@ -383,6 +411,20 @@ def observe(
         prob = s.detection.probability(np.asarray(filt).astype(str), snr)
         det = detection_rng(*det_key, s.name).random(len(prob)) < prob
         extra["SIM_DETECT_PROB"] = prob
+    bogus = getattr(s, "bogus", None)
+    if bogus is not None:  # false detections (#90); own random numbers
+        if det_key is None:
+            raise ValueError(f"{s.name}: false detections need det_key")
+        with np.errstate(divide="ignore", invalid="ignore"):
+            host_snr = None if hpsf is None else np.asarray(hpsf, float) / np.asarray(err, float)
+        hit, add = bogus.draw(
+            err, s.snr_detect, detection_rng(*det_key, s.name, "bogus"), host_snr
+        )
+        flux = flux + add
+        det = np.asarray(det, bool)
+        # 1: detected only because of the false detection; 2: it lands on a point detected anyway
+        extra["SIM_BOGUS"] = np.where(hit, np.where(det, 2, 1), 0).astype(np.int8)
+        det = det | hit
     noise = obs_noise_columns(s, idx)
     with np.errstate(divide="ignore", invalid="ignore"):
         magobs = np.where(flux_true > 0, 31.4 - 2.5 * np.log10(flux_true), 99.0)
@@ -869,6 +911,7 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
     rng = np.random.default_rng(seed)
     spec, surveys, cfg = ctx.spec, ctx.surveys, ctx.cfg
     trig = cfg.get("trigger", {})
+    bogus_cfg = bogus_settings(cfg)
     win = cfg.get("window", {})
     pre, post = win.get("pre_detection_days"), win.get("post_detection_days")
     truth_cfg = cfg.get("truth", {})
@@ -1075,6 +1118,8 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
                 )
             )
         phot = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+        if "SIM_BOGUS" in phot:
+            phot["SIM_BOGUS"] = phot["SIM_BOGUS"].fillna(0).astype(np.int8)
 
         # ---- detections and trigger
         trig_times = {}
@@ -1084,7 +1129,7 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             p = phot[phot["SURVEY"] == s.name]
             tt = find_trigger(
                 p["MJD"].to_numpy(),
-                p["DETECT"].to_numpy(),
+                counted_detections(p, bogus_cfg),
                 trig.get("min_detections", 2),
                 trig.get("min_sep_days", 0.02),
             )
@@ -1125,8 +1170,11 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             fu_flags[s.name] = int(fphot is not None)
             if fphot is not None:
                 phot = pd.concat([phot, fphot], ignore_index=True)
+        if "SIM_BOGUS" in phot:
+            phot["SIM_BOGUS"] = phot["SIM_BOGUS"].fillna(0).astype(np.int8)
 
-        det_t = phot.loc[phot["DETECT"], "MJD"].to_numpy()
+        counted = counted_detections(phot, bogus_cfg)
+        det_t = phot.loc[counted, "MJD"].to_numpy()
         # GW-found objects can have no optical detection at all
         t_first, t_last = (det_t.min(), det_t.max()) if len(det_t) else (np.nan, np.nan)
         if (pre is not None or post is not None) and np.isfinite(t_first):
@@ -1138,9 +1186,10 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         photflag = np.where(phot["DETECT"], PHOTFLAG_DETECT, 0) + np.where(
             phot["SATURATED"], PHOTFLAG_SATURATED, 0
         )
-        if phot["DETECT"].any():
-            # first detection (6144)
-            photflag[np.argmax(phot["DETECT"].to_numpy())] |= PHOTFLAG_TRIGGER
+        counted = counted_detections(phot, bogus_cfg)
+        if counted.any():
+            # first detection (6144); false ones only with bogus.count_for_trigger
+            photflag[np.argmax(counted)] |= PHOTFLAG_TRIGGER
         phot["PHOTFLAG"] = photflag.astype(np.int32)
 
         # ---- truth: half-day grid over the light-curve duration
@@ -1215,6 +1264,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             p = phot[phot["SURVEY"] == s.name]
             head[f"NOBS_{s.name}"] = len(p)
             head[f"NDET_{s.name}"] = int(p["DETECT"].sum())
+            if getattr(s, "bogus", None) is not None:
+                nb = int((p["SIM_BOGUS"] > 0).sum()) if "SIM_BOGUS" in p else 0
+                head[f"SIM_NBOGUS_{s.name}"] = nb
             if s.kind == "followup":
                 head[f"FOLLOWUP_{s.name}"] = fu_flags.get(s.name, 0)
                 continue

@@ -118,3 +118,51 @@ red edge (0: the band is inside the model; 1: the flux is all from the tail).
 - **Same setting for every run of a dataset:** it is a compatibility key, so `add-survey` and appended
   runs use the dataset's setting (and refuse a run file with a different one).
 
+
+## False (bogus) detections
+
+Real difference-imaging pipelines also report detections that aren't real changes in brightness: badly subtracted
+stars and galaxies, cosmic rays and bad pixels. elynx can add them to light curves (issue
+[#90](https://github.com/Rodot-/elynx/issues/90)). It's off by default; turn it on with a `bogus` section in the run
+file:
+
+```yaml
+bogus:                      # null (default): off; {} uses every default below
+  density_per_deg2: {}      # survey label -> false detections per visit per square degree, e.g. {LSST: 237}
+  radius_arcsec: 1.0        # a false detection this close lands on the object
+  host_factor: 0.0          # more on bright hosts (0: spread evenly on the sky)
+  snr_slope: 3.0            # how fast brighter false detections get rarer
+  snr_max: 100.0
+  count_for_trigger: false  # false: they never set off the trigger
+```
+
+- **How many:** each visit has a chance of density × π × radius² that a false detection lands on the object.
+  Each survey's own density is in its file: LSST 450 per square degree per visit (the design value,
+  {ref}`Jones et al. 2018 <ref-jones2018>`) and ZTF 160 (rough, from its candidate counts:
+  {ref}`Duev et al. 2019 <ref-duev2019>`). Other surveys have none unless the run file sets one. At LSST's value,
+  about 1 visit in 9,000 gets one, so about 1% of objects.
+
+  | Survey | Value | Source |
+  |---|---|---|
+  | LSST | 237 (one visit), 344 (all visits) | [DMTN-006](https://dmtn-006.lsst.io/), the early LSST pipeline on DECam data |
+  | LSST | at most 450 (design value; plain noise alone gives about 60) | {ref}`Jones et al. 2018 <ref-jones2018>` |
+  | LSST | 700 before quality flags, 68 after | [Sánchez et al. 2024](https://iopscience.iop.org/article/10.3847/1538-4357/ad3635) (source injection) |
+  | ZTF | about 160 (about 6 million candidates a night with real/bogus score > 0.1) | {ref}`Duev et al. 2019 <ref-duev2019>` |
+
+- **On bright hosts:** real false detections crowd onto bright galaxy cores, because subtraction leftovers grow
+  with the host's light. With `host_factor` > 0 the chance is multiplied by 1 + host_factor × (the host's light
+  under the PSF ÷ the point's flux error). That needs `host_noise`. There's no published value for it, so it's
+  off unless set.
+- **Flux:** the false detection's S/N is drawn above the survey's detection limit, mostly near it: the share
+  brighter than a given S/N falls as S/N^-3 (`snr_slope`). That S/N times the point's error is added to
+  `FLUXCAL`, as forced photometry would measure it.
+- **Marking:** the point gets the normal detection bit in `PHOTFLAG`, so it looks real. The truth is in
+  `SIM_BOGUS` (PHOT): 1 when the point is detected only because of the false detection, 2 when it landed on a
+  point detected anyway. HEAD gets `SIM_NBOGUS_<SURVEY>`, the number of both kinds.
+- **Trigger:** points with `SIM_BOGUS` = 1 don't count for the trigger, the first-detection flag (2048) or the
+  detection window (`MJD_DETECT_FIRST`/`LAST`), unless `count_for_trigger: true`. `NDET_<SURVEY>` counts them,
+  as a pipeline would.
+- **Nothing else changes:** the draws use their own random numbers, so the same run with and without false
+  detections gives the same objects and the same flux everywhere else.
+- **Same setting for every run of a dataset:** it is a compatibility key, like `sed_extension`.
+- **Later:** a made-up real/bogus score for every detection ([#176](https://github.com/Rodot-/elynx/issues/176)).
