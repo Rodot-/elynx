@@ -16,14 +16,14 @@ survey's card. The same files work for the real surveys and every made-up survey
 galsim_download_cosmos -s 25.2 -d data/galsim_cosmos --nolink
 
 # add host pictures to a dataset (TRAIN_03: 4 minutes with 14 jobs, 3.9 GB)
-elynx add-host-images -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 --jobs 14
+elynx add-host-images -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev --jobs 14
 ```
 
 ```python
 from elynx_data.host_images import HostImages, HostImageLoader
 from elynx_data.torch_data import make_loader
 
-H = HostImages("$ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03").to("cuda")   # stamps on the GPU (2 GB) for speed
+H = HostImages("$ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev").to("cuda")   # stamps on the GPU (2 GB for TRAIN_03) for speed
 out = H.draw(H.rows(["390000002"]), "LSST")                     # one object, all 6 LSST bands
 out["image"].shape                                              # (1, 6, 64, 64), nJy per pixel
 
@@ -216,7 +216,7 @@ depth, artefacts and neighbouring galaxies — things the drawn pictures above o
 python scripts/fetch_host_image_sources.py legacysurveys      # also panstarrs1, sdss, ztf, jwst
 
 # cut stamps for every host (needs add-host-images first; TRAIN_03: 40 s to 7 min per survey)
-elynx add-real-host-images -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 -s legacysurveys --jobs 12
+elynx add-real-host-images -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev -s legacysurveys --jobs 12
 ```
 
 ```python
@@ -285,7 +285,7 @@ the hosts.
 * **Look-alikes** have the host's magnitude, size and redshift, but not its own shape.
 * **Offsets in TRAIN_02/03 are wide:** they were drawn with ground-based galaxy sizes, which include the atmosphere's
   blur, so objects sit relatively far out on their galaxies (median light at the object: 11% of the peak).
-* Only **TRAIN_03** and **TRAIN_03_dev** have host images so far; only TRAIN_03_dev has the colour-gradient files.
+* Only **TRAIN_03_dev** has host images so far (TRAIN_03 had them too, before it was deleted).
 
 ## Files
 

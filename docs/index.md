@@ -24,7 +24,7 @@ New to elynx? These pages, in this order, get you from installation to your firs
 | {doc}`tutorials/index` | Notebooks with plots: a first dataset, noise, training data, made-up surveys, host images |
 | {doc}`configuration` | Run files and every setting |
 | {doc}`cli` | Every command and its options |
-| {doc}`datasets` | The finished datasets (TRAIN_01 to TRAIN_03), run modes and provenance |
+| {doc}`datasets` | The development datasets (TRAIN_01 to TRAIN_03_dev), run modes and provenance |
 | {doc}`training_data` | `elynx_data`: from a dataset to PyTorch batches |
 
 ## About

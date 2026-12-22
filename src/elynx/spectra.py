@@ -427,7 +427,8 @@ def finish_spectra(
             err = s["specz_err"] * (1 + z)
             zs = max(z + rng.normal(0.0, err), 1e-4)
             head["SPEC_Z"], head["SPEC_Z_ERR"] = zs, err
-            if set_redshift and float(head.get("HOSTGAL_SPECZ", -9)) <= 0:
+            confirmed = int(head.get("SIM_SPEC_CONFIRMED", 0)) == 1  # already has its own (#135)
+            if set_redshift and float(head.get("HOSTGAL_SPECZ", -9)) <= 0 and not confirmed:
                 head["REDSHIFT_HELIO"] = head["REDSHIFT_FINAL"] = zs
                 head["REDSHIFT_HELIO_ERR"] = head["REDSHIFT_FINAL_ERR"] = err
                 if "REDSHIFT_FINAL_SOURCE" in head:

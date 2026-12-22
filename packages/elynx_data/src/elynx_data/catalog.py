@@ -121,7 +121,7 @@ class Catalog:
         ----------
         datasets : str, Path or list of them
             Folder paths, or names of folders inside ``$ELYNX_OUTPUT_DIR`` (e.g.
-            ``"ELYNX_TRAIN_03"``).
+            ``"ELYNX_TRAIN_03_dev"``).
         columns : list of str, optional
             HEAD columns to read (default: all). SNID, SIM_CLASSID and template columns are always
             read.
@@ -142,7 +142,7 @@ class Catalog:
 
         Examples
         --------
-        >>> cat = Catalog.open(["ELYNX_TRAIN_03"])
+        >>> cat = Catalog.open(["ELYNX_TRAIN_03_dev"])
         >>> cat.filter(z_true=(0, 0.5)).counts("MODEL")
         """
         if isinstance(datasets, (str, Path)):

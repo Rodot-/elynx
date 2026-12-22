@@ -423,3 +423,20 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - Tools that rebuild models from HEAD (add-spectra, add-survey) must not read whole PHOT files on babybunny:
   SLSN-I's PHOT in TRAIN_03_dev is 532 MB compressed (80 randomized surveys). add-spectra reads only LSST griz rows.
 - Details and numbers: `.claude/SPECTRA_37_PLAN.md`; docs "Spectra (4MOST)".
+
+## TRAIN_03 deleted (2026-12-22, issue #168)
+- The user deleted `ELYNX_TRAIN_03` (167 GB) from the NVMe drive. Before that: all 9,972 input data files in its recipe
+  were checked present in the data folder (3 rebuilt since: `hosts/cosmos2020_restframe.parquet`, `hosts/README.md`,
+  `derived/zmax_table.json`), the host-image tiles are on disk, and nothing linked into it.
+- `ELYNX_TRAIN_03_record/` (next to the datasets, 3.7 MB) keeps its `A_*` files, recipe files and HOSTIMG summaries.
+- TRAIN_01-03 are development datasets; the paper uses only TRAIN_04 and datasets made from it, with TRAIN_03_dev as a
+  placeholder. Numbers in these notes marked TRAIN_03 were measured on it before it was deleted.
+
+## 2026-12-22: spec-z like ELAsTiCC's (issue #135, branch specz-elasticc)
+- `hosts.specz.model: elasticc` reads `$ELYNX_DATA_DIR/plasticc_searcheff/{LSST+4MOST_zHOST_WFD,_DDF,LSST_SPECEFF_DES+0.2mag}.TEXT.gz`.
+- Per-class factors are ELAsTiCC's SEARCHEFF_SPEC_SCALE, read from its public `survey_config/SIMGEN_MASTER_LSST_WFD.INPUT`
+  (copy in `$ELYNX_DATA_DIR/elasticc_survey_config/`, fetched 2026-12-22); by CLASSID. ILOT/CART/PISN = 0 (SPEC_FILE ZERO).
+- DDF centres: medians of `target_name ddf_*` visits in baseline v5.3.7. In DDFs LSST visits 1.5-29/day vs <0.41/day
+  for 95% of WFD objects -> `ddf_visits_per_day: 1.0`.
+- TRAIN_03_dev (read-only comparison): any spec-z 31.3% simple / 10.3% tides / 4.6% elasticc; KN classified 42%.
+- add-specz reproduces a new run exactly (per-object SeedSequence([seed, crc32(class), crc32("specz:elasticc"), SNID])).

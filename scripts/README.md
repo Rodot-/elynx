@@ -17,4 +17,4 @@
 - `fetch_host_image_sources.py {legacysurveys,panstarrs1,sdss,ztf,jwst}`: downloads the survey tiles covering the COSMOS hosts
   (one file at a time, resumable) into `ELYNX_HOST_IMAGE_SOURCES`, for `elynx add-real-host-images`.
 - `make_docs_figures.py DATASET [--out docs/_static/intro]`: the example figures of the docs' Introduction page (needs a
-  dataset with made-up surveys and host images, such as ELYNX_TRAIN_03; only reads it).
+  dataset with made-up surveys and host images, such as ELYNX_TRAIN_03_dev; only reads it).

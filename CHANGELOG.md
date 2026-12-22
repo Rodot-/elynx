@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Spec-z like ELAsTiCC's (#135).** New `hosts.specz.model: elasticc`, from PLAsTiCC's public efficiency files
+  (Kessler et al. 2019): host spec-z chance by true redshift, separate for LSST deep fields (by position, or
+  `ddf_by: visits`), and a spectroscopic classification of the transient by its true i-band peak times ELAsTiCC's
+  per-class factor (by broad class; settable per class). New HEAD columns `SIM_PEAKMAG_LSST_i`, `SIM_LSST_DDF`,
+  `SIM_SPEC_CONFIRMED`. New `elynx add-specz` gives a finished dataset the same values a new run would. `simple`
+  stays the default and the training run file keeps `tides`.
 - **Real JWST host images (#25).** `elynx add-real-host-images -s jwst` cuts 256×256 stamps (0.06" pixels) in F115W,
   F150W, F277W and F444W from the COSMOS-Web DR1 NIRCam mosaics, for the quarter of hosts they cover.
   `scripts/fetch_host_image_sources.py jwst` downloads the mosaics (59 GB). When a source's tiles are tilted and
@@ -20,6 +26,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   family) are tested on the family's objects seen by that survey. The report gives each effect on its own, both
   together, and their interaction. Uses T8's features and T10's families; small cells are skipped and listed
   (`survey_model_transfer.min_test`).
+- **TRAIN_03 deleted (#168).** The docs now call TRAIN_01 to TRAIN_03 development datasets (TRAIN_04 is the one to be
+  released, #28) and say TRAIN_03 was deleted on 2026-12-22. Examples, `--help` texts and docstrings use TRAIN_03_dev,
+  and the slow real-dataset tests use TRAIN_03_dev in place of TRAIN_03. Numbers measured on TRAIN_03 stay as they
+  were.
 - **Benchmark T9, unknown classes (#88).** New `elynx bench openset`: models trained on elynx score ELAsTiCC's 10
   non-transient classes (AGN, variable stars, dwarf novae, flares, microlensing) against the shared classes, with
   T3's class probabilities, T4's probabilities and internal-representation distances, and an isolation forest;
