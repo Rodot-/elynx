@@ -55,6 +55,14 @@ different pictures).
 TRAIN_03's hosts; a few fits have half-light radii of 10–170"), a plain disk of the right size and a random shape
 (`SERSIC_FROM = size`).
 
+**On the sky's frame.** GalSim's pictures come in the HST camera's own frame, not with north up. elynx mirrors them
+and turns them by 260.2° (`HST_TO_SKY_TURN_DEG`), so a stored stamp has north up and east along the columns like the
+real survey stamps. On 39 elongated exact matches in TRAIN_03_dev, the long axis of the HST picture now agrees with
+the Legacy Surveys stamp to a median 0.4° (smooth models 0.7°); before, it was 40.5°, no better than random
+([issue #167](https://github.com/Rodot-/elynx/issues/167)). Stamps made before this fix have `version: 1` in
+`HOSTIMG.json`. Each object's picture is still turned to fit its offset (below), so this matters only when the picture
+is compared with, or used next to, a real image of the same galaxy.
+
 ## Fitting the stored offset
 
 The offset of each object from its host centre is already in the data (`HOSTGAL_RA/DEC` against `RA/DEC`) and is not

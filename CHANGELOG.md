@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **HST host stamps on the sky's frame (#167).** GalSim's COSMOS pictures (and their bulge+disk fits) came in the
+  HST camera's frame; they are now mirrored and turned by 260.2°, so a stored stamp has north up like the real
+  survey stamps (exact matches: median 0.4° from Legacy Surveys, was 40.5°). `HOSTIMG.json` and `BULGE.json` are
+  version 2; remake older stamps with `elynx add-host-images --overwrite`, which now keeps the real survey
+  stamps (`real_*`) when the host list is unchanged (it used to delete them).
 - **Spec-z like ELAsTiCC's (#135).** New `hosts.specz.model: elasticc`, from PLAsTiCC's public efficiency files
   (Kessler et al. 2019): host spec-z chance by true redshift, separate for LSST deep fields (by position, or
   `ddf_by: visits`), and a spectroscopic classification of the transient by its true i-band peak times ELAsTiCC's
