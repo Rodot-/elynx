@@ -200,6 +200,53 @@ def write_bench(root, name="tiny_bench"):
     return bdir
 
 
+def write_view_bench(root, name="views_bench"):
+    """A benchmark folder with every table the #148 views read (T1, T2, T3, T5nn, T6, T7)."""
+    bdir = root / name
+    prov = {"created": "2026-12-21T12:00:00", "git": "abc1234", "config": {"name": name}}
+    classes, models, seeds = ("TDE", "SLSN-I", "KN"), ("rf", "lgbm"), (0, 1, 2)
+
+    def put(test, results):
+        (bdir / test).mkdir(parents=True)
+        (bdir / test / "results.json").write_text(
+            json.dumps({"provenance": prov, "results": results})
+        )
+
+    put("T1", {"by_class": [
+        {"class": c, "quantity": q, "med_a": 0.3 + i / 10, "med_b": 0.35 + i / 10, "p16_a": 0.1,
+         "p84_a": 0.6 + i / 10, "p16_b": 0.15, "p84_b": 0.7, "ks": 0.1, "dist": 0.05 * (i + 1)}
+        for i, c in enumerate(classes) for q in ("SIM_REDSHIFT_CMB", "peakmag_r")]})  # fmt: skip
+    put("T2", {"by_class": [
+        {"class": c, "auc": 0.9 + i / 50, "auc_without_top": 0.8 + i / 50, "auc_shape_only": 0.7,
+         "top_feature": "duration", "n_per_side": 100}
+        for i, c in enumerate(classes)]})  # fmt: skip
+    put("T3", {
+        "runs": [{"window": w, "level": "fine", "features": "lc", "model": m, "run": r, "seed": s,
+                  "balanced_accuracy": 0.3 + 0.01 * s - (0.05 if w == "30d" else 0)}
+                 for w in ("30d", "all") for m in models for r in ("transfer", "upper")
+                 for s in seeds],
+        "per_class": [{"window": "all", "level": "fine", "features": "lc", "model": m, "run": r,
+                       "class": c, "precision": 0.5 + i / 10, "recall": 0.4, "f1": 0.45 + i / 10,
+                       "n": 100 * (i + 1)}
+                      for m in models for r in ("transfer", "upper")
+                      for i, c in enumerate(classes)],
+    })  # fmt: skip
+    put("T5nn", {"runs": [
+        {"model": m, "features": "lc", "run": "transfer", "target": t, "seed": s, "cover68": 0.6,
+         "cover95": 0.9, "bias": 0.01, "nmad": 0.1}
+        for m in ("gru", "transformer") for t in ("z", "tpeak") for s in seeds]})  # fmt: skip
+    put("T6", {"runs": [
+        {"model": m, "run": r, "task": "points", "scored": "all", "objects": "all", "seed": 0,
+         "cover68": 0.65, "truth_cover68": 0.6, "abs_err": 0.1}
+        for m in ("gp", "np") for r in ("elynx", "transfer")]})  # fmt: skip
+    put("T7", {"runs": [
+        {"task": "forecast", "model": m, "run": "transfer", "cut": c, "horizon": h,
+         "scored": "all", "objects": "all", "seed": 0, "abs_err": 0.1 + k, "cover68": 0.6}
+        for m in ("gp", "gru") for k, (c, h) in enumerate(
+            [("all", "0-3"), ("all", "3-7"), ("3", "all"), ("10", "all")])]})  # fmt: skip
+    return bdir
+
+
 @pytest.fixture(scope="session")
 def bench_dir(tmp_path_factory):
     return write_bench(tmp_path_factory.mktemp("bench"))

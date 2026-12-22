@@ -293,6 +293,30 @@ def test_new_column_types(page, server, browser):
     assert not page.errors, page.errors
 
 
+VIEWS_148 = [("T1", "elynx vs ELAsTiCC"), ("T2", "Feature leakage"), ("T3", "Per-class heatmap"),
+             ("T3", "Precision vs recall"), ("T3", "Score vs window"), ("T3", "Seed spread"),
+             ("T5nn", "Coverage"), ("T6", "Coverage"), ("T7", "Forecast error")]  # fmt: skip
+
+
+def test_benchmark_views_148(page, server, browser):
+    """#148 part 1: every new view draws a chart and a table, without errors."""
+    page.goto(f"{server}/?token={TOKEN}")
+    page.click("nav a:has-text('Benchmarks')")
+    page.select_option("select[aria-label='Benchmark folder']", label="views_bench")
+    for test, tab in VIEWS_148:
+        page.click(f"table.tests a:text-is('{test}')")
+        page.click(f"[role=tab]:has-text('{tab}')")
+        page.wait_for_selector(".tab-body .main-svg", timeout=20000)
+        page.wait_for_selector(".tab-body .bench-table tbody tr")
+        assert "No rows" not in page.locator(".tab-body p.status").inner_text(), (test, tab)
+        if tab == "Per-class heatmap":
+            shot(page, "bench_heatmap", browser)
+    # the forecast view switches its x-axis between horizon and cut
+    page.select_option("select[aria-label='x axis']", "cut")
+    page.wait_for_selector(".tab-body .bench-table th:has-text('cut')")
+    assert not page.errors, page.errors
+
+
 def test_folder_picker(page, server, browser):
     page.goto(f"{server}/?token={TOKEN}")
     page.wait_for_selector("#explorer-plot .main-svg", timeout=20000)

@@ -72,6 +72,35 @@ forecast:                 # T7: forecasting and early classification (uses T6's 
   lr: 0.001
   gpu_memory_gb: 8
   jobs: 16                # processes for the Gaussian processes
+model_transfer:           # T10: leave one model (or family) of a broad class out of training, test on it
+  settings: [elynx, elasticc, cross]   # within elynx, within ELAsTiCC, trained on elynx and tested on ELAsTiCC
+  units: [model, family]  # hold out single models, and whole families (2+ models of the class)
+  models: [lgbm]
+  seeds: [0, 1, 2]
+  test_fraction: 0.2
+  host_features: false    # true: add host photo-z, magnitudes and separation
+  jobs: 16
+  families:               # models made the same way; a model not listed is its own family
+    SALT: [SNIa-SALT2, SNIa-SALT3, SNIa-Lensed, SNIa-03fg]
+    Nugent: [SNIa-91T-Nugent, SNIa-91bg-Nugent, SNIbc-Nugent, SNIcBL-Nugent, SNIIn-Nugent, SNIIP-Nugent,
+             SNIIL-Nugent]
+    s11: [SNIbc-s11, SNII-s11]
+    V19: [SNIb+HostXT_V19, SNIc+HostXT_V19, SNIcBL+HostXT_V19, SNII+HostXT_V19, SNIIb+HostXT_V19,
+          SNIIn+HostXT_V19]
+    Templates: [SNIb-Templates, SNIc-Templates, SNII-Templates]
+    MOSFIT: [SNIIn-MOSFIT, SLSN-I, ILOT, TDE, PISN, CART]
+    POSSIS: [KN_B19, KN-GW]
+    redback: [SNIb-CSMShock, SNIbn-CSM, SNIcn-CSM, SNIIb-ShockCooling, FBOT-Magnetar, LFBOT-Magnetar,
+              GRB-Afterglow, SLSN-I-Magnetar, SLSN-II-CSM, SLSN-II-Magnetar, ILRT]
+model_transfer_nn:        # T10 with T4's networks: family-out folds only (families from model_transfer)
+  settings: [elynx, elasticc, cross]
+  models: [gru]
+  seeds: [0]
+  epochs: 100             # upper limit; early stopping usually ends sooner
+  patience: 8
+  batch_size: 128
+  lr: 0.001
+  gpu_memory_gb: 8
 surveys:                  # T8: survey transfer within elynx (the training dataset only)
   held_out: [ZTF, PS1, ATLAS, SKYMAPPER, BLACKGEM, ROMAN, JWST, DECAM, EUCLID]
   base: LSST              # training set (a)

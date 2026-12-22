@@ -46,6 +46,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   with a progress bar; above 5 million cells it runs as `elynx export-table`, a recorded run. New command
   `elynx export-table VIEW -o DIR [-d DATASET]` remakes a table, also for another dataset. *New column…* now offers
   text columns only where they work (as *a* in = and ≠). *Export data…* also gets the *Choose…* folder dialog.
+- **More benchmark views, part 1 of #148.** Eight new tabs on `elynx ui`'s Benchmarks page, from numbers the tests
+  already store: T3 per-class heatmap, precision vs recall and score vs window; T7 forecast error against horizon or
+  cut (error and coverage in two panels); T5nn/T6 coverage against its targets; T1 elynx vs ELAsTiCC per class; T2
+  feature leakage; and seed spread for T3–T8nn. Each has copy as code, PNG/SVG and a table of its numbers.
 - **Dashboard step 7b: data exports from the page (#144).** *Export data…* on the Datasets page (whole dataset) and
   in the explorer's selection bar (selected objects; replaces *How to export…*) starts a recorded run.
   - **New command `elynx export-selection DS -o DIR -f FORMAT [--ids FILE]`:** with ids, first a smaller dataset of
@@ -159,6 +163,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   spectrum gives `SPEC_Z`. On in the training run file; off by default. `elynx subset` now also copies
   `*_HOSTSED.parquet` and `*_SPEC.parquet`. The spec-z model and spectra settings are now part of a dataset's
   fingerprint.
+- **Benchmark T10, model transfer (#139).** New `elynx bench model-transfer`: in each broad class with more than
+  one model, one model or one family of models is left out of training and the classifier is tested on it, within
+  elynx, within ELAsTiCC and from elynx to ELAsTiCC; reports the drop in recall against having it in training.
+  Families are set in the run file (`model_transfer.families`). `elynx bench model-transfer-nn` does the same with
+  T4's GRU on the light-curve points, family-out folds only (report in `T10nn`; settings `model_transfer_nn`).
 - **Spec-z selection like 4MOST's TiDES (#37).** `hosts.specz.model: tides` gives a host a spectroscopic redshift
   only if the object is in the 4MOST footprint, its LSST light curve passes TiDES's host selection (detected in 3
   bands over 2 nights, rose and faded in 2 bands, then 50 days undetected), the host has r ≤ 24, and a success

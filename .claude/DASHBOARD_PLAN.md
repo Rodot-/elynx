@@ -189,3 +189,13 @@ page, caps pre-filled with half the machine, shipped table + "Measure now" pilot
   routes /api/exports/data/formats|preview and /api/exports/data (data_exports; delete_overwrite to replace;
   returns {exists} first), views/dataexport.js. HATS pictures fail for tiny catalogues ("Invalid vmin or
   vmax" from hats-import): retried without pictures. Size factors measured on TRAIN_03_dev.
+
+## #148 part 1: views from numbers already stored (branch bench-views, plan in its PR)
+Checked on train03dev results: T3 has runs (window), per_class (precision/recall/f1/n); T4 runs only (no per_class);
+T5/T5nn runs (cover68/cover95, no binned); T6 runs (cover68, truth_cover68); T7 runs (horizon, cut); T1 by_class /
+by_group (med/p16/p84 per side); T2 by_class (auc, auc_without_top, auc_shape_only). Views register in
+registry.add_bench_view; each is one JS module (like bench_gap.js).
+- Built (answers on PR #159, 2026-12-21: all eight, one-hue heatmap, part 2 after #137/#140): views in
+  static/views/bench_*.js with shared bench_kit.js; T7 stores horizon bins only with cut=all and cut bins only with
+  horizon=all, so the forecast view fixes the other to "all". Test folder: conftest.write_view_bench ("views_bench",
+  also served in the browser tests).

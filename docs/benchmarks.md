@@ -606,6 +606,47 @@ Each test writes a folder with `report.md`, `figures/` and `results.json`. `resu
 number and the provenance: the run file, the git commit, and each dataset's name and the SHA-256 of its
 `A_DATASET.json`, so results from different runs can be compared and traced to the exact data.
 
+## T10: model transfer
+
+```bash
+elynx bench model-transfer     # report in <out>/<name>/T10/
+elynx bench model-transfer-nn  # the same with T4's GRU (family-out folds); report in <out>/<name>/T10nn/
+```
+
+T8 asks how well a classifier works on a survey it never saw; T10 asks how well it works on an astrophysical
+model it never saw (issue [#139](https://github.com/Rodot-/elynx/issues/139)). Real transients match no
+simulation model exactly, so this is a proxy for what to expect on real data.
+
+- **Folds:** in each broad class with more than one model, one model (`unit: model`), or one family of models made
+  the same way (`unit: family`), is left out of training. Families with only one model in the class, and families
+  that are the whole class, get no family fold. Classes with one model (TDE, PISN, CART, SN Iax) stay in training
+  but are never held out.
+- **Families:** set in the run file (`model_transfer.families`); a model not listed is its own family. The
+  defaults group models by where they come from: SALT (SALT2, SALT3, lensed, 03fg-like), Nugent's templates, s11,
+  the V19 templates, the `-Templates` set, the PLAsTiCC MOSFIT grids, the POSSIS kilonova grid and the redback
+  models. To make, for example, 91T-like SNe Ia their own case, move them to a family of their own.
+- **Settings:** `elynx` (train and test within elynx, all broad classes); `elasticc` (within ELAsTiCC: its SN Ibc,
+  SN II and kilonova classes; its SLSN-I with and without a host count as one model); `cross` (trained on elynx
+  without the model, tested on all of ELAsTiCC's objects of the same model).
+- **Scores:** `recall_in`, the share of the held-out model's test objects put in the right broad class by a
+  classifier trained with it (same split and seed); `recall_out`, the same without it; the `drop` between them; the
+  balanced accuracy on all other test objects, with and without it; and where its objects go instead.
+- **Model:** T3's LightGBM on the light-curve features (`host_features: true` adds the host ones), 3 seeds, full
+  light curves and the run file's `windows`.
+- **With networks (`model-transfer-nn`):** T4's GRU on the light-curve points (T4's exports: LSST points; train 70%,
+  val 10%, test 20% per model), broad classes ELAsTiCC has, family-out folds only (to keep GPU time down). For each
+  seed and training side, one network is trained with everything and one without each family; held-out objects are
+  left out of both training and validation. `cross` tests the elynx-trained networks on the test split of
+  ELAsTiCC's export. Settings in the run file's `model_transfer_nn` section; the families come from
+  `model_transfer`.
+- **Time:** on TRAIN_03_dev (up to 1,000 objects per class, one seed), the trees took about 3 hours on 2 cores and the
+  GRU 28 minutes on a GPU (12 networks, 2.6 GB of GPU memory at most). Both grow with the number of objects and
+  seeds.
+
+A small drop means the classifier doesn't lean on one model's quirks; it doesn't prove good results on real data,
+where every model can be wrong in the same way. Models that share most of their physics (the V19 and `-Templates`
+sets start from the same observed spectra) make model-out folds easy, which is why family folds exist.
+
 ## Caveats
 
 - elynx's transient classes use the same SED models as ELAsTiCC's, so these tests mostly measure
