@@ -59,6 +59,10 @@ class SurveySetup:
     detection : elynx.detection.DetectionEfficiency or None
         Detection probability against S/N (the ``detection`` section); None keeps the hard cut
         at ``snr_detect``.
+    visit_atmosphere : elynx.visit_atmosphere.VisitAtmosphere or None
+        A different atmosphere per visit (made-up ground surveys, #57).
+    bogus : elynx.bogus.BogusDetections or None
+        False detections (run file's ``bogus`` section, #90); None: none.
     """
 
     name: str
@@ -76,6 +80,8 @@ class SurveySetup:
     detection: Any = None
     # a different atmosphere per visit (made-up ground surveys; elynx.visit_atmosphere, #57)
     visit_atmosphere: Any = None
+    # false (bogus) detections (elynx.bogus, #90)
+    bogus: Any = None
 
     # ------------------------------------------------------------------ helpers
     def plain_text_columns(self) -> None:

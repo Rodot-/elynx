@@ -4,6 +4,8 @@ opsim_db: opsim/baseline_v5.3.7_10yrs.db
 sql_where: null            # optional SQL filter on the observations table
 detector_footprint: null   # e.g. "lsst-approx" for chip gaps (slower)
 snr_detect: 5.0
+bogus:                     # false detections, used only with the run file's bogus section (#90)
+  density_per_deg2: 450    # per visit; LSST's design value (Jones et al. 2018)
 min_visits: 10             # positions with fewer total visits are outside the footprint
 delta_wave: 10.0
 noise_model: poisson       # or uncle_val: flux errors corrected by LightCurveLynx's uncle-val model,

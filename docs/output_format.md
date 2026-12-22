@@ -122,6 +122,7 @@ describes every column.
 | `SIM_RATE_WEIGHT` | p_rate(z)/p_generated(z): 1 for rate-based z, the reweighting factor for uniform z |
 | `SIM_RUN_ID` | run that produced the object (see `A_HISTORY.TXT`) |
 | `SIM_lens_*` | lensed classes: number of images, total and per-image magnification, delays [d] |
+| `SIM_NBOGUS_<S>` | number of false detections on the object at survey S (only with false detections, {doc}`simulation`) |
 | `SIM_FIELDGROUP_<S>` | tier of a location-free survey (Roman: `wide`/`deep`; Euclid: `wide_NNNNN`/`deep`/`none`; DECam: `sn_<field>`/`wide_<k>`/`none`) |
 
 ## PHOT table (one row per observation)
@@ -133,6 +134,7 @@ describes every column.
 | `SURVEY`, `BAND` | survey and filter |
 | `PHOTFLAG` | bit mask: 4096 detection (S/N >= 5, or drawn from the survey's detection efficiency), 2048 first detection (so 6144), 1024 saturated |
 | `SIM_DETECT_PROB` | detection probability of the point, only in datasets where a survey has a detection efficiency (NaN for surveys with the hard cut) |
+| `SIM_BOGUS` | false detection on this point: 0 none, 1 detected only because of it, 2 on a point detected anyway; only in datasets made with false detections ({doc}`simulation`) |
 | `FLUXCAL`, `FLUXCALERR` | measured (noisy) flux and its uncertainty |
 | `SIM_FLUXCAL_TRUE` | noiseless model flux at this observation (includes Milky Way and host dust) |
 | `SIM_MAGOBS` | true model AB magnitude (99 if the true flux is <= 0) |

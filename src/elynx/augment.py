@@ -41,6 +41,7 @@ import pandas as pd
 from astropy.cosmology import FlatLambdaCDM
 
 from elynx import __version__, recipe
+from elynx.bogus import settings as bogus_settings
 from elynx.config import load_class_config
 from elynx.host_noise import host_info
 from elynx.io import (
@@ -74,6 +75,7 @@ from elynx.simulate import (
     C_KMS,
     PHOTFLAG_DETECT,
     PHOTFLAG_SATURATED,
+    counted_detections,
     find_trigger,
     followup_observations,
     observe,
@@ -355,6 +357,7 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
     head = head.drop(columns=drop)
 
     trig = cfg.get("trigger", {})
+    bogus_cfg = bogus_settings(cfg)
     win = cfg.get("window", {})
     pre, post = win.get("pre_detection_days"), win.get("post_detection_days")
     min_cov = cfg.get("min_band_coverage", 0.95)
@@ -468,13 +471,20 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
                 ndet = 0 if ph is None else int(ph["DETECT"].sum())
                 cols.setdefault(f"NOBS_{s.name}", []).append(nob)
                 cols.setdefault(f"NDET_{s.name}", []).append(ndet)
+                if getattr(s, "bogus", None) is not None:
+                    nbog = (
+                        0
+                        if ph is None or "SIM_BOGUS" not in ph
+                        else int((ph["SIM_BOGUS"] > 0).sum())
+                    )
+                    cols.setdefault(f"SIM_NBOGUS_{s.name}", []).append(nbog)
                 if s.kind == "survey":
                     tt = (
                         None
                         if ph is None or not len(ph)
                         else find_trigger(
                             ph["MJD"].to_numpy(),
-                            ph["DETECT"].to_numpy(),
+                            counted_detections(ph, bogus_cfg),
                             trig.get("min_detections", 2),
                             trig.get("min_sep_days", 0.02),
                         )
@@ -503,6 +513,8 @@ def augment_chunk(ctx: dict, model_dir: Path, stem: str) -> dict:
         extra = [c for c in OPTIONAL_PHOT_COLS if c not in phot.columns]
         new_phot = [p.drop(columns=extra, errors="ignore") for p in new_phot]
     phot = pd.concat([phot] + new_phot, ignore_index=True) if new_phot else phot
+    if "SIM_BOGUS" in phot:  # surveys without false detections have none
+        phot["SIM_BOGUS"] = phot["SIM_BOGUS"].fillna(0).astype(np.int8)
     phot = phot.sort_values(["MJD", "SURVEY"], kind="stable").reset_index(drop=True)
     snid_order = {s: k for k, s in enumerate(head["SNID"])}
     if grid is not None:

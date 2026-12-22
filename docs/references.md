@@ -68,6 +68,12 @@ Space and Time*, ApJS 258, 1, [arXiv:2108.01683](https://arxiv.org/abs/2108.0168
 Cadence: OpSim `baseline_v5.3.7_10yrs` from the Rubin sim-data release.
 *Used in:* the Rubin cadence ({doc}`surveys`, {doc}`data`).
 
+(ref-jones2018)=
+**Jones, R. L., et al. 2018**, *The Large Synoptic Survey Telescope as a Near-Earth Object discovery machine*,
+Icarus 303, 181, [arXiv:1711.10621](https://arxiv.org/abs/1711.10621).
+*Used in:* LSST's density of false detections, its design value of at most 450 per square degree per visit
+({doc}`simulation`, `elynx.bogus`).
+
 ### Zwicky Transient Facility (ZTF)
 
 (ref-bellm2019)=
@@ -80,6 +86,12 @@ PASP 131, 018002, [arXiv:1902.01932](https://arxiv.org/abs/1902.01932).
 PASP 131, 018003, [arXiv:1902.01872](https://arxiv.org/abs/1902.01872).
 Observation log from IRSA (`ztf.ztf_current_meta_sci`).
 *Used in:* the ZTF cadence and reference images ({doc}`data`, `elynx.real_host_images`).
+
+(ref-duev2019)=
+**Duev, D. A., et al. 2019**, *Real-bogus classification for the Zwicky Transient Facility using deep learning*,
+MNRAS 489, 3582, [arXiv:1907.11259](https://arxiv.org/abs/1907.11259).
+*Used in:* ZTF's density of false detections, a rough value from its candidate counts ({doc}`simulation`,
+`elynx.bogus`).
 
 ### Pan-STARRS1 (PS1)
 

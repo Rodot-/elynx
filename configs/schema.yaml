@@ -65,6 +65,19 @@ settings:
    help: "true or {index: 2, max_wavelength: null}: extend spectra past their red edge so infrared bands are kept"}
 - {key: atmosphere_per_visit, type: bool, default: false, group: Surveys,
    help: "Made-up ground surveys: a different airmass and water vapour for every visit, calibrated on a G star"}
+- {key: bogus, type: section, default: null, group: Surveys,
+   help: "False (bogus) detections at the object's position (null: off)"}
+- {key: bogus.density_per_deg2, type: any, default: {}, group: Surveys,
+   help: "Survey label -> false detections per visit per square degree (unlisted: the survey's own; LSST 450, ZTF 160)"}
+- {key: bogus.radius_arcsec, type: float, default: 1.0, unit: arcsec, group: Surveys,
+   help: "A false detection this close is linked to the object"}
+- {key: bogus.host_factor, type: float, default: 0.0, group: Surveys,
+   help: "More false detections on bright hosts: chance x (1 + host_factor x host S/N under the PSF); needs host_noise"}
+- {key: bogus.snr_slope, type: float, default: 3.0, group: Surveys,
+   help: "S/N of false detections: N(> S/N) ~ S/N^-slope above the detection limit"}
+- {key: bogus.snr_max, type: float, default: 100.0, group: Surveys, help: "Highest S/N of a false detection"}
+- {key: bogus.count_for_trigger, type: bool, default: false, group: Surveys,
+   help: "Let false detections set off the trigger"}
 # --------------------------------------------------------------------------------- Redshift
 - {key: redshift.distribution, type: choice, default: rate, choices: [rate, uniform, rate_weighted_uniform, mixture],
    group: Redshift, common: true, help: "How redshifts are drawn (see the Rates page of the docs)"}

@@ -243,6 +243,8 @@ Miller et al. 2025, refers to a paper in preparation), and elynx uses only measu
 
 ## Detection efficiency
 
+False (bogus) detections, an option off by default, are on the {doc}`simulation` page.
+
 By default a point is a **detection** (PHOTFLAG 4096) when its S/N is at least `snr_detect` (5 for every
 survey). Real pipelines are not that sharp: some points above S/N 5 are missed and a few fainter ones are
 found. A survey's `detection` section replaces the hard cut with a **detection probability that depends on

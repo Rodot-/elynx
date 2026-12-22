@@ -462,3 +462,11 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - elynx: grid_sed_template uses the new constructor when present (signature check), else the 0.8.5 fast path with
   baseline_interp = None; sorts unsorted/repeated axes itself. All 37 template libraries pass the new checks.
 - Once a release with #1123 is the minimum, drop the __new__ fast path.
+
+## 2026-12-22: false (bogus) detections (#90)
+- User's answers: host term as a second number (`host_factor`, off unless set); add the false flux to FLUXCAL;
+  defaults LSST 450 (design value), ZTF 160, others 0; real/bogus score -> separate issue #176.
+- `elynx.bogus`: run-file `bogus` section (compat key), survey files hold the default density
+  (`bogus.density_per_deg2` in rubin.yaml, ztf.yaml). Own random stream `detection_rng(seed, i, survey, "bogus")`.
+- SIM_BOGUS 1 = detected only because of it (not counted for trigger/window/2048 flag); 2 = on a real detection
+  (counted). A first version used a single flag and moved one trigger in the end-to-end test.

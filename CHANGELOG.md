@@ -11,6 +11,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **False (bogus) detections (#90).** A run file's `bogus` section adds false detections at the object's position:
+  each visit has a small chance (LSST 450 per square degree per visit, ZTF 160; other surveys none unless set),
+  with an S/N just above the detection limit added to `FLUXCAL`. Optionally more on bright hosts
+  (`host_factor`). They look like real detections in `PHOTFLAG`; the truth is in `SIM_BOGUS` (PHOT) and
+  `SIM_NBOGUS_<SURVEY>` (HEAD). They never set off the trigger unless `count_for_trigger: true`. Off by
+  default; own random numbers, so nothing else changes.
 - **A different atmosphere for every visit (#57).** Made-up ground surveys can give each visit its own airmass
   (from the site's latitude, the object's declination and the hour angle) and water vapour (per night), with
   `atmosphere: {per_visit: true}` or `atmosphere_per_visit: true` in the run file (off by default). Each visit is
