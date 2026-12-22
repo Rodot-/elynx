@@ -158,6 +158,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   spectrum gives `SPEC_Z`. On in the training run file; off by default. `elynx subset` now also copies
   `*_HOSTSED.parquet` and `*_SPEC.parquet`. The spec-z model and spectra settings are now part of a dataset's
   fingerprint.
+- **Benchmark T10, model transfer (#139).** New `elynx bench model-transfer`: in each broad class with more than
+  one model, one model or one family of models is left out of training and the classifier is tested on it, within
+  elynx, within ELAsTiCC and from elynx to ELAsTiCC; reports the drop in recall against having it in training.
+  Families are set in the run file (`model_transfer.families`). `elynx bench model-transfer-nn` does the same with
+  T4's GRU on the light-curve points, family-out folds only (report in `T10nn`; settings `model_transfer_nn`).
 - **Spec-z selection like 4MOST's TiDES (#37).** `hosts.specz.model: tides` gives a host a spectroscopic redshift
   only if the object is in the 4MOST footprint, its LSST light curve passes TiDES's host selection (detected in 3
   bands over 2 nights, rose and faded in 2 bands, then 50 days undetected), the host has r ≤ 24, and a success

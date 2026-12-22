@@ -3,6 +3,7 @@
 import gzip
 import io
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -283,6 +284,71 @@ def test_classify_split_scores_and_labels():
     ]  # Fast has no ELAsTiCC members
 
 
+def test_model_transfer_folds_and_families():
+    from elynx_data.benchmarks.model_transfer import family_of, folds
+
+    groups = {"A1": "A", "A2": "A", "A3": "A", "B1": "B", "C1": "C", "C2": "C"}
+    fams = {"F": ["A1", "A2", "C1", "C2"]}
+    fd = folds(groups, fams, ["model", "family"])
+    names = {(f["unit"], f["group"], f["name"]) for f in fd}
+    # every model of A and C is held out once; B has one model: no fold
+    assert {n for u, g, n in names if u == "model"} == {"A1", "A2", "A3", "C1", "C2"}
+    # family F covers 2 of A's 3 models: a fold; it is all of C: no fold (never a whole class)
+    assert {(g, n) for u, g, n in names if u == "family"} == {("A", "F")}
+    assert [f["held"] for f in fd if f["unit"] == "family"] == [["A1", "A2"]]
+    assert folds(groups, fams, ["model"]) == [f for f in fd if f["unit"] == "model"]
+    assert family_of(["A1", "B1"], fams) == {"A1": "F", "B1": "B1"}
+    with pytest.raises(ValueError):
+        family_of(["A1"], {"F": ["A1"], "G": ["A1"]})
+
+
+def test_run_model_transfer_end_to_end(tmp_path):
+    pytest.importorskip("sklearn")
+    from elynx_data.benchmarks.model_transfer import run_model_transfer
+
+    rng = np.random.default_rng(2)
+
+    def side(models, n=150):
+        parts = []
+        for model, mu, shared in models:
+            parts.append(pd.DataFrame({"DATASET": "D", "MODEL": model,
+                                       "SNID": [f"{model}{i}" for i in range(n)], "SHARED": shared,
+                                       "rise_r": rng.normal(mu, 0.5, n),
+                                       "decline_r": rng.normal(mu, 0.5, n)}))  # fmt: skip
+        return pd.concat(parts, ignore_index=True)
+
+    # SN Ia: SALT2, SALT3 and Hsiao alike; SN II: two models, Templates far away and close to TDE
+    ely = [("SNIa-SALT2", 0, "SNIa-SALT2"), ("SNIa-SALT3", 0.2, ""), ("SNIa-Hsiao", 0.1, ""),
+           ("SNII-NMF", 5, "SNII-NMF"), ("SNII-Templates", 13, "SNII-Templates"),
+           ("TDE", 15, "TDE")]  # fmt: skip
+    ela = [("SNIa-SALT2", 0, "SNIa-SALT2"), ("SNII-NMF", 5, "SNII-NMF"),
+           ("SNII-Templates", 13, "SNII-Templates"), ("TDE", 15, "TDE")]  # fmt: skip
+    side(ely).to_parquet(tmp_path / "a.parquet")
+    side(ela).to_parquet(tmp_path / "b.parquet")
+    paths = {"elynx": str(tmp_path / "a.parquet"), "elasticc": str(tmp_path / "b.parquet")}
+    cfg = {"run_dir": str(tmp_path / "run"), "class_map": None,
+           "model_transfer": {"models": ["rf"], "seeds": [0], "jobs": 1,
+                              "families": {"SALT": ["SNIa-SALT2", "SNIa-SALT3"]}}}  # fmt: skip
+    path = run_model_transfer(cfg, paths)
+    assert "Mean drop per broad class" in path.read_text()
+    res = json.loads((tmp_path / "run" / "T10" / "results.json").read_text())["results"]
+    rows = {(r["setting"], r["unit"], r["held_out"]): r for r in res["folds"]}
+    # within elynx: the SALT family fold exists; SN Ia models resemble each other -> small drop
+    assert ("elynx", "family", "SALT") in rows
+    assert rows[("elynx", "model", "SNIa-SALT3")]["recall_out"] > 0.8
+    # SN II's two models are far apart: leaving one out sends it elsewhere -> large drop
+    assert rows[("elynx", "model", "SNII-Templates")]["drop"] > 0.5
+    assert rows[("elynx", "model", "SNII-Templates")]["recall_in"] > 0.9
+    # within ELAsTiCC only SN II has two models; cross tests ELAsTiCC's objects of shared models
+    assert {k[2] for k in rows if k[0] == "elasticc"} == {"SNII-NMF", "SNII-Templates"}
+    assert ("cross", "model", "SNIa-SALT2") in rows and (
+        "cross",
+        "model",
+        "SNIa-SALT3",
+    ) not in rows
+    assert rows[("cross", "model", "SNIa-SALT2")]["n_held"] == 150
+
+
 def test_run_classify_end_to_end(tmp_path):
     pytest.importorskip("sklearn")
     from elynx_data.benchmarks.classify import run_classify
@@ -408,6 +474,45 @@ def test_object_features_any_band_names():
                           np.ones_like(t), np.full(len(t), 4096), bands=("b1",))  # fmt: skip
     assert out["ndet_b1"] == len(t) and out["tpeak_b1"] == pytest.approx(10.0)
     assert "peak_r" not in out
+
+
+def test_model_transfer_nn_folds_and_scores(tmp_path, monkeypatch):
+    """T10nn's wiring: family folds per side, held-out models dropped, scores per setting."""
+    pytest.importorskip("torch")
+    from elynx_data.benchmarks import model_transfer_nn as mt
+    from elynx_data.benchmarks.classes import BenchClassMap
+
+    cmap = BenchClassMap.load(None)
+    groups = cmap.group_of("elynx")
+    ia = sorted(m for m, g in groups.items() if g == "SNIa")[:3]  # one broad class, 3 models
+    tde = next(m for m, g in groups.items() if g == "TDE")
+    models = {"elynx": ia + [tde], "elasticc": ia[:1] + [tde]}
+    monkeypatch.setattr(mt, "make_exports", lambda cfg, paths: {s: tmp_path / s for s in models})
+    monkeypatch.setattr(mt, "_export_models", lambda d, side, cm: np.array(models[Path(d).name]))
+    calls = []
+
+    def fake(train_dir, side, held, tests, kind, seed, cm, sc, dev):
+        calls.append((side, tuple(held)))
+        out = {}
+        for name, (d, _side) in tests.items():
+            ms = np.repeat(models[Path(d).name], 10)
+            true = np.array([groups[m] for m in ms])
+            pred = np.where(np.isin(ms, held), "TDE", true)  # held-out models go to TDE
+            out[name] = (true, pred, ms)
+        return out
+
+    monkeypatch.setattr(mt, "train_predict", fake)
+    cfg = {"run_dir": str(tmp_path / "run"), "class_map": None,
+           "model_transfer": {"families": {"F": ia[:2]}},
+           "model_transfer_nn": {"settings": ["elynx", "cross"], "seeds": [0]}}  # fmt: skip
+    path = mt.run_model_transfer_nn(cfg, {})
+    assert path.parent.name == "T10nn"
+    # elynx only (no elasticc setting): one baseline and the family fold F
+    assert calls == [("elynx", ()), ("elynx", tuple(ia[:2]))]
+    res = json.loads((tmp_path / "run" / "T10nn" / "results.json").read_text())["results"]
+    rows = {(r["setting"], r["held_out"]): r for r in res["folds"]}
+    assert rows[("elynx", "F")]["recall_in"] == 1.0 and rows[("elynx", "F")]["recall_out"] == 0.0
+    assert rows[("cross", "F")]["n_held"] == 10  # ELAsTiCC has only the first of the two
 
 
 def test_sequence_networks_shapes_and_padding():
