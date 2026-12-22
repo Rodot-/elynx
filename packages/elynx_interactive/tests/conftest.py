@@ -201,7 +201,7 @@ def write_bench(root, name="tiny_bench"):
 
 
 def write_view_bench(root, name="views_bench"):
-    """A benchmark folder with every table the #148 views read (T1, T2, T3, T5nn, T6, T7)."""
+    """A benchmark folder with every table the #148 views read (T1-T3, T5-T7, T9, T10)."""
     bdir = root / name
     prov = {"created": "2026-12-21T12:00:00", "git": "abc1234", "config": {"name": name}}
     classes, models, seeds = ("TDE", "SLSN-I", "KN"), ("rf", "lgbm"), (0, 1, 2)
@@ -230,7 +230,47 @@ def write_view_bench(root, name="views_bench"):
                        "n": 100 * (i + 1)}
                       for m in models for r in ("transfer", "upper")
                       for i, c in enumerate(classes)],
+        # #148 part 2: confusion counts and ROC curves
+        "confusion": [{"window": "all", "level": "fine", "features": "lc", "model": m,
+                       "run": "transfer", "true": t, "pred": p, "n": 40 if t == p else 5}
+                      for m in models for t in classes for p in classes],
+        "roc": [{"window": "all", "level": "fine", "features": "lc", "model": m, "run": "transfer",
+                 "class": c, "fpr": x, "tpr": min(1.0, x ** 0.3), "threshold": None if x in (0, 1)
+                 else 1 - x, "auc": 0.8}
+                for m in models for c in classes for x in (0, 0.1, 0.3, 0.6, 1)],
     })  # fmt: skip
+    pd.DataFrame([{"window": "all", "level": "fine", "features": "lc", "model": m,
+                   "run": "transfer", "DATASET": "views_ds" if k % 2 else "ELASTICC_TRAIN",
+                   "MODEL": t, "SNID": f"{t}{k}", "true": t, "pred": p, "p_max": 0.5 + k / 100}
+                  for m in models for t in classes for p in classes
+                  for k in range(40 if t == p else 5)]).to_parquet(
+        bdir / "T3" / "predictions.parquet")  # fmt: skip
+    put("T5", {"binned": [
+        {"target": "z", "features": "lc", "model": "rf", "run": r, "bin": "z", "lo": lo,
+         "hi": lo + 0.5, "n": 100 - 20 * k, "bias": 0.02 * k * (1 if r == "transfer" else -1),
+         "nmad": 0.05 + 0.02 * k, "outliers": 0.01 * k}
+        for r in ("transfer", "elynx") for k, lo in enumerate((0.0, 0.5, 1.0, 1.5))]})  # fmt: skip
+    put("T9", {
+        "summary": [{"window": "all", "source": src, "level": lv, "features": "lc", "model": m,
+                     "score": sc, "auc": a, "caught": a - 0.3, "n_unknown": 150}
+                    for src, lv, m, sc, a in (
+                        ("T3", "fine", "rf", "entropy", 0.9),
+                        ("T3", "fine", "rf", "1 - max probability", 0.85),
+                        ("isolation forest", "", "iforest", "isolation score", 0.93))],
+        "per_class": [{"window": "all", "source": "T3", "level": "fine", "features": "lc",
+                       "model": "rf", "score": "entropy", "class": c, "n": 50, "auc": a,
+                       "caught": float("nan") if c == "Mdwarf-flare" else a - 0.3}
+                      for c, a in (("AGN", 0.95), ("Mdwarf-flare", 0.7))],
+        "confusion": [{"window": "all", "source": "T3", "level": "fine", "features": "lc",
+                       "model": "rf", "true": "AGN", "pred": p, "n": n}
+                      for p, n in (("TDE", 30), ("SLSN-I", 20))],
+    })  # fmt: skip
+    put("T10", {"folds": [
+        {"window": "all", "setting": st, "unit": "family", "held_out": h, "group": g,
+         "models": h, "model": "lgbm", "seed": sd, "n_held": 50, "recall_in": 0.6,
+         "recall_out": 0.6 - d - 0.01 * sd, "drop": d + 0.01 * sd}
+        for st in ("elynx", "cross") for h, g, d in (("SALT", "SNIa", 0.4), ("V19", "SNII", 0.1))
+        for sd in (0, 1)]})  # fmt: skip
     put("T5nn", {"runs": [
         {"model": m, "features": "lc", "run": "transfer", "target": t, "seed": s, "cover68": 0.6,
          "cover95": 0.9, "bias": 0.01, "nmad": 0.1}

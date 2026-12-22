@@ -58,8 +58,8 @@ def roc_rows(positive: Any, score: Any, labels: dict[str, Any], points: int = 10
     Returns
     -------
     list of dict
-        ``{**labels, "fpr", "tpr", "threshold", "auc"}`` from (0, 0) to (1, 1); empty when only
-        one class is present.
+        ``{**labels, "fpr", "tpr", "threshold", "auc"}`` from (0, 0) to (1, 1) (the two end
+        points have no threshold: None); empty when only one class is present.
     """
     from sklearn.metrics import roc_auc_score
 
@@ -74,11 +74,11 @@ def roc_rows(positive: Any, score: Any, labels: dict[str, Any], points: int = 10
     npos, nneg = pos.sum(), (~pos).sum()
     tpr = [(s[pos] >= t).sum() / npos for t in thr]
     fpr = [(s[~pos] >= t).sum() / nneg for t in thr]
-    rows = [{**labels, "fpr": 0.0, "tpr": 0.0, "threshold": float(np.inf), "auc": auc}]
+    rows = [{**labels, "fpr": 0.0, "tpr": 0.0, "threshold": None, "auc": auc}]
     rows += [{**labels, "fpr": float(f), "tpr": float(p), "threshold": float(t), "auc": auc}
              for f, p, t in zip(fpr, tpr, thr, strict=True)]  # fmt: skip
     if rows[-1]["fpr"] < 1 or rows[-1]["tpr"] < 1:
-        rows.append({**labels, "fpr": 1.0, "tpr": 1.0, "threshold": float(-np.inf), "auc": auc})
+        rows.append({**labels, "fpr": 1.0, "tpr": 1.0, "threshold": None, "auc": auc})
     return rows
 
 

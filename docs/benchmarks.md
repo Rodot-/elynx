@@ -606,6 +606,15 @@ Each test writes a folder with `report.md`, `figures/` and `results.json`. `resu
 number and the provenance: the run file, the git commit, and each dataset's name and the SHA-256 of its
 `A_DATASET.json`, so results from different runs can be compared and traced to the exact data.
 
+For the dashboard's views, some tests also store:
+
+- **`confusion`** (T3, T4, T8, T9): counts of each (true class, predicted class) pair, first seed. For T9, each
+  unknown class against the known class it was put in.
+- **`roc`** (T3, T9): ROC curves, binned to about 50 (T3) or 100 (T9) points each. T3: each class against the rest,
+  full light curves, first seed; T9: unknown against known, for every score.
+- **`predictions.parquet`** (T3, T4, T8), next to `results.json`: one row per test object (dataset, model, SNID,
+  true and predicted class, the predicted class's probability), first seed. T3 stores full light curves only.
+
 ## T10: model transfer
 
 ```bash

@@ -288,7 +288,8 @@ def run_surveys(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
                         lab = {"level": level, "held_out": held, "train": name}
                         confusion += confusion_rows(yt, yp, lab)
                         pmax = clf.predict_proba(x[te]).max(axis=1)
-                        preds.add(lab, df[te], yt, yp, pmax)
+                        ids = df[te].assign(DATASET=Path(cfg["train"]).name)
+                        preds.add(lab, ids, yt, yp, pmax)
                     if reg is not None:
                         zt = df["SIM_REDSHIFT_CMB"][te].to_numpy(float)
                         mz = metrics(zt, reg.predict(x[te]), "z")

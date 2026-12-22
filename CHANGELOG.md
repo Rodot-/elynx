@@ -11,6 +11,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **More benchmark views, part 2 of #148.** T3, T4, T8 and T9 now also store confusion counts; T3 and T9 store ROC
+  curves; T3, T4 and T8 store each test object's result (`predictions.parquet`). New tabs on `elynx ui`'s
+  Benchmarks page: a confusion matrix (click a cell to list its objects; elynx objects open in the explorer), ROC
+  curves, T5's scores against redshift, a T9 summary, and T10's drop per family. Rerun a test to fill its new tabs.
+- **Fix:** the Benchmarks page no longer fails on results with NaN in them (T9's per-class table had some).
 - **Benchmark T9, unknown classes (#88).** New `elynx bench openset`: models trained on elynx score ELAsTiCC's 10
   non-transient classes (AGN, variable stars, dwarf novae, flares, microlensing) against the shared classes, with
   T3's class probabilities, T4's probabilities and internal-representation distances, and an isolation forest;

@@ -97,6 +97,7 @@ ROUTES: dict[str, str | list[str]] = {
     "POST /api/benchmarks/{i}/tests/{test}/tables/{table}/aggregate": "read",
     "POST /api/benchmarks/{i}/tests/{test}/tables/{table}/latex": "read",
     "POST /api/benchmarks/{i}/tests/{test}/tables/{table}/code": "read",
+    "POST /api/benchmarks/{i}/tests/{test}/predictions": "read",
     "POST /api/builder/load": "read",
     "POST /api/builder/check": "read",
     "POST /api/launch/preview": "read",

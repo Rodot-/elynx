@@ -260,8 +260,9 @@ class BenchFolder:
         return self.tests_root / test
 
     def results(self, test: str) -> dict:
-        """A test's whole ``results.json``."""
-        return json.loads((self._dir(test) / "results.json").read_text())
+        """A test's whole ``results.json`` (NaN and infinity read as None, which JSON can send)."""
+        text = (self._dir(test) / "results.json").read_text()
+        return json.loads(text, parse_constant=lambda _: None)
 
     def summary(self) -> dict:
         """Every test with when it ran, the code version, the datasets and its tables."""
@@ -309,6 +310,7 @@ class BenchFolder:
             if figs.is_dir()
             else [],
             "report_html": render_report(report.read_text()) if report.is_file() else None,
+            "predictions": (self._dir(test) / "predictions.parquet").is_file(),
         }
 
     def rows(self, test: str, table: str) -> list[dict]:
@@ -317,6 +319,40 @@ class BenchFolder:
         if table not in tables:
             raise KeyError(f"no table {table!r} in {test}")
         return tables[table]
+
+    def predictions(self, test: str, fixed: dict | None = None, limit: int = 500) -> dict:
+        """Rows of a test's ``predictions.parquet`` (one per test object) matching ``fixed``.
+
+        Parameters
+        ----------
+        test : str
+        fixed : dict, optional
+            Column -> value; only rows with these values (for example a setting plus ``true``
+            and ``pred``, one confusion-matrix cell).
+        limit : int, optional
+            At most this many rows are returned.
+
+        Returns
+        -------
+        dict
+            ``n`` (all matching rows), ``rows`` (at most ``limit``) and ``columns``.
+        """
+        import pyarrow.parquet as pq
+
+        path = self._dir(test) / "predictions.parquet"
+        if not path.is_file():
+            raise KeyError(f"{test} has no predictions.parquet (rerun it to make one)")
+        names = pq.read_schema(path).names
+        filters = [(k, "=", str(v)) for k, v in (fixed or {}).items() if k in names]
+        df = pq.read_table(path, filters=filters or None).to_pandas()
+        for c in df.columns:
+            if str(df[c].dtype) == "category":
+                df[c] = df[c].astype(str)
+        if "p_max" in df:
+            df = df.sort_values("p_max", ascending=False)
+        head = df.head(max(int(limit), 0))
+        rows = json.loads(head.to_json(orient="records"))
+        return {"n": int(len(df)), "rows": rows, "columns": list(df.columns)}
 
     def file(self, test: str, name: str) -> Path:
         """A file inside a test's folder (figures, report), never outside it."""
