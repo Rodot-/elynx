@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Ready for the next LightCurveLynx (#102).** SED templates are built with LightCurveLynx's new grid constructor
+  when it has one (their PR #1123, after 0.8.5), and the 0.8.5 fast path also sets `baseline_interp`, which the
+  new `evaluate_sed` reads. Unsorted or repeated axes are sorted here (first value kept), because `from_components`
+  is deprecated and no longer sorts.
 - **HST host stamps on the sky's frame (#167).** GalSim's COSMOS pictures (and their bulge+disk fits) came in the
   HST camera's frame; they are now mirrored and turned by 260.2°, so a stored stamp has north up like the real
   survey stamps (exact matches: median 0.4° from Legacy Surveys, was 40.5°). `HOSTIMG.json` and `BULGE.json` are

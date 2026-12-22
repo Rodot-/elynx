@@ -12,7 +12,9 @@ compressed ``.npz`` in ``data/derived/sedcache``.
 from __future__ import annotations
 
 import gzip
+import inspect
 import logging
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -127,26 +129,39 @@ class TemplateLibrary:
         return np.array(mags), np.array(phs)
 
 
+def _direct_constructor() -> bool:
+    """Whether ``SEDTemplate`` takes a (phase x wavelength) grid itself (LightCurveLynx > 0.8.5).
+
+    LightCurveLynx PR #1123 (from elynx's request, their issue #1122) lets the constructor take
+    ``times`` and ``wavelengths`` with a value grid, without the three-column round trip.
+    """
+    return "wavelengths" in inspect.signature(SEDTemplate.__init__).parameters
+
+
 def grid_sed_template(phases: np.ndarray, waves: np.ndarray, flux: np.ndarray) -> SEDTemplate:
     """A LightCurveLynx ``SEDTemplate`` (linear, not periodic) built straight from a grid.
 
-    Gives exactly the template ``SEDTemplate.from_components(phases, waves, flux,
-    interpolation_type="linear")`` gives, without its round trip through a three-column table.
-    In LightCurveLynx 0.8.3 and 0.8.4 that round trip looked up every grid cell's row and column
-    one at a time, which took 6-15 minutes for the largest libraries (KN_K17, SNIax; issue #41).
-    0.8.5 vectorized it (their PR #1112) but still sorts every cell three times: building all
-    SNIax templates takes 42 s there against 3.9 s here, KN_K17 136 s against 9.9 s (issue #102).
-    This sets the attributes ``SEDTemplate.__init__`` sets (checked against ``from_components`` in
-    ``tests/test_fast_templates.py``, which fails if LightCurveLynx changes them).
+    Gives the template the three-column ``SEDTemplate`` constructor gives, without its round
+    trip through a three-column table. In LightCurveLynx 0.8.3 and 0.8.4 that round trip looked
+    up every grid cell's row and column one at a time, which took 6-15 minutes for the largest
+    libraries (KN_K17, SNIax; issue #41). 0.8.5 vectorized it (their PR #1112) but still sorts
+    every cell three times: building all SNIax templates takes 42 s there against 3.9 s here,
+    KN_K17 136 s against 9.9 s (issue #102).
+
+    With a LightCurveLynx whose constructor takes the grid itself (their PR #1123, after 0.8.5)
+    that constructor is used. With older versions this sets the attributes ``SEDTemplate``'s
+    constructor sets (checked in ``tests/test_fast_templates.py``, which fails if LightCurveLynx
+    changes them).
 
     Parameters
     ----------
     phases, waves : numpy.ndarray
-        Strictly increasing rest-frame days and wavelengths [Angstrom].
+        Rest-frame days and wavelengths [Angstrom].
     flux : numpy.ndarray
         [phase, wave] values.
 
-    Axes that are not strictly increasing go through ``from_components`` instead.
+    Axes that are not strictly increasing are sorted; for a repeated phase or wavelength the
+    first one is kept, with a warning (as LightCurveLynx's three-column constructor does).
 
     Returns
     -------
@@ -162,14 +177,26 @@ def grid_sed_template(phases: np.ndarray, waves: np.ndarray, flux: np.ndarray) -
     if flux.shape != (len(phases), len(waves)):
         raise ValueError(f"flux shape {flux.shape} does not match ({len(phases)}, {len(waves)})")
     if np.any(np.diff(phases) <= 0) or np.any(np.diff(waves) <= 0):
-        return SEDTemplate.from_components(
-            phases, waves, flux, interpolation_type="linear", periodic=False
+        # sorted, first of any repeated value (np.unique gives each value's first position)
+        up, ip = np.unique(phases, return_index=True)
+        uw, iw = np.unique(waves, return_index=True)
+        if len(up) < len(phases) or len(uw) < len(waves):
+            warnings.warn(
+                "Duplicate phase/wavelength pairs found; keeping the first value.",
+                UserWarning,
+                stacklevel=2,
+            )
+        phases, waves, flux = up, uw, flux[np.ix_(ip, iw)]
+    if _direct_constructor():
+        return SEDTemplate(
+            flux, times=phases, wavelengths=waves, interpolation_type="linear", periodic=False
         )
     tpl = SEDTemplate.__new__(SEDTemplate)
     # the attributes SEDTemplate.__init__ sets (sed_data_t0 = 0, no baseline, not periodic)
     tpl.phases, tpl.wavelengths = phases, waves
     tpl.times = phases - 0.0
     tpl.baseline = None
+    tpl.baseline_interp = None  # read by evaluate_sed after LightCurveLynx PR #1123
     tpl.period = None
     tpl._interpolation_type = "linear"
     tpl.interp = RectBivariateSpline(phases, waves, flux, kx=1, ky=1)

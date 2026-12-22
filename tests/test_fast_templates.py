@@ -13,29 +13,39 @@ def _grid(rng, n_ph=40, n_wv=60):
     return ph, wv, rng.lognormal(0, 2, (n_ph, n_wv))
 
 
-def test_same_values_as_from_components():
+def _three_column(ph, wv, fl):
+    """The reference: LightCurveLynx's own three-column constructor (same in 0.8.5 and later)."""
+    cols = np.column_stack([np.repeat(ph, len(wv)), np.tile(wv, len(ph)), fl.ravel()])
+    return SEDTemplate(cols, interpolation_type="linear", periodic=False)
+
+
+def test_same_values_as_lightcurvelynx():
     rng = np.random.default_rng(4)
     ph, wv, fl = _grid(rng)
-    slow = SEDTemplate.from_components(ph, wv, fl, interpolation_type="linear", periodic=False)
+    slow = _three_column(ph, wv, fl)
     fast = grid_sed_template(ph, wv, fl)
     for attr in ("phases", "wavelengths", "times"):
         assert np.array_equal(getattr(slow, attr), getattr(fast, attr))
     assert fast.baseline is None and fast.period is None and not fast.is_periodic
+    # read by evaluate_sed from LightCurveLynx PR #1123 on (after 0.8.5)
+    assert getattr(fast, "baseline_interp", None) is None
     t = np.unique(np.concatenate([rng.uniform(-40, 100, 300), ph]))
     w = np.unique(np.concatenate([rng.uniform(500, 30000, 400), wv]))
     assert np.array_equal(slow.evaluate_sed(t, w), fast.evaluate_sed(t, w))
 
 
-def test_unsorted_axes_fall_back_to_from_components():
+def test_unsorted_and_repeated_axes_are_sorted():
     rng = np.random.default_rng(5)
     ph, wv, fl = _grid(rng, 6, 8)
-    ph[3] = ph[2]  # a repeated phase
+    ph[3] = ph[2]  # a repeated phase: the first is kept
+    order = rng.permutation(len(wv))
     t = np.linspace(-30, 90, 50)
     w = np.linspace(800, 26000, 70)
-    slow = SEDTemplate.from_components(ph, wv, fl, interpolation_type="linear")
-    assert np.array_equal(
-        slow.evaluate_sed(t, w), grid_sed_template(ph, wv, fl).evaluate_sed(t, w)
-    )
+    with pytest.warns(UserWarning, match="Duplicate"):
+        slow = _three_column(ph, wv[order], fl[:, order])
+    with pytest.warns(UserWarning, match="Duplicate"):
+        fast = grid_sed_template(ph, wv[order], fl[:, order])
+    assert np.array_equal(slow.evaluate_sed(t, w), fast.evaluate_sed(t, w))
 
 
 def test_wrong_shape_is_refused():

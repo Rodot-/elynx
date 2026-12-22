@@ -449,3 +449,10 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - My #166-era scan only tried turns of -60..+60 deg, which is why it was missed.
 - Every object is still turned by ANGLE_DEG (best light), so drawn images were never "wrong place"; orientation only
   matters next to real images. add-host-images --overwrite used to delete real_* stamps; now kept if hosts are same.
+
+## 2026-12-22: LightCurveLynx PR #1123 (user's issue #1122), merged 2026-12-21, not in 0.8.5
+- New SEDTemplate(grid, times=, wavelengths=) constructor; from_components deprecated and no longer sorts; new checks
+  (finite, >= 2 points, strictly increasing); evaluate_sed reads self.baseline_interp.
+- elynx: grid_sed_template uses the new constructor when present (signature check), else the 0.8.5 fast path with
+  baseline_interp = None; sorts unsorted/repeated axes itself. All 37 template libraries pass the new checks.
+- Once a release with #1123 is the minimum, drop the __new__ fast path.
