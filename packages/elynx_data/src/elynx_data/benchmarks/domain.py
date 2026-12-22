@@ -13,7 +13,7 @@ Equal numbers come from each side; scores are from 5-fold cross-validation.
 - **Shape only**: the AUC from the light-curve shape alone (peak flux, rise, decline, colours),
   without cadence, detection counts or host columns: do the transients themselves differ?
 
-It is a diagnostic for explaining T3 and for checking TRAIN_04 options (does turning on detection
+It is a diagnostic for explaining T3 and for checking ELYNX_01 options (does turning on detection
 efficiency or host noise make elynx harder to tell from ELAsTiCC?), not a score to maximize.
 """
 

@@ -20,7 +20,7 @@ Each planned feature has a GitHub issue, where the work is discussed:
 | Issue | Feature |
 |---|---|
 | [#27](https://github.com/Rodot-/elynx/issues/27) | Made-up surveys: a different random survey for each object |
-| [#28](https://github.com/Rodot-/elynx/issues/28) | Full balanced training dataset (TRAIN_04) |
+| [#28](https://github.com/Rodot-/elynx/issues/28) | Full balanced training dataset (ELYNX_01) |
 | [#31](https://github.com/Rodot-/elynx/issues/31) | Host light in the photometry and other host effects |
 | [#32](https://github.com/Rodot-/elynx/issues/32) | More transient models and classes |
 | [#33](https://github.com/Rodot-/elynx/issues/33) | Non-transient classes: AGN, variable stars, flares, microlensing |
@@ -49,7 +49,7 @@ mixed redshifts, one time span for every class, realistic spec-z errors, and LSS
 * Objects with at least 2 ZTF detections: 2% in TRAIN_03, 18% in the trial.
 * Size per object about the same (270 vs. 295 kB). A 200,000-object dataset would be about 55 GB.
 
-A full TRAIN_04 is up to the user ([#28](https://github.com/Rodot-/elynx/issues/28)).
+A full ELYNX_01 is up to the user ([#28](https://github.com/Rodot-/elynx/issues/28)).
 
 (generator-fixes)=
 ## Generator fixes
@@ -182,7 +182,7 @@ Set B doubles the score on made-up surveys the model never saw, and helps most o
 to cover (DECam, Euclid, JWST). Real surveys still score well below unseen made-up ones (0.23 against 0.61), so the
 gap is smaller but not closed. One seed each; the A+B model made fewer passes over the data in the same time (103
 against 148). Made-up ground surveys can now have an atmosphere ([#55](https://github.com/Rodot-/elynx/issues/55)); it
-is off in sets A and B and will be turned on for the TRAIN_04 surveys. A different atmosphere for every visit is
+is off in sets A and B and will be turned on for the ELYNX_01 surveys. A different atmosphere for every visit is
 built and off by default ([#57](https://github.com/Rodot-/elynx/issues/57), {doc}`madeup_surveys`).
 
 (seldon)=
@@ -220,7 +220,7 @@ Still to do:
 
 * Non-transient classes: AGN, variable stars, flares and microlensing ([#33](https://github.com/Rodot-/elynx/issues/33)).
 * Everything else in the table above: more transient classes, more surveys and more ([#31](https://github.com/Rodot-/elynx/issues/31), [#32](https://github.com/Rodot-/elynx/issues/32), [#34](https://github.com/Rodot-/elynx/issues/34), [#36](https://github.com/Rodot-/elynx/issues/36)).
-* A full balanced dataset (TRAIN_04), if the trial looks good ([#28](https://github.com/Rodot-/elynx/issues/28)).
+* A full balanced dataset (ELYNX_01), if the trial looks good ([#28](https://github.com/Rodot-/elynx/issues/28)).
 * An interactive dashboard in the browser: explore datasets and benchmark results, follow and start runs, export
   for papers, and let an assistant help, with permissions you control
   ([#144](https://github.com/Rodot-/elynx/issues/144)). Step 1, the run registry and `elynx runs`, step 2, the

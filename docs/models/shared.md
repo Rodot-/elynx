@@ -117,7 +117,7 @@ Each object gets a host galaxy from the COSMOS2020 catalogue ({ref}`Weaver et al
 ## Distances
 
 Every object's brightness also depends on its distance. Two effects can be switched on for a whole run (both are
-on in the TRAIN_04 run file):
+on in the ELYNX_01 run file):
 
 - **peculiar velocities** (`peculiar_velocity: {sigma: 300}` km/s) shift the observed redshift and the distance
   ({ref}`Davis et al. 2011 <ref-davis2011>`);

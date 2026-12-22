@@ -111,7 +111,7 @@ red edge (0: the band is inside the model; 1: the flux is all from the tail).
 - **Changes the sample:** a run with the option gives the trigger survey more bands (for example LSST
   y for SALT2), so which objects pass the trigger and their random numbers can change. Runs without
   the key give exactly the same results as before.
-- **The training run file** (`configs/runs/training.yaml`, TRAIN_04) turns it on, with the default
+- **The training run file** (`configs/runs/training.yaml`, ELYNX_01) turns it on, with the default
   index and no wavelength limit. No PHOTFLAG bit is set; cut on `SIM_SEDEXT` instead.
 - **Past about 3 micron** real supernovae have strong lines and sometimes dust emission that the tail
   doesn't have. Issue #124 collects infrared data and models to replace the tail there.
