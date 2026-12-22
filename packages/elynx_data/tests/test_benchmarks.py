@@ -388,6 +388,39 @@ def test_run_classify_end_to_end(tmp_path):
     assert (one["p_max"] >= 0.5).all()  # two classes: the top probability is at least 1/2
 
 
+def test_stored_confusion_roc_predictions(tmp_path):
+    """The extra numbers for the dashboard's views (#148 part 2)."""
+    from elynx_data.benchmarks.stored import Predictions, confusion_rows, roc_rows
+
+    rows = confusion_rows(["a", "a", "b", "b", "b"], ["a", "b", "b", "b", "a"], {"run": "x"})
+    got = {(r["true"], r["pred"]): r["n"] for r in rows}
+    assert got == {("a", "a"): 1, ("a", "b"): 1, ("b", "a"): 1, ("b", "b"): 2}
+    assert all(r["run"] == "x" for r in rows)
+
+    rng = np.random.default_rng(0)
+    pos = np.r_[np.ones(500, bool), np.zeros(500, bool)]
+    score = rng.normal(0, 1, 1000) + pos  # separable on average
+    roc = roc_rows(pos, score, {"k": 1}, points=50)
+    assert 40 <= len(roc) <= 53
+    assert (roc[0]["fpr"], roc[0]["tpr"]) == (0.0, 0.0)
+    assert (roc[-1]["fpr"], roc[-1]["tpr"]) == (1.0, 1.0)
+    fpr = [r["fpr"] for r in roc]
+    assert fpr == sorted(fpr)  # thresholds go down, so rates go up
+    from sklearn.metrics import roc_auc_score
+
+    assert roc[0]["auc"] == pytest.approx(roc_auc_score(pos, score))
+    assert np.trapezoid([r["tpr"] for r in roc], fpr) == pytest.approx(roc[0]["auc"], abs=0.02)
+    assert roc_rows(np.ones(5, bool), np.arange(5.0), {}) == []
+
+    pr = Predictions(tmp_path)
+    ids = pd.DataFrame({"DATASET": ["D"] * 3, "MODEL": ["m1", "m2", "m2"], "SNID": [1, 2, 3]})
+    pr.add({"run": "x"}, ids, ["a", "b", "b"], ["a", "a", "b"], [0.9, 0.6, 0.7])
+    out = pd.read_parquet(pr.write())
+    assert list(out.columns) == ["run", "DATASET", "MODEL", "SNID", "true", "pred", "p_max"]
+    assert out["SNID"].astype(str).tolist() == ["1", "2", "3"]
+    assert Predictions(tmp_path / "none").write() is None
+
+
 def test_domain_auc_finds_the_shifted_feature():
     pytest.importorskip("sklearn")
     from elynx_data.benchmarks.domain import domain_auc
@@ -870,36 +903,3 @@ def test_network_embed_feeds_the_head_and_saves(tmp_path):
         assert torch.allclose(net.head(z), net(x, mask, obj))
     p = network_path(tmp_path, "fine", "gru", True)
     assert p.name == "fine_gru_lc+photoz.pt"
-
-
-def test_stored_confusion_roc_predictions(tmp_path):
-    """The extra numbers for the dashboard's views (#148 part 2)."""
-    from elynx_data.benchmarks.stored import Predictions, confusion_rows, roc_rows
-
-    rows = confusion_rows(["a", "a", "b", "b", "b"], ["a", "b", "b", "b", "a"], {"run": "x"})
-    got = {(r["true"], r["pred"]): r["n"] for r in rows}
-    assert got == {("a", "a"): 1, ("a", "b"): 1, ("b", "a"): 1, ("b", "b"): 2}
-    assert all(r["run"] == "x" for r in rows)
-
-    rng = np.random.default_rng(0)
-    pos = np.r_[np.ones(500, bool), np.zeros(500, bool)]
-    score = rng.normal(0, 1, 1000) + pos  # separable on average
-    roc = roc_rows(pos, score, {"k": 1}, points=50)
-    assert 40 <= len(roc) <= 53
-    assert (roc[0]["fpr"], roc[0]["tpr"]) == (0.0, 0.0)
-    assert (roc[-1]["fpr"], roc[-1]["tpr"]) == (1.0, 1.0)
-    fpr = [r["fpr"] for r in roc]
-    assert fpr == sorted(fpr)  # thresholds go down, so rates go up
-    from sklearn.metrics import roc_auc_score
-
-    assert roc[0]["auc"] == pytest.approx(roc_auc_score(pos, score))
-    assert np.trapezoid([r["tpr"] for r in roc], fpr) == pytest.approx(roc[0]["auc"], abs=0.02)
-    assert roc_rows(np.ones(5, bool), np.arange(5.0), {}) == []
-
-    pr = Predictions(tmp_path)
-    ids = pd.DataFrame({"DATASET": ["D"] * 3, "MODEL": ["m1", "m2", "m2"], "SNID": [1, 2, 3]})
-    pr.add({"run": "x"}, ids, ["a", "b", "b"], ["a", "a", "b"], [0.9, 0.6, 0.7])
-    out = pd.read_parquet(pr.write())
-    assert list(out.columns) == ["run", "DATASET", "MODEL", "SNID", "true", "pred", "p_max"]
-    assert out["SNID"].astype(str).tolist() == ["1", "2", "3"]
-    assert Predictions(tmp_path / "none").write() is None
