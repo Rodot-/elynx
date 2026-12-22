@@ -91,6 +91,7 @@ describes every column.
 | `HOSTGAL_SPECZ`, `HOSTGAL_SPECZ_ERR` | host spectroscopic redshift (-9 if none) |
 | `SIM_SPEC_QUEUED`, `SPEC_MJD`, `SPEC_SNR15`, `SPEC_Z`, ... | with `spectra:` (or `elynx add-spectra`): the object's 4MOST spectrum; see {doc}`spectra` |
 | `SIM_SPECZ_SELECTED` | with `hosts.specz.model: tides`: 1 if the host was picked for a 4MOST redshift (in the footprint and the light curve passed; see {doc}`hosts`) |
+| `SIM_PEAKMAG_LSST_i`, `SIM_LSST_DDF`, `SIM_SPEC_CONFIRMED` | with `hosts.specz.model: elasticc` (or `elynx add-specz`): true LSST i-band peak magnitude, 1 if in an LSST deep field, 1 if the transient was classified from its own spectrum (its redshift then has `REDSHIFT_FINAL_SOURCE = specz_confirmed`); see {doc}`hosts` |
 | `HOSTGAL_PHOTOZ`, `HOSTGAL_PHOTOZ_ERR` | host photometric redshift and error |
 | `HOSTGAL_MAG_[ugrizY]`, `HOSTGAL_MAGERR_[ugrizY]` | host AB magnitudes at the transient redshift |
 | `HOSTGAL_LOGMASS`, `HOSTGAL_LOGSFR` | host log stellar mass [Msun] and log SFR [Msun/yr] |

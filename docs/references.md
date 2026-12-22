@@ -39,7 +39,8 @@ Confirmed SNe Ia from Pan-STARRS1 and Cosmological Constraints from the Combined
 **Kessler, R., et al. 2019**, *Models and Simulations for the Photometric LSST Astronomical Time Series
 Classification Challenge (PLAsTiCC)*, PASP 131, 094501, [arXiv:1903.11756](https://arxiv.org/abs/1903.11756).
 Model files: [Zenodo 2612896](https://doi.org/10.5281/zenodo.2612896).
-*Used in:* most transient SED libraries ({doc}`classes`, {doc}`data`).
+*Used in:* most transient SED libraries ({doc}`classes`, {doc}`data`), and the efficiency files of the
+`elasticc` spec-z model ({doc}`hosts`).
 
 (ref-davis2011)=
 **Davis, T. M., Hui, L., Frieman, J. A., et al. 2011**, *The Effect of Peculiar Velocities on Supernova

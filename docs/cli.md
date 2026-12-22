@@ -10,6 +10,7 @@
                          (--bulge-only: only the colour-gradient files)
    elynx add-host-seds   Add each object's host-galaxy spectrum to a dataset
    elynx add-spectra     Add 4MOST live spectra (TiDES selection) to a dataset
+   elynx add-specz       Redraw spectroscopic redshifts as ELAsTiCC did (model elasticc)
    elynx add-real-host-images  Cut real survey stamps of each host (Legacy Surveys, PS1, SDSS, ZTF)
    elynx list-classes    List available classes
    elynx list-surveys    List available surveys
@@ -86,6 +87,11 @@ Other commands:
   [--set-redshift]` gives objects a 4MOST classification spectrum, chosen as TiDES will (`*_SPEC.parquet` and new HEAD
   columns; see {doc}`spectra`). Light curves don't change; neither do redshifts unless `--set-redshift`. Running it
   again replaces the spectra.
+* `elynx add-specz -d DIR [-c RUNFILE] [--ddf-by {position,visits}] [--class NAME]` redraws which hosts get a
+  spectroscopic redshift and which transients are classified from a spectrum, as `hosts.specz.model: elasticc`
+  does (see {doc}`hosts`); the same values a new run would give. Rewrites the redshift columns and adds
+  `SIM_PEAKMAG_LSST_i`, `SIM_LSST_DDF` and `SIM_SPEC_CONFIRMED`; light curves don't change. Needs the noiseless
+  curves (TRUEGRID).
 * `elynx add-real-host-images -d DIR -s {legacysurveys,panstarrs1,sdss,ztf} [--images DIR] [--jobs N] [--overwrite]`
   cuts a real stamp of each host from that survey's downloaded tiles (`HOSTIMG/real_<survey>.*`; run
   `add-host-images` first; tiles from `scripts/fetch_host_image_sources.py`, kept in `ELYNX_HOST_IMAGE_SOURCES`).

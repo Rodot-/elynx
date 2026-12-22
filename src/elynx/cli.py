@@ -593,6 +593,44 @@ def add_host_seds_cmd(
     )
 
 
+@app.command("add-specz")
+def add_specz_cmd(
+    dataset: Path = typer.Option(..., "--dataset", "-d", help="Existing dataset directory."),
+    model: str = typer.Option("elasticc", help="Spec-z model; only elasticc for now."),
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file whose hosts.specz section to use."
+    ),
+    ddf_by: str | None = typer.Option(None, help="position (default) or visits."),
+    classes: list[str] | None = typer.Option(
+        None, "--class", help="Only these classes (default: all)."
+    ),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """Redraw spectroscopic redshifts of an existing dataset as ELAsTiCC did (issue #135)."""
+    from elynx.config import apply_niceness, load_config
+    from elynx.specz import add_specz
+
+    warnings.filterwarnings("ignore")
+    if model != "elasticc":
+        typer.echo(f"Error: --model {model}: only elasticc can be added to a dataset", err=True)
+        raise typer.Exit(1)
+    try:
+        apply_niceness(niceness)
+        sz = dict(((load_config(config).get("hosts") or {}).get("specz") or {}) if config else {})
+        if ddf_by:
+            sz["ddf_by"] = ddf_by
+        out = add_specz(
+            dataset, settings=sz, classes=list(classes) if classes else None, log=typer.echo
+        )
+    except (FileNotFoundError, ValueError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(1) from e
+    typer.echo(
+        f"{out['n']} objects: {out['confirmed']} classified from a spectrum, "
+        f"{out['host_specz']} host spec-z, {out['ddf']} in LSST deep fields ({out['seconds']} s)"
+    )
+
+
 @app.command("add-spectra")
 def add_spectra_cmd(
     dataset: Path = typer.Option(..., "--dataset", "-d", help="Existing dataset directory."),
