@@ -208,19 +208,19 @@ host gives nothing away (offsets don't depend on the class in TRAIN_02/03; see {
 ## Real survey images
 
 All hosts are real COSMOS galaxies, so real surveys have pictures of the **same galaxies**. `elynx add-real-host-images`
-cuts a 64×64 stamp of each host from four surveys' own images. A real stamp keeps that survey's true blur, noise,
+cuts a stamp of each host from five surveys' own images: 64×64 for the four ground-based ones, 256×256 for JWST. A real stamp keeps that survey's true blur, noise,
 depth, artefacts and neighbouring galaxies — things the drawn pictures above only model.
 
 ```bash
 # once: download the tiles covering COSMOS (one file at a time, resumable)
-python scripts/fetch_host_image_sources.py legacysurveys      # also panstarrs1, sdss, ztf
+python scripts/fetch_host_image_sources.py legacysurveys      # also panstarrs1, sdss, ztf, jwst
 
 # cut stamps for every host (needs add-host-images first; TRAIN_03: 40 s to 7 min per survey)
 elynx add-real-host-images -d $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03 -s legacysurveys --jobs 12
 ```
 
 ```python
-H.real_sources                                   # ['legacysurveys', 'panstarrs1', 'sdss', 'ztf']
+H.real_sources                                   # ['jwst', 'legacysurveys', 'panstarrs1', 'sdss', 'ztf']
 out = H.draw_real(H.rows(["390000002"]), "legacysurveys")
 out["image"].shape                               # (1, 4, 64, 64), nJy per pixel, real noise
 out["bad"], out["noise_sigma"], out["object_pixel"]
@@ -238,15 +238,23 @@ TRAIN_03 (62,593 hosts):
 | SDSS DR17 (single visits) | u g r i z | 0.396" | about 1.2–1.5" (typical values) | all | 2.5 GB | 136 fields, 2.3 GB |
 | ZTF reference images | g r i | 1.0" | 2.3–3.1" | 98% (i: 80%) | 1.5 GB | 30 images, 2.5 GB |
 
+**JWST (COSMOS-Web).** The COSMOS-Web survey imaged 0.54 deg² of COSMOS with JWST's NIRCam, about a quarter of the
+hosts. Its DR1 mosaics ({ref}`Franco et al. 2026 <ref-franco2026>`, {ref}`Casey et al. 2023 <ref-casey2023>`) have 0.06" pixels, 4 to 17 times finer than the
+ground-based surveys', so the stamps are 256×256 (15" across) and show spiral arms, bars and faint neighbours.
+
+| Survey | Bands | Pixel | Blur (FWHM) | Hosts with a stamp | Size | Tiles |
+|---|---|---|---|---|---|---|
+| COSMOS-Web DR1 (JWST NIRCam, 60 mas) | F115W F150W F277W F444W | 0.06" | 0.04–0.15" (instrument values) | TODO | TODO | 20 tiles × 4 bands, 59 GB |
+
 How the stamps are made:
 
 * **Same layout as the other pictures:** column = east, row = north, the host in the middle (its exact sub-pixel place is
   stored). Legacy Surveys, Pan-STARRS1 and ZTF pixels already line up with north and east, so they are cut **without
-  resampling**; SDSS frames are turned by about 90° and tilted 1.5°, so they are resampled with a cubic spline (which
-  smooths the noise a little).
+  resampling**; SDSS frames are turned by about 90° and tilted 1.5°, and the COSMOS-Web mosaics by 20°, so they are
+  resampled with a cubic spline (which smooths the noise a little).
 * **Units:** nJy per pixel, from each survey's own published calibration (Pan-STARRS1: its asinh pixel scaling undone
   and the header zero point, as STScI documents; ZTF: `MAGZP`, and a smooth sky subtracted, because ZTF reference
-  images keep their sky).
+  images keep their sky; JWST: MJy/sr times each pixel's solid angle, `PIXAR_SR`).
 * **Noise and bad pixels:** noise per pixel from the survey's weight or uncertainty map (SDSS: measured from the stamp),
   and a mask of bad or missing pixels (also where a stamp runs off its tile).
 * **The object:** placed at its stored offset, shrunk by `SCALE` (the host's size change to the object's redshift). The
@@ -254,15 +262,17 @@ How the stamps are made:
   changed: 98% of objects are within 10% of the catalogue size (`scale_ok`).
 
 **Calibration check.** For every tile and band, compact bright hosts are measured in a 6" aperture and compared with
-the COSMOS2020 catalogue (HSC, or CFHT for u). The median offsets are within ±0.15 mag (Legacy Surveys −0.10 to +0.02;
-Pan-STARRS1 +0.04 to +0.10; SDSS −0.03 to +0.15, noisy; ZTF −0.01 to +0.10). This is the usual spread between surveys'
+the COSMOS2020 catalogue (HSC, or CFHT for u; for JWST, UltraVISTA J for F115W and H for F150W). The median offsets are
+within ±0.15 mag (Legacy Surveys −0.10 to +0.02; Pan-STARRS1 +0.04 to +0.10; SDSS −0.03 to +0.15, noisy; ZTF −0.01 to
++0.10; JWST TODO). No catalogue band is close to F277W or F444W, so those two aren't checked. This is the usual spread between surveys'
 filters and the catalogue's own magnitudes, so no survey is corrected; each tile's offset is stored
 (`TILE_ZP_OFFSET`) for anyone who wants to apply it.
 
 **Limits of real stamps.** They show the host at the catalogue redshift (only its brightness is matched), carry real
 neighbours that can overlap the host, and use one tile per host (where the stamp sits furthest inside). The PSF size
-of Pan-STARRS1 and SDSS is a typical value per band, not measured per tile. JWST (COSMOS-Web) is planned as a follow-up
-([issue #25](https://github.com/Rodot-/elynx/issues/25)); its download site was unreachable when this was built.
+of Pan-STARRS1, SDSS and JWST is a typical value per band, not measured per tile; for JWST it's the instrument's
+in-flight value, and the 60 mas mosaics are somewhat blurrier. JWST covers only the COSMOS-Web area, about a quarter of
+the hosts.
 
 ## Limits
 

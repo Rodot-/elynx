@@ -222,6 +222,23 @@ saturation limit and the redshift option.
 [arXiv:1804.08657](https://arxiv.org/abs/1804.08657). Images from Data Release 10.
 *Used in:* real Legacy Surveys host images ({doc}`host_images`, `elynx.real_host_images`).
 
+(ref-casey2023)=
+**Casey, C. M., et al. 2023**, *COSMOS-Web: An Overview of the JWST Cosmic Origins Survey*, ApJ 954, 31,
+[arXiv:2211.07865](https://arxiv.org/abs/2211.07865).
+*Used in:* real JWST host images ({doc}`host_images`).
+
+(ref-franco2026)=
+**Franco, M., et al. 2026**, *COSMOS-Web: Comprehensive Data Reduction for Wide-area JWST NIRCam Imaging*, ApJ 999,
+200, [arXiv:2506.03256](https://arxiv.org/abs/2506.03256). The DR1 NIRCam mosaics, from the
+[COSMOS2025 portal](https://cosmos2025.iap.fr/), hosted on the CANDIDE cluster at the Institut d'Astrophysique de Paris.
+*Used in:* real JWST host images ({doc}`host_images`, `elynx.real_host_images`).
+
+(ref-shuntov2025)=
+**Shuntov, M., et al. 2025**, *COSMOS2025: The COSMOS-Web galaxy catalog of photometry, morphology, redshifts, and
+physical parameters from JWST, HST, and ground-based imaging*, A&A 704, A339,
+[arXiv:2506.03243](https://arxiv.org/abs/2506.03243). The data release the mosaics come with.
+*Used in:* real JWST host images ({doc}`host_images`).
+
 (ref-flewelling2020)=
 **Flewelling, H. A., et al. 2020**, *The Pan-STARRS1 Database and Data Products*, ApJS 251, 7,
 [arXiv:1612.05243](https://arxiv.org/abs/1612.05243).

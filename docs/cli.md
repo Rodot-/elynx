@@ -86,7 +86,7 @@ Other commands:
   [--set-redshift]` gives objects a 4MOST classification spectrum, chosen as TiDES will (`*_SPEC.parquet` and new HEAD
   columns; see {doc}`spectra`). Light curves don't change; neither do redshifts unless `--set-redshift`. Running it
   again replaces the spectra.
-* `elynx add-real-host-images -d DIR -s {legacysurveys,panstarrs1,sdss,ztf} [--images DIR] [--jobs N] [--overwrite]`
+* `elynx add-real-host-images -d DIR -s {legacysurveys,panstarrs1,sdss,ztf,jwst} [--images DIR] [--jobs N] [--overwrite]`
   cuts a real stamp of each host from that survey's downloaded tiles (`HOSTIMG/real_<survey>.*`; run
   `add-host-images` first; tiles from `scripts/fetch_host_image_sources.py`, kept in `ELYNX_HOST_IMAGE_SOURCES`).
   `elynx_data` draws survey images from it (see {doc}`host_images`).

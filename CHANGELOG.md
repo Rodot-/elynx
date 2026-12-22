@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Real JWST host images (#25).** `elynx add-real-host-images -s jwst` cuts 256×256 stamps (0.06" pixels) in F115W,
+  F150W, F277W and F444W from the COSMOS-Web DR1 NIRCam mosaics, for the quarter of hosts they cover.
+  `scripts/fetch_host_image_sources.py jwst` downloads the mosaics (59 GB). When a source's tiles are tilted and
+  resampled, the stamp now also keeps the noise image.
 - **Benchmark T11, survey and model transfer together (#142).** New `elynx bench survey-model-transfer`: for each
   held-out real survey and family of models, four classifiers (real or randomized surveys × with or without the
   family) are tested on the family's objects seen by that survey. The report gives each effect on its own, both

@@ -33,6 +33,7 @@ def _tile(cd: np.ndarray, n: int = 200, seed: int = 0) -> Tile:
         (np.array([[-1.0, 0.0], [0.0, 1.0]]), True),  # east to the left, like Legacy Surveys
         (np.array([[0.0, 1.0], [1.0, 0.0]]), True),  # swapped axes, like SDSS (no tilt)
         (np.array([[-0.03, 1.0], [1.0, 0.03]]), False),  # SDSS with its 1.5 degree tilt
+        (np.array([[-0.9397, 0.3420], [0.3420, 0.9397]]), False),  # COSMOS-Web: 20 degrees
     ],
 )
 def test_host_in_the_middle_and_neighbour_to_the_east(cd, is_aligned):
@@ -71,3 +72,48 @@ def test_aperture_flux_and_noise():
     # a stamp too small for the sky ring gives no answer
     small, sb, _, c2, _ = cut_stamp(t, RA0, DEC0, 32, PIX)
     assert np.isnan(aperture_flux(small, sb, c2, PIX))
+
+
+def test_resampled_stamp_keeps_the_noise():
+    """A tilted tile with a noise image: the stamp's noise is the nearest pixel's (#25)."""
+    t = _tile(np.array([[-0.9397, 0.3420], [0.3420, 0.9397]]))
+    t.sigma = np.full(t.image.shape, 2.5, np.float32)
+    t.bad[:, :60] = True  # a strip without data
+    t.image[t.bad] = 0.0
+    img, bad, sig, centre, edge = cut_stamp(t, RA0, DEC0, 120, PIX)
+    assert sig is not None and bad.any() and (~bad).any()
+    assert np.all(sig[~bad] == 2.5) and np.all(np.isinf(sig[bad]))
+
+
+def test_jwst_tiles_found_and_read_in_njy(tmp_path):
+    """COSMOS-Web mosaics: MJy/sr to nJy per pixel, no-data pixels (0) bad, error image used."""
+    from astropy.io import fits
+
+    from elynx.real_host_images import SOURCES, _jacobian, list_tiles, read_tile
+
+    src = SOURCES["jwst"]
+    d = tmp_path / src.folder
+    (d / "done").mkdir(parents=True)
+    w = WCS(naxis=2)
+    w.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+    w.wcs.crval, w.wcs.crpix = [RA0, DEC0], [20, 20]
+    w.wcs.cdelt = [0.06 / 3600, 0.06 / 3600]
+    w.wcs.pc = [[-0.9397, 0.3420], [0.3420, 0.9397]]
+    h = w.to_header()
+    h["BUNIT"], h["PIXAR_SR"] = "MJy/sr", 8.46159499407524e-14
+    sci = np.full((40, 40), 0.01, ">f4")
+    sci[:, :5] = 0.0  # outside the survey
+    err = np.where(sci == 0, 0.0, 0.002).astype(">f4")
+    stem = "mosaic_nircam_f150w_COSMOS-Web_60mas_A1_v1.0"
+    fits.PrimaryHDU(sci, h).writeto(d / f"{stem}_sci.fits.gz")
+    fits.PrimaryHDU(err, h).writeto(d / f"{stem}_err.fits.gz")
+    (d / "done" / f"{stem}_sci.fits.gz").touch()  # the download's markers are not tiles
+    tiles = list_tiles(src, tmp_path)
+    assert tiles["F150W"] == [d / f"{stem}_sci.fits.gz"] and tiles["F115W"] == []
+    t = read_tile(src, tiles["F150W"][0])
+    k = 8.46159499407524e-14 * 1e15  # nJy per pixel per MJy/sr
+    assert t.image[10, 10] == pytest.approx(0.01 * k, rel=1e-5)
+    assert t.sigma is not None and t.sigma[10, 10] == pytest.approx(0.002 * k, rel=1e-5)
+    assert t.bad[:, :5].all() and not t.bad[:, 5:].any() and np.all(t.image[:, :5] == 0)
+    assert np.isnan(t.psf_fwhm)  # filled in later from src.typical_psf_fwhm
+    assert not aligned(_jacobian(t.wcs, RA0, DEC0), src.pixel_scale)  # 20 degrees: resampled

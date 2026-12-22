@@ -8,9 +8,11 @@ downloaded one at a time with a pause between them (no load on the servers), int
     python scripts/fetch_host_image_sources.py panstarrs1      # ~10 GB, 16 skycells, g r i z y
     python scripts/fetch_host_image_sources.py sdss            # ~2 GB, 136 fields, u g r i z
     python scripts/fetch_host_image_sources.py ztf             # ~2.5 GB, 30 reference images
+    python scripts/fetch_host_image_sources.py jwst            # ~59 GB, 20 COSMOS-Web tiles
 
 The sky area defaults to the TRAIN_01-03 host footprint (COSMOS); ``--dataset`` uses the hosts
-of a dataset's ``HOSTIMG`` instead.
+of a dataset's ``HOSTIMG`` instead. ``jwst`` always fetches the whole COSMOS-Web field (its 20
+tiles), with a longer pause between its large files (about 400 MB each).
 """
 
 from __future__ import annotations
@@ -164,7 +166,37 @@ def ztf(root: Path, box: tuple) -> None:
         print(f"  {i + 1}/{len(rows)} reference images")
 
 
-SOURCES = {"legacysurveys": legacysurveys, "panstarrs1": panstarrs1, "sdss": sdss, "ztf": ztf}
+def jwst(root: Path, box: tuple) -> None:
+    """COSMOS-Web DR1 NIRCam mosaics at 60 mas: science and error images (issue #25)."""
+    d = root / "cosmosweb_dr1"
+    base = "https://cosmos2025.iap.fr/data/nircam/extensions"
+    names = [
+        f"mosaic_nircam_{f}_COSMOS-Web_60mas_{t}{i}_v1.0_{kind}.fits.gz"
+        for f in ("f115w", "f150w", "f277w", "f444w")
+        for t in "AB"
+        for i in range(1, 11)
+        for kind in ("sci", "err")
+    ]
+    for k, n in enumerate(names):
+        out = d / n
+        if out.exists() and out.stat().st_size > 0:
+            continue
+        if fetch(f"{base}/{n}", out, check=False):
+            # a cut-off download is still a file: check the gzip stream is complete
+            if subprocess.run(["gzip", "-t", str(out)], capture_output=True).returncode != 0:
+                print(f"BROKEN {n}: removed, run again to retry")
+                out.unlink()
+            time.sleep(10)  # large files: a longer pause
+        print(f"  {k + 1}/{len(names)} files")
+
+
+SOURCES = {
+    "legacysurveys": legacysurveys,
+    "panstarrs1": panstarrs1,
+    "sdss": sdss,
+    "ztf": ztf,
+    "jwst": jwst,
+}
 
 
 def main() -> None:
