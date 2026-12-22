@@ -5,6 +5,8 @@
 - `fetch_cosmos2020_hosts.py`: COSMOS2020 host library from IRSA TAP.
 - `fetch_atmosphere.py`: the Rubin standard atmosphere and Gemini's ATRAN near-infrared curves (Cerro Pachón) for
   made-up ground surveys with an atmosphere, into `data/passbands/atmosphere/` (about 2 MB).
+- `fetch_star_spectrum.py`: the Sun's CALSPEC spectrum, the G star that per-visit atmospheres are calibrated on
+  (issue #57), into `data/stars/` (1.2 MB).
 - `fetch_cosmos2020_restframe.py`: EAZY rest-frame U, V, J for the COSMOS2020 host library (same rows and stripes,
   16 requests), into `$ELYNX_DATA_DIR/hosts/cosmos2020_restframe.parquet`; used by the `psb_boost` host option.
 - `fetch_sndata_root.py`: SNANA's public data folder from Zenodo (CC-BY-4.0, 2.6 GB, one request); unpacks the

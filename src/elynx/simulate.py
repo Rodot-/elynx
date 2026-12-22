@@ -268,6 +268,7 @@ def observe(
     rng: np.random.Generator,
     det_key: tuple | None = None,
     host: dict | None = None,
+    dec: float | None = None,
 ) -> pd.DataFrame:
     """Noisy photometry of one object.
 
@@ -296,6 +297,9 @@ def observe(
         for host noise.
     host : dict, optional
         Host light for host noise (:func:`elynx.host_noise.host_info`); None: no host noise.
+    dec : float, optional
+        The object's declination [degrees]; sets the airmass when the survey has a per-visit
+        atmosphere (:mod:`elynx.visit_atmosphere`; 0 if not given).
 
     Returns
     -------
@@ -313,10 +317,39 @@ def observe(
         red = float(model_range(params_i)[1])
         share = {f: extended_share(s.passbands[f], z_i, red) for f in set(filt)}
         extra["SIM_SEDEXT"] = np.array([share[f] for f in filt], float)
+    # per-visit atmosphere (made-up ground surveys, #57): the measured flux is the flux through
+    # the visit's curve, calibrated on a G star; SIM_FLUXCAL_TRUE stays the standard curve's
+    flux_obs = flux_true
+    va = getattr(s, "visit_atmosphere", None)
+    if va is not None:
+        ff = np.asarray(filt).astype(str)
+        m = np.isin(ff, va.bands)
+        if m.any():
+            if det_key is None:
+                raise ValueError(f"{s.name}: a per-visit atmosphere needs det_key")
+            xm, wm = va.conditions(
+                0.0 if dec is None else float(dec),
+                np.asarray(t_native, float)[m],
+                detection_rng(*det_key, s.name, "atmosphere"),
+            )
+            basis = np.array(
+                [spec.flux(g, np.asarray(t_common)[m], ff[m], state, params_i) for g in va.basis]
+            )
+            flux_obs = np.asarray(flux_true, float).copy()
+            flux_obs[m] = va.calibrated_flux(ff[m], xm, wm, basis)
+            x, w = np.full(len(ff), np.nan), np.full(len(ff), np.nan)
+            x[m], w[m] = xm, wm
+            with np.errstate(divide="ignore", invalid="ignore"):
+                dmag = np.where(
+                    m & (flux_true > 0) & (flux_obs > 0),
+                    -2.5 * np.log10(flux_obs / np.where(flux_true > 0, flux_true, 1.0)),
+                    np.nan,
+                )
+            extra.update({"SIM_AIRMASS": x, "SIM_PWV_MM": w, "SIM_ATM_DMAG": dmag})
     # Some templates go negative in the UV: negative counts would give a negative Poisson variance
     # (NaN).
     # The noise is drawn for max(flux, 0) and the negative part is added back afterwards.
-    flux_pos = np.clip(flux_true, 0.0, None)
+    flux_pos = np.clip(flux_obs, 0.0, None)
     if getattr(s.noise_model, "output_uncorrected_err", False):  # uncle-val, simple error kept
         flux, err, extras = s.noise_model.apply_noise_with_extras(
             flux_pos, obs_table=s.obstable, indices=idx, rng=rng
@@ -324,7 +357,7 @@ def observe(
         extra["SIM_FLUXCALERR_UNCORR"] = extras["fluxerr_uncorrected"] * NJY_TO_FLUXCAL
     else:
         flux, err = s.noise_model.apply_noise(flux_pos, obs_table=s.obstable, indices=idx, rng=rng)
-    flux = flux + (flux_true - flux_pos)
+    flux = flux + (flux_obs - flux_pos)
     if host is not None:  # host light under the transient (issue #31); own random numbers
         if det_key is None:
             raise ValueError(f"{s.name}: host noise needs det_key")
@@ -1027,7 +1060,18 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
             t_common = t_native - tshift[s.name][i]
             parts.append(
                 observe(
-                    s, spec, state, params_i, t_common, t_native, filt, idx, rng, (seed, i), host_i
+                    s,
+                    spec,
+                    state,
+                    params_i,
+                    t_common,
+                    t_native,
+                    filt,
+                    idx,
+                    rng,
+                    (seed, i),
+                    host_i,
+                    dec=float(dec[i]),
                 )
             )
         phot = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()

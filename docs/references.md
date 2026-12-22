@@ -284,6 +284,13 @@ Pachón published by the
 [Gemini Observatory](https://www.gemini.edu/observing/telescopes-and-sites/sites#Transmission).
 *Used in:* the near-infrared atmosphere of made-up ground surveys ({doc}`madeup_surveys`, `elynx.atmosphere`).
 
+(ref-bohlin2014)=
+**Bohlin, R. C., Gordon, K. D., & Tremblay, P.-E. 2014**, *Techniques and Review of Absolute Flux Calibration from the
+Ultraviolet to the Mid-Infrared*, PASP 126, 711, [doi:10.1086/677655](https://doi.org/10.1086/677655). The CALSPEC
+spectra; elynx uses the Sun's (`sun_mod_001`) from
+[STScI](https://archive.stsci.edu/hlsps/reference-atlases/cdbs/current_calspec/).
+*Used in:* the calibration star of the per-visit atmosphere ({doc}`madeup_surveys`, `elynx.visit_atmosphere`).
+
 (ref-andreoni2024)=
 **Andreoni, I., et al. 2024**, *Rubin ToO 2024: Envisioning the Vera C. Rubin Observatory LSST Target of
 Opportunity program*, [arXiv:2411.04793](https://arxiv.org/abs/2411.04793).

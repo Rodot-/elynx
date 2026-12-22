@@ -65,6 +65,9 @@ min_band_coverage: 0.95          # fraction of a passband that must lie in the m
 sed_extension: null              # true or {index: 2, max_wavelength: null}: extend spectra past their red
                                  # edge (f_nu ~ lambda^-index, 2 = Rayleigh-Jeans) so infrared bands are kept;
                                  # PHOT gets SIM_SEDEXT, the band's share past the edge (issue #32; docs/simulation.md)
+atmosphere_per_visit: false      # true: made-up ground surveys with an atmosphere get one per visit (airmass from
+                                 # the site and the object's declination; calibrated on a G star). PHOT gets
+                                 # SIM_AIRMASS, SIM_PWV_MM, SIM_ATM_DMAG (issue #57; docs/madeup_surveys.md)
 
 spectra: null                    # {} -> one 4MOST spectrum per object picked by TiDES's live selection (#37; docs/spectra.md);
                                  # visits: random (visit_gap_days: 14) | all; host_light, exptime: 2700, ... (elynx.spectra)

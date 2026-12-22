@@ -99,8 +99,38 @@ measured on the sky (DECam, SDSS, SkyMapper, HSC, VISTA, 2MASS, Pan-STARRS). Set
 on a band to say so yourself. Space surveys never have an atmosphere.
 
 Surveys without the key, such as sets A and B (made before the atmosphere was added), have none: their curves are used
-as they are. The atmosphere is the same for every visit; a per-visit atmosphere is
-[issue #57](https://github.com/Rodot-/elynx/issues/57).
+as they are. Surveys made by `elynx make-surveys` since issue #57 also record a site `latitude`.
+
+### A different atmosphere for every visit
+
+Real ground observations change from visit to visit, and so does the filter curve. Turn this on for one survey with
+`atmosphere: {airmass: 1.2, pwv_mm: 4.3, per_visit: true}`, or for every made-up ground survey that has an atmosphere
+with `atmosphere_per_visit: true` in the run file ([issue #57](https://github.com/Rodot-/elynx/issues/57)). It is off
+by default.
+
+- **Airmass** comes from the site's latitude (`latitude`; a survey without one gets a made-up latitude of 19–40° north
+  or south, fixed by its label), the object's declination and the hour angle. The hour angle is drawn once per object
+  and night, where the airmass stays below `airmass_limit` (2.0), and then follows the clock. An object that never
+  rises that high is seen at transit, at most at airmass 3.
+- **Water vapour** is drawn once per survey and night (log-normal around `pwv_mm`, scatter `pwv_night_sigma` = 0.4),
+  with a drift of up to `pwv_drift` (10%) across the night. Every object seen that night shares it.
+- **Calibration on stars:** a real pipeline calibrates each visit on stars, which removes the grey part of the
+  extinction. elynx does the same with a G-type star, the Sun's CALSPEC spectrum
+  ([Bohlin et al. 2014](#ref-bohlin2014); download it once with `python scripts/fetch_star_spectrum.py`). What is
+  left is the colour error: an object bluer or redder than the star is measured a little too bright or too faint.
+
+The survey's fixed curve stays the standard: `SIM_FLUXCAL_TRUE` is the flux through it, and `FLUXCAL` is measured
+through the visit's curve. New PHOT columns: `SIM_AIRMASS`, `SIM_PWV_MM` and `SIM_ATM_DMAG` (the colour error in
+magnitudes; NaN for other surveys and for bands whose curve already includes an atmosphere). The depth isn't changed:
+its scatter (`sky_scatter`) already stands for changing conditions.
+
+How big is the colour error? On the 4-m example (`examples/ground_4m.yaml`) at airmass 2.8, a 3,000 K object reads 21
+mmag fainter and a 30,000 K one 43 mmag brighter in the bluest band (4,300 Å); in the redder bands it is a few mmag.
+At the survey's own conditions it is 0.
+
+To stay fast, each band's curve at any condition is mixed from its curves at six fixed conditions (photometry is
+linear in the curve), so each object needs six flux calculations per band instead of one per visit. Over all 224
+ground bands of sets A and B the mix is within 0.04% of the exact flux.
 
 Per band (or for all bands at the top of the file):
 
