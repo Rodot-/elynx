@@ -126,7 +126,7 @@ estimated from published survey statistics ([Chambers et al. 2016](#ref-chambers
   and i at 120 s, then r and i at 180 s on nights 1, 2 and 3. Night 0 starts U(0, 1) days after the merger (our
   choice); the scans are 0.1 days apart.
 * `fraction: 0.33`: about a third of GW events are in Rubin's night sky with templates (Andreoni et al. 2024).
-  Not in TRAIN_01-03; in the ELYNX_01 run file (`configs/runs/training.yaml`).
+  Not in TRAIN_01-03; in the ELYNX_FULL_01 run file (`configs/runs/training.yaml`).
 * Depths: the median 30-second OpSim depth per band plus 1.25 log10(t / 30 s); seeing, sky and airmass are the
   OpSim medians. Other classes are never followed up (they have no GW alert). `FOLLOWUP_LSST_TOO` in HEAD.
 * Survey files can give each follow-up epoch its own filters and exposure time (`epochs:` with `delay_days`,
@@ -136,7 +136,7 @@ estimated from published survey statistics ([Chambers et al. 2016](#ref-chambers
 
 Swift's UV/optical telescope adds the **ultraviolet** (about 160-610 nm), which no other survey here covers. Swift
 doesn't run a survey: it observes targets someone asks for. So, like JWST, it is simulated as **follow-up of objects
-that pass the LSST trigger** (`configs/surveys/swift.yaml`; not in TRAIN_01-03; in the ELYNX_01 run file
+that pass the LSST trigger** (`configs/surveys/swift.yaml`; not in TRAIN_01-03; in the ELYNX_FULL_01 run file
 `configs/runs/training.yaml`). `FOLLOWUP_SWIFT` in HEAD flags the objects it observed.
 
 * **Filters:** UVW2, UVM2, UVW1, U, B and V, all six in every visit. Curves from the SVO filter service (the
@@ -282,7 +282,7 @@ The curves (downloaded with `scripts/fetch_plasticc_searcheff.py` and `scripts/f
 The Pan-STARRS1 curve is measured and noisy at high S/N: its last z-band value is 0.83, so bright z-band
 points are detected 83% of the time. Every other survey (ZTF, Euclid, ATLAS, SkyMapper, JWST, Swift, made-up
 surveys) keeps the hard cut; no published curve was found for them. The training run file
-(`configs/runs/training.yaml`, ELYNX_01) turns the four curves on; TRAIN_01–03 use the hard cut.
+(`configs/runs/training.yaml`, ELYNX_FULL_01) turns the four curves on; TRAIN_01–03 use the hard cut.
 
 In a trial with the training settings (300 SNIa-SALT3 and 300 TDE, same seed): the share of points detected
 at LSST S/N 3–5 / 5–7 / 7–10 / above 10 went from 0 / 100 / 100 / 100% to 18 / 63 / 92 / 99%, and from
@@ -317,7 +317,7 @@ with care.
 
 With `atmosphere_per_visit_real: true` in the run file ([issue #172](https://github.com/Rodot-/elynx/issues/172)),
 LSST, ZTF, Pan-STARRS1, DECam, ATLAS, SkyMapper and BlackGEM get a different atmosphere for every visit. It is off by default and on in
-the ELYNX_01 run file (`configs/runs/training.yaml`). This works like the per-visit atmosphere of made-up surveys
+the ELYNX_FULL_01 run file (`configs/runs/training.yaml`). This works like the per-visit atmosphere of made-up surveys
 ({doc}`madeup_surveys`), with two differences:
 
 - **Where the airmass comes from:**

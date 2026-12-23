@@ -215,7 +215,7 @@ images that are not resolved, so the observed flux is the sum of the images, eac
   (0.25 dex, at least 2); the delay of doubles log-normal with median 39 days (0.4 dex); quads with delays up to a
   log-normal maximum with median 8 days (Oguri & Marshall give about 1 day to about a month, but no median, so that
   median is our choice).
-- **Check:** with the ELYNX_01 trigger (LSST or ZTF) and the rate below, 3,000 kept objects had 30.5% quads, a
+- **Check:** with the ELYNX_FULL_01 trigger (LSST or ZTF) and the rate below, 3,000 kept objects had 30.5% quads, a
   median magnification of 6.11 and a median longest delay of 23.7 days (about ±0.1 and ±0.8 from resampling). The
   trigger favours magnified objects only mildly (5.1 → 6).
 - **Calibrating again:** `scripts/calibrate_lensing.py` finds new inputs from one run with wide inputs, for

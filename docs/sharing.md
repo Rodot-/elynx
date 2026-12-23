@@ -79,8 +79,8 @@ Things to know:
 ## Publishing: `elynx package-zenodo`
 
 ```bash
-elynx package-zenodo $ELYNX_OUTPUT_DIR/ELYNX_01 output/zenodo/ELYNX_01 --dry-run   # sizes only
-elynx package-zenodo $ELYNX_OUTPUT_DIR/ELYNX_01 output/zenodo/ELYNX_01 --version 1.0
+elynx package-zenodo $ELYNX_OUTPUT_DIR/ELYNX_FULL_01 output/zenodo/ELYNX_FULL_01 --dry-run   # sizes only
+elynx package-zenodo $ELYNX_OUTPUT_DIR/ELYNX_FULL_01 output/zenodo/ELYNX_FULL_01 --version 1.0
 ```
 
 This builds the files for one [Zenodo](https://zenodo.org) record; nothing is uploaded. The
