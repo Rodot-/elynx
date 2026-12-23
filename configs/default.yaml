@@ -68,9 +68,9 @@ sed_extension: null              # true or {index: 2, max_wavelength: null}: ext
 atmosphere_per_visit: false      # true: made-up ground surveys with an atmosphere get one per visit (airmass from
                                  # the site and the object's declination; calibrated on a G star). PHOT gets
                                  # SIM_AIRMASS, SIM_PWV_MM, SIM_ATM_DMAG (issue #57; docs/madeup_surveys.md)
-atmosphere_per_visit_real: false # true: LSST and ZTF get an atmosphere per visit, at the airmass their schedules
-                                 # record (water vapour drawn per night; calibrated on a G star). Same PHOT
-                                 # columns (issue #172; docs/simulation.md)
+atmosphere_per_visit_real: false # true: LSST, ZTF, PS1, DECam and ATLAS get an atmosphere per visit (airmass
+                                 # from the schedule, or drawn from the site for PS1 and DECam; water vapour per
+                                 # night; calibrated on a G star). Same PHOT columns (issue #172; docs/surveys.md)
 bogus: null                      # {} -> false (bogus) detections at the object (issue #90; docs/simulation.md):
                                  # density_per_deg2 per visit from each survey's file (LSST 450, ZTF 160) or
                                  # {LSST: 237, ...}; radius_arcsec: 1, host_factor: 0, snr_slope: 3,

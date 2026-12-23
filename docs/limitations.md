@@ -44,9 +44,10 @@ Bugs are listed separately in {doc}`known_bugs`.
   different atmosphere for every visit is turned on (off by default; [#57](https://github.com/Rodot-/elynx/issues/57)),
   uses one site's absorption curves (Cerro Pachón) and keeps the optical water vapour
   fixed. Sets A and B have no atmosphere at all. Among the real surveys, the ZTF curves have no atmosphere while the
-  LSST, Pan-STARRS1 and DECam curves do. LSST and ZTF can have a different atmosphere for every visit, at the airmass
-  their schedules record (off by default; [#172](https://github.com/Rodot-/elynx/issues/172)). Pan-STARRS1, DECam and
-  ATLAS have made-up schedules without an airmass, so they keep their curves' fixed atmosphere.
+  LSST, Pan-STARRS1 and DECam curves do. LSST, ZTF, Pan-STARRS1, DECam and ATLAS can have a different atmosphere
+  for every visit ([#172](https://github.com/Rodot-/elynx/issues/172)). Pan-STARRS1's and DECam's airmass is drawn
+  from the site, because their made-up schedules have no time of night; the airmass of the atmosphere in the ATLAS
+  curves isn't published (1.2 assumed). SkyMapper and BlackGEM keep their curves' fixed atmosphere.
 * **Saturation** uses LightCurveLynx defaults (LSST, ZTF) and 13.5 mag for PS1.
 * **SALT3 late times** use a 0.025 mag/day linear decline instead of SNANA's 2-exponential model.
 * **WV07 host extinction** is approximated (exponential tau=0.334 + Gaussian core).
