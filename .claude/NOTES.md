@@ -538,4 +538,3 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - User on #184: SkyMapper and BlackGEM too (answer 1: "Yes"). SkyMapper: DR4 `airmass` column (median 1.15);
   BlackGEM: `visit_atmosphere.airmass_at` from La Silla (-29.2567, -70.7346), median 1.11. Standards: BlackGEM 1.0
   (top of atmosphere at zenith), SkyMapper 1.2 assumed. At airmass 2.9: SkyMapper u +48/-44, BlackGEM u +31/-22 mmag.
-
