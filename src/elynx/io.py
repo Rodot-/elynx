@@ -46,7 +46,8 @@ PHOT_COLS = [
 # host light inside the PSF, only in datasets made with ``host_noise``, issue #31; SIM_SEDEXT:
 # share of the band past the model's red edge, only in datasets made with ``sed_extension``, #32;
 # SIM_AIRMASS, SIM_PWV_MM, SIM_ATM_DMAG: per-visit atmosphere of made-up ground surveys, #57, NaN
-# for other rows; SIM_BOGUS: 1 for a false detection, #90).
+# for other rows; SIM_BOGUS: 1 for a false detection, #90; SIM_RB: real/bogus score of each
+# detection, #176, NaN for other points and surveys).
 OPTIONAL_PHOT_COLS = [
     "EXPTIME",
     "SIM_FLUXCALERR_UNCORR",
@@ -57,6 +58,7 @@ OPTIONAL_PHOT_COLS = [
     "SIM_PWV_MM",
     "SIM_ATM_DMAG",
     "SIM_BOGUS",
+    "SIM_RB",
 ]
 
 

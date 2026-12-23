@@ -72,7 +72,7 @@ def settings(cfg: dict) -> dict | None:
         For unknown keys, a cut outside 0-1 or a negative number.
     """
     val = cfg.get("rb_score")
-    if not val:
+    if val is None or val is False:  # an empty section ({}) turns it on with the defaults
         return None
     val = {} if val is True else dict(val)
     unknown = set(val) - set(DEFAULTS)

@@ -165,4 +165,41 @@ bogus:                      # null (default): off; {} uses every default below
 - **Nothing else changes:** the draws use their own random numbers, so the same run with and without false
   detections gives the same objects and the same flux everywhere else.
 - **Same setting for every run of a dataset:** it is a compatibility key, like `sed_extension`.
-- **Later:** a made-up real/bogus score for every detection ([#176](https://github.com/Rodot-/elynx/issues/176)).
+- **Scores:** each detection can also get a real/bogus score (next section).
+
+## Real/bogus scores
+
+Real alert streams give every detection a score from 0 (an artefact) to 1 (a real change in brightness): Rubin's
+`reliability` and ZTF's `drb`. Brokers often drop detections below a chosen score. elynx can give every LSST and ZTF
+detection a made-up score in the PHOT column `SIM_RB` (issue [#176](https://github.com/Rodot-/elynx/issues/176)).
+It's off by default; turn it on with an `rb_score` section in the run file:
+
+```yaml
+rb_score:                   # null (default): off; {} uses every default below
+  cut: null                 # e.g. 0.5: detections scored lower lose their detection flag
+  snr_drop: 2.0             # how much lower real detections score near the detection limit
+  snr_scale: 3.0            # ... fading over this many units of S/N above it
+  host_drop: 1.0            # how much lower real detections score on hosts brighter than them
+  surveys: {}               # survey label -> {real: [mu, sigma], bogus: [mu, sigma]}
+```
+
+- **The score** is 1 / (1 + e^-y), with y drawn from a normal distribution: one for real detections, another for
+  false ones (`SIM_BOGUS` = 1, previous section). Each survey's file holds its two, fitted to published rates:
+
+  | Survey | Real | False | Fitted to |
+  |---|---|---|---|
+  | ZTF | 8.33 ± 3.64 | −5.23 ± 2.76 | at a cut of 0.5, 1.1% of real detections are lost and 2.9% of false ones kept; at 0.65, 1.7% each ({ref}`Duev et al. 2019 <ref-duev2019>`) |
+  | LSST | 3.36 ± 2.0 | −2.58 ± 2.0 | 93.1% purity and completeness at 0.596 (model v0.3, [DMTN-337](https://dmtn-337.lsst.io/)); rough, as the note shows no score distributions |
+
+- **Near the limit and on bright hosts:** both sources find that real detections at low S/N score lower. A real
+  detection's centre is lowered by `snr_drop` × e^-(S/N − limit)/`snr_scale` (2 at the limit, 0.7 at 3 units above
+  it), and by `host_drop` × ln(1 + host ÷ flux) when `host_noise` gives the host's light under the PSF. These two
+  shapes are made up; the published rates are matched far above the limit.
+- **How many are lost:** in a run of 200 SNe Ia, a cut at 0.5 would drop 11% of LSST's detections: 18% of those
+  below S/N 7 and 6% of those above S/N 20.
+- **The cut** (`cut`) removes the detection flag from points scored below it, before the trigger, as a broker
+  filtering on the score would see them. Fewer objects may then trigger. `SIM_RB` is kept for every detection, so
+  a stricter cut can still be applied to the data later.
+- **Nothing else changes:** the scores use their own random numbers. Without a cut, the same run with and without
+  scores gives the same objects, fluxes and detections.
+- **Same setting for every run of a dataset:** it is a compatibility key, like `bogus`.
