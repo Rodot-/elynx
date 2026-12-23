@@ -468,6 +468,9 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   (`held_out = ELASTICC`); features from `survey_transfer.elasticc_survey_features` (LSST pivots from elynx's
   card; cached as `survey_features_elasticc.parquet`). No ELAsTiCC object is trained on; ref/t10 use all real
   surveys. T8 itself has no ELAsTiCC test (the issue's "optionally T8" was left out).
+- Run 2026-12-22 21:13 (code e910a1c, 18 min): ELASTICC cells SALT/V19 SNII/V19 SNIbc/Templates SNIbc; mean
+  drop_t10 0.066, drop_t8 0.076, drop_t11 0.126, interaction -0.016. ref recall only 0.29-0.47. SNIa: t8 recall
+  0.73 vs ref 0.29 but false_in_t8 0.34. Old (real-survey) cells identical to the Dec 21 run.
 
 ## 2026-12-22: false (bogus) detections (#90)
 - User's answers: host term as a second number (`host_factor`, off unless set); add the false flux to FLUXCAL;
