@@ -475,3 +475,10 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - User: final paper dataset is ELYNX_01; the name stays while it is rebuilt during development (no ELYNX_02 per
   iteration). Splits ELYNX_TRAIN_01 / ELYNX_VAL_01 / ELYNX_TEST_01 (asked on #28 whether ELYNX_01_TRAIN is preferred).
   Old plan files and CHANGELOG entries keep "TRAIN_04".
+
+## 2026-12-22: T12 host pictures (#138)
+- `benchmarks/host_pictures.py`: own export (`exports_t12/elynx`, objects photoz + host_mags + host_position,
+  Split method host grouped by picture via HostImages groups); variants lc / lc+cat / lc+cat+img (CNN 3 conv layers
+  -> 32 numbers joined to the object inputs of T4's build_network). Images scaled by own edge noise (MAD).
+- T12b: DECam g,r,z simulated for training; test_real = legacysurveys stamps (bad pixels zeroed; objects need 90%
+  good pixels in every band and a host); test_sim scores the same objects.

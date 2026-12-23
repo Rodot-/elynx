@@ -693,6 +693,36 @@ are trained and tested on X's observations of F's test objects:
 - **Later:** the same with T8's network ([#163](https://github.com/Rodot-/elynx/issues/163)) and a test on
   ELAsTiCC's objects ([#164](https://github.com/Rodot-/elynx/issues/164)).
 
+## T12: host pictures
+
+```bash
+elynx bench host-images        # report in <out>/<name>/T12/
+```
+
+Does a picture of the host galaxy help a classifier, beyond the host's catalogue values (issue
+[#138](https://github.com/Rodot-/elynx/issues/138))? ELAsTiCC has no host pictures, so T12 is inside elynx, like
+T8 and T10. It needs the dataset's host pictures (`elynx add-host-images`), and for T12b its real survey stamps
+(`elynx add-real-host-images`).
+
+- **Objects:** T3's elynx objects, with LSST points and the catalogue values ELAsTiCC also has (host photo-z,
+  magnitudes, separation). Train 70%, validation 10% and test 20%, **grouped by host picture**: a look-alike
+  HST picture can serve several hosts, and no picture is in two parts.
+- **Three versions, same test objects:** `lc` (T4's GRU on the light curve), `lc+cat` (plus the catalogue
+  values) and `lc+cat+img` (plus a small convolutional network on the host's simulated LSST g, r, i reference
+  image, 32 × 32 pixels, drawn for each batch on the GPU). Pictures are centred on the transient and turned and
+  flipped at random while training.
+- **Scaling:** each picture is divided by its own noise (`asinh(image / 3σ) / 3`, σ measured on the stamp's
+  edge), so the network sees shapes and colours. The brightness is in the catalogue values.
+- **T12b, simulated against real pictures:** `lc+cat+img` is trained with simulated DECam g, r, z pictures
+  (the Legacy Surveys DR10 south is DECam data), then the same test objects are scored twice: with simulated
+  pictures and with the real Legacy Surveys stamp of their host. Only objects with a good real stamp (90% of
+  its pixels usable in every band) count. A lower score with real stamps means the simulated pictures differ
+  from real ones in a way the network uses. It's the only test here against real data.
+- **Settings:** `host_pictures` in the run file (survey and bands, picture size, the T12b survey and real
+  source, seeds, training settings).
+
+Not run yet.
+
 ## Caveats
 
 - elynx's transient classes use the same SED models as ELAsTiCC's, so these tests mostly measure

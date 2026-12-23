@@ -425,6 +425,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - **TRAIN_04 is now called ELYNX_01 (#28).** The dataset for the paper keeps this name through rebuilds during
   development; its splits will be `ELYNX_TRAIN_01`, `ELYNX_VAL_01` and `ELYNX_TEST_01`. Docs, comments and the
   benchmark run file say ELYNX_01; older entries in this changelog and in the plan files still say TRAIN_04.
+- **Benchmark T12: host pictures (#138).** `elynx bench host-images` asks whether a picture of the host helps
+  classify, beyond its catalogue values: T4's GRU on the light curve, plus the catalogue values, plus a small
+  convolutional network on the host's simulated LSST picture, on the same test objects split by host picture.
+  T12b trains with simulated DECam pictures and scores the same objects with simulated and with real Legacy
+  Surveys stamps. Settings in `host_pictures` of the run file.
 
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per

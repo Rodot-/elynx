@@ -174,6 +174,7 @@ elynx bench features --config my_run.yaml
 | `convert-elasticc TAR OUT` | Reads ELAsTiCC's training set straight from the tarball and writes it in elynx's Parquet layout. Resumable: finished chunks are skipped. `--class NAME` (repeat) converts only some classes. |
 | `show-config` | Prints the shipped run file. |
 | `sequence` | T4: small neural networks (GRU, transformer) read the light-curve points, trained on elynx and tested on ELAsTiCC; exports both sides first; report in `<out>/<name>/T4/`. Uses the GPU if there is one. |
+| `host-images` | T12: does a picture of the host help classify, beyond its catalogue values (inside elynx), and T12b: the same network scored with simulated and with real Legacy Surveys pictures of the same hosts; report in `<out>/<name>/T12/`. Uses the GPU. |
 | `interpolate` | T6: predict hidden light-curve points with a linear baseline, a Gaussian process (fit per object, or with a time scale learned on one side) and a neural process trained on elynx or ELAsTiCC; report in `<out>/<name>/T6/`. Uses the GPU for the neural process. |
 | `forecast` | T7: cut light curves 3–30 days after the first detection; forecast the next 30 days (last value, straight line, Gaussian processes, a GRU) and classify from the cut curve; report in `<out>/<name>/T7/`. Uses the GPU for the GRU. |
 | `surveys` | T8: train on some surveys (LSST, other real surveys, randomized surveys) and test on a real survey never seen; report in `<out>/<name>/T8/`. |
