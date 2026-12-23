@@ -7,8 +7,8 @@ to be released, with the paper, is **ELYNX_FULL_01** (`configs/runs/training.yam
 [#28](https://github.com/Rodot-/elynx/issues/28); it was called TRAIN_04, then ELYNX_01, before 2026-12-23). It keeps
 that name when it is rebuilt with new choices during development: the run file and the git commit stored in each
 dataset (`ELYNXGIT`, `A_DATASET.json`) tell builds apart. Its train, validation and test splits (10% validation, 10%
-test) will be files inside it that select rows and columns, not copies of the data
-([#187](https://github.com/Rodot-/elynx/issues/187)). They are called `ELYNX_FULL_01_TRAIN`, `ELYNX_FULL_01_VAL` and
+test) are files inside it that select rows and columns, not copies of the data
+([#187](https://github.com/Rodot-/elynx/issues/187); {ref}`named-splits`). They are called `ELYNX_FULL_01_TRAIN`, `ELYNX_FULL_01_VAL` and
 `ELYNX_FULL_01_TEST`, with `_<suffix>` for splits made for one test (for example `ELYNX_FULL_01_TEST_EARLY`); the
 plain `ELYNX_TRAIN_01` stays the name of the first development dataset. **TRAIN_03 was deleted** on 2026-12-22 to
 free 167 GB

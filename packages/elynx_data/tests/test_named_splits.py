@@ -136,3 +136,24 @@ def test_cli_and_run_file_hook(ds):
     assert "EARLY" in r.invoke(app, ["split", "list", "ELYNX_FULL_09"]).output
     out = r.invoke(app, ["split", "make", "ELYNX_FULL_09"])
     assert out.exit_code != 0  # base exists
+
+
+def test_benchmarks_use_a_stored_split(ds):
+    """Benchmark run file ``split:``: T3/T5 train on the train part and test on the test part."""
+    from elynx_data.benchmarks.classify import _stored_parts, elynx_parts
+
+    fam = make_base(ds)
+    _stored_parts.cache_clear()
+    cat = fam.catalog()
+    frame = cat.table[["DATASET", "SNID"]].sample(frac=0.5, random_state=0)  # a subsample
+    y = pd.Series(cat.table.loc[frame.index, "MODEL"].to_numpy())
+    tr, te = elynx_parts(frame, y, 0.2, 7, {"split": "ELYNX_FULL_09_TEST"})
+    part = frame.merge(fam.split.table, on=["DATASET", "SNID"])["split"].to_numpy()
+    assert (tr == (part == "train")).all() and (te == (part == "test")).all()
+    assert not (tr & te).any() and ((~tr) & (~te)).sum() == (part == "val").sum()
+    tr2, te2 = elynx_parts(frame, y, 0.2, 8, {"split": "ELYNX_FULL_09_TEST"})
+    assert (te == te2).all()  # the same for every seed
+    tr3, te3 = elynx_parts(frame, y, 0.2, 7, {})
+    assert te3.sum() > 0 and (tr3 == ~te3).all()  # no split named: a random draw
+    with pytest.raises(ValueError, match="no object"):
+        elynx_parts(frame.assign(SNID="x"), y, 0.2, 7, {"split": "ELYNX_FULL_09_TEST"})

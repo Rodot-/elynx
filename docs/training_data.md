@@ -87,7 +87,10 @@ test = make_loader("output/exports/survey", part, **fam.loader_kwargs(part))  # 
   reports objects added since, which are in no part.
 - **Timing:** drawing `base` for TRAIN_03_dev (28,554 objects) takes under a second. Every model came out at
   80/10/10.
-- **Not yet:** the benchmark run file still makes its own splits; naming a stored split there comes later.
+- **Benchmarks:** `split: ELYNX_FULL_01_TEST` in the benchmark run file makes T3 and T5 train on that split's
+  train part, and T3 test elynx on its test part, the same objects for every seed (the validation part is left
+  out). The other tests still draw their own splits. Without `split`, T3 and T5 hold out a random 20% of each class
+  per seed, as before.
 
 ### Prepare
 You list everything the model sees; nothing is shown by default, not even a redshift.
