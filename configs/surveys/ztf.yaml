@@ -5,5 +5,13 @@ filters: [g, r, i]
 snr_detect: 5.0
 bogus:                     # false detections, used only with the run file's bogus section (#90)
   density_per_deg2: 160    # per visit; rough, from candidate counts (Masci 2017; Duev et al. 2019)
+visit_atmosphere:          # used only with the run file's atmosphere_per_visit_real: true (#172)
+  airmass_column: airmass  # each exposure's airmass, from the observing log (above 3.0 counts as 3.0)
+  standard: null           # ZTF's curves have no atmosphere: each visit gets all of it
+  latitude: 33.36          # Palomar (only recorded)
+  pwv_mm: 6.0              # typical water vapour; ZTF's bands end before 950 nm, so it changes nothing
+  pwv_night_sigma: 0.4
+  pwv_drift: 0.1
+  trim_quantile: null      # ZTF's curves come trimmed (sncosmo)
 min_visits: 10
 delta_wave: 10.0

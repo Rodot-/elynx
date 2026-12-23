@@ -70,10 +70,19 @@ def build_survey(name: str, cfg: dict | None = None) -> SurveySetup:
     # run-file atmosphere_per_visit: every made-up ground survey with an atmosphere (#57)
     if cfg.pop("_atmosphere_per_visit", False) and isinstance(cfg.get("atmosphere"), dict):
         cfg["atmosphere"] = {**cfg["atmosphere"], "per_visit": True}
+    # run-file atmosphere_per_visit_real: real surveys with a visit_atmosphere section (#172)
+    if cfg.pop("_atmosphere_per_visit_real", False) and isinstance(
+        cfg.get("visit_atmosphere"), dict
+    ):
+        cfg["visit_atmosphere"] = {**cfg["visit_atmosphere"], "per_visit": True}
     run_bogus = cfg.pop("_bogus", None)  # the run file's bogus section (#90)
     builder = _BUILDERS[cfg.get("builder", name)]
     setup = builder(cfg)
     setup.plain_text_columns()
+    if setup.visit_atmosphere is None and isinstance(cfg.get("visit_atmosphere"), dict):
+        from elynx.visit_atmosphere import build_real
+
+        setup.visit_atmosphere = build_real(cfg, setup)
     if cfg.get("detection"):
         from elynx import DATA_DIR
         from elynx.detection import DetectionEfficiency

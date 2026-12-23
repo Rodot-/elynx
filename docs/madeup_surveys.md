@@ -106,7 +106,8 @@ as they are. Surveys made by `elynx make-surveys` since issue #57 also record a 
 Real ground observations change from visit to visit, and so does the filter curve. Turn this on for one survey with
 `atmosphere: {airmass: 1.2, pwv_mm: 4.3, per_visit: true}`, or for every made-up ground survey that has an atmosphere
 with `atmosphere_per_visit: true` in the run file ([issue #57](https://github.com/Rodot-/elynx/issues/57)). It is off
-by default.
+by default. LSST and ZTF can have one too, at the airmass their schedules record (`atmosphere_per_visit_real`;
+{doc}`surveys`).
 
 - **Airmass** comes from the site's latitude (`latitude`; a survey without one gets a made-up latitude of 19–40° north
   or south, fixed by its label), the object's declination and the hour angle. The hour angle is drawn once per object
@@ -117,7 +118,8 @@ by default.
 - **Calibration on stars:** a real pipeline calibrates each visit on stars, which removes the grey part of the
   extinction. elynx does the same with a G-type star, the Sun's CALSPEC spectrum
   ([Bohlin et al. 2014](#ref-bohlin2014); download it once with `python scripts/fetch_star_spectrum.py`). What is
-  left is the colour error: an object bluer or redder than the star is measured a little too bright or too faint.
+  left is the colour error: at high airmass an object bluer than the star is measured a little too faint, and a
+  redder one a little too bright.
 
 The survey's fixed curve stays the standard: `SIM_FLUXCAL_TRUE` is the flux through it, and `FLUXCAL` is measured
 through the visit's curve. New PHOT columns: `SIM_AIRMASS`, `SIM_PWV_MM` and `SIM_ATM_DMAG` (the colour error in
@@ -125,7 +127,7 @@ magnitudes; NaN for other surveys and for bands whose curve already includes an 
 its scatter (`sky_scatter`) already stands for changing conditions.
 
 How big is the colour error? On the 4-m example (`examples/ground_4m.yaml`) at airmass 2.8, a 3,000 K object reads 21
-mmag fainter and a 30,000 K one 43 mmag brighter in the bluest band (4,300 Å); in the redder bands it is a few mmag.
+mmag brighter and a 30,000 K one 43 mmag fainter in the bluest band (4,300 Å); in the redder bands it is a few mmag.
 At the survey's own conditions it is 0.
 
 To stay fast, each band's curve at any condition is mixed from its curves at six fixed conditions (photometry is

@@ -81,6 +81,7 @@ COMPAT_KEYS = (
     "sed_extension",
     "atmosphere_per_visit",
     "bogus",
+    "atmosphere_per_visit_real",
 )
 
 
@@ -129,7 +130,7 @@ def compat_value(cfg: dict, key: str) -> object:
         return training_settings(cfg)
     if key == "sed_extension":
         return sed_extension_settings(cfg)
-    if key == "atmosphere_per_visit":  # datasets made before #57 have no key: off
+    if key in ("atmosphere_per_visit", "atmosphere_per_visit_real"):  # older datasets: off
         return bool(cfg.get(key))
     if key == "bogus":  # datasets made before #90 have no key: off (None)
         from elynx.bogus import settings as bogus_settings
@@ -386,14 +387,18 @@ def survey_overrides(cfg: dict, name: str) -> dict:
     -------
     dict
         Passed to :func:`elynx.surveys.build_survey`. ``atmosphere_per_visit: true`` adds
-        ``_atmosphere_per_visit`` (only made-up ground surveys with an atmosphere use it); a
-        ``bogus`` section adds ``_bogus`` (its settings, :func:`elynx.bogus.settings`).
+        ``_atmosphere_per_visit`` (only made-up ground surveys with an atmosphere use it);
+        ``atmosphere_per_visit_real: true`` adds ``_atmosphere_per_visit_real`` (only real surveys
+        with a ``visit_atmosphere`` section, LSST and ZTF, use it); a ``bogus`` section adds
+        ``_bogus`` (its settings, :func:`elynx.bogus.settings`).
     """
     from elynx.bogus import settings as bogus_settings
 
     out = dict((cfg.get("survey_overrides", {}) or {}).get(name) or {})
     if cfg.get("atmosphere_per_visit"):
         out["_atmosphere_per_visit"] = True
+    if cfg.get("atmosphere_per_visit_real"):
+        out["_atmosphere_per_visit_real"] = True
     bogus = bogus_settings(cfg)
     if bogus is not None:
         out["_bogus"] = bogus

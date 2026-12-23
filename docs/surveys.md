@@ -313,6 +313,30 @@ airmass 1.2; SVO doesn't give DECam's airmass), while the ZTF curves are the fil
 (`null` for space surveys) and explains it in its `notes` section, so compare curve heights across ground surveys
 with care.
 
+### A different atmosphere for every visit (LSST and ZTF)
+
+LSST's and ZTF's schedules record each visit's airmass (OpSim's `airmass` column, ZTF's observing log). With
+`atmosphere_per_visit_real: true` in the run file ([issue #172](https://github.com/Rodot-/elynx/issues/172)), each
+visit's curve uses it. It is off by default and on in the ELYNX_01 run file (`configs/runs/training.yaml`). This
+works like the per-visit atmosphere of made-up surveys ({doc}`madeup_surveys`), with two differences:
+
+- **The airmass is the recorded one**, not drawn from the site and the hour angle (above 3.0 it counts as 3.0; a few
+  ZTF exposures go up to 5.7). The water vapour is still drawn once per night, around `pwv_mm`.
+- **The atmosphere already in the curves.** LSST's curves include a standard atmosphere at airmass 1.2. It is divided
+  out first, so a visit at airmass 1.2 changes nothing. ZTF's curves have no atmosphere, so every ZTF visit gets the
+  whole atmosphere at its airmass.
+
+As for made-up surveys, each visit is calibrated on a G-type star, and the survey's own curve stays the standard
+(`SIM_FLUXCAL_TRUE`). What is left is the colour error, in `SIM_ATM_DMAG`, next to `SIM_AIRMASS` and `SIM_PWV_MM`.
+At airmass 2.9, a 30,000 K object reads 28 mmag fainter and a 3,000 K one 107 mmag brighter in LSST's u band
+(27 and 24 mmag in g, 5 and 8 in r, about 2 in i and z, 9 and 11 in y). ZTF's g band at airmass 2.8: 32 and 31 mmag. Because ZTF's
+standard curve has no atmosphere, ZTF has a colour error even at airmass 1 (12 and 11 mmag in g).
+
+The settings are in each survey's file, in a `visit_atmosphere` section: `airmass_column`, `standard` (the
+atmosphere already in the curves, or `null`), `pwv_mm`, `pwv_night_sigma`, `pwv_drift` and `trim_quantile`. Water
+vapour changes only bands past 950 nm (LSST's y), because the optical part of the atmosphere model has a fixed
+amount of water.
+
 The PHOT columns `PSF_SIG1` and `SKY_SIG` are per pixel, and pixel sizes differ between surveys. The cards give each
 band's pixel size, so `elynx_data` can convert them to the same units for every survey: PSF width in arcseconds, and
 sky noise in nJy in 1 square arcsecond.

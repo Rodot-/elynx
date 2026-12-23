@@ -74,7 +74,7 @@ def test_calibration_on_a_g_star(survey):
                 dmag = -2.5 * np.log10(cal / std)
                 if (x, w) == (1.2, 4.3) or name == "sun":  # standard conditions, or the star
                     assert abs(dmag) < 5e-4, (b, name, x, w, dmag)
-    # in the bluest band, at high airmass a hot object looks brighter, a cool one fainter
+    # in the bluest band, at high airmass a hot object looks fainter, a cool one brighter
     hot = _bandflux(survey.passbands, survey.name, "b1", _bb(30000))
     basis = np.array([[_bandflux(g, survey.name, "b1", _bb(30000))] for g in va.basis])
     cal = va.calibrated_flux(np.array(["b1"]), np.array([2.5]), np.array([4.3]), basis)[0]
@@ -141,3 +141,90 @@ def test_generate_with_per_visit_atmosphere(tmp_path):
     assert p.loc[~has, ["SIM_AIRMASS", "SIM_PWV_MM", "SIM_ATM_DMAG"]].isna().all().all()
     d = p.loc[has & p["SIM_ATM_DMAG"].notna(), "SIM_ATM_DMAG"]
     assert len(d) and d.abs().max() < 0.2 and d.abs().max() > 0
+
+
+# ---- real surveys: LSST and ZTF, airmass from their schedules (issue #172) ----
+
+
+@pytest.fixture(scope="module")
+def real_surveys():
+    from elynx.surveys import build_survey
+
+    on = {"_atmosphere_per_visit_real": True}
+    return {"LSST": build_survey("rubin", dict(on)), "ZTF": build_survey("ztf", dict(on))}
+
+
+def test_real_surveys_off_by_default():
+    from elynx.pipeline import survey_overrides
+
+    assert "_atmosphere_per_visit_real" not in survey_overrides({}, "rubin")
+    assert survey_overrides({"atmosphere_per_visit_real": True}, "ztf")[
+        "_atmosphere_per_visit_real"
+    ]
+
+
+@needs_data
+def test_real_surveys_use_the_schedule_airmass(real_surveys):
+    for name, s in real_surveys.items():
+        va = s.visit_atmosphere
+        assert va is not None and va.airmass_column == "airmass", name
+        assert set(va.bands) == {pb.filter_name for pb in s.passbands.passbands.values()}
+    t = 60000.2 + np.array([0.0, 0.01, 1.0, 2.0])
+    x_obs = np.array([1.1, 1.3, 2.2, 4.5])
+    va = real_surveys["ZTF"].visit_atmosphere
+    x, w = va.conditions(0.0, t, np.random.default_rng(0), airmass_obs=x_obs)
+    assert np.allclose(x, [1.1, 1.3, 2.2, 3.0])  # as recorded, capped at 3.0
+    assert w[1] == pytest.approx(w[0], rel=0.01) and (w >= 2.3).all()  # one level per night
+
+
+@needs_data
+def test_real_surveys_calibration(real_surveys):
+    sw, sf = va_mod.star_spectrum()
+    sun = lambda w: np.interp(w, sw, sf)  # noqa: E731
+    hot, cool = _bb(30000), _bb(3000)
+
+    def dmag(s, band, f, x, w=4.3):
+        va = s.visit_atmosphere
+        std = _bandflux(s.passbands, s.passbands[band].survey, band, f)
+        basis = np.array([[_bandflux(g, s.passbands[band].survey, band, f)] for g in va.basis])
+        cal = va.calibrated_flux(np.array([band]), np.array([x]), np.array([w]), basis)[0]
+        return -2.5 * np.log10(cal / std)
+
+    lsst, ztf = real_surveys["LSST"], real_surveys["ZTF"]
+    for b in lsst.visit_atmosphere.bands:  # at LSST's standard conditions nothing changes
+        for f in (sun, hot, cool):
+            assert abs(dmag(lsst, b, f, 1.2)) < 2e-3, b
+    # the calibration star comes out right at any airmass (to 2 mmag: LSST u at airmass 2.9;
+    # LightCurveLynx's 10 Angstrom grid against the 5 Angstrom one of the calibration)
+    for s in (lsst, ztf):
+        for b in s.visit_atmosphere.bands:
+            assert abs(dmag(s, b, sun, 2.9)) < 2.5e-3, (s.name, b)
+    # bluest bands at high airmass: a hot object looks fainter (dmag > 0) than the G star
+    assert dmag(lsst, "u", hot, 2.5) > 0.01
+    assert dmag(ztf, "g", hot, 2.5) > dmag(ztf, "g", hot, 1.0) > 0.0
+
+
+@needs_data
+def test_switch_only_for_real_surveys_with_a_section():
+    from elynx.pipeline import build_surveys
+
+    cfg = {"surveys": ["ztf", "atlas", "madeup/A/MUA001"], "atmosphere_per_visit_real": True}
+    s = build_surveys(cfg)
+    assert s[0].visit_atmosphere is not None
+    assert s[1].visit_atmosphere is None  # ATLAS: made-up schedule, no section
+    assert s[2].visit_atmosphere is None  # made-up surveys follow atmosphere_per_visit only
+
+
+@needs_data
+@pytest.mark.slow
+def test_generate_lsst_with_per_visit_atmosphere(tmp_path):
+    run = tmp_path / "run.yaml"
+    run.write_text("surveys: [rubin]\natmosphere_per_visit_real: true\n")
+    ds = tmp_path / "out"
+    cmd = [sys.executable, "-m", "elynx.cli", "generate", "-c", str(run), "-o", str(ds)]
+    cmd += ["--class", "SNIa-SALT3", "--n", "5", "--seed", "3", "--jobs", "1"]
+    cmd += ["--format", "parquet"]
+    subprocess.run(cmd, check=True, capture_output=True)
+    p = pd.concat(pd.read_parquet(f) for f in ds.rglob("*_PHOT.parquet"))
+    assert len(p) and p["SIM_AIRMASS"].between(1.0, 2.95).all()  # OpSim's airmass, every visit
+    assert p["SIM_ATM_DMAG"].abs().max() < 0.2

@@ -433,6 +433,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   convolutional network on the host's simulated LSST picture, on the same test objects split by host picture.
   T12b trains with simulated DECam pictures and scores the same objects with simulated and with real Legacy
   Surveys stamps. Settings in `host_pictures` of the run file.
+- **Per-visit atmosphere for LSST and ZTF (#172).** With `atmosphere_per_visit_real: true` in the run file, each
+  LSST and ZTF visit's curve uses the airmass its schedule records, with water vapour drawn per night, calibrated on
+  a G star as for made-up surveys (#57). LSST's standard atmosphere (airmass 1.2) is divided out first; ZTF's curves
+  have none. Off by default; settings in a `visit_atmosphere` section of `rubin.yaml` and `ztf.yaml`. PHOT gets
+  `SIM_AIRMASS`, `SIM_PWV_MM` and `SIM_ATM_DMAG`. On in the ELYNX_01 run file. The made-up-survey docs had the sign
+  of the colour error the wrong way round: at high airmass, hot objects read fainter and cool ones brighter.
 
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per

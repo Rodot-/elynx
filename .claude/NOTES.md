@@ -493,3 +493,12 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   good pixels in every band and a host); test_sim scores the same objects.
 - Run 2026-12-22 21:15-21:39 (code 0057614, 3 seeds): BA broad lc 0.615 / lc+cat 0.722 / lc+cat+img 0.688; fine
   0.421 / 0.451 / 0.504. T12b sim vs real: broad 0.717 / 0.708, fine 0.475 / 0.460. n_test broad 5.4k, fine 2.8k.
+
+## 2026-12-23: per-visit atmosphere for LSST and ZTF (#172)
+- Run-file `atmosphere_per_visit_real` (bool, compat key, off). Survey files rubin.yaml/ztf.yaml have a
+  `visit_atmosphere` section; `build_survey` calls `visit_atmosphere.build_real` after the builder (None unless
+  per_visit). Airmass from the obstable column at the visit's row (`simulate`, `airmass_obs`), capped at 3.
+- LSST: curve / T(1.2, 4.3) (floor 1e-3) = raw; ZTF: raw = curve, standard = raw (no atmosphere), so ZTF has a
+  colour error even at airmass 1 (g: ~12 mmag for 30,000 / 3,000 K). Shared fitting in `_fit` (made-up path
+  unchanged). trim_quantile 1e-3 for LSST matches its curves (None gave up to 0.05 mag off in u for cool objects).
+- Sun residual up to 1.9 mmag (LSST u, airmass 2.9): LCL 10 A grid vs the 5 A calibration grid.

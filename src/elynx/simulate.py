@@ -325,7 +325,8 @@ def observe(
         Host light for host noise (:func:`elynx.host_noise.host_info`); None: no host noise.
     dec : float, optional
         The object's declination [degrees]; sets the airmass when the survey has a per-visit
-        atmosphere (:mod:`elynx.visit_atmosphere`; 0 if not given).
+        atmosphere drawn from the site (made-up surveys, :mod:`elynx.visit_atmosphere`; 0 if
+        not given).
 
     Returns
     -------
@@ -344,8 +345,9 @@ def observe(
         red = float(model_range(params_i)[1])
         share = {f: extended_share(s.passbands[f], z_i, red) for f in set(filt)}
         extra["SIM_SEDEXT"] = np.array([share[f] for f in filt], float)
-    # per-visit atmosphere (made-up ground surveys, #57): the measured flux is the flux through
-    # the visit's curve, calibrated on a G star; SIM_FLUXCAL_TRUE stays the standard curve's
+    # per-visit atmosphere (made-up ground surveys #57; LSST and ZTF #172): the measured flux is
+    # the flux through the visit's curve, calibrated on a G star; SIM_FLUXCAL_TRUE stays the
+    # standard curve's
     flux_obs = flux_true
     va = getattr(s, "visit_atmosphere", None)
     if va is not None:
@@ -354,10 +356,14 @@ def observe(
         if m.any():
             if det_key is None:
                 raise ValueError(f"{s.name}: a per-visit atmosphere needs det_key")
+            x_obs = None
+            if getattr(va, "airmass_column", None):  # real surveys: the schedule's airmass (#172)
+                x_obs = np.asarray(s.obstable[va.airmass_column], float)[np.asarray(idx)[m]]
             xm, wm = va.conditions(
                 0.0 if dec is None else float(dec),
                 np.asarray(t_native, float)[m],
                 detection_rng(*det_key, s.name, "atmosphere"),
+                airmass_obs=x_obs,
             )
             basis = np.array(
                 [spec.flux(g, np.asarray(t_common)[m], ff[m], state, params_i) for g in va.basis]
