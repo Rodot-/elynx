@@ -14,6 +14,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - **T11 tested on ELAsTiCC (#164).** `elynx bench survey-model-transfer` also tests on ELAsTiCC's LSST objects of
   the models elynx shares with it (`survey_model_transfer.elasticc`, on by default; skipped without the ELAsTiCC
   dataset). T8's wavelength-grid features are computed for them once (`survey_features_elasticc.parquet`).
+- **Benchmark T13: 4MOST spectra (#138).** `elynx bench spectra` asks how much one classification spectrum
+  helps. On the T3 objects with a TiDES-like spectrum (split per class 70/10/20), it compares T4's network on the
+  light curve (`lc`), a small 1D convolutional network on the spectrum (`spec`) and both (`lc+spec`), with scores
+  by the spectrum's S/N and per class, and the redshift from spectra against host photo-zs. `spectra.more` adds
+  training spectra from a copy of the dataset made with `elynx add-spectra --visits all`.
 - **False (bogus) detections (#90).** A run file's `bogus` section adds false detections at the object's position:
   each visit has a small chance (LSST 450 per square degree per visit, ZTF 160; other surveys none unless set),
   with an S/N just above the detection limit added to `FLUXCAL`. Optionally more on bright hosts

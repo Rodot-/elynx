@@ -480,6 +480,15 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - SIM_BOGUS 1 = detected only because of it (not counted for trigger/window/2048 flag); 2 = on a real detection
   (counted). A first version used a single flag and moved one trigger in the end-to-end test.
 
+## 2026-12-23: T13, 4MOST spectra benchmark (#138)
+- User on #138 (Dec 23): all suggestions OK (new test + command; train with both spectra sets, score on TiDES-like;
+  TRAIN_03_dev now, ELYNX_FULL_01 later; work until ready to merge).
+- `benchmarks/spectra.py`, `elynx bench spectra`, run-file `spectra:` section (5 seeds: each run takes seconds).
+- More spectra: copy of TRAIN_03_dev in `benchmarks/train03dev_t13/specall/` (small files copied, PHOT/TRUEGRID/
+  HOSTIMG linked; 183 MB) + `add-spectra --visits all --seed 1`: 4,572 spectra (3,392 classifiable) vs 2,336
+  TiDES-like; 107 s.
+- Export: 4,572 objects (3,197 / 459 / 916); 461 test objects have a TiDES-like spectrum.
+
 ## 2026-12-23: Named splits (#187)
 - User answers on #187: names ELYNX_FULL_01_{TRAIN,VAL,TEST}[_SUFFIX]; template groups; only `base` at first.
 - `elynx_data/named_splits.py`: SPLITS/base.{yaml,parquet} (stored draw = truth), children = rules (models, surveys
