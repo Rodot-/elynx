@@ -1663,6 +1663,91 @@ def bench_show_config() -> None:
     typer.echo(default_config_text(), nl=False)
 
 
+split_app = typer.Typer(
+    add_completion=False,
+    help="Named train/val/test splits kept in a dataset's SPLITS folder (needs elynx_data).",
+)
+app.add_typer(split_app, name="split")
+
+
+@split_app.command("make")
+def split_make(
+    dataset: str = typer.Argument(..., help="Dataset folder, or its name in ELYNX_OUTPUT_DIR."),
+    method: str = typer.Option("template", help="template, random, model or host."),
+    val: float = typer.Option(0.1, help="Validation share."),
+    test: float = typer.Option(0.1, help="Test share."),
+    seed: int = typer.Option(1, help="Random seed."),
+    force: bool = typer.Option(False, "--force", help="Replace an existing base split."),
+) -> None:
+    """Draw a dataset's train/val/test split (<DATASET>_TRAIN, _VAL, _TEST)."""
+    from elynx_data.named_splits import make_base
+
+    fam = make_base(dataset, method, (1.0 - val - test, val, test), seed, force=force)
+    n = fam.counts()
+    typer.echo(
+        f"{fam.part_name('train')}: {n['train']}  {fam.part_name('val')}: {n['val']}  "
+        f"{fam.part_name('test')}: {n['test']}"
+    )
+
+
+@split_app.command("child")
+def split_child(
+    dataset: str = typer.Argument(..., help="Dataset folder, or its name in ELYNX_OUTPUT_DIR."),
+    name: str = typer.Argument(..., help="Suffix in capitals, e.g. EARLY (<DATASET>_TEST_EARLY)."),
+    parent: str = typer.Option("base", help="The split this one narrows."),
+    models: str | None = typer.Option(None, help="Comma-separated models to keep."),
+    surveys: str | None = typer.Option(None, help="Comma-separated surveys to keep (every part)."),
+    train_surveys: str | None = typer.Option(None, help="Surveys for the train part only."),
+    test_surveys: str | None = typer.Option(None, help="Surveys for the val and test parts."),
+    window: tuple[float, float] | None = typer.Option(
+        None, help="Days before and after the first detection to keep, e.g. --window 30 30."
+    ),
+    note: str = typer.Option("", help="What the split is for."),
+    force: bool = typer.Option(False, "--force", help="Replace an existing child."),
+) -> None:
+    """Write a child split: rules that narrow its parent (models, surveys, days)."""
+    from elynx_data.named_splits import write_child
+
+    def csv(x: str | None) -> list[str] | None:
+        return None if x is None else [v.strip() for v in x.split(",") if v.strip()]
+
+    surv: list[str] | dict[str, list[str] | None] | None = csv(surveys)
+    if train_surveys or test_surveys:
+        if surveys:
+            raise typer.BadParameter("use --surveys or --train-surveys/--test-surveys, not both")
+        t = csv(test_surveys)
+        surv = {"train": csv(train_surveys), "val": t, "test": t}
+    win = None if window is None else (-abs(window[0]), window[1])
+    fam = write_child(dataset, name, parent, csv(models), surv, None, win, note, force)
+    n = fam.counts()
+    typer.echo(f"{fam.part_name('test')}: train {n['train']}, val {n['val']}, test {n['test']}")
+
+
+@split_app.command("check")
+def split_check(
+    dataset: str = typer.Argument(..., help="Dataset folder, or its name in ELYNX_OUTPUT_DIR."),
+) -> None:
+    """Check that the parts are disjoint, cover the dataset, and every child only narrows."""
+    from elynx_data.named_splits import check
+
+    problems = check(dataset)
+    for p in problems:
+        typer.echo(f"problem: {p}")
+    if problems:
+        raise typer.Exit(1)
+    typer.echo("ok")
+
+
+@split_app.command("list")
+def split_list(
+    dataset: str = typer.Argument(..., help="Dataset folder, or its name in ELYNX_OUTPUT_DIR."),
+) -> None:
+    """List a dataset's splits with their names, counts and rules."""
+    from elynx_data.named_splits import list_splits
+
+    typer.echo(list_splits(dataset).to_string(index=False))
+
+
 runs_app = typer.Typer(
     add_completion=False,
     help="Long runs on this machine: list, follow, start detached, cancel, resume.",

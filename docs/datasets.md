@@ -154,6 +154,8 @@ no TRUEGRID rows unless their file sets `truegrid: true`.
   complete enough to repeat it (see [Recipes](#recipes) below).
 * **`A_MODEL_SUMMARY.TXT/.json`**: per model, the run that wrote it (`RUN_ID`, `RUN_DATE`) and
   `APPENDED` (1 if added to the dataset by a later `--append` run).
+* **`SPLITS/`**: the dataset's named train, validation and test splits, if it has any (run-file `splits`, or
+  `elynx split make`; see {ref}`named-splits`).
 
 (recipes)=
 ## Recipes: rebuilding a dataset later

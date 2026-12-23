@@ -148,6 +148,12 @@ Makes a smaller dataset of the **same objects**: up to `--per-class` objects of 
 - `add-survey` writes new rows in the format a dataset already has, so it should work on a subset, but this has not
   been tried yet.
 
+## `elynx split`
+
+Named train, validation and test splits kept in a dataset's `SPLITS/` folder (needs elynx_data): `make` (draw the
+top split), `child` (rules that narrow a parent: models, surveys, days), `check` and `list`. See
+{ref}`named-splits`.
+
 ## `elynx recipe`
 
 The record of every step that made a dataset ({doc}`datasets`, Recipes).

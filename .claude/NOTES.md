@@ -528,3 +528,13 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - User on #184: SkyMapper and BlackGEM too (answer 1: "Yes"). SkyMapper: DR4 `airmass` column (median 1.15);
   BlackGEM: `visit_atmosphere.airmass_at` from La Silla (-29.2567, -70.7346), median 1.11. Standards: BlackGEM 1.0
   (top of atmosphere at zenith), SkyMapper 1.2 assumed. At airmass 2.9: SkyMapper u +48/-44, BlackGEM u +31/-22 mmag.
+
+## 2026-12-23: Named splits (#187)
+- User answers on #187: names ELYNX_FULL_01_{TRAIN,VAL,TEST}[_SUFFIX]; template groups; only `base` at first.
+- `elynx_data/named_splits.py`: SPLITS/base.{yaml,parquet} (stored draw = truth), children = rules (models, surveys
+  per part, columns, window) that only narrow. `load_split(full_name)` finds the dataset as the longest prefix before
+  _TRAIN/_VAL/_TEST that has SPLITS/. CLI `elynx split make|child|check|list`; run-file `splits` -> `pipeline.make_splits`
+  at the end of `generate` (kept if base exists).
+- Tried on TRAIN_03_dev through a folder of links in the work area (dataset untouched): 22,845 / 2,855 / 2,854, every
+  model 80/10/10, 0.8 s.
+- Not yet: benchmark run file naming a stored split (#187 step 4).
