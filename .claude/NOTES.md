@@ -534,3 +534,5 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   acts as a query (rows and columns) on the full dataset, not a copy per folder; 10/10/80 OK; separate issue for the
   split feature, before the ELYNX_FULL_01 run.
 - Clash found: `ELYNX_TRAIN_01` is the frozen dev dataset on disk (final_10k.yaml genversion). Asked on #28.
+- User on #185 (Q1): option (a): splits `ELYNX_FULL_01_TRAIN` / `_VAL` / `_TEST` (+ `_<suffix>`); dev datasets keep
+  their names. On #187: questions 2 (template groups) and 3 (only `base` at first) as suggested. Paper pushed (#186).

@@ -451,7 +451,9 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   made-up surveys do (#57). The atmosphere in their curves (airmass 1.2; 1.0 for BlackGEM; assumed for ATLAS and
   SkyMapper) is divided out first. On in the ELYNX_FULL_01 run file, as for LSST and ZTF.
 - **ELYNX_01 is now called ELYNX_FULL_01 (#28).** The full dataset for the paper; its splits will be stored as
-  files that select rows and columns from it. Docs, comments and the benchmark run file say ELYNX_FULL_01.
+  files that select rows and columns from it (#187), named `ELYNX_FULL_01_TRAIN`, `_VAL` and `_TEST` (plus
+  `_<suffix>`), since `ELYNX_TRAIN_01` is already a development dataset. Docs, comments and the benchmark run file
+  say ELYNX_FULL_01.
 
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per
