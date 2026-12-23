@@ -24,7 +24,7 @@ The tests themselves are added here as they are built.
 
 ## The run file
 
-One file names everything that changes between runs, so moving from TRAIN_03_dev to ELYNX_01 is a
+One file names everything that changes between runs, so moving from TRAIN_03_dev to ELYNX_FULL_01 is a
 one-line change. `elynx bench show-config` prints the shipped one:
 
 ```{literalinclude} ../packages/elynx_data/src/elynx_data/benchmarks/config.yaml
@@ -97,7 +97,7 @@ magnitude of 999) are treated as missing.
 The largest differences:
 
 - **Hosts:** host separations are larger in elynx (for TDEs 0.86″ vs 0.19″). TRAIN_03_dev was made without
-  per-class host models, so TDEs were placed like any other transient. The ELYNX_01 run file turns them on
+  per-class host models, so TDEs were placed like any other transient. The ELYNX_FULL_01 run file turns them on
   (`hosts.class_models: true`), with central placement for TDEs.
 - **Detections and duration:** elynx objects have more detections over a longer span (SN II: 6 vs 3
   detections, 26 vs 7 days). ELAsTiCC applies a detection-efficiency curve and requires its trigger;
@@ -125,7 +125,7 @@ shared class and for all of them together. Each side contributes the same number
   cadence, detection counts or host columns. It asks whether the transients themselves differ, rather than how they
   were observed.
 
-It is a diagnostic: it explains T3's gap, and checks whether a ELYNX_01 option (detection efficiency, host noise)
+It is a diagnostic: it explains T3's gap, and checks whether an ELYNX_FULL_01 option (detection efficiency, host noise)
 makes elynx harder to tell from ELAsTiCC. A high AUC alone is not a problem, because ELAsTiCC is another simulation,
 not the truth.
 
@@ -185,7 +185,7 @@ Classifiers are trained on the features of one side and tested on held-out objec
 
 The spread over seeds is about 0.003. Training on elynx closes 30-60% of the gap. The classes that transfer
 worst (CART, SN Iax, ILOT, PISN, KN) have only 100 objects in TRAIN_03_dev, so about 80 training examples
-against 4,000 on the ELAsTiCC side; ELYNX_01 will have more. The 30-day results are a little lower. T1's
+against 4,000 on the ELAsTiCC side; ELYNX_FULL_01 will have more. The 30-day results are a little lower. T1's
 differences (more detections in elynx, host separations) are likely causes; T2 will rank them.
 
 ## T4: classification from light curves
@@ -518,7 +518,7 @@ the two held-out surveys with large test sets (scores vary by at most 0.02 betwe
 - **The gap to training on the survey itself is still large** (0.36 against 0.83 for Roman), as in the paper's
   earlier test with a small network.
 - **The shallow surveys** (ZTF, PS1, ATLAS, SkyMapper, BlackGEM, DECam, Euclid) have 21-236 test objects each in
-  TRAIN_03_dev, and scores vary by up to 0.13 between seeds. Their rows in the report should wait for ELYNX_01.
+  TRAIN_03_dev, and scores vary by up to 0.13 between seeds. Their rows in the report should wait for ELYNX_FULL_01.
 
 ### T8 with networks
 
@@ -757,7 +757,7 @@ T8 and T10. It needs the dataset's host pictures (`elynx add-host-images`), and 
 - The catalogue values help at both levels (+0.11 broad, +0.03 fine).
 - The picture helps at the fine level (+0.05, about two spreads) but not at the broad level (−0.03). Telling apart
   classes within a broad class (for example SNIb from SNIc) seems to use the host's look, but sorting the broad
-  classes doesn't. With 3 seeds on TRAIN_03_dev both differences are small; ELYNX_01 will tell.
+  classes doesn't. With 3 seeds on TRAIN_03_dev both differences are small; ELYNX_FULL_01 will tell.
 
 T12b, the DECam network scored on the same objects with simulated and with real Legacy Surveys pictures:
 

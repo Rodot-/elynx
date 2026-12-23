@@ -431,7 +431,7 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 - **Real/bogus scores (#176).** With an `rb_score` section in the run file, every LSST and ZTF detection gets a
   made-up score from 0 to 1 (`SIM_RB` in PHOT), fitted to ZTF's published error rates (Duev et al. 2019) and Rubin's
   (DMTN-337), lower near the detection limit and on bright hosts. An optional `cut` drops detections below it before
-  the trigger. Off by default; on, without a cut, in the ELYNX_01 run file. Fixed on the way: `bogus: {}` (an empty
+  the trigger. Off by default; on, without a cut, in the ELYNX_FULL_01 run file. Fixed on the way: `bogus: {}` (an empty
   section) now turns false detections on with the defaults, as the docs say; it was read as off.
 - **Benchmark T12: host pictures (#138).** `elynx bench host-images` asks whether a picture of the host helps
   classify, beyond its catalogue values: T4's GRU on the light curve, plus the catalogue values, plus a small
@@ -442,14 +442,18 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   LSST and ZTF visit's curve uses the airmass its schedule records, with water vapour drawn per night, calibrated on
   a G star as for made-up surveys (#57). LSST's standard atmosphere (airmass 1.2) is divided out first; ZTF's curves
   have none. Off by default; settings in a `visit_atmosphere` section of `rubin.yaml` and `ztf.yaml`. PHOT gets
-  `SIM_AIRMASS`, `SIM_PWV_MM` and `SIM_ATM_DMAG`. On in the ELYNX_01 run file. The made-up-survey docs had the sign
+  `SIM_AIRMASS`, `SIM_PWV_MM` and `SIM_ATM_DMAG`. On in the ELYNX_FULL_01 run file. The made-up-survey docs had the sign
   of the colour error the wrong way round: at high airmass, hot objects read fainter and cool ones brighter.
 - **Per-visit atmosphere for Pan-STARRS1, DECam, ATLAS, SkyMapper and BlackGEM (#172).** `atmosphere_per_visit_real`
   now covers every real ground survey. SkyMapper uses the airmass in its DR4 image table; the made-up schedules of
   ATLAS and BlackGEM get each exposure's airmass from the site and the time (new `airmass` columns); Pan-STARRS1 and
   DECam, whose made-up schedules have no time of night, draw it from the site's latitude and the hour angle, as
   made-up surveys do (#57). The atmosphere in their curves (airmass 1.2; 1.0 for BlackGEM; assumed for ATLAS and
-  SkyMapper) is divided out first. On in the ELYNX_01 run file, as for LSST and ZTF.
+  SkyMapper) is divided out first. On in the ELYNX_FULL_01 run file, as for LSST and ZTF.
+- **ELYNX_01 is now called ELYNX_FULL_01 (#28).** The full dataset for the paper; its splits will be stored as
+  files that select rows and columns from it (#187), named `ELYNX_FULL_01_TRAIN`, `_VAL` and `_TEST` (plus
+  `_<suffix>`), since `ELYNX_TRAIN_01` is already a development dataset. Docs, comments and the benchmark run file
+  say ELYNX_FULL_01.
 
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per

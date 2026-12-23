@@ -100,7 +100,7 @@ There are more examples in [Quick start](http://jackobrien.info/elynx/quickstart
 
 ## Datasets
 
-Development datasets (not released; the released dataset will be ELYNX_01,
+Development datasets (not released; the released dataset will be ELYNX_FULL_01,
 [#28](https://github.com/Rodot-/elynx/issues/28)):
 
 | Dataset | Classes | Objects | Surveys |

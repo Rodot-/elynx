@@ -528,3 +528,11 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - User on #184: SkyMapper and BlackGEM too (answer 1: "Yes"). SkyMapper: DR4 `airmass` column (median 1.15);
   BlackGEM: `visit_atmosphere.airmass_at` from La Silla (-29.2567, -70.7346), median 1.11. Standards: BlackGEM 1.0
   (top of atmosphere at zenith), SkyMapper 1.2 assumed. At airmass 2.9: SkyMapper u +48/-44, BlackGEM u +31/-22 mmag.
+
+## 2026-12-23: ELYNX_01 renamed ELYNX_FULL_01 (#28)
+- User on #28: full dataset `ELYNX_FULL_01`; splits `ELYNX_<TRAIN/TEST/VAL>_01` (+ `_<suffix>`); split = a file that
+  acts as a query (rows and columns) on the full dataset, not a copy per folder; 10/10/80 OK; separate issue for the
+  split feature, before the ELYNX_FULL_01 run.
+- Clash found: `ELYNX_TRAIN_01` is the frozen dev dataset on disk (final_10k.yaml genversion). Asked on #28.
+- User on #185 (Q1): option (a): splits `ELYNX_FULL_01_TRAIN` / `_VAL` / `_TEST` (+ `_<suffix>`); dev datasets keep
+  their names. On #187: questions 2 (template groups) and 3 (only `base` at first) as suggested. Paper pushed (#186).

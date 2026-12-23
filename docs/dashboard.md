@@ -472,7 +472,7 @@ command. Here the table has been written: the files are listed under a full prog
 
   ```bash
   elynx export-table $ELYNX_OUTPUT_DIR/exports/tables/MY_TABLE/view.json -o NEW_FOLDER -f fits \
-      -d $ELYNX_OUTPUT_DIR/ELYNX_01
+      -d $ELYNX_OUTPUT_DIR/ELYNX_FULL_01
   ```
 - **Assistants** need the *Data exports* box, and *Delete or overwrite* to replace files.
 
@@ -509,7 +509,7 @@ The dialog: journal style, units with siunitx, the files it will write and the f
   that `preview.tex` compiles, and offers a zip.
 - **Remaking it:** each file starts with a comment saying where it came from. `elynx export-latex view.json -o DIR`
   makes the same files without the browser; change the dataset path in `view.json` to remake them for another
-  dataset (for example ELYNX_01).
+  dataset (for example ELYNX_FULL_01).
 - **References** come from `docs/references.bib`: one entry per reference on {doc}`references`, fetched from NASA
   ADS. A model's reference is the one cited in its row on {doc}`classes`.
 - **Assistants** need the *LaTeX and paper exports* box, and *Delete or overwrite* to replace an export.
