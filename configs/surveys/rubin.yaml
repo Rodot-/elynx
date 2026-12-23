@@ -6,6 +6,14 @@ detector_footprint: null   # e.g. "lsst-approx" for chip gaps (slower)
 snr_detect: 5.0
 bogus:                     # false detections, used only with the run file's bogus section (#90)
   density_per_deg2: 450    # per visit; LSST's design value (Jones et al. 2018)
+visit_atmosphere:          # used only with the run file's atmosphere_per_visit_real: true (#172)
+  airmass_column: airmass  # each visit's airmass, from OpSim
+  standard: {airmass: 1.2, pwv_mm: 4.3}  # the atmosphere already in LSST's curves, divided out first
+  latitude: -30.24         # Cerro Pachon (only recorded)
+  pwv_mm: 4.3              # typical water vapour; drawn per night around it (only bands past 950 nm feel it)
+  pwv_night_sigma: 0.4     # log-normal scatter from night to night
+  pwv_drift: 0.1           # largest straight drift across a night (10%)
+  trim_quantile: 0.001     # as LSST's own curves
 min_visits: 10             # positions with fewer total visits are outside the footprint
 delta_wave: 10.0
 noise_model: poisson       # or uncle_val: flux errors corrected by LightCurveLynx's uncle-val model,

@@ -13,6 +13,11 @@ run file, for every made-up ground survey), each visit has its own conditions:
   ``pwv_night_sigma``), with a straight drift of up to ``pwv_drift`` (10%) across the night.
   It is shared by every object seen that night.
 
+**Real surveys (issue #172).** LSST and ZTF record each visit's airmass in their schedules.
+With ``atmosphere_per_visit_real: true`` in the run file (their files' ``visit_atmosphere``
+section), that airmass is used instead of a drawn one (see :func:`build_real`). LSST's curves
+already include a standard atmosphere (airmass 1.2), which is divided out first; ZTF's have none.
+
 **Calibration on stars.** A real pipeline calibrates each visit on stars in the image, which
 removes the grey part of the extinction. Only the colour-dependent part is left. So the
 reported flux is the flux through the visit's curve times the factor that puts a G-type star
@@ -187,6 +192,9 @@ class VisitAtmosphere:
         The survey's typical water vapour [mm].
     settings : dict
         ``airmass_limit``, ``pwv_night_sigma``, ``pwv_drift``.
+    airmass_column : str or None
+        Real surveys (#172): the schedule column that holds each visit's airmass. None: the
+        airmass comes from the site and the hour angle (made-up surveys).
     """
 
     label: str
@@ -199,9 +207,14 @@ class VisitAtmosphere:
     latitude: float
     pwv_mm: float
     settings: dict = field(default_factory=dict)
+    airmass_column: str | None = None
 
     def conditions(
-        self, dec: float, times: np.ndarray, rng: np.random.Generator
+        self,
+        dec: float,
+        times: np.ndarray,
+        rng: np.random.Generator,
+        airmass_obs: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Airmass and water vapour of each visit of one object.
 
@@ -213,6 +226,9 @@ class VisitAtmosphere:
             Visit MJDs (the survey's own time axis).
         rng : numpy.random.Generator
             The object's own random numbers (for the hour angles).
+        airmass_obs : numpy.ndarray, optional
+            Each visit's airmass from the schedule (real surveys). When given, it is used
+            (capped at 3.0) and no hour angle is drawn.
 
         Returns
         -------
@@ -229,8 +245,11 @@ class VisitAtmosphere:
         for n in np.unique(night):
             m = night == n
             t = times[m]
-            ha = rng.uniform(-h_max, h_max) + (t - t.min()) * SIDEREAL_DEG_PER_DAY
-            x[m] = np.clip(airmass(self.latitude, dec, ha), 1.0, AIRMASS_MAX)
+            if airmass_obs is None:
+                ha = rng.uniform(-h_max, h_max) + (t - t.min()) * SIDEREAL_DEG_PER_DAY
+                x[m] = np.clip(airmass(self.latitude, dec, ha), 1.0, AIRMASS_MAX)
+            else:
+                x[m] = np.clip(np.asarray(airmass_obs, float)[m], 1.0, AIRMASS_MAX)
             # water vapour: one value per survey and night, shared by all its objects
             r = np.random.default_rng([zlib.crc32(self.label.encode()), int(n) & 0xFFFFFFFF])
             level = self.pwv_mm * np.exp(sigma * r.standard_normal())
@@ -295,9 +314,8 @@ def build(cfg: dict, label: str, setup: dict, raw_curves: dict) -> VisitAtmosphe
     VisitAtmosphere or None
     """
     from lightcurvelynx.astro_utils.passbands import Passband, PassbandGroup
-    from scipy.interpolate import RegularGridInterpolator
 
-    from elynx.atmosphere import survey_atmosphere, transmission
+    from elynx.atmosphere import survey_atmosphere
 
     raw = cfg.get("atmosphere")
     std = survey_atmosphere(cfg)
@@ -309,30 +327,7 @@ def build(cfg: dict, label: str, setup: dict, raw_curves: dict) -> VisitAtmosphe
     settings = {k: raw.get(k, v) for k, v in DEFAULTS.items() if k not in ("per_visit",)}
     lat = settings.pop("latitude")
     lat = site_latitude(label) if lat is None else float(lat)
-    sw, sf = star_spectrum()
-    basis_tabs: dict = {b: [] for b in bands}
-    norm, coef, star_num, star_std = {}, {}, {}, {}
-    for b in bands:
-        tab = np.asarray(raw_curves[b], float)
-        # the grid of elynx.atmosphere.apply: at least every 5 Angstrom (narrow lines)
-        wave = np.union1d(tab[:, 0], np.arange(tab[0, 0], tab[-1, 0], 5.0))
-        thr = np.interp(wave, tab[:, 0], tab[:, 1])
-        fstar = np.interp(wave, sw, sf, left=0.0, right=0.0)
-        curves = np.array([thr * transmission(wave, x, w) for x, w in BASIS_CONDITIONS])
-        basis_tabs[b] = [np.column_stack([wave, c]) for c in curves]
-        means = [_photon_mean(wave, c, fstar) for c in curves]
-        star_num[b] = np.array([m[0] for m in means])
-        norm[b] = np.array([m[1] for m in means])
-        std_curve = thr * transmission(wave, std["airmass"], std["pwv_mm"])
-        n, d = _photon_mean(wave, std_curve, fstar)
-        star_std[b] = n / d
-        sq = np.sqrt(1.0 / wave)  # photon weighting
-        a = (curves * sq).T
-        grid = np.empty((len(AIRMASS_GRID), len(PWV_GRID), len(BASIS_CONDITIONS)))
-        for i, x in enumerate(AIRMASS_GRID):
-            for j, w in enumerate(PWV_GRID):
-                grid[i, j] = np.linalg.lstsq(a, thr * transmission(wave, x, w) * sq, rcond=None)[0]
-        coef[b] = RegularGridInterpolator((AIRMASS_GRID, PWV_GRID), grid)
+    basis_tabs, norm, coef, star_num, star_std = _fit(bands, raw_curves, std)
     basis = []
     for k in range(len(BASIS_CONDITIONS)):
         basis.append(
@@ -362,6 +357,154 @@ def build(cfg: dict, label: str, setup: dict, raw_curves: dict) -> VisitAtmosphe
         pwv_mm=float(std["pwv_mm"]),
         settings=settings,
     )
+
+
+#: settings of a real survey's per-visit atmosphere: the ``visit_atmosphere`` section of its file
+REAL_DEFAULTS: dict[str, Any] = {
+    "per_visit": False,
+    "airmass_column": "airmass",
+    "standard": None,
+    "latitude": None,
+    "pwv_mm": 4.3,
+    "pwv_night_sigma": 0.4,
+    "pwv_drift": 0.1,
+    "trim_quantile": 1e-3,
+}
+#: where the standard atmosphere lets less than this through, a real curve isn't divided by it
+TRANSMISSION_FLOOR = 1e-3
+
+
+def build_real(cfg: dict, survey: Any) -> VisitAtmosphere | None:
+    """The per-visit atmosphere of a real ground survey (issue #172), or None when it is off.
+
+    Each visit's airmass is the one its schedule records (``airmass_column``); the water vapour
+    is drawn per night as for made-up surveys. A survey whose curves already include a standard
+    atmosphere (``standard: {airmass, pwv_mm}``, LSST's at airmass 1.2) has it divided out
+    first, so each visit's curve is the survey's curve times the change from the standard to
+    the visit's conditions. A survey whose curves have none (``standard: null``, ZTF's) gets
+    the whole atmosphere of the visit. Either way the flux is calibrated on a G star back to
+    the survey's own curve, so only the colour error is left.
+
+    Parameters
+    ----------
+    cfg : dict
+        The survey configuration; its ``visit_atmosphere`` section (:data:`REAL_DEFAULTS`).
+    survey : elynx.surveys.base.SurveySetup
+        The built survey (its passbands).
+
+    Returns
+    -------
+    VisitAtmosphere or None
+    """
+    from lightcurvelynx.astro_utils.passbands import Passband, PassbandGroup
+
+    from elynx.atmosphere import transmission
+
+    raw = cfg.get("visit_atmosphere")
+    if not isinstance(raw, dict) or not raw.get("per_visit"):
+        return None
+    st = {k: raw.get(k, v) for k, v in REAL_DEFAULTS.items()}
+    std_raw = st["standard"]
+    std = (
+        None
+        if not isinstance(std_raw, dict)
+        else {
+            "airmass": float(std_raw.get("airmass", 1.2)),
+            "pwv_mm": float(std_raw.get("pwv_mm", 4.3)),
+        }
+    )
+    pbs = {pb.filter_name: pb for pb in survey.passbands.passbands.values()}
+    bands = tuple(pbs)
+    raw_curves = {}
+    for b, pb in pbs.items():
+        tab = np.asarray(pb.transmission_table, float)
+        if std is not None:  # divide out the standard atmosphere already in the curve
+            wave = np.union1d(tab[:, 0], np.arange(tab[0, 0], tab[-1, 0], 5.0))
+            thr = np.interp(wave, tab[:, 0], tab[:, 1])
+            t = transmission(wave, std["airmass"], std["pwv_mm"])
+            thr = np.where(t > TRANSMISSION_FLOOR, thr / np.maximum(t, TRANSMISSION_FLOOR), 0.0)
+            tab = np.column_stack([wave, thr])
+        raw_curves[b] = tab
+    basis_tabs, norm, coef, star_num, star_std = _fit(bands, raw_curves, std)
+    trim = st["trim_quantile"]
+    basis = [
+        PassbandGroup(
+            given_passbands=[
+                Passband(
+                    basis_tabs[b][k],
+                    pbs[b].survey,
+                    b,
+                    delta_wave=pbs[b].delta_wave,
+                    trim_quantile=None if trim is None else float(trim),
+                    units="A",
+                )
+                for b in bands
+            ]
+        )
+        for k in range(len(BASIS_CONDITIONS))
+    ]
+    lat = st["latitude"]
+    return VisitAtmosphere(
+        label=str(cfg.get("label", survey.name)),
+        bands=bands,
+        basis=basis,
+        norm=norm,
+        coef=coef,
+        star_num=star_num,
+        star_std=star_std,
+        latitude=float("nan") if lat is None else float(lat),
+        pwv_mm=float(st["pwv_mm"]),
+        settings={k: st[k] for k in ("pwv_night_sigma", "pwv_drift")},
+        airmass_column=str(st["airmass_column"]),
+    )
+
+
+def _fit(bands: tuple, raw_curves: dict, std: dict | None) -> tuple:
+    """Basis curves, mixing weights and star fluxes of each band.
+
+    Parameters
+    ----------
+    bands : tuple of str
+    raw_curves : dict
+        Band -> filter curve without the atmosphere, (n, 2) Angstrom and throughput.
+    std : dict or None
+        The standard atmosphere (``airmass``, ``pwv_mm``) of the survey's own curves; None when
+        its curves have no atmosphere (the standard curve is then the raw one).
+
+    Returns
+    -------
+    tuple
+        ``basis_tabs, norm, coef, star_num, star_std`` (see :class:`VisitAtmosphere`).
+    """
+    from scipy.interpolate import RegularGridInterpolator
+
+    from elynx.atmosphere import transmission
+
+    sw, sf = star_spectrum()
+    basis_tabs: dict = {b: [] for b in bands}
+    norm, coef, star_num, star_std = {}, {}, {}, {}
+    for b in bands:
+        tab = np.asarray(raw_curves[b], float)
+        # the grid of elynx.atmosphere.apply: at least every 5 Angstrom (narrow lines)
+        wave = np.union1d(tab[:, 0], np.arange(tab[0, 0], tab[-1, 0], 5.0))
+        thr = np.interp(wave, tab[:, 0], tab[:, 1])
+        fstar = np.interp(wave, sw, sf, left=0.0, right=0.0)
+        curves = np.array([thr * transmission(wave, x, w) for x, w in BASIS_CONDITIONS])
+        basis_tabs[b] = [np.column_stack([wave, c]) for c in curves]
+        means = [_photon_mean(wave, c, fstar) for c in curves]
+        star_num[b] = np.array([m[0] for m in means])
+        norm[b] = np.array([m[1] for m in means])
+        std_curve = thr if std is None else thr * transmission(wave, std["airmass"], std["pwv_mm"])
+        n, d = _photon_mean(wave, std_curve, fstar)
+        star_std[b] = n / d
+        sq = np.sqrt(1.0 / wave)  # photon weighting
+        a = (curves * sq).T
+        grid = np.empty((len(AIRMASS_GRID), len(PWV_GRID), len(BASIS_CONDITIONS)))
+        for i, x in enumerate(AIRMASS_GRID):
+            for j, w in enumerate(PWV_GRID):
+                grid[i, j] = np.linalg.lstsq(a, thr * transmission(wave, x, w) * sq, rcond=None)[0]
+        coef[b] = RegularGridInterpolator((AIRMASS_GRID, PWV_GRID), grid)
+    return basis_tabs, norm, coef, star_num, star_std
 
 
 def _band_value(cfg: dict, band: str, key: str, default: Any = None) -> Any:

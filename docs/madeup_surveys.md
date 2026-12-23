@@ -106,7 +106,8 @@ as they are. Surveys made by `elynx make-surveys` since issue #57 also record a 
 Real ground observations change from visit to visit, and so does the filter curve. Turn this on for one survey with
 `atmosphere: {airmass: 1.2, pwv_mm: 4.3, per_visit: true}`, or for every made-up ground survey that has an atmosphere
 with `atmosphere_per_visit: true` in the run file ([issue #57](https://github.com/Rodot-/elynx/issues/57)). It is off
-by default.
+by default. LSST and ZTF can have one too, at the airmass their schedules record (`atmosphere_per_visit_real`;
+{doc}`surveys`).
 
 - **Airmass** comes from the site's latitude (`latitude`; a survey without one gets a made-up latitude of 19–40° north
   or south, fixed by its label), the object's declination and the hour angle. The hour angle is drawn once per object
