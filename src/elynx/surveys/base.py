@@ -63,6 +63,8 @@ class SurveySetup:
         A different atmosphere per visit (made-up ground surveys, #57).
     bogus : elynx.bogus.BogusDetections or None
         False detections (run file's ``bogus`` section, #90); None: none.
+    rb_score : elynx.rb_score.RBScore or None
+        Real/bogus scores of detections (run file's ``rb_score`` section, #176); None: none.
     """
 
     name: str
@@ -82,6 +84,8 @@ class SurveySetup:
     visit_atmosphere: Any = None
     # false (bogus) detections (elynx.bogus, #90)
     bogus: Any = None
+    # real/bogus score of every detection (elynx.rb_score, #176)
+    rb_score: Any = None
 
     # ------------------------------------------------------------------ helpers
     def plain_text_columns(self) -> None:

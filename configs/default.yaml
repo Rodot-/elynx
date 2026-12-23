@@ -72,6 +72,9 @@ bogus: null                      # {} -> false (bogus) detections at the object 
                                  # density_per_deg2 per visit from each survey's file (LSST 450, ZTF 160) or
                                  # {LSST: 237, ...}; radius_arcsec: 1, host_factor: 0, snr_slope: 3,
                                  # count_for_trigger: false. PHOT gets SIM_BOGUS, HEAD SIM_NBOGUS_<SURVEY>
+rb_score: null                   # {} -> a real/bogus score for every LSST and ZTF detection, PHOT SIM_RB (issue #176;
+                                 # docs/simulation.md); cut: null (e.g. 0.5: lower scores lose the detection
+                                 # flag before the trigger), snr_drop: 2, snr_scale: 3, host_drop: 1, surveys: {}
 
 spectra: null                    # {} -> one 4MOST spectrum per object picked by TiDES's live selection (#37; docs/spectra.md);
                                  # visits: random (visit_gap_days: 14) | all; host_light, exptime: 2700, ... (elynx.spectra)

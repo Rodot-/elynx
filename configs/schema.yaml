@@ -79,6 +79,10 @@ settings:
 - {key: bogus.count_for_trigger, type: bool, default: false, group: Surveys,
    help: "Let false detections set off the trigger"}
 # --------------------------------------------------------------------------------- Redshift
+- {key: rb_score, type: section, default: null, group: Surveys,
+   help: "A real/bogus score for every LSST and ZTF detection, SIM_RB (null: off)"}
+- {key: rb_score.cut, type: any, default: null, group: Surveys,
+   help: "Detections scored below it lose their detection flag before the trigger (null: no cut)"}
 - {key: redshift.distribution, type: choice, default: rate, choices: [rate, uniform, rate_weighted_uniform, mixture],
    group: Redshift, common: true, help: "How redshifts are drawn (see the Rates page of the docs)"}
 - {key: redshift.min, type: float, default: 0.0, group: Redshift, common: true, help: "Lowest redshift"}

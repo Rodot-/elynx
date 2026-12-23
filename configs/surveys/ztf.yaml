@@ -3,6 +3,9 @@ label: ZTF
 obslog: ztf/ztf_obslog_2019-01-01_2022-01-01.parquet
 filters: [g, r, i]
 snr_detect: 5.0
+rb_score:                  # real/bogus score (drb), used only with the run file's rb_score section (#176)
+  real: [8.33, 3.64]       # score = logistic(normal(mu, sigma)); fits Duev et al. 2019: at 0.5 1.1% of
+  bogus: [-5.23, 2.76]     # real points are missed and 2.9% of false ones pass, at 0.65 1.7% each
 bogus:                     # false detections, used only with the run file's bogus section (#90)
   density_per_deg2: 160    # per visit; rough, from candidate counts (Masci 2017; Duev et al. 2019)
 min_visits: 10
