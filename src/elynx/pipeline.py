@@ -79,9 +79,9 @@ COMPAT_KEYS = (
     "negative_flux",
     "training",
     "sed_extension",
+    "rb_score",
     "atmosphere_per_visit",
     "bogus",
-    "rb_score",
 )
 
 
@@ -392,8 +392,7 @@ def survey_overrides(cfg: dict, name: str) -> dict:
     dict
         Passed to :func:`elynx.surveys.build_survey`. ``atmosphere_per_visit: true`` adds
         ``_atmosphere_per_visit`` (only made-up ground surveys with an atmosphere use it); a
-        ``bogus`` section adds ``_bogus`` (its settings, :func:`elynx.bogus.settings`); an
-        ``rb_score`` section adds ``_rb_score`` (:func:`elynx.rb_score.settings`).
+        ``bogus`` section adds ``_bogus`` (its settings, :func:`elynx.bogus.settings`).
     """
     from elynx.bogus import settings as bogus_settings
     from elynx.rb_score import settings as rb_settings
@@ -405,7 +404,7 @@ def survey_overrides(cfg: dict, name: str) -> dict:
     if bogus is not None:
         out["_bogus"] = bogus
     rb = rb_settings(cfg)
-    if rb is not None:
+    if rb is not None:  # an rb_score section adds _rb_score (elynx.rb_score.settings, #176)
         out["_rb_score"] = rb
     return out
 
