@@ -49,6 +49,8 @@ UNITS = {
     "HKO": (57174.0, 59580.0),
     "MLO": (57785.0, 59580.0),
 }  # 2015-06-01 / 2017-02-01 .. 2021-12-31
+# (latitude, east longitude) of each unit's site [degrees], for each exposure's airmass (#172)
+SITES = {"HKO": (20.7075, -156.2571), "MLO": (19.5362, -155.5763)}
 DEFAULTS = {
     "depth": {"c": 19.5, "o": 19.0},  # median 5-sigma per 30 s exposure
     "depth_scatter": 0.35,
@@ -168,6 +170,30 @@ def stack_nightly(table: pd.DataFrame) -> pd.DataFrame:
     return out[cols].sort_values("time", kind="stable").reset_index(drop=True)
 
 
+def schedule_airmass(table: pd.DataFrame) -> np.ndarray:
+    """Each exposure's airmass, from its unit's site, its time and its field (issue #172).
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        The schedule (``time``, ``ra``, ``dec``, ``unit``).
+
+    Returns
+    -------
+    numpy.ndarray
+        Airmass, capped at 10 (ATLAS fields stay above about 20 degrees).
+    """
+    from elynx.visit_atmosphere import airmass_at
+
+    out = np.full(len(table), np.nan)
+    unit = table["unit"].astype(str).to_numpy()
+    t, ra, dec = (table[c].to_numpy(float) for c in ("time", "ra", "dec"))
+    for u, (lat, lon) in SITES.items():
+        m = unit == u
+        out[m] = airmass_at(t[m], ra[m], dec[m], lat, lon)
+    return out
+
+
 class ATLASMaglimObsTable(MaglimObsTable):
     """Maglim ObsTable with the ATLAS camera values."""
 
@@ -209,6 +235,7 @@ def build_atlas(cfg: dict) -> SurveySetup:
             table.to_parquet(cache)
     if cfg.get("nightly_stack", False):
         table = stack_nightly(table)
+    table["airmass"] = schedule_airmass(table)  # computed, so cached schedules get it too
     bands = [b for b in ("c", "o") if b in set(table["filter"])]
     obstable = ATLASMaglimObsTable(
         table, saturation_mags={b: float(_get(cfg, "saturation")) for b in bands}

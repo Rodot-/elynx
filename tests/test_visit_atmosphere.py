@@ -208,11 +208,59 @@ def test_real_surveys_calibration(real_surveys):
 def test_switch_only_for_real_surveys_with_a_section():
     from elynx.pipeline import build_surveys
 
-    cfg = {"surveys": ["ztf", "atlas", "madeup/A/MUA001"], "atmosphere_per_visit_real": True}
+    cfg = {"surveys": ["ztf", "euclid", "madeup/A/MUA001"], "atmosphere_per_visit_real": True}
     s = build_surveys(cfg)
     assert s[0].visit_atmosphere is not None
-    assert s[1].visit_atmosphere is None  # ATLAS: made-up schedule, no section
+    assert s[1].visit_atmosphere is None  # Euclid: in space, no section
     assert s[2].visit_atmosphere is None  # made-up surveys follow atmosphere_per_visit only
+
+
+@needs_data
+def test_ps1_decam_atlas():
+    """PS1 and DECam draw the airmass from their site; the others' schedules give it."""
+    from elynx.surveys import build_survey
+
+    on = {"_atmosphere_per_visit_real": True}
+    t = 60000.3 + np.array([0.0, 0.01, 0.02, 1.0, 1.01, 2.0])  # pairs within a night
+    for name, lat in (("ps1", 20.71), ("decam", -30.17)):
+        va = build_survey(name, dict(on)).visit_atmosphere
+        assert va is not None and va.airmass_column is None and va.latitude == lat, name
+        x, w = va.conditions(lat, t, np.random.default_rng(0))  # overhead at transit
+        assert (x >= 1.0).all() and (x <= 2.0 + 1e-6).all()
+    atlas = build_survey("atlas", dict(on))
+    assert atlas.visit_atmosphere is not None
+    assert atlas.visit_atmosphere.airmass_column == "airmass"
+    x = np.asarray(atlas.obstable["airmass"], float)
+    assert (x >= 1.0).all() and 1.1 < np.median(x) < 1.4  # fields observed near transit
+    for name in ("skymapper", "blackgem"):  # recorded / computed from La Silla
+        s = build_survey(name, dict(on))
+        assert s.visit_atmosphere is not None and s.visit_atmosphere.airmass_column == "airmass"
+        x = np.asarray(s.obstable["airmass"], float)
+        assert (x >= 1.0).all() and np.median(x) < 1.3, name
+
+
+def test_drawn_airmass_needs_a_latitude():
+    from types import SimpleNamespace
+
+    from elynx.visit_atmosphere import build_real
+
+    cfg = {"label": "X", "visit_atmosphere": {"per_visit": True, "airmass_column": None}}
+    with pytest.raises(ValueError, match="latitude"):
+        build_real(cfg, SimpleNamespace(name="X"))
+
+
+def test_atlas_schedule_airmass():
+    from elynx.surveys.atlas import SITES, schedule_airmass
+
+    lat, lon = SITES["HKO"]
+    t = 60000.0 + np.array([0.0, 0.25])
+    gmst = (280.46061837 + 360.98564736629 * (t[0] - 51544.5)) % 360.0
+    table = pd.DataFrame(
+        {"time": t, "ra": (gmst + lon) % 360.0, "dec": [lat, lat], "unit": ["HKO", "HKO"]}
+    )
+    x = schedule_airmass(table)
+    assert x[0] == pytest.approx(1.0, abs=1e-6)  # on the meridian, at the zenith
+    assert x[1] > 3.0  # six hours later, near the horizon
 
 
 @needs_data

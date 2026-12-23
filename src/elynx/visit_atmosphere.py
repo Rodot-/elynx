@@ -13,10 +13,12 @@ run file, for every made-up ground survey), each visit has its own conditions:
   ``pwv_night_sigma``), with a straight drift of up to ``pwv_drift`` (10%) across the night.
   It is shared by every object seen that night.
 
-**Real surveys (issue #172).** LSST and ZTF record each visit's airmass in their schedules.
-With ``atmosphere_per_visit_real: true`` in the run file (their files' ``visit_atmosphere``
-section), that airmass is used instead of a drawn one (see :func:`build_real`). LSST's curves
-already include a standard atmosphere (airmass 1.2), which is divided out first; ZTF's have none.
+**Real surveys (issue #172).** LSST and ZTF record each visit's airmass in their schedules, and
+ATLAS's made-up schedule gives it from each unit's site and the time. With
+``atmosphere_per_visit_real: true`` in the run file (their files' ``visit_atmosphere``
+section), that airmass is used instead of a drawn one (see :func:`build_real`). PS1 and DECam,
+whose made-up schedules have none, get it drawn as above from their site's latitude. A standard
+atmosphere already in the curves (LSST, PS1, DECam, ATLAS) is divided out first; ZTF's have none.
 
 **Calibration on stars.** A real pipeline calibrates each visit on stars in the image, which
 removes the grey part of the extinction. Only the colour-dependent part is left. So the
@@ -130,6 +132,31 @@ def airmass(lat_deg: float, dec_deg: float, ha_deg: np.ndarray) -> np.ndarray:
     cz = np.sin(lat) * np.sin(dec) + np.cos(lat) * np.cos(dec) * np.cos(ha)
     with np.errstate(divide="ignore"):
         return np.where(cz > 0, 1.0 / np.where(cz > 0, cz, 1.0), np.inf)
+
+
+def airmass_at(
+    mjd: np.ndarray, ra: np.ndarray, dec: np.ndarray, lat_deg: float, lon_deg: float
+) -> np.ndarray:
+    """Airmass of fields at given times from a site (made-up schedules of ATLAS and BlackGEM).
+
+    The hour angle is the local sidereal time (GMST from the MJD, good to well under a degree)
+    minus the right ascension.
+
+    Parameters
+    ----------
+    mjd, ra, dec : numpy.ndarray
+        Times [MJD, UTC] and field centres [degrees].
+    lat_deg, lon_deg : float
+        Site latitude and east longitude [degrees].
+
+    Returns
+    -------
+    numpy.ndarray
+        Airmass, capped at 10 (``inf`` below the horizon becomes 10).
+    """
+    gmst = 280.46061837 + 360.98564736629 * (np.asarray(mjd, float) - 51544.5)
+    ha = (gmst + lon_deg - np.asarray(ra, float) + 180.0) % 360.0 - 180.0
+    return np.minimum(airmass(lat_deg, np.asarray(dec, float), ha), 10.0)  # type: ignore[arg-type]
 
 
 def hour_angle_limit(lat_deg: float, dec_deg: float, x_limit: float) -> float:
@@ -368,6 +395,7 @@ REAL_DEFAULTS: dict[str, Any] = {
     "pwv_mm": 4.3,
     "pwv_night_sigma": 0.4,
     "pwv_drift": 0.1,
+    "airmass_limit": 2.0,
     "trim_quantile": 1e-3,
 }
 #: where the standard atmosphere lets less than this through, a real curve isn't divided by it
@@ -377,8 +405,11 @@ TRANSMISSION_FLOOR = 1e-3
 def build_real(cfg: dict, survey: Any) -> VisitAtmosphere | None:
     """The per-visit atmosphere of a real ground survey (issue #172), or None when it is off.
 
-    Each visit's airmass is the one its schedule records (``airmass_column``); the water vapour
-    is drawn per night as for made-up surveys. A survey whose curves already include a standard
+    Each visit's airmass is the one its schedule records (``airmass_column``; LSST, ZTF and
+    ATLAS's made-up schedule). With ``airmass_column: null`` (PS1 and DECam, whose made-up
+    schedules have no airmass) it is drawn as for made-up surveys, from the site's ``latitude``,
+    the object's declination and the hour angle (up to ``airmass_limit``). The water vapour is
+    drawn per night as for made-up surveys. A survey whose curves already include a standard
     atmosphere (``standard: {airmass, pwv_mm}``, LSST's at airmass 1.2) has it divided out
     first, so each visit's curve is the survey's curve times the change from the standard to
     the visit's conditions. A survey whose curves have none (``standard: null``, ZTF's) gets
@@ -404,6 +435,11 @@ def build_real(cfg: dict, survey: Any) -> VisitAtmosphere | None:
     if not isinstance(raw, dict) or not raw.get("per_visit"):
         return None
     st = {k: raw.get(k, v) for k, v in REAL_DEFAULTS.items()}
+    if st["airmass_column"] is None and st["latitude"] is None:
+        raise ValueError(
+            f"{cfg.get('label', survey.name)}: visit_atmosphere needs a latitude "
+            "when the schedule has no airmass (airmass_column: null)"
+        )
     std_raw = st["standard"]
     std = (
         None
@@ -454,8 +490,8 @@ def build_real(cfg: dict, survey: Any) -> VisitAtmosphere | None:
         star_std=star_std,
         latitude=float("nan") if lat is None else float(lat),
         pwv_mm=float(st["pwv_mm"]),
-        settings={k: st[k] for k in ("pwv_night_sigma", "pwv_drift")},
-        airmass_column=str(st["airmass_column"]),
+        settings={k: st[k] for k in ("pwv_night_sigma", "pwv_drift", "airmass_limit")},
+        airmass_column=None if st["airmass_column"] is None else str(st["airmass_column"]),
     )
 
 

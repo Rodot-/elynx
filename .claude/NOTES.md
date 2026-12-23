@@ -512,3 +512,19 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   colour error even at airmass 1 (g: ~12 mmag for 30,000 / 3,000 K). Shared fitting in `_fit` (made-up path
   unchanged). trim_quantile 1e-3 for LSST matches its curves (None gave up to 0.05 mag off in u for cool objects).
 - Sun residual up to 1.9 mmag (LSST u, airmass 2.9): LCL 10 A grid vs the 5 A calibration grid.
+
+## 2026-12-23: per-visit atmosphere for PS1, DECam and ATLAS (#172, follow-up)
+- User on merged PR #182: "They should get a per-atmosphere visit now".
+- `build_real` accepts `airmass_column: null` + `latitude` (+ `airmass_limit`): the #57 hour-angle draw (simulate
+  passes airmass_obs only when airmass_column is set). PS1 Haleakala 20.71, DECam Cerro Tololo -30.17.
+- ATLAS: `surveys.atlas.schedule_airmass` (GMST + site longitude - RA; SITES HKO/MLO) adds an `airmass` column at
+  build time (also for cached schedules and nightly stacks). Median 1.19, 1% > 3 (counts as 3).
+- Standards: PS1 airmass 1.2 (Tonry 2012); DECam SVO = DES DR1 standard bandpasses at airmass 1.2 (NOIRLab DECam
+  filter page); ATLAS unknown, 1.2 assumed. trim_quantile: PS1 null (sncosmo), DECam/ATLAS 0.001 (svo_passbands).
+- Colour error at airmass 2.9 (30,000 K / 3,000 K, mmag): PS1 g +21/-20, DECam g +25/-22, ATLAS c +23/-23.
+- User on #184: SkyMapper and BlackGEM too (answer 1: "Yes"). SkyMapper: DR4 `airmass` column (median 1.15);
+  BlackGEM: `visit_atmosphere.airmass_at` from La Silla (-29.2567, -70.7346), median 1.11. Standards: BlackGEM 1.0
+  (top of atmosphere at zenith), SkyMapper 1.2 assumed. At airmass 2.9: SkyMapper u +48/-44, BlackGEM u +31/-22 mmag.
+- User on #184: SkyMapper and BlackGEM too (answer 1: "Yes"). SkyMapper: DR4 `airmass` column (median 1.15);
+  BlackGEM: `visit_atmosphere.airmass_at` from La Silla (-29.2567, -70.7346), median 1.11. Standards: BlackGEM 1.0
+  (top of atmosphere at zenith), SkyMapper 1.2 assumed. At airmass 2.9: SkyMapper u +48/-44, BlackGEM u +31/-22 mmag.

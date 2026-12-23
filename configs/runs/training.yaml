@@ -16,7 +16,7 @@ rb_score: {}                      # real/bogus score of every LSST and ZTF detec
 host_noise: true                  # host light under the transient adds noise, every survey (#31; docs/hosts.md)
 weak_lensing: {map: PLANCKCOSMO}  # magnification from Shah et al. 2025 (MICECAT: ELAsTiCC's map) (#31; docs/simulation.md)
 sed_extension: true               # lambda^-2 tail past each model's red edge, no wavelength limit; SIM_SEDEXT (#32; docs/simulation.md)
-atmosphere_per_visit_real: true   # LSST and ZTF: an atmosphere per visit at the recorded airmass; SIM_AIRMASS, SIM_ATM_DMAG (#172; docs/surveys.md)
+atmosphere_per_visit_real: true   # real ground surveys: an atmosphere per visit; SIM_AIRMASS, SIM_ATM_DMAG (#172; docs/surveys.md)
 surveys: [rubin, ztf, ps1, roman, euclid, decam, jwst, swift, atlas, skymapper, blackgem, rubin_too]   # rubin_too: GW alerts (KN-GW) only
 # Detection efficiency vs S/N instead of the hard S/N >= 5 cut (issue #38; docs/surveys.md). Measured curves:
 # LSST = PLAsTiCC/ELAsTiCC (copied from DES), DECam = DES, PS1 = Pantheon, Roman = SNANA's rough step.

@@ -78,7 +78,8 @@ def skymapper_table(visits: pd.DataFrame, filters: list[str] | None = None) -> p
     Returns
     -------
     pandas.DataFrame
-        time (mid-exposure MJD), ra, dec, filter, maglim, seeing, exptime, zp_mag_e, survey_part.
+        time (mid-exposure MJD), ra, dec, filter, maglim, seeing, exptime, zp_mag_e, survey_part,
+        airmass (recorded; NaN where the table has none).
     """
     v = visits
     ok = (
@@ -101,6 +102,9 @@ def skymapper_table(visits: pd.DataFrame, filters: list[str] | None = None) -> p
             "exptime": v["exp_time"].to_numpy(float),
             "zp_mag_e": zp_e,
             "survey_part": np.where(v["image_type"].to_numpy() == "ms", "main", "shallow"),
+            "airmass": (
+                v["airmass"].to_numpy(float) if "airmass" in v else np.full(len(v), np.nan)
+            ),
         }
     )
 

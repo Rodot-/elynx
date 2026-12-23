@@ -14,4 +14,11 @@ nightly_stack: false        # true: combine each night's 4 exposures of a field 
                               # (a quarter of the rows, 0.75 mag deeper); false keeps every exposure
 snr_detect: 5.0
 min_visits: 4
+visit_atmosphere:          # used only with the run file's atmosphere_per_visit_real: true (#172)
+  airmass_column: airmass  # each exposure's, from its unit's site and time (above 3.0 counts as 3.0)
+  standard: {airmass: 1.2, pwv_mm: 4.3}  # the SVO curves include an atmosphere; its airmass isn't given (1.2 assumed)
+  pwv_mm: 4.3              # typical water vapour; drawn per night around it (only bands past 950 nm feel it)
+  pwv_night_sigma: 0.4
+  pwv_drift: 0.1
+  trim_quantile: 0.001     # as the SVO curves are used
 delta_wave: 10.0
