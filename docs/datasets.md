@@ -3,11 +3,12 @@
 ## Development datasets
 
 TRAIN_01 to TRAIN_03 were made to develop elynx and aren't released; TRAIN_03_dev took over that role. The dataset
-to be released, with the paper, is **ELYNX_01** (`configs/runs/training.yaml`;
-[#28](https://github.com/Rodot-/elynx/issues/28); it was called TRAIN_04 before 2026-12-22). It keeps that name when it
-is rebuilt with new choices during development: the run file and the git commit stored in each dataset
-(`ELYNXGIT`, `A_DATASET.json`) tell builds apart. Its train, validation and test splits will be `ELYNX_TRAIN_01`,
-`ELYNX_VAL_01` and `ELYNX_TEST_01`. **TRAIN_03 was deleted** on 2026-12-22 to free 167 GB
+to be released, with the paper, is **ELYNX_FULL_01** (`configs/runs/training.yaml`;
+[#28](https://github.com/Rodot-/elynx/issues/28); it was called TRAIN_04, then ELYNX_01, before 2026-12-23). It keeps
+that name when it is rebuilt with new choices during development: the run file and the git commit stored in each
+dataset (`ELYNXGIT`, `A_DATASET.json`) tell builds apart. Its train, validation and test splits (10% validation, 10%
+test) will be files inside it that select rows and columns, not copies of the data; their names are still being
+decided, because `ELYNX_TRAIN_01` is already the name of the first development dataset. **TRAIN_03 was deleted** on 2026-12-22 to free 167 GB
 ([#168](https://github.com/Rodot-/elynx/issues/168)). Every input data file it used is still in the data folder, its
 run file is `configs/runs/train_03.yaml`, and its description and recipe files (`A_*`, `A_RECIPE_FILES/`, the host
 image summaries) are kept in `ELYNX_TRAIN_03_record/` next to the other datasets. The numbers below and elsewhere in

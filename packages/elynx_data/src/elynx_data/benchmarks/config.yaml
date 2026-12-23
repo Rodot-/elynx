@@ -1,7 +1,7 @@
 # Benchmark run file (issue #79). Everything that changes between runs is here, so moving to
-# ELYNX_01 is a one-line change. $VARIABLES are read from the environment.
+# ELYNX_FULL_01 is a one-line change. $VARIABLES are read from the environment.
 name: train03dev                                   # run name; results go to <out>/<name>
-train: $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev       # -> $ELYNX_OUTPUT_DIR/ELYNX_01 for the paper
+train: $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev       # -> $ELYNX_OUTPUT_DIR/ELYNX_FULL_01 for the paper
 tests:
   elasticc: $ELYNX_DATA_DIR/elasticc_train_parquet  # made by `elynx bench convert-elasticc`
   elynx_holdout: {surveys: [ZTF, ATLAS]}         # survey-transfer test (T8)
