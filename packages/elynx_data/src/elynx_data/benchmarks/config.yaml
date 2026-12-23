@@ -119,6 +119,7 @@ survey_model_transfer:    # T11: T8's survey transfer and T10's family-out folds
   test_fraction: 0.2
   rounds: 300             # LightGBM boosting rounds
   jobs: 16
+  elasticc: true          # also test on ELAsTiCC's LSST objects of the shared models (needs tests.elasticc)
 regress_nn:               # T5 with networks (issue #107; uses T4's exports)
   models: [gru, transformer]
   seeds: [0, 1, 2]

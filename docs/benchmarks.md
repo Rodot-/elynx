@@ -690,8 +690,33 @@ are trained and tested on X's observations of F's test objects:
   (`surveys.held_out`) and families to T10's (`model_transfer.families`).
 - **Time:** on TRAIN_03_dev (T8's features already computed, 3 seeds, 16 cores) it took 17 minutes. A cell can pass
   `min_test` in some seeds and not others; its `seeds` column says in how many it was scored.
-- **Later:** the same with T8's network ([#163](https://github.com/Rodot-/elynx/issues/163)) and a test on
-  ELAsTiCC's objects ([#164](https://github.com/Rodot-/elynx/issues/164)).
+- **ELAsTiCC's objects** ([#164](https://github.com/Rodot-/elynx/issues/164)): with `elasticc: true` (the
+  default) and the ELAsTiCC dataset in `tests.elasticc`, ELAsTiCC's LSST light curves of the models elynx shares
+  with it are one more test set, listed as `ELASTICC`. Their features are T8's, computed once
+  (`survey_features_elasticc.parquet`, up to `surveys.per_class` objects per ELAsTiCC class). No ELAsTiCC object
+  is trained on, so every one is tested in every seed. LSST is in training, so this tests a simulation elynx
+  didn't make, not a survey it never saw: `ref` and `t10` are trained on all real surveys. Only families with a
+  model ELAsTiCC has get a cell (for example SALT through SNIa-SALT2, V19, Templates, MOSFIT and POSSIS through
+  KN_B19).
+
+  **Results on TRAIN_03_dev (3 seeds, 18 minutes).** Four families had ELAsTiCC objects (about 9,000 in all):
+  SALT (SNIa), V19 (SNII and SNIbc) and Templates (SNIbc). Nugent and redback have none.
+
+  | Family | recall_ref | recall_t10 | recall_t8 | recall_t11 |
+  |---|---|---|---|---|
+  | SALT (SNIa) | 0.29 | 0.22 | 0.73 | 0.61 |
+  | V19 (SNII) | 0.41 | 0.39 | 0.27 | 0.27 |
+  | V19 (SNIbc) | 0.47 | 0.34 | 0.16 | 0.09 |
+  | Templates (SNIbc) | 0.39 | 0.34 | 0.09 | 0.07 |
+
+  - Even the reference classifier gets fewer than half of ELAsTiCC's objects right, so ELAsTiCC's light curves
+    differ from elynx's more than any one held-out survey does.
+  - Averaged over the four families, leaving the family out costs 0.07, using randomized surveys only costs 0.08
+    and both together cost 0.13. The `interaction` is about 0 (−0.02), so the two losses add up.
+  - SNIa are the exception: the classifiers trained on randomized surveys find many more of ELAsTiCC's SNIa
+    (0.73 against 0.29). They also put more of the other classes' objects in SNIa (`false_in_t8` 0.34 against
+    0.08), so part of this gain comes from calling more objects SNIa.
+- **Later:** the same with T8's network ([#163](https://github.com/Rodot-/elynx/issues/163)).
 
 ## Caveats
 

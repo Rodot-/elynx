@@ -25,6 +25,11 @@ so a classifier that calls everything one class doesn't look good by recall alon
 
 The randomized-only fits don't depend on X, so they are shared across held-out surveys. Cells
 with fewer than ``min_test`` test objects are skipped and listed in the report.
+
+With ``elasticc`` on (issue #164), ELAsTiCC's LSST light curves of the models elynx shares with it
+are one more test set (``held_out`` = ``ELASTICC``). No ELAsTiCC object is trained on, and LSST is
+in training, so this is an unseen-simulation test rather than an unseen-survey one; its ``ref``
+and ``t10`` cells are trained on all real surveys.
 """
 
 from __future__ import annotations
@@ -41,7 +46,7 @@ from .classify import split
 from .model_transfer import folds
 from .progress import Steps
 from .report import Report
-from .survey_transfer import OVERALL, _fit, survey_features
+from .survey_transfer import OVERALL, _fit, elasticc_survey_features, survey_features
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +58,7 @@ DEFAULTS: dict[str, Any] = {
     "test_fraction": 0.2,
     "rounds": 300,
     "jobs": 16,
+    "elasticc": True,  # also test on ELAsTiCC's objects of shared models (needs tests.elasticc)
 }
 
 CELLS = ("ref", "t10", "t8", "t11")
@@ -79,6 +85,46 @@ def effects(recall: dict[str, float]) -> dict[str, float]:
     return {"drop_t10": d10, "drop_t8": d8, "drop_t11": d11, "interaction": d11 - d8 - d10}
 
 
+def score_cells(
+    cells: dict[str, Any], group: str, x_fam: np.ndarray, x_not_g: np.ndarray,
+    x_other: np.ndarray, y_other: np.ndarray,
+) -> dict[str, float]:  # fmt: skip
+    """Recall, drops, false-in shares and balanced accuracies of one survey and family.
+
+    Parameters
+    ----------
+    cells : dict
+        Classifier of each cell (``ref``, ``t10``, ``t8``, ``t11``).
+    group : str
+        The family's broad class.
+    x_fam : ndarray
+        Features of the family's test objects.
+    x_not_g : ndarray
+        Features of the test objects of other broad classes.
+    x_other, y_other : ndarray
+        Features and broad classes of the test objects outside the family.
+
+    Returns
+    -------
+    dict
+        ``recall_*``, the drops (:func:`effects`), ``false_in_*`` (other classes' objects put in
+        the family's class) and ``others_bacc_ref`` / ``others_bacc_t11``.
+    """
+    from sklearn.metrics import balanced_accuracy_score
+
+    recall = {k: float((m.predict(x_fam) == group).mean()) for k, m in cells.items()}
+    r: dict[str, float] = {**{f"recall_{k}": v for k, v in recall.items()}, **effects(recall)}
+    for k in CELLS:
+        # a high recall means little if the classifier puts everything in the family's class
+        if len(x_not_g):
+            r[f"false_in_{k}"] = float((cells[k].predict(x_not_g) == group).mean())
+        if len(x_other) and k in ("ref", "t11"):
+            r[f"others_bacc_{k}"] = float(
+                balanced_accuracy_score(y_other, cells[k].predict(x_other))
+            )
+    return r
+
+
 def run_survey_model_transfer(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
     """Run T11 and write its report to ``<run_dir>/T11``.
 
@@ -86,7 +132,8 @@ def run_survey_model_transfer(cfg: dict, cmap: BenchClassMap | None = None) -> P
     ----------
     cfg : dict
         Run settings (``survey_model_transfer`` section; held-out surveys default to
-        ``surveys.held_out`` and families to ``model_transfer.families``).
+        ``surveys.held_out`` and families to ``model_transfer.families``; ``tests.elasticc`` is
+        the ELAsTiCC dataset for the ``elasticc`` test).
     cmap : BenchClassMap, optional
 
     Returns
@@ -94,8 +141,6 @@ def run_survey_model_transfer(cfg: dict, cmap: BenchClassMap | None = None) -> P
     Path
         The report file.
     """
-    from sklearn.metrics import balanced_accuracy_score
-
     cmap = cmap or BenchClassMap.load(cfg.get("class_map"))
     sc = {**DEFAULTS, **(cfg.get("survey_model_transfer") or {})}
     held_out = sc["held_out"] or (cfg.get("surveys") or {}).get("held_out", [])
@@ -124,6 +169,14 @@ def run_survey_model_transfer(cfg: dict, cmap: BenchClassMap | None = None) -> P
     fds = folds(groups, families, ["family"])
     if not fds:
         logger.warning("T11: no broad class has two families; nothing to do")
+    ela = None
+    if sc["elasticc"]:
+        ela_ds = (cfg.get("tests") or {}).get("elasticc")
+        if ela_ds and Path(ela_ds).exists():
+            ela = pd.read_parquet(elasticc_survey_features(cfg, cmap))
+            ela = ela[ela["GROUP"].astype(str) != ""].reset_index(drop=True)
+        else:
+            logger.warning("T11: no ELAsTiCC dataset (tests.elasticc); its test is skipped")
 
     def fit(mask: np.ndarray, seed: int) -> Any:
         w = 1.0 / key[mask].map(key[mask].value_counts()).to_numpy(float)
@@ -131,7 +184,7 @@ def run_survey_model_transfer(cfg: dict, cmap: BenchClassMap | None = None) -> P
 
     rows: list[dict] = []
     skipped: list[dict] = []
-    steps = Steps("T11", len(seeds) * max(len(held_out), 1))
+    steps = Steps("T11", len(seeds) * max(len(held_out) + (ela is not None), 1))
     for seed in seeds:
         test_obj = set((obj["MODEL"] + "/" + obj["SNID"])[split(obj["MODEL"], frac, seed)])
         is_test = key.isin(test_obj).to_numpy()
@@ -159,27 +212,45 @@ def run_survey_model_transfer(cfg: dict, cmap: BenchClassMap | None = None) -> P
                     c_fits[fkey] = fit(rand & train & ~fam, seed)
                 cells = {"ref": ref, "t10": fit(b & ~fam, seed), "t8": c_fits["all"],
                          "t11": c_fits[fkey]}  # fmt: skip
-                recall = {k: float((m.predict(x[te]) == fd["group"]).mean())
-                          for k, m in cells.items()}  # fmt: skip
-                r: dict[str, Any] = {
+                other = at_x & is_test & ~fam
+                not_g = at_x & is_test & (yv != fd["group"])
+                rows.append({
                     "seed": seed, "held_out": held, "group": fd["group"], "family": fd["name"],
                     "models": "+".join(fd["held"]), "n_test": n,
-                    **{f"recall_{k}": v for k, v in recall.items()}, **effects(recall),
-                }  # fmt: skip
-                other = at_x & is_test & ~fam
-                # X's objects of other classes put in F's class: a high recall means little if
-                # the classifier puts everything there
-                not_g = at_x & is_test & (yv != fd["group"])
-                for k in CELLS:
-                    if not_g.any():
-                        pred = cells[k].predict(x[not_g])
-                        r[f"false_in_{k}"] = float((pred == fd["group"]).mean())
-                    if other.any() and k in ("ref", "t11"):
-                        r[f"others_bacc_{k}"] = float(
-                            balanced_accuracy_score(yv[other], cells[k].predict(x[other]))
-                        )
-                rows.append(r)
+                    **score_cells(cells, fd["group"], x[te], x[not_g], x[other], yv[other]),
+                })  # fmt: skip
             logger.info("T11 seed %d %s done", seed, held)
+        if ela is not None:
+            steps(f"seed {seed}: ELAsTiCC")
+            xe = ela[feats].to_numpy(float)
+            ye = ela["GROUP"].astype(str).to_numpy()
+            shared = ela["SHARED"].astype(str).to_numpy()
+            b = real & train  # no survey is held out: LSST is in training
+            ref = None
+            for fd in fds:
+                te = np.isin(shared, fd["held"])
+                n = int(te.sum())
+                if n < min_test:
+                    if seed == seeds[0]:
+                        skipped.append({"held_out": "ELASTICC", "group": fd["group"],
+                                        "family": fd["name"], "n_test": n})  # fmt: skip
+                    continue
+                fam = np.isin(models, fd["held"])
+                ref = ref if ref is not None else fit(b, seed)
+                fkey = f"{fd['name']}/{fd['group']}"
+                if "all" not in c_fits:
+                    c_fits["all"] = fit(rand & train, seed)
+                if fkey not in c_fits:
+                    c_fits[fkey] = fit(rand & train & ~fam, seed)
+                cells = {"ref": ref, "t10": fit(b & ~fam, seed), "t8": c_fits["all"],
+                         "t11": c_fits[fkey]}  # fmt: skip
+                rows.append({
+                    "seed": seed, "held_out": "ELASTICC", "group": fd["group"],
+                    "family": fd["name"], "models": "+".join(fd["held"]), "n_test": n,
+                    **score_cells(cells, fd["group"], xe[te], xe[ye != fd["group"]], xe[~te],
+                                  ye[~te]),
+                })  # fmt: skip
+            logger.info("T11 seed %d ELAsTiCC done", seed)
     return write_report(cfg, rows, skipped, min_test)
 
 
@@ -217,7 +288,10 @@ def write_report(cfg: dict, rows: list[dict], skipped: list[dict], min_test: int
         "F's class; a high recall with a high `false_in` means the classifier calls most objects "
         "that class. `others_bacc_*`: balanced accuracy on X's other test objects. Features are "
         "T8's (tied to wavelength); labels are broad classes. Means over the seeds in which the "
-        "cell had enough test objects (`seeds`).",
+        "cell had enough test objects (`seeds`). `ELASTICC`: ELAsTiCC's LSST light curves of the "
+        "models elynx shares with it (none is trained on). LSST is in training, so this tests an "
+        "unseen simulation, not an unseen survey; its `ref` and `t10` are trained on all real "
+        "surveys.",
     )
     if len(res):
         keys = ["held_out", "group", "family", "models"]
