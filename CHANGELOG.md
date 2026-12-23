@@ -437,8 +437,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   LSST and ZTF visit's curve uses the airmass its schedule records, with water vapour drawn per night, calibrated on
   a G star as for made-up surveys (#57). LSST's standard atmosphere (airmass 1.2) is divided out first; ZTF's curves
   have none. Off by default; settings in a `visit_atmosphere` section of `rubin.yaml` and `ztf.yaml`. PHOT gets
-  `SIM_AIRMASS`, `SIM_PWV_MM` and `SIM_ATM_DMAG`. The made-up-survey docs had the sign of the colour error the wrong
-  way round: at high airmass, hot objects read fainter and cool ones brighter.
+  `SIM_AIRMASS`, `SIM_PWV_MM` and `SIM_ATM_DMAG`. On in the ELYNX_01 run file. The made-up-survey docs had the sign
+  of the colour error the wrong way round: at high airmass, hot objects read fainter and cool ones brighter.
 
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per

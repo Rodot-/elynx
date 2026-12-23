@@ -317,8 +317,8 @@ with care.
 
 LSST's and ZTF's schedules record each visit's airmass (OpSim's `airmass` column, ZTF's observing log). With
 `atmosphere_per_visit_real: true` in the run file ([issue #172](https://github.com/Rodot-/elynx/issues/172)), each
-visit's curve uses it. It is off by default. This works like the per-visit atmosphere of made-up surveys
-({doc}`madeup_surveys`), with two differences:
+visit's curve uses it. It is off by default and on in the ELYNX_01 run file (`configs/runs/training.yaml`). This
+works like the per-visit atmosphere of made-up surveys ({doc}`madeup_surveys`), with two differences:
 
 - **The airmass is the recorded one**, not drawn from the site and the hour angle (above 3.0 it counts as 3.0; a few
   ZTF exposures go up to 5.7). The water vapour is still drawn once per night, around `pwv_mm`.
