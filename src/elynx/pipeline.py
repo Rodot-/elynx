@@ -1191,6 +1191,15 @@ def make_splits(ddir: Path, settings: dict | bool, log: Callable[[str], object] 
 
     An existing split is kept (objects never move between parts); objects added since are
     reported. Needs the elynx_data package; without it, says how to make the split later.
+
+    Parameters
+    ----------
+    ddir : Path
+        The dataset folder.
+    settings : dict or bool
+        The run file's ``splits`` section: ``method``, ``fractions``, ``seed`` (true: defaults).
+    log : callable
+        Where messages go.
     """
     try:
         from elynx_data.named_splits import check, make_base
