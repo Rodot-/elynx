@@ -334,7 +334,8 @@ def observe(
         One row per observation: the PHOT columns (FLUXCAL, FLUXCALERR, true flux, detection
         and saturation flags, noise columns, ...). With a detection efficiency also
         ``SIM_DETECT_PROB``, each point's detection probability; with false detections
-        (:mod:`elynx.bogus`) ``SIM_BOGUS``.
+        (:mod:`elynx.bogus`) ``SIM_BOGUS``; with real/bogus scores (:mod:`elynx.rb_score`)
+        ``SIM_RB``.
     """
     flux_true = spec.flux(s.passbands, t_common, filt, state, params_i)
     extra: dict = {}
@@ -431,6 +432,30 @@ def observe(
         # 1: detected only because of the false detection; 2: it lands on a point detected anyway
         extra["SIM_BOGUS"] = np.where(hit, np.where(det, 2, 1), 0).astype(np.int8)
         det = det | hit
+    rbs = getattr(s, "rb_score", None)
+    if rbs is not None:  # real/bogus score of each detection (#176); own random numbers
+        if det_key is None:
+            raise ValueError(f"{s.name}: real/bogus scores need det_key")
+        det = np.asarray(det, bool)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            snr_now = np.asarray(flux, float) / np.where(np.asarray(err) > 0, err, np.inf)
+            host_ratio = (
+                None
+                if hpsf is None
+                else np.asarray(hpsf, float) / np.clip(np.asarray(flux, float), 1e-30, None)
+            )
+        false_only = extra["SIM_BOGUS"] == 1 if "SIM_BOGUS" in extra else None
+        score = rbs.draw(
+            det,
+            snr_now,
+            s.snr_detect,
+            detection_rng(*det_key, s.name, "rb"),
+            false_only,
+            host_ratio,
+        )
+        extra["SIM_RB"] = score
+        if rbs.cut is not None:  # a broker's cut: low scores are no longer detections
+            det = det & (score >= rbs.cut)
     noise = obs_noise_columns(s, idx)
     with np.errstate(divide="ignore", invalid="ignore"):
         magobs = np.where(flux_true > 0, 31.4 - 2.5 * np.log10(flux_true), 99.0)

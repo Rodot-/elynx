@@ -15,6 +15,7 @@ from elynx.simulate import counted_detections
 def test_settings():
     assert settings({}) is None and settings({"bogus": None}) is None
     assert settings({"bogus": False}) is None
+    assert settings({"bogus": {}}) is not None  # an empty section: on, with the defaults
     s = settings({"bogus": True})
     assert s["radius_arcsec"] == 1.0 and s["count_for_trigger"] is False
     s = settings({"bogus": {"density_per_deg2": {"LSST": 237}, "host_factor": 2}})

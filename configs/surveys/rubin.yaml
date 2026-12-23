@@ -4,6 +4,9 @@ opsim_db: opsim/baseline_v5.3.7_10yrs.db
 sql_where: null            # optional SQL filter on the observations table
 detector_footprint: null   # e.g. "lsst-approx" for chip gaps (slower)
 snr_detect: 5.0
+rb_score:                  # reliability score, used only with the run file's rb_score section (#176)
+  real: [3.36, 2.0]        # score = logistic(normal(mu, sigma)); rough fit to Rubin DMTN-337 (model v0.3:
+  bogus: [-2.58, 2.0]      # purity and completeness 93.1% at 0.596)
 bogus:                     # false detections, used only with the run file's bogus section (#90)
   density_per_deg2: 450    # per visit; LSST's design value (Jones et al. 2018)
 visit_atmosphere:          # used only with the run file's atmosphere_per_visit_real: true (#172)

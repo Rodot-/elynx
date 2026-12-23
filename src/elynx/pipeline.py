@@ -79,6 +79,7 @@ COMPAT_KEYS = (
     "negative_flux",
     "training",
     "sed_extension",
+    "rb_score",
     "atmosphere_per_visit",
     "bogus",
     "atmosphere_per_visit_real",
@@ -136,6 +137,10 @@ def compat_value(cfg: dict, key: str) -> object:
         from elynx.bogus import settings as bogus_settings
 
         return bogus_settings(cfg)
+    if key == "rb_score":  # datasets made before #176 have no key: off (None)
+        from elynx.rb_score import settings as rb_settings
+
+        return rb_settings(cfg)
     return negative_flux(cfg) if key == "negative_flux" else cfg.get(key)
 
 
@@ -393,6 +398,7 @@ def survey_overrides(cfg: dict, name: str) -> dict:
         ``_bogus`` (its settings, :func:`elynx.bogus.settings`).
     """
     from elynx.bogus import settings as bogus_settings
+    from elynx.rb_score import settings as rb_settings
 
     out = dict((cfg.get("survey_overrides", {}) or {}).get(name) or {})
     if cfg.get("atmosphere_per_visit"):
@@ -402,6 +408,9 @@ def survey_overrides(cfg: dict, name: str) -> dict:
     bogus = bogus_settings(cfg)
     if bogus is not None:
         out["_bogus"] = bogus
+    rb = rb_settings(cfg)
+    if rb is not None:  # an rb_score section adds _rb_score (elynx.rb_score.settings, #176)
+        out["_rb_score"] = rb
     return out
 
 
@@ -995,6 +1004,12 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
         cols = meta.setdefault("phot_columns", [])
         if "SIM_BOGUS" not in cols:
             cols.append("SIM_BOGUS")
+    if any(
+        getattr(s, "rb_score", None) is not None for s in surveys
+    ):  # a compatibility key (#176)
+        cols = meta.setdefault("phot_columns", [])
+        if "SIM_RB" not in cols:
+            cols.append("SIM_RB")
     if sed_extension_settings(cfg) is not None:  # a compatibility key: the same in every run
         cols = meta.setdefault("phot_columns", [])
         if "SIM_SEDEXT" not in cols:

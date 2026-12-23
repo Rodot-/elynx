@@ -485,6 +485,16 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   iteration). Splits ELYNX_TRAIN_01 / ELYNX_VAL_01 / ELYNX_TEST_01 (asked on #28 whether ELYNX_01_TRAIN is preferred).
   Old plan files and CHANGELOG entries keep "TRAIN_04".
 
+## 2026-12-23: real/bogus scores (#176)
+- `elynx.rb_score`: run-file `rb_score` section (compat key); survey files rubin.yaml/ztf.yaml hold
+  `rb_score: {real: [mu, sigma], bogus: [mu, sigma]}` (logit-normal). ZTF fitted exactly to Duev 2019 (0.5: FNR
+  1.1%, FPR 2.9%; 0.65: 1.7% each); LSST rough from DMTN-337 v0.3 (93.1% at 0.596, sigma 2 assumed). DMTN-337
+  PDF read with pdftotext (Table 5: v0.1 transients 73.7% completeness at 0.5).
+- Real mu lowered by snr_drop*exp(-(snr-limit)/snr_scale) and host_drop*log1p(hpsf/flux); made-up shapes.
+- SIM_BOGUS == 1 scored as false; == 2 as real. Cut applied in simulate before the trigger (DETECT off).
+- 200 SNe Ia: LSST 11% of detections < 0.5 (18% at S/N < 7, 6% at S/N > 20).
+- Fixed: settings() of bogus and rb_score read `{}` as off (falsy); now only null/false are off.
+
 ## 2026-12-22: T12 host pictures (#138)
 - `benchmarks/host_pictures.py`: own export (`exports_t12/elynx`, objects photoz + host_mags + host_position,
   Split method host grouped by picture via HostImages groups); variants lc / lc+cat / lc+cat+img (CNN 3 conv layers
