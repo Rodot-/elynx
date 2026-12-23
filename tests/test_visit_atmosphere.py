@@ -74,7 +74,7 @@ def test_calibration_on_a_g_star(survey):
                 dmag = -2.5 * np.log10(cal / std)
                 if (x, w) == (1.2, 4.3) or name == "sun":  # standard conditions, or the star
                     assert abs(dmag) < 5e-4, (b, name, x, w, dmag)
-    # in the bluest band, at high airmass a hot object looks brighter, a cool one fainter
+    # in the bluest band, at high airmass a hot object looks fainter, a cool one brighter
     hot = _bandflux(survey.passbands, survey.name, "b1", _bb(30000))
     basis = np.array([[_bandflux(g, survey.name, "b1", _bb(30000))] for g in va.basis])
     cal = va.calibrated_flux(np.array(["b1"]), np.array([2.5]), np.array([4.3]), basis)[0]
@@ -199,7 +199,7 @@ def test_real_surveys_calibration(real_surveys):
     for s in (lsst, ztf):
         for b in s.visit_atmosphere.bands:
             assert abs(dmag(s, b, sun, 2.9)) < 2.5e-3, (s.name, b)
-    # bluest bands at high airmass: a hot object looks brighter than the G star
+    # bluest bands at high airmass: a hot object looks fainter (dmag > 0) than the G star
     assert dmag(lsst, "u", hot, 2.5) > 0.01
     assert dmag(ztf, "g", hot, 2.5) > dmag(ztf, "g", hot, 1.0) > 0.0
 

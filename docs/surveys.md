@@ -328,7 +328,7 @@ visit's curve uses it. It is off by default. This works like the per-visit atmos
 
 As for made-up surveys, each visit is calibrated on a G-type star, and the survey's own curve stays the standard
 (`SIM_FLUXCAL_TRUE`). What is left is the colour error, in `SIM_ATM_DMAG`, next to `SIM_AIRMASS` and `SIM_PWV_MM`.
-At airmass 2.9, a 30,000 K object reads 28 mmag brighter and a 3,000 K one 107 mmag fainter in LSST's u band
+At airmass 2.9, a 30,000 K object reads 28 mmag fainter and a 3,000 K one 107 mmag brighter in LSST's u band
 (27 and 24 mmag in g, 5 and 8 in r, about 2 in i and z, 9 and 11 in y). ZTF's g band at airmass 2.8: 32 and 31 mmag. Because ZTF's
 standard curve has no atmosphere, ZTF has a colour error even at airmass 1 (12 and 11 mmag in g).
 

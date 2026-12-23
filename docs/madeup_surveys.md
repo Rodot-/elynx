@@ -118,7 +118,8 @@ by default. LSST and ZTF can have one too, at the airmass their schedules record
 - **Calibration on stars:** a real pipeline calibrates each visit on stars, which removes the grey part of the
   extinction. elynx does the same with a G-type star, the Sun's CALSPEC spectrum
   ([Bohlin et al. 2014](#ref-bohlin2014); download it once with `python scripts/fetch_star_spectrum.py`). What is
-  left is the colour error: an object bluer or redder than the star is measured a little too bright or too faint.
+  left is the colour error: at high airmass an object bluer than the star is measured a little too faint, and a
+  redder one a little too bright.
 
 The survey's fixed curve stays the standard: `SIM_FLUXCAL_TRUE` is the flux through it, and `FLUXCAL` is measured
 through the visit's curve. New PHOT columns: `SIM_AIRMASS`, `SIM_PWV_MM` and `SIM_ATM_DMAG` (the colour error in
@@ -126,7 +127,7 @@ magnitudes; NaN for other surveys and for bands whose curve already includes an 
 its scatter (`sky_scatter`) already stands for changing conditions.
 
 How big is the colour error? On the 4-m example (`examples/ground_4m.yaml`) at airmass 2.8, a 3,000 K object reads 21
-mmag fainter and a 30,000 K one 43 mmag brighter in the bluest band (4,300 Å); in the redder bands it is a few mmag.
+mmag brighter and a 30,000 K one 43 mmag fainter in the bluest band (4,300 Å); in the redder bands it is a few mmag.
 At the survey's own conditions it is 0.
 
 To stay fast, each band's curve at any condition is mixed from its curves at six fixed conditions (photometry is
