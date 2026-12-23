@@ -773,6 +773,61 @@ T12b, the DECam network scored on the same objects with simulated and with real 
 Real pictures cost 0.01 to 0.02, less than the spread over seeds, so on this test a network trained on elynx's
 simulated host pictures works about as well on real ones.
 
+## T13: 4MOST spectra
+
+```bash
+elynx bench spectra            # report in <out>/<name>/T13/
+```
+
+How much does one classification spectrum help (issue [#138](https://github.com/Rodot-/elynx/issues/138))?
+ELAsTiCC has no spectra, so T13 is inside elynx, like T8, T10 and T12. It needs spectra in the training set
+({doc}`spectra`: `spectra:` in its run file, or `elynx add-spectra`).
+
+- **Objects:** T3's elynx objects that have a 4MOST spectrum, split per class into train 70%, validation 10% and
+  test 20%. With TiDES-like selection (a random 4MOST visit while the object waits in the queue) that's about 8%
+  of objects, mostly bright and nearby ones, so some classes have only a few test objects.
+- **Three versions, same test objects, each with its TiDES-like spectrum:** `lc` (T4's GRU on the LSST light
+  curve), `spec` (a small 1D convolutional network on the spectrum) and `lc+spec` (both, joined before the
+  classifier).
+- **Spectrum inputs:** bins summed three at a time (45 Å, 95 bins), then two rows: the flux divided by its own
+  typical size, and the signal-to-noise per bin (`asinh(flux / error) / 3`). The typical size (brightness) is a
+  third input.
+- **More training spectra (`more`):** a second copy of the dataset where every object TiDES picks is observed
+  (`elynx add-spectra --visits all`). The second training set adds the training objects whose only spectrum is in
+  that copy. Validation and test always use the TiDES-like spectra, so the difference shows what extra training
+  spectra are worth. The copy only needs its small files: its light curves can be links to the original's.
+- **By S/N:** scores in bins of the test spectrum's `SPEC_SNR15` (TiDES counts 5 or more as classifiable).
+- **Redshift:** for the same test objects, the host photo-z error against the redshift from a classifiable
+  spectrum (`SPEC_Z`).
+- **Settings:** `spectra` in the run file (`more`, seeds, training settings). Five seeds by default, because few
+  objects have a spectrum and each run takes seconds.
+
+**Results on TRAIN_03_dev (5 seeds, 3 minutes on the GPU).** 4,572 objects have a spectrum in either set; 461 test
+objects have a TiDES-like one (451 at the broad level and 241 at the fine level are in classes scored there).
+Balanced accuracy, mean ± spread over seeds:
+
+| Level | Training spectra | `lc` | `spec` | `lc+spec` |
+|---|---|---|---|---|
+| Broad | TiDES-like | 0.31 ± 0.08 | 0.26 ± 0.03 | 0.51 ± 0.02 |
+| Broad | + more | 0.44 ± 0.03 | 0.20 ± 0.02 | 0.48 ± 0.06 |
+| Fine | TiDES-like | 0.15 ± 0.02 | 0.14 ± 0.03 | 0.26 ± 0.07 |
+| Fine | + more | 0.18 ± 0.05 | 0.16 ± 0.05 | 0.25 ± 0.04 |
+
+- **The spectrum helps a lot alongside the light curve:** +0.20 at the broad level and +0.12 at the fine level.
+  The gain grows with the spectrum's S/N: at the broad level from +0.14 below S/N 3 to +0.23 above 10.
+- **The spectrum alone is weak** (0.26 broad). The small network learns from about 1,600 spectra, and many are
+  dominated by host light. Some classes are easy from it: SNIa-91bg (recall 0.74 from the spectrum alone, 0.01
+  from the light curve), TDE (0.71).
+- **More training spectra don't help the spectrum:** they help `lc` (more training objects: +0.13 broad), but
+  `spec` and `lc+spec` stay the same or drop. The extra spectra are taken 2 days after TiDES picks an object,
+  so they are a little earlier (median 3 rest-frame days after peak, against 6 for TiDES-like ones) and may look
+  different from the test spectra. Why they don't help is not yet known.
+- **All scores are low** because only objects with a spectrum are used (about 1,600 for training). T4, trained
+  on every object, does much better on the light curve alone. The comparison between versions is what this test
+  is for. ELYNX_FULL_01 will have about 7 times as many objects.
+- **Redshift:** for the 461 test objects, the host photo-z is off by a median of 0.021 (1 + z), with 15% off by
+  more than 0.15. The 78% with a classifiable spectrum have a median error of 0.004 (1 + z) and no outliers.
+
 ## Caveats
 
 - elynx's transient classes use the same SED models as ELAsTiCC's, so these tests mostly measure

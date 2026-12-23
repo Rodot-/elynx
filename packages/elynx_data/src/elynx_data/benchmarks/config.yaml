@@ -66,6 +66,20 @@ host_pictures:            # T12: does a host picture help classify? (inside elyn
   lr: 0.001
   gpu_memory_gb: 8
   split_seed: 0           # train 70% / val 10% / test 20%, grouped by host picture
+spectra:                  # T13: does a 4MOST spectrum help classify? (inside elynx; issue #138)
+  model: gru              # T4's network, plus a small 1D convolutional network on the spectrum
+  seeds: [0, 1, 2, 3, 4]  # 5: few objects have a spectrum, and each run takes seconds
+  levels: [fine, broad]
+  more: null              # a copy of the dataset with more spectra (add-spectra --visits all), for training
+  snr_classify: 5         # S/N from which a spectrum gives a redshift (as in elynx's spectra settings)
+  max_points: 400
+  epochs: 100
+  patience: 8
+  batch_size: 256
+  eval_batch_size: 1024
+  lr: 0.001
+  gpu_memory_gb: 8
+  split_seed: 0           # train 70% / val 10% / test 20% per class
 interpolate:              # T6: fill in hidden light-curve points
   models: [linear, gp, gp_shared, np]   # np: attentive neural process (trained)
   seeds: [0, 1, 2]        # neural-process seeds (the other models are run once)
