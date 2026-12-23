@@ -1180,5 +1180,42 @@ def generate(cfg: dict, log: Callable[[str], object] = print) -> list[dict]:
         write_top_level(ddir, genversion, summary, cfg)
     _history(ddir, f"RUN {run['run_id']:03d} END   {_now()} models={len(summary)}")
     write_top_level(ddir, genversion, summary, cfg)
+    if cfg.get("splits"):
+        make_splits(ddir, cfg["splits"], log)
     recipe.finish_step(ddir, recipe_step, made)
     return summary
+
+
+def make_splits(ddir: Path, settings: dict | bool, log: Callable[[str], object] = print) -> None:
+    """Draw the dataset's train/val/test split into ``SPLITS/`` (run-file ``splits``, #187).
+
+    An existing split is kept (objects never move between parts); objects added since are
+    reported. Needs the elynx_data package; without it, says how to make the split later.
+
+    Parameters
+    ----------
+    ddir : Path
+        The dataset folder.
+    settings : dict or bool
+        The run file's ``splits`` section: ``method``, ``fractions``, ``seed`` (true: defaults).
+    log : callable
+        Where messages go.
+    """
+    try:
+        from elynx_data.named_splits import check, make_base
+    except ImportError:
+        log("splits: elynx_data is not installed; make them later with `elynx split make`")
+        return
+    if (ddir / "SPLITS" / "base.parquet").exists():
+        problems = check(ddir)
+        log("splits: kept the existing split" + "".join(f"\n  {p}" for p in problems))
+        return
+    s = settings if isinstance(settings, dict) else {}
+    fam = make_base(
+        ddir,
+        method=s.get("method", "template"),
+        fractions=s.get("fractions", (0.8, 0.1, 0.1)),
+        seed=int(s.get("seed", 1)),
+    )
+    n = fam.counts()
+    log(f"splits: {fam.part_name('train')} {n['train']}, _VAL {n['val']}, _TEST {n['test']}")

@@ -33,6 +33,10 @@ one-line change. `elynx bench show-config` prints the shipped one:
 
 `$VARIABLES` are read from the environment; an unset one is an error.
 
+`split` names a split stored in the training set ({ref}`named-splits`), for example `ELYNX_FULL_01_TEST`. T3 and
+T5 then train on its train part, and T3 tests elynx on its test part, the same objects for every seed. Seeds then
+change only the models and the ELAsTiCC side. The other tests still draw their own splits.
+
 ## Classes
 
 `class_map.yaml` (shipped with `elynx_data`) lists:

@@ -51,6 +51,47 @@ Which label each model gets. Built in: `broad` (the default: 12 classes in TRAIN
 
 You can also pass your own table. The same inputs and seed always give the same split.
 
+(named-splits)=
+### Named splits stored in a dataset
+A dataset can keep its splits in a `SPLITS/` folder, so everyone uses the same train, validation and test objects
+([#187](https://github.com/Rodot-/elynx/issues/187)). Each split is a small file that picks rows and columns of the
+dataset; nothing is copied.
+
+- **`base.yaml` + `base.parquet`:** the top split, called `<DATASET>_TRAIN`, `<DATASET>_VAL` and `<DATASET>_TEST`
+  (for the paper dataset: `ELYNX_FULL_01_TRAIN`, and so on). The Parquet table (a few MB) says which part each
+  object is in. It's the result of the random draw, so the split stays the same when the code changes.
+- **Child splits (`<SUFFIX>.yaml`):** rules on top of a parent: which models, which surveys (per part), which
+  columns, which days around the first detection. Their parts are named `<DATASET>_TEST_<SUFFIX>` (and `_TRAIN_`,
+  `_VAL_`). A child can only **narrow** its parent, so an object never moves between train, validation and test.
+  Loading a child that would add models, surveys, columns or days fails.
+- **`README.md`:** written each time a split is added: every split, its names, counts and rules.
+
+```bash
+elynx split make ELYNX_FULL_01                       # 80/10/10, templates kept together (the default)
+elynx split child ELYNX_FULL_01 EARLY --window 30 30 --note "first month"
+elynx split child ELYNX_FULL_01 SURVEY --train-surveys LSST,ZTF --test-surveys PS1
+elynx split check ELYNX_FULL_01                      # parts disjoint, every object in one part, children narrow
+elynx split list ELYNX_FULL_01
+```
+
+```python
+from elynx_data.named_splits import load_split
+fam, part = load_split("ELYNX_FULL_01_TEST_SURVEY")   # the family and the part ("test")
+cat = fam.catalog(part)                                # those objects
+export(fam.catalog(), fam.split, Prepare(**fam.prepare_kwargs()), "output/exports/survey")
+test = make_loader("output/exports/survey", part, **fam.loader_kwargs(part))  # only PS1 points
+```
+
+- **In the run file:** `splits: {method: template, fractions: [0.8, 0.1, 0.1], seed: 1}` draws `base` when the run
+  ends (the ELYNX_FULL_01 run file has it). A later run on the same dataset keeps the split, and `elynx split check`
+  reports objects added since, which are in no part.
+- **Timing:** drawing `base` for TRAIN_03_dev (28,554 objects) takes under a second. Every model came out at
+  80/10/10.
+- **Benchmarks:** `split: ELYNX_FULL_01_TEST` in the benchmark run file makes T3 and T5 train on that split's
+  train part, and T3 test elynx on its test part, the same objects for every seed (the validation part is left
+  out). The other tests still draw their own splits. Without `split`, T3 and T5 hold out a random 20% of each class
+  per seed, as before.
+
 ### Prepare
 You list everything the model sees; nothing is shown by default, not even a redshift.
 - **Point columns:** `flux`, `flux_err`, `band`, `detected`, `exptime`, `psf_fwhm`, `sky_noise`, and others.

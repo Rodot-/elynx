@@ -2,6 +2,8 @@
 # ELYNX_FULL_01 is a one-line change. $VARIABLES are read from the environment.
 name: train03dev                                   # run name; results go to <out>/<name>
 train: $ELYNX_OUTPUT_DIR/ELYNX_TRAIN_03_dev       # -> $ELYNX_OUTPUT_DIR/ELYNX_FULL_01 for the paper
+split: null               # a stored split (#187), e.g. ELYNX_FULL_01_TEST: T3 and T5 train on its train part and
+                          # T3 tests on its test part, for every seed; null: each test draws its own
 tests:
   elasticc: $ELYNX_DATA_DIR/elasticc_train_parquet  # made by `elynx bench convert-elasticc`
   elynx_holdout: {surveys: [ZTF, ATLAS]}         # survey-transfer test (T8)

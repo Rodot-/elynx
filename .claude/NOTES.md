@@ -480,6 +480,16 @@ Choices made autonomously (all configurable, documented in docs/*.md):
 - SIM_BOGUS 1 = detected only because of it (not counted for trigger/window/2048 flag); 2 = on a real detection
   (counted). A first version used a single flag and moved one trigger in the end-to-end test.
 
+## 2026-12-23: Named splits (#187)
+- User answers on #187: names ELYNX_FULL_01_{TRAIN,VAL,TEST}[_SUFFIX]; template groups; only `base` at first.
+- `elynx_data/named_splits.py`: SPLITS/base.{yaml,parquet} (stored draw = truth), children = rules (models, surveys
+  per part, columns, window) that only narrow. `load_split(full_name)` finds the dataset as the longest prefix before
+  _TRAIN/_VAL/_TEST that has SPLITS/. CLI `elynx split make|child|check|list`; run-file `splits` -> `pipeline.make_splits`
+  at the end of `generate` (kept if base exists).
+- Tried on TRAIN_03_dev through a folder of links in the work area (dataset untouched): 22,845 / 2,855 / 2,854, every
+  model 80/10/10, 0.8 s.
+- Not yet: benchmark run file naming a stored split (#187 step 4).
+
 ## 2026-12-22: TRAIN_04 renamed ELYNX_01 (#28)
 - User: final paper dataset is ELYNX_01; the name stays while it is rebuilt during development (no ELYNX_02 per
   iteration). Splits ELYNX_TRAIN_01 / ELYNX_VAL_01 / ELYNX_TEST_01 (asked on #28 whether ELYNX_01_TRAIN is preferred).

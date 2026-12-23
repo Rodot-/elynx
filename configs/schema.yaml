@@ -223,6 +223,12 @@ settings:
 - {key: format, type: choice, default: both, choices: [fits, parquet, both], group: Output, common: true,
    help: "File format: Parquet only is about half the size"}
 - {key: objects_per_file, type: int, default: 1000, unit: objects, group: Output, help: "Objects per file pair"}
+- {key: splits, type: section, default: null, group: Output,
+   help: "Draw the dataset's train/val/test split when the run ends (stored in SPLITS/; needs elynx_data)"}
+- {key: splits.method, type: choice, default: template, choices: [template, random, model, host], group: Output,
+   help: "What stays together in one part: objects sharing a template (default), host or model; random: none"}
+- {key: splits.fractions, type: list, default: [0.8, 0.1, 0.1], group: Output, help: "Train, val and test shares"}
+- {key: splits.seed, type: int, default: 1, group: Output, help: "Random seed of the split"}
 # ------------------------------------------------------------------------------------ Speed
 - {key: jobs, type: int, default: 8, group: Speed, common: true, help: "Worker processes (at most 16)"}
 - {key: niceness, type: int, default: 10, group: Speed, help: "CPU priority, 0 (normal) to 19 (lowest)"}

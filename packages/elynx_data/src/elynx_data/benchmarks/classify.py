@@ -16,6 +16,7 @@ is as good as training on ELAsTiCC itself, 0 means no better than guessing.
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 from pathlib import Path
@@ -65,6 +66,52 @@ def labels(df: pd.DataFrame, side: str, level: str, cmap: BenchClassMap) -> pd.S
         return df["SHARED"].fillna("")
     groups = {g for g, m in cmap.groups.items() if m["elasticc"]}
     return df["GROUP"].where(df["GROUP"].isin(groups), "").fillna("")
+
+
+@functools.lru_cache(maxsize=4)
+def _stored_parts(name: str) -> pd.DataFrame:
+    from elynx_data.named_splits import load_split
+
+    fam, _ = load_split(name)
+    return fam.split.table[["DATASET", "SNID", "split"]].astype(str)
+
+
+def elynx_parts(
+    frame: pd.DataFrame, y: pd.Series, frac: float, seed: int, cfg: dict
+) -> tuple[np.ndarray, np.ndarray]:
+    """Training and held-out masks for the elynx side.
+
+    With ``split: <name>`` in the run file (a stored split, #187, e.g. ``ELYNX_FULL_01_TEST``),
+    training is that split's train part and the held-out objects its test part, the same for
+    every seed (its validation part is left out). Otherwise ``frac`` of each class is held out
+    at random (:func:`split`).
+
+    Parameters
+    ----------
+    frame : DataFrame
+        The elynx rows, with DATASET and SNID.
+    y : Series
+        Their labels.
+    frac : float
+    seed : int
+    cfg : dict
+        The run settings.
+
+    Returns
+    -------
+    (ndarray of bool, ndarray of bool)
+        Training mask, held-out mask.
+    """
+    name = cfg.get("split")
+    if not name:
+        test = split(y.reset_index(drop=True), frac, seed)
+        return ~test, test
+    keys = frame[["DATASET", "SNID"]].astype(str).reset_index(drop=True)
+    part = keys.merge(_stored_parts(str(name)), on=["DATASET", "SNID"], how="left")["split"]
+    if part.isna().all():
+        raise ValueError(f"no object of the training set is in the split {name!r}")
+    where = part.fillna("").to_numpy(str)
+    return where == "train", where == "test"
 
 
 def split(y: pd.Series, frac: float, seed: int) -> np.ndarray:
@@ -306,10 +353,11 @@ def run_classify(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = 
                 xb = xb_all[cols].to_numpy(float)
                 for seed in seeds:
                     steps(f"{wname} {level} {vname} seed {seed}")
-                    ta, tb = split(ya, frac, seed), split(yb, frac, seed)
+                    ra, ta = elynx_parts(xa_all, ya, frac, seed, cfg)
+                    tb = split(yb, frac, seed)
                     for kind in models + ["guess"]:
                         runs = {}
-                        m = make_model(kind, seed, jobs).fit(xa[~ta], ya[~ta])
+                        m = make_model(kind, seed, jobs).fit(xa[ra], ya[ra])
                         if save_dir is not None and seed == seeds[0] and kind != "guess":
                             save_model(save_dir, m, wname, level, vname, kind, cols, seed)
                         runs["transfer"] = (yb[tb].to_numpy(), m.predict(xb[tb]))

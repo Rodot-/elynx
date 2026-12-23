@@ -32,3 +32,4 @@ batch_size: 50
 max_attempt_factor: 1000
 objects_per_file: 1000
 format: both
+splits: {method: template, fractions: [0.8, 0.1, 0.1], seed: 1}   # ELYNX_FULL_01_TRAIN / _VAL / _TEST (#187)

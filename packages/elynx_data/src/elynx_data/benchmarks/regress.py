@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 from .classes import BenchClassMap
-from .classify import HOST_FEATURES, LC_FEATURES, split
+from .classify import HOST_FEATURES, LC_FEATURES, elynx_parts, split
 from .compare import derive
 from .progress import Steps
 from .report import Report
@@ -268,7 +268,7 @@ def run_regress(cfg: dict, paths: dict[str, str], cmap: BenchClassMap | None = N
             sb = snr_b[okb]
             for seed in seeds:
                 steps(f"{target} {vname} seed {seed}")
-                tra = ~split(cla.reset_index(drop=True), frac, seed)
+                tra, _ = elynx_parts(a.loc[oka], cla, frac, seed, cfg)
                 teb = split(clb, frac, seed)
                 runs = {"mean": (yb[teb], np.full(teb.sum(), np.mean(ya[tra])))}
                 for kind in models:

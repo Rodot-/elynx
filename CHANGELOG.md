@@ -20,6 +20,14 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   (`host_factor`). They look like real detections in `PHOTFLAG`; the truth is in `SIM_BOGUS` (PHOT) and
   `SIM_NBOGUS_<SURVEY>` (HEAD). They never set off the trigger unless `count_for_trigger: true`. Off by
   default; own random numbers, so nothing else changes.
+- **Named splits stored in a dataset (#187).** A dataset's train, validation and test splits can live in its
+  `SPLITS/` folder as small files that pick its rows and columns: `base.yaml` + `base.parquet` (which part each
+  object is in; 80/10/10 with templates kept together by default), and child splits that only narrow their parent
+  (models, surveys per part, columns, days). Loaded by name (`elynx_data.named_splits.load_split("ELYNX_FULL_01_TEST")`).
+  New `elynx split make|child|check|list`, and a run-file `splits` section that draws `base` when the run ends (on in
+  the ELYNX_FULL_01 run file).
+  The benchmark run file can name a stored split (`split: ELYNX_FULL_01_TEST`): T3 and T5 then train on its train
+  part and T3 tests on its test part, for every seed.
 - **Fixed: `add-survey` crashed** (`'list' object has no attribute 'step'`) since the dashboard's live runs (#149):
   a local list of the dataset's runs hid the progress module. It stopped before writing any data, leaving the run
   marked unfinished; running the same `add-survey` again continues it.
