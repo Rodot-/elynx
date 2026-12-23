@@ -115,11 +115,11 @@ add_bench_view("forest", "elynx vs ELAsTiCC", "views/bench_forest.js", ["T1"], "
 add_bench_view("leakage", "Feature leakage", "views/bench_leakage.js", ["T2"], "by_class")
 add_bench_view(
     "seed_spread", "Seed spread", "views/bench_seeds.js",
-    ["T3", "T4", "T5", "T5nn", "T6", "T7", "T8", "T8nn"], "runs",
+    ["T3", "T4", "T5", "T5nn", "T6", "T7", "T8", "T8nn", "T12"], "runs",
 )  # fmt: skip
 # #148 part 2: views of the numbers the tests store from now on, and of T5, T9 and T10
 add_bench_view(
-    "confusion", "Confusion matrix", "views/bench_confusion.js", ["T3", "T4", "T8", "T9"],
+    "confusion", "Confusion matrix", "views/bench_confusion.js", ["T3", "T4", "T8", "T9", "T12"],
     "confusion",
 )  # fmt: skip
 add_bench_view("roc", "ROC curves", "views/bench_roc.js", ["T3", "T9"], "roc")

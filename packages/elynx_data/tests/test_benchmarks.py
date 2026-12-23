@@ -579,6 +579,48 @@ def test_sequence_networks_shapes_and_padding():
         build_network("lstm", 6, 0, 5)
 
 
+def test_t12_picture_network_and_scaling():
+    torch = pytest.importorskip("torch")
+    from elynx_data.benchmarks.host_pictures import build_picture_network, scale_images
+
+    x = torch.randn(4, 9, 6)
+    mask = torch.ones(4, 9, dtype=torch.bool)
+    img = torch.randn(4, 3, 32, 32)
+    net = build_picture_network("gru", 6, 4, 3, 5).eval()
+    assert net(x, mask, torch.randn(4, 4), img).shape == (4, 5)
+    assert build_picture_network("gru", 6, 0, 3, 5).eval()(x, mask, None, img).shape == (4, 5)
+    assert build_picture_network("gru", 6, 0, 0, 5).eval()(x, mask).shape == (4, 5)
+    # scaled by each image's own noise: the same picture at 10x the noise and flux looks the same
+    gen = torch.Generator().manual_seed(0)
+    noise = torch.randn(2, 3, 32, 32, generator=gen)
+    gal = torch.zeros(2, 3, 32, 32)
+    gal[..., 12:20, 12:20] = 20.0
+    a, b = scale_images(gal + noise), scale_images(10 * (gal + noise))
+    assert torch.allclose(a, b, atol=1e-5)
+    # a 20-sigma pixel scales to asinh(20 / 3) / 3 = 0.87; noise pixels stay small
+    assert a[..., 16, 16].min() > 0.75 > 0.5 > a[..., 0, 0].abs().max()
+    assert torch.equal(scale_images(torch.zeros(1, 3, 32, 32)), torch.zeros(1, 3, 32, 32))
+
+
+def test_t12_report(tmp_path):
+    from elynx_data.benchmarks.host_pictures import write_report
+
+    rows = []
+    for seed in (0, 1):
+        for v, ba in (("lc", 0.5), ("lc+cat", 0.55), ("lc+cat+img", 0.6)):
+            lab = {"level": "fine", "variant": v, "pictures": "LSST", "test": "simulated"}
+            rows.append({**lab, "seed": seed, "n_test": 10, "balanced_accuracy": ba + 0.01 * seed})
+        for test, ba in (("simulated", 0.58), ("legacysurveys", 0.5)):
+            lab = {"level": "fine", "variant": "lc+cat+img", "pictures": "DECAM", "test": test}
+            rows.append({**lab, "seed": seed, "n_test": 8, "balanced_accuracy": ba})
+    cfg = {"run_dir": str(tmp_path), "host_pictures": {"survey": "LSST"}, "name": "x"}
+    path = write_report(cfg, rows)
+    text = Path(path).read_text()
+    assert "Balanced accuracy by version" in text and "T12b" in text and "legacysurveys" in text
+    res = json.loads((tmp_path / "T12" / "results.json").read_text())["results"]
+    assert len(res["runs"]) == len(rows)
+
+
 def test_export_snid_number():
     from elynx_data.export import _snid_number
 
