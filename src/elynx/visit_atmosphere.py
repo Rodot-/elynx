@@ -134,6 +134,31 @@ def airmass(lat_deg: float, dec_deg: float, ha_deg: np.ndarray) -> np.ndarray:
         return np.where(cz > 0, 1.0 / np.where(cz > 0, cz, 1.0), np.inf)
 
 
+def airmass_at(
+    mjd: np.ndarray, ra: np.ndarray, dec: np.ndarray, lat_deg: float, lon_deg: float
+) -> np.ndarray:
+    """Airmass of fields at given times from a site (made-up schedules of ATLAS and BlackGEM).
+
+    The hour angle is the local sidereal time (GMST from the MJD, good to well under a degree)
+    minus the right ascension.
+
+    Parameters
+    ----------
+    mjd, ra, dec : numpy.ndarray
+        Times [MJD, UTC] and field centres [degrees].
+    lat_deg, lon_deg : float
+        Site latitude and east longitude [degrees].
+
+    Returns
+    -------
+    numpy.ndarray
+        Airmass, capped at 10 (``inf`` below the horizon becomes 10).
+    """
+    gmst = 280.46061837 + 360.98564736629 * (np.asarray(mjd, float) - 51544.5)
+    ha = (gmst + lon_deg - np.asarray(ra, float) + 180.0) % 360.0 - 180.0
+    return np.minimum(airmass(lat_deg, np.asarray(dec, float), ha), 10.0)  # type: ignore[arg-type]
+
+
 def hour_angle_limit(lat_deg: float, dec_deg: float, x_limit: float) -> float:
     """Largest hour angle [degrees] where the airmass stays below ``x_limit``.
 

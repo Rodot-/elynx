@@ -173,9 +173,6 @@ def stack_nightly(table: pd.DataFrame) -> pd.DataFrame:
 def schedule_airmass(table: pd.DataFrame) -> np.ndarray:
     """Each exposure's airmass, from its unit's site, its time and its field (issue #172).
 
-    The hour angle is the local sidereal time minus the field's right ascension (GMST from the
-    MJD; good to well under a degree, plenty for the airmass).
-
     Parameters
     ----------
     table : pandas.DataFrame
@@ -186,16 +183,15 @@ def schedule_airmass(table: pd.DataFrame) -> np.ndarray:
     numpy.ndarray
         Airmass, capped at 10 (ATLAS fields stay above about 20 degrees).
     """
-    from elynx.visit_atmosphere import airmass
+    from elynx.visit_atmosphere import airmass_at
 
     out = np.full(len(table), np.nan)
-    gmst = 280.46061837 + 360.98564736629 * (table["time"].to_numpy(float) - 51544.5)
     unit = table["unit"].astype(str).to_numpy()
+    t, ra, dec = (table[c].to_numpy(float) for c in ("time", "ra", "dec"))
     for u, (lat, lon) in SITES.items():
         m = unit == u
-        ha = (gmst[m] + lon - table["ra"].to_numpy(float)[m] + 180.0) % 360.0 - 180.0
-        out[m] = airmass(lat, table["dec"].to_numpy(float)[m], ha)
-    return np.minimum(out, 10.0)
+        out[m] = airmass_at(t[m], ra[m], dec[m], lat, lon)
+    return out
 
 
 class ATLASMaglimObsTable(MaglimObsTable):

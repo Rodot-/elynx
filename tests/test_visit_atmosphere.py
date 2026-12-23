@@ -208,16 +208,16 @@ def test_real_surveys_calibration(real_surveys):
 def test_switch_only_for_real_surveys_with_a_section():
     from elynx.pipeline import build_surveys
 
-    cfg = {"surveys": ["ztf", "skymapper", "madeup/A/MUA001"], "atmosphere_per_visit_real": True}
+    cfg = {"surveys": ["ztf", "euclid", "madeup/A/MUA001"], "atmosphere_per_visit_real": True}
     s = build_surveys(cfg)
     assert s[0].visit_atmosphere is not None
-    assert s[1].visit_atmosphere is None  # SkyMapper: no section
+    assert s[1].visit_atmosphere is None  # Euclid: in space, no section
     assert s[2].visit_atmosphere is None  # made-up surveys follow atmosphere_per_visit only
 
 
 @needs_data
 def test_ps1_decam_atlas():
-    """PS1 and DECam draw the airmass from their site; ATLAS's schedule gives it."""
+    """PS1 and DECam draw the airmass from their site; the others' schedules give it."""
     from elynx.surveys import build_survey
 
     on = {"_atmosphere_per_visit_real": True}
@@ -232,6 +232,11 @@ def test_ps1_decam_atlas():
     assert atlas.visit_atmosphere.airmass_column == "airmass"
     x = np.asarray(atlas.obstable["airmass"], float)
     assert (x >= 1.0).all() and 1.1 < np.median(x) < 1.4  # fields observed near transit
+    for name in ("skymapper", "blackgem"):  # recorded / computed from La Silla
+        s = build_survey(name, dict(on))
+        assert s.visit_atmosphere is not None and s.visit_atmosphere.airmass_column == "airmass"
+        x = np.asarray(s.obstable["airmass"], float)
+        assert (x >= 1.0).all() and np.median(x) < 1.3, name
 
 
 def test_drawn_airmass_needs_a_latitude():

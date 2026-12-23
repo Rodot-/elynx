@@ -444,11 +444,12 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   have none. Off by default; settings in a `visit_atmosphere` section of `rubin.yaml` and `ztf.yaml`. PHOT gets
   `SIM_AIRMASS`, `SIM_PWV_MM` and `SIM_ATM_DMAG`. On in the ELYNX_01 run file. The made-up-survey docs had the sign
   of the colour error the wrong way round: at high airmass, hot objects read fainter and cool ones brighter.
-- **Per-visit atmosphere for Pan-STARRS1, DECam and ATLAS (#172).** `atmosphere_per_visit_real` now covers them too.
-  ATLAS's made-up schedule gets each exposure's airmass from its unit's site and the time (new `airmass` column);
-  Pan-STARRS1 and DECam, whose made-up schedules have no time of night, draw it from the site's latitude and the hour
-  angle, as made-up surveys do (#57). The atmosphere in their curves (airmass 1.2; assumed for ATLAS) is divided out
-  first. On in the ELYNX_01 run file, as for LSST and ZTF.
+- **Per-visit atmosphere for Pan-STARRS1, DECam, ATLAS, SkyMapper and BlackGEM (#172).** `atmosphere_per_visit_real`
+  now covers every real ground survey. SkyMapper uses the airmass in its DR4 image table; the made-up schedules of
+  ATLAS and BlackGEM get each exposure's airmass from the site and the time (new `airmass` columns); Pan-STARRS1 and
+  DECam, whose made-up schedules have no time of night, draw it from the site's latitude and the hour angle, as
+  made-up surveys do (#57). The atmosphere in their curves (airmass 1.2; 1.0 for BlackGEM; assumed for ATLAS and
+  SkyMapper) is divided out first. On in the ELYNX_01 run file, as for LSST and ZTF.
 
 ### Added (more models, #32)
 - Classes SNII-s11 and SNIbc-s11: the eight Sako et al. (2011) SDSS templates (sncosmo `s11-*`), one drawn per

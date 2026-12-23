@@ -66,7 +66,7 @@ settings:
 - {key: atmosphere_per_visit, type: bool, default: false, group: Surveys,
    help: "Made-up ground surveys: a different airmass and water vapour for every visit, calibrated on a G star"}
 - {key: atmosphere_per_visit_real, type: bool, default: false, group: Surveys,
-   help: "LSST, ZTF, PS1, DECam, ATLAS: a different atmosphere for every visit, calibrated on a G star"}
+   help: "Real ground surveys: a different atmosphere for every visit, calibrated on a G star"}
 - {key: bogus, type: section, default: null, group: Surveys,
    help: "False (bogus) detections at the object's position (null: off)"}
 - {key: bogus.density_per_deg2, type: any, default: {}, group: Surveys,

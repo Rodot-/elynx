@@ -40,6 +40,8 @@ PIXEL_SCALE = 0.564  # arcsec / pixel
 # AB mag giving 1 e-/s: the measured system curves (Table 5) times a 0.60 m clear aperture,
 # integrated over d(ln wavelength) (custom.zp_per_sec; checked in tests/test_blackgem.py)
 BLACKGEM_ZP_PER_SEC = {"u": 22.10, "g": 23.54, "q": 24.25, "r": 23.37, "i": 23.22, "z": 22.33}
+# La Silla (latitude, east longitude) [degrees]
+LA_SILLA = (-29.2567, -70.7346)
 DEFAULTS: dict[str, Any] = {
     "start": 60036.0,  # 2023-04-01
     "end": 61862.0,  # 2028-03-31 (five years)
@@ -222,6 +224,11 @@ def build_blackgem(cfg: dict) -> SurveySetup:
         if not custom and not cfg.get("depth") and not cfg.get("depth_max"):
             cache.parent.mkdir(parents=True, exist_ok=True)
             table.to_parquet(cache)
+    from elynx.visit_atmosphere import airmass_at
+
+    # each exposure's airmass from La Silla, for the per-visit atmosphere (#172)
+    t, ra, dec = (table[c].to_numpy(float) for c in ("time", "ra", "dec"))
+    table["airmass"] = airmass_at(t, ra, dec, *LA_SILLA)
     bands = [b for b in BANDS if b in set(table["filter"])]
     obstable = BlackGEMMaglimObsTable(
         table, saturation_mags={b: float(_get(cfg, "saturation")) for b in bands}
