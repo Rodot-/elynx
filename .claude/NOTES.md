@@ -482,3 +482,5 @@ Choices made autonomously (all configurable, documented in docs/*.md):
   -> 32 numbers joined to the object inputs of T4's build_network). Images scaled by own edge noise (MAD).
 - T12b: DECam g,r,z simulated for training; test_real = legacysurveys stamps (bad pixels zeroed; objects need 90%
   good pixels in every band and a host); test_sim scores the same objects.
+- Run 2026-12-22 21:15-21:39 (code 0057614, 3 seeds): BA broad lc 0.615 / lc+cat 0.722 / lc+cat+img 0.688; fine
+  0.421 / 0.451 / 0.504. T12b sim vs real: broad 0.717 / 0.708, fine 0.475 / 0.460. n_test broad 5.4k, fine 2.8k.

@@ -721,7 +721,28 @@ T8 and T10. It needs the dataset's host pictures (`elynx add-host-images`), and 
 - **Settings:** `host_pictures` in the run file (survey and bands, picture size, the T12b survey and real
   source, seeds, training settings).
 
-Not run yet.
+**Results on TRAIN_03_dev (3 seeds, 24 minutes on the GPU).** Balanced accuracy on the same test objects (about
+5,400 at the broad level and 2,800 at the fine level), as the mean ± spread over seeds:
+
+| Level | `lc` | `lc+cat` | `lc+cat+img` |
+|---|---|---|---|
+| Broad | 0.62 ± 0.05 | 0.72 ± 0.02 | 0.69 ± 0.02 |
+| Fine | 0.42 ± 0.02 | 0.45 ± 0.02 | 0.50 ± 0.04 |
+
+- The catalogue values help at both levels (+0.11 broad, +0.03 fine).
+- The picture helps at the fine level (+0.05, about two spreads) but not at the broad level (−0.03). Telling apart
+  classes within a broad class (for example SNIb from SNIc) seems to use the host's look, but sorting the broad
+  classes doesn't. With 3 seeds on TRAIN_03_dev both differences are small; ELYNX_01 will tell.
+
+T12b, the DECam network scored on the same objects with simulated and with real Legacy Surveys pictures:
+
+| Level | Simulated pictures | Real pictures |
+|---|---|---|
+| Broad | 0.72 ± 0.01 | 0.71 ± <0.01 |
+| Fine | 0.48 ± 0.04 | 0.46 ± 0.03 |
+
+Real pictures cost 0.01 to 0.02, less than the spread over seeds, so on this test a network trained on elynx's
+simulated host pictures works about as well on real ones.
 
 ## Caveats
 
