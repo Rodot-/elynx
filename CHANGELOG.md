@@ -19,6 +19,7 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   light curve (`lc`), a small 1D convolutional network on the spectrum (`spec`) and both (`lc+spec`), with scores
   by the spectrum's S/N and per class, and the redshift from spectra against host photo-zs. `spectra.more` adds
   training spectra from a copy of the dataset made with `elynx add-spectra --visits all`.
+  (Docs: the fine-level light-curve score is 0.14, not 0.15; its mean, 0.145, had been rounded up by hand.)
 - **False (bogus) detections (#90).** A run file's `bogus` section adds false detections at the object's position:
   each visit has a small chance (LSST 450 per square degree per visit, ZTF 160; other surveys none unless set),
   with an S/N just above the detection limit added to `FLUXCAL`. Optionally more on bright hosts

@@ -810,7 +810,7 @@ Balanced accuracy, mean ± spread over seeds:
 |---|---|---|---|---|
 | Broad | TiDES-like | 0.31 ± 0.08 | 0.26 ± 0.03 | 0.51 ± 0.02 |
 | Broad | + more | 0.44 ± 0.03 | 0.20 ± 0.02 | 0.48 ± 0.06 |
-| Fine | TiDES-like | 0.15 ± 0.02 | 0.14 ± 0.03 | 0.26 ± 0.07 |
+| Fine | TiDES-like | 0.14 ± 0.02 | 0.14 ± 0.03 | 0.26 ± 0.07 |
 | Fine | + more | 0.18 ± 0.05 | 0.16 ± 0.05 | 0.25 ± 0.04 |
 
 - **The spectrum helps a lot alongside the light curve:** +0.20 at the broad level and +0.12 at the fine level.
