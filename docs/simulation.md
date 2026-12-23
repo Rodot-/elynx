@@ -172,7 +172,8 @@ bogus:                      # null (default): off; {} uses every default below
 Real alert streams give every detection a score from 0 (an artefact) to 1 (a real change in brightness): Rubin's
 `reliability` and ZTF's `drb`. Brokers often drop detections below a chosen score. elynx can give every LSST and ZTF
 detection a made-up score in the PHOT column `SIM_RB` (issue [#176](https://github.com/Rodot-/elynx/issues/176)).
-It's off by default; turn it on with an `rb_score` section in the run file:
+It's off by default and on, without a cut, in the ELYNX_01 run file (`configs/runs/training.yaml`). Turn it on with
+an `rb_score` section in the run file:
 
 ```yaml
 rb_score:                   # null (default): off; {} uses every default below

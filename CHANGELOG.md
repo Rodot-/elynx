@@ -429,10 +429,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   development; its splits will be `ELYNX_TRAIN_01`, `ELYNX_VAL_01` and `ELYNX_TEST_01`. Docs, comments and the
   benchmark run file say ELYNX_01; older entries in this changelog and in the plan files still say TRAIN_04.
 - **Real/bogus scores (#176).** With an `rb_score` section in the run file, every LSST and ZTF detection gets a
-  made-up score from 0 to 1 (`SIM_RB` in PHOT), fitted to ZTF's published error rates (Duev et al. 2019) and
-  Rubin's (DMTN-337), lower near the detection limit and on bright hosts. An optional `cut` drops detections
-  below it before the trigger. Off by default. Fixed on the way: `bogus: {}` (an empty section) now turns false
-  detections on with the defaults, as the docs say; it was read as off.
+  made-up score from 0 to 1 (`SIM_RB` in PHOT), fitted to ZTF's published error rates (Duev et al. 2019) and Rubin's
+  (DMTN-337), lower near the detection limit and on bright hosts. An optional `cut` drops detections below it before
+  the trigger. Off by default; on, without a cut, in the ELYNX_01 run file. Fixed on the way: `bogus: {}` (an empty
+  section) now turns false detections on with the defaults, as the docs say; it was read as off.
 - **Benchmark T12: host pictures (#138).** `elynx bench host-images` asks whether a picture of the host helps
   classify, beyond its catalogue values: T4's GRU on the light curve, plus the catalogue values, plus a small
   convolutional network on the host's simulated LSST picture, on the same test objects split by host picture.
