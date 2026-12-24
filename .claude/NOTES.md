@@ -2,6 +2,14 @@
 
 See PLAN.md for the approved plan.  This file records decisions, substitutions and status.
 
+## 2026-12-23: T11 with T8's network (issue #163)
+
+- `elynx bench survey-model-transfer-nn` (report `T11nn`), JWST + Roman, 7 families, 3 seeds: 2 h on the main
+  machine (unit elynx-night-t11nn, 8 GB GPU). Output in `benchmarks/train03dev/T11nn`.
+- The network's reference (real surveys except X) is weak on JWST/Roman (recall 0.13/0.17), so drops and
+  interaction mean little; compare t11 cells directly. Roman others_bacc_t11 0.65 (trees 0.37).
+- ELAsTiCC not included: would need its own export.
+
 ## 2026-12-11: HATS export and Zenodo packaging trial on TRAIN_01 (issue #39, PR #53)
 
 Main machine, night window, TRAIN_01 only read (outputs in `output/exports/`).

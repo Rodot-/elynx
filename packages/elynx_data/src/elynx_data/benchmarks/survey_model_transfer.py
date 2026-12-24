@@ -254,8 +254,10 @@ def run_survey_model_transfer(cfg: dict, cmap: BenchClassMap | None = None) -> P
     return write_report(cfg, rows, skipped, min_test)
 
 
-def write_report(cfg: dict, rows: list[dict], skipped: list[dict], min_test: int) -> Path:
-    """Write T11's report.
+def write_report(
+    cfg: dict, rows: list[dict], skipped: list[dict], min_test: int, network: bool = False
+) -> Path:
+    """Write T11's report (``T11nn`` with ``network``).
 
     Parameters
     ----------
@@ -267,6 +269,8 @@ def write_report(cfg: dict, rows: list[dict], skipped: list[dict], min_test: int
         Cells with too few test objects (first seed).
     min_test : int
         The threshold they missed.
+    network : bool, default False
+        T8's network instead of LightGBM (:func:`run_survey_model_transfer_nn`).
 
     Returns
     -------
@@ -274,7 +278,9 @@ def write_report(cfg: dict, rows: list[dict], skipped: list[dict], min_test: int
         The report file.
     """
     res = pd.DataFrame(rows)
-    rep = Report(Path(cfg["run_dir"]) / "T11", "T11: survey and model transfer together", cfg)
+    name = "T11nn" if network else "T11"
+    title = "T11: survey and model transfer together" + (", with T8's network" if network else "")
+    rep = Report(Path(cfg["run_dir"]) / name, title, cfg)
     rep.section(
         "How to read this",
         "For each real survey X held out of training and each family F of models left out of a "
@@ -291,11 +297,17 @@ def write_report(cfg: dict, rows: list[dict], skipped: list[dict], min_test: int
         "cell had enough test objects (`seeds`). `ELASTICC`: ELAsTiCC's LSST light curves of the "
         "models elynx shares with it (none is trained on). LSST is in training, so this tests an "
         "unseen simulation, not an unseen survey; its `ref` and `t10` are trained on all real "
-        "surveys.",
+        "surveys."
+        + (
+            " Here the classifier is T8's GRU (each band given by its wavelength and width, one "
+            "survey of each object at a time), on T8's export and split; no ELAsTiCC test."
+            if network
+            else ""
+        ),
     )
     if len(res):
         keys = ["held_out", "group", "family", "models"]
-        num = [c for c in res if c not in keys and c != "seed"]
+        num = [c for c in res if c not in keys and c not in ("seed", "network")]
         per = res.groupby(keys, sort=False)[num].mean().reset_index()
         # a cell can pass min_test in some seeds only
         per.insert(len(keys), "seeds", res.groupby(keys, sort=False).size().to_numpy())
@@ -321,5 +333,132 @@ def write_report(cfg: dict, rows: list[dict], skipped: list[dict], min_test: int
         rep.table(pd.DataFrame(skipped).set_index("held_out"))
         rep.add_numbers("skipped", skipped)
     path = rep.write()
-    logger.info("T11 report: %s", path)
+    logger.info("%s report: %s", name, path)
     return path
+
+
+NN_DEFAULTS: dict[str, Any] = {
+    "held_out": ["JWST", "ROMAN"],  # the surveys with enough test objects on TRAIN_03_dev
+    "families": None,  # default: T10's families (``model_transfer.families``)
+    "seeds": [0, 1, 2],
+    "min_test": 20,
+    "models": ["gru"],
+}
+
+
+def run_survey_model_transfer_nn(cfg: dict, cmap: BenchClassMap | None = None) -> Path:
+    """Run T11 with T8's network (issue #163) and write its report to ``<run_dir>/T11nn``.
+
+    The same four cells as :func:`run_survey_model_transfer`, at the broad level, with the network
+    of :func:`~elynx_data.benchmarks.neural.run_surveys_nn` (trained on one randomly chosen
+    allowed survey of each object at a time, tested on the held-out survey's points only) on T8's
+    export and split. The randomized-only networks don't depend on the held-out survey, so they
+    are shared.
+
+    Parameters
+    ----------
+    cfg : dict
+        Run settings: ``survey_model_transfer_nn`` (held-out surveys, families, seeds,
+        ``min_test``), training settings from ``surveys_nn`` (overridden by the former).
+    cmap : BenchClassMap, optional
+
+    Returns
+    -------
+    Path
+        The report file.
+    """
+    import json
+
+    from ..torch_data import make_loader
+    from .classify import scores
+    from .neural import _device, survey_export, test_survey_classifier, train_survey_classifier
+    from .sequence import _Encoder
+
+    cmap = cmap or BenchClassMap.load(cfg.get("class_map"))
+    nc = {**(cfg.get("surveys_nn") or {}), **NN_DEFAULTS,
+          **(cfg.get("survey_model_transfer_nn") or {})}  # fmt: skip
+    families = nc["families"]
+    if families is None:
+        families = (cfg.get("model_transfer") or {}).get("families") or {}
+    min_test = int(nc["min_test"])
+    dev = _device(nc)
+    ex = survey_export(cfg, cmap)
+    mem = nc.get("in_memory", "cuda") if dev.type == "cuda" else True
+    loaders = {
+        "train": make_loader(
+            ex, "train", batch_size=int(nc.get("batch_size", 256)), in_memory=mem, seed=0
+        ),  # fmt: skip
+        "val": make_loader(ex, "val", batch_size=512, in_memory=mem),
+        "test": make_loader(ex, "test", batch_size=512, in_memory=mem),
+    }
+    surveys = [str(s).upper() for s in loaders["train"].dataset.surveys]
+    n_s = len(surveys)
+    rand = np.array([s.startswith("MU") for s in surveys])
+    held_out = [str(s).upper() for s in nc["held_out"] if str(s).upper() in surveys]
+    models = np.array(json.loads((ex / "manifest.json").read_text())["class_map"]["labels"])
+    gmap = cmap.group_of("elynx")
+    names = sorted({gmap.get(m, "") for m in models} - {""})
+    gidx = np.array([names.index(gmap[m]) if gmap.get(m, "") in names else -1 for m in models])
+    fds = folds({m: gmap[m] for m in models if gmap.get(m)}, families, ["family"])
+    enc = _Encoder(ex, dev)
+    seeds = [int(s) for s in nc["seeds"]]
+    rows: list[dict] = []
+    skipped: list[dict] = []
+    steps = Steps("T11nn", len(nc["models"]) * len(seeds) * max(len(held_out), 1))
+    for kind in nc["models"]:
+        for seed in seeds:
+
+            def train(allowed: np.ndarray, tab: np.ndarray, seed: int = seed, kind: str = kind):
+                return train_survey_classifier(ex, allowed, tab, len(names), kind, seed, nc, dev,
+                                               enc, loaders)  # fmt: skip
+
+            def test(net: Any, x: int, tab: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+                yt, yp = test_survey_classifier(net, loaders["test"], x, n_s, tab, nc, dev, enc)
+                return np.asarray(yt), np.asarray(yp)
+
+            c_fits: dict[str, Any] = {}  # randomized-only networks, shared across surveys
+            for held in held_out:
+                steps(f"{kind} seed {seed}: held-out survey {held}")
+                x = surveys.index(held)
+                b = ~rand & (np.arange(n_s) != x)
+                ref = None
+                for fd in fds:
+                    fam = np.isin(models, fd["held"])
+                    g = names.index(fd["group"])
+                    tab_fam = np.where(fam, gidx, -1)
+                    tab_without = np.where(fam, -1, gidx)
+                    ref = ref if ref is not None else train(b, gidx)
+                    yt, yp = test(ref, x, tab_fam)
+                    if len(yt) < min_test:
+                        if seed == seeds[0]:
+                            skipped.append({"held_out": held, "group": fd["group"],
+                                            "family": fd["name"], "n_test": len(yt)})  # fmt: skip
+                        continue
+                    fkey = f"{fd['name']}/{fd['group']}"
+                    if "all" not in c_fits:
+                        c_fits["all"] = train(rand, gidx)
+                    if fkey not in c_fits:
+                        c_fits[fkey] = train(rand, tab_without)
+                    cells = {"ref": ref, "t10": train(b, tab_without), "t8": c_fits["all"],
+                             "t11": c_fits[fkey]}  # fmt: skip
+                    recall = {}
+                    r: dict[str, float] = {}
+                    tab_not_g = np.where(gidx != g, gidx, -1)
+                    for k, net in cells.items():
+                        _, p = test(net, x, tab_fam)
+                        recall[k] = float((p == g).mean())
+                        _, p = test(net, x, tab_not_g)
+                        if len(p):
+                            r[f"false_in_{k}"] = float((p == g).mean())
+                        if k in ("ref", "t11"):
+                            yo, po = test(net, x, tab_without)
+                            if len(yo):
+                                nm = np.array(names)
+                                r[f"others_bacc_{k}"] = scores(nm[yo], nm[po])["balanced_accuracy"]
+                    rows.append({
+                        "seed": seed, "network": kind, "held_out": held, "group": fd["group"],
+                        "family": fd["name"], "models": "+".join(fd["held"]), "n_test": len(yt),
+                        **{f"recall_{k}": v for k, v in recall.items()}, **effects(recall), **r,
+                    })  # fmt: skip
+                logger.info("T11nn %s seed %d %s done", kind, seed, held)
+    return write_report(cfg, rows, skipped, min_test, network=True)

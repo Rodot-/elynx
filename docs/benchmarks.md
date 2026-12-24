@@ -720,7 +720,44 @@ are trained and tested on X's observations of F's test objects:
   - SNIa are the exception: the classifiers trained on randomized surveys find many more of ELAsTiCC's SNIa
     (0.73 against 0.29). They also put more of the other classes' objects in SNIa (`false_in_t8` 0.34 against
     0.08), so part of this gain comes from calling more objects SNIa.
-- **Later:** the same with T8's network ([#163](https://github.com/Rodot-/elynx/issues/163)).
+
+### T11 with T8's network
+
+```bash
+elynx bench survey-model-transfer-nn  # report in <out>/<name>/T11nn/
+```
+
+The same four cells, with T8's network (a GRU that gets each band as its wavelength and width) in place of
+LightGBM ([#163](https://github.com/Rodot-/elynx/issues/163)). It uses T8's export and split, broad classes,
+3 seeds. The report has the same columns as T11's, so the two compare row by row.
+
+- **Held-out surveys:** JWST and Roman by default, the only ones with enough test objects per family on
+  TRAIN_03_dev. On a larger dataset, add more in `survey_model_transfer_nn.held_out`.
+- **Training settings** come from `surveys_nn` (epochs, batch size, GPU memory); the
+  `survey_model_transfer_nn` section sets the surveys, families, seeds and `min_test`.
+- **Not included:** ELAsTiCC's objects. The network reads T8's export of elynx objects, so ELAsTiCC would need
+  an export of its own.
+- **Time:** 2 hours on TRAIN_03_dev (7 families, 2 surveys, 3 seeds; 8 GB of GPU memory).
+
+**Results on TRAIN_03_dev, compared with the trees (means over the 7 families):**
+
+| Held out | Classifier | recall_ref | recall_t8 | recall_t11 | others_bacc_ref | others_bacc_t11 |
+|---|---|---|---|---|---|---|
+| JWST | trees | 0.40 | 0.20 | 0.14 | 0.17 | 0.20 |
+| JWST | network | 0.13 | 0.22 | 0.24 | 0.15 | 0.20 |
+| Roman | trees | 0.40 | 0.36 | 0.31 | 0.16 | 0.37 |
+| Roman | network | 0.17 | 0.40 | 0.23 | 0.38 | 0.65 |
+
+- **Randomized surveys help the network more.** Trained on randomized surveys only and without the family, the
+  network sorts Roman's other objects into broad classes far better than the trees do (balanced accuracy 0.65
+  against 0.37).
+- **But the network misses the left-out family more often.** Leaving the family out costs the network 0.17 of
+  recall on Roman (0.40 to 0.23) and the trees 0.05.
+- **The network's reference is weak.** Trained on the real surveys except the held-out one (all optical, apart
+  from Euclid), it finds few of JWST's and Roman's objects. The trees' higher `recall_ref` comes partly from
+  calling many objects that class (`false_in_ref` up to 0.5). So the drops and the `interaction` say little
+  here: compare the `t11` cells directly.
+- **JWST stays hard for both:** about 0.2 balanced accuracy, with or without the family.
 
 ## T12: host pictures
 

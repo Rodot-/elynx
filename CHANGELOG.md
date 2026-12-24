@@ -11,6 +11,10 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **T11 with T8's network (#163).** New `elynx bench survey-model-transfer-nn` (report in `T11nn`): T11's four
+  cells with T8's GRU on T8's export, for JWST and Roman by default (`survey_model_transfer_nn` section). On
+  TRAIN_03_dev, trained on randomized surveys without the family, the network sorts Roman's other objects better
+  than the trees (balanced accuracy 0.65 against 0.37), but misses the left-out family more often.
 - **T11 tested on ELAsTiCC (#164).** `elynx bench survey-model-transfer` also tests on ELAsTiCC's LSST objects of
   the models elynx shares with it (`survey_model_transfer.elasticc`, on by default; skipped without the ELAsTiCC
   dataset). T8's wavelength-grid features are computed for them once (`survey_features_elasticc.parquet`).

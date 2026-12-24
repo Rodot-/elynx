@@ -155,6 +155,12 @@ survey_model_transfer:    # T11: T8's survey transfer and T10's family-out folds
   rounds: 300             # LightGBM boosting rounds
   jobs: 16
   elasticc: true          # also test on ELAsTiCC's LSST objects of the shared models (needs tests.elasticc)
+survey_model_transfer_nn: # T11 with T8's network (issue #163; T8's export and split; training settings from surveys_nn)
+  held_out: [JWST, ROMAN] # the surveys with enough test objects per family on TRAIN_03_dev
+  families: null          # null: model_transfer's families
+  seeds: [0, 1, 2]
+  min_test: 20
+  models: [gru]
 regress_nn:               # T5 with networks (issue #107; uses T4's exports)
   models: [gru, transformer]
   seeds: [0, 1, 2]
