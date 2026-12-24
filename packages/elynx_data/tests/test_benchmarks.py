@@ -1070,3 +1070,60 @@ def test_elasticc_survey_features_from_converted_data(tmp_path):
     assert sorted(df["SIM_REDSHIFT_CMB"]) == [0.1, 0.5]
     assert np.isfinite(df.filter(like="peak_w")).to_numpy().any(axis=1).all()
     assert elasticc_survey_features(cfg, BenchClassMap.load()) == path  # reused
+
+
+def test_t11nn_cells_use_the_right_training_sets(tmp_path, monkeypatch):
+    """T11 with T8's network: what each cell trains on, shared randomized-only networks, scores."""
+    import json
+    import types
+
+    import elynx_data.benchmarks.neural as nn_mod
+    import elynx_data.benchmarks.sequence as seq_mod
+    import elynx_data.torch_data as td
+    from elynx_data.benchmarks import survey_model_transfer as smt
+
+    ex = tmp_path / "exports_t8"
+    ex.mkdir()
+    models = ["SNIa-SALT2", "SNIa-SALT3", "SNIa-91T-Nugent", "SNII-NMF", "SNII+HostXT_V19"]
+    (ex / "manifest.json").write_text(json.dumps({"class_map": {"labels": models}}))
+    surveys = ["LSST", "ZTF", "JWST", "MUA001", "MUA002"]
+    loader = types.SimpleNamespace(dataset=types.SimpleNamespace(surveys=surveys))
+    monkeypatch.setattr(td, "make_loader", lambda *a, **k: loader)
+    monkeypatch.setattr(nn_mod, "survey_export", lambda cfg, cmap: ex)
+    monkeypatch.setattr(nn_mod, "_device", lambda nc: types.SimpleNamespace(type="cpu"))
+    monkeypatch.setattr(seq_mod, "_Encoder", lambda *a: None)
+    trained = []
+
+    def fake_train(export_dir, allowed, labels, n_classes, kind, seed, nc, device, enc, loaders):
+        trained.append((tuple(bool(a) for a in allowed), tuple(int(v) for v in labels)))
+        # a network that knows the classes it was trained on, and guesses class 0 otherwise
+        return {"knows": {int(v) for v in labels if v >= 0}}
+
+    def fake_test(net, loader, survey, n_surveys, labels, nc, device, enc):
+        y = np.repeat([v for v in labels if v >= 0], 10)
+        p = np.array([v if v in net["knows"] else 0 for v in y])
+        return y, p
+
+    monkeypatch.setattr(nn_mod, "train_survey_classifier", fake_train)
+    monkeypatch.setattr(nn_mod, "test_survey_classifier", fake_test)
+    cfg = {
+        "run_dir": str(tmp_path),
+        "class_map": None,
+        "model_transfer": {"families": {"SALT": ["SNIa-SALT2", "SNIa-SALT3"]}},
+        "survey_model_transfer_nn": {"held_out": ["JWST"], "seeds": [0], "min_test": 5},
+    }
+    path = smt.run_survey_model_transfer_nn(cfg)
+    res = json.loads((path.parent / "results.json").read_text())["results"]
+    (c,) = [x for x in res["cells"] if x["family"] == "SALT"]
+    real_wo_x = (True, True, False, False, False)
+    rand = (False, False, False, True, True)
+    allowed = [a for a, _ in trained]
+    assert allowed.count(rand) == 2  # t8 and t11: shared, trained once each per seed
+    assert {a for a in allowed} == {real_wo_x, rand}  # the held-out survey is never trained on
+    salt = [models.index(m) for m in ("SNIa-SALT2", "SNIa-SALT3")]
+    left_out = [lab for a, lab in trained if any(lab[i] == -1 for i in salt)]
+    assert len(left_out) == 2  # t10 and t11 don't see the family's labels
+    assert all(all(lab[i] == -1 for i in salt) for lab in left_out)
+    assert c["recall_ref"] == 1.0 and c["recall_t8"] == 1.0  # SNIa still known through 91T
+    assert c["interaction"] == pytest.approx(c["drop_t11"] - c["drop_t8"] - c["drop_t10"])
+    assert path.parent.name == "T11nn" and "T8's network" in path.read_text()
