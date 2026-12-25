@@ -5,6 +5,8 @@
 - `fetch_cosmos2020_hosts.py`: COSMOS2020 host library from IRSA TAP.
 - `fetch_atmosphere.py`: the Rubin standard atmosphere and Gemini's ATRAN near-infrared curves (Cerro Pachón) for
   made-up ground surveys with an atmosphere, into `data/passbands/atmosphere/` (about 2 MB).
+- `build_late_ir_shapes.py`: the late-phase infrared shapes (`sed_extension.late_shape`) from public JWST NIRSpec
+  spectra of SN 2021aefx, SN 2022acko, SN 2023ixf and SN 2024ggi (issue #124)
 - `fetch_star_spectrum.py`: the Sun's CALSPEC spectrum, the G star that per-visit atmospheres are calibrated on
   (issue #57), into `data/stars/` (1.2 MB).
 - `fetch_cosmos2020_restframe.py`: EAZY rest-frame U, V, J for the COSMOS2020 host library (same rows and stripes,

@@ -11,6 +11,13 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Infrared tail checked against JWST spectra, and a late-phase shape (#124).** Real JWST NIRSpec spectra of
+  four nearby supernovae show the λ⁻² tail past a model's red edge is too faint. `sed_extension.index: 1.2`
+  matches Type II SNe at 3-5 micron in their first two months. New `sed_extension.late_shape`: SNe get a
+  measured shape at 2-5 micron, blended in 100-230 days after t0 (SN Ia from SN 2021aefx; Type II and
+  stripped-envelope from SN 2022acko, 2023ixf and 2024ggi; `src/elynx/models/late_ir_shapes.csv`, built by
+  `scripts/build_late_ir_shapes.py`). The training run file (ELYNX_FULL_01) uses both. Run files without
+  `late_shape` give the same results as before.
 - **T11 with T8's network (#163).** New `elynx bench survey-model-transfer-nn` (report in `T11nn`): T11's four
   cells with T8's GRU on T8's export, for JWST and Roman by default (`survey_model_transfer_nn` section). On
   TRAIN_03_dev, trained on randomized surveys without the family, the network sorts Roman's other objects better

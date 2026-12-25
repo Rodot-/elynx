@@ -62,7 +62,7 @@ settings:
 - {key: min_band_coverage, type: float, default: 0.95, group: Surveys,
    help: "Share of a band that must lie inside the model's wavelength range"}
 - {key: sed_extension, type: any, default: null, group: Surveys,
-   help: "true or {index: 2, max_wavelength: null}: extend spectra past their red edge so infrared bands are kept"}
+   help: "true or {index: 2, max_wavelength: null, late_shape: false}: extend spectra past their red edge so infrared bands are kept"}
 - {key: atmosphere_per_visit, type: bool, default: false, group: Surveys,
    help: "Made-up ground surveys: a different airmass and water vapour for every visit, calibrated on a G star"}
 - {key: atmosphere_per_visit_real, type: bool, default: false, group: Surveys,

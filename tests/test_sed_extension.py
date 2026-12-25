@@ -105,3 +105,68 @@ def test_extended_share():
     assert extended_share(band, 0.0, 5000.0) == 1.0
     assert extended_share(band, 0.0, 15000.0) == pytest.approx(0.5, abs=0.02)
     assert extended_share(band, 1.0, 7500.0) == pytest.approx(0.5, abs=0.02)  # rest 5000-10000
+
+
+def test_late_shape_settings_and_classes():
+    """late_shape is only in the settings when on, so earlier datasets keep their fingerprint."""
+    from elynx.models.sed_extension import late_shape_name
+
+    on = sed_extension_settings({"sed_extension": {"index": 1.2, "late_shape": True}})
+    assert on["late_shape"] == {"start": 100.0, "full": 230.0}
+    assert "late_shape" not in sed_extension_settings({"sed_extension": {"late_shape": False}})
+    assert sed_extension_settings({"sed_extension": on}) == on  # a stored fingerprint reloads
+    with pytest.raises(ValueError):
+        sed_extension_settings({"sed_extension": {"late_shape": {"start": 300, "full": 100}}})
+    with pytest.raises(ValueError):
+        sed_extension_settings({"sed_extension": {"late_shape": {"begin": 100}}})
+    for name in ("SNIa-SALT3", "SNIa-91bg-Nugent", "SNIax", "SNIa-Lensed"):
+        assert late_shape_name(name) == "Ia"
+    for name in (
+        "SNII-NMF",
+        "SNIIP-Nugent",
+        "SNIIb+HostXT_V19",
+        "SNIb-Templates",
+        "SNIcBL-Nugent",
+    ):
+        assert late_shape_name(name) == "II"
+    none = ["SNIa-CSM", "SNIIn-MOSFIT", "SNIbn-CSM", "SNIcn-CSM", "SNIb-CSMShock", "TDE", "KN_B19"]
+    for name in none + ["SLSN-I"]:
+        assert late_shape_name(name) is None
+
+
+def test_late_excess():
+    from elynx.models.sed_extension import late_excess, late_shapes
+
+    shapes = late_shapes()
+    assert set(shapes) == {"Ia", "II"}
+    w = np.array([15000.0, 20000.0, 25000.0, 35000.0, 44000.0, 60000.0, 90000.0])
+    e = late_excess("II", 1.2, w, 20000.0)
+    assert np.all(e[:2] == 1.0) and np.all(e > 0)
+    assert e[4] > 3  # the 4.4 micron bump (CO and dust) of late Type II SNe
+    assert e[5] == e[6]  # past the measured range the tail's power law continues
+    e25 = late_excess("Ia", 1.2, w, 25000.0)  # a model edge past 2 micron: 1 up to the edge
+    assert np.all(e25[:3] == 1.0)
+
+
+def test_late_shape_on_salt3():
+    """Early phases are unchanged; late phases get the shape past the red edge only."""
+    from elynx.models.sed_extension import late_excess
+
+    ccfg = load_class_config("SNIa-SALT3")
+    plain = build_model(ccfg)
+    late = build_model(ccfg)
+    apply_sed_extension(plain, load_config(None, {"sed_extension": {"index": 1.2}}))
+    apply_sed_extension(
+        late, load_config(None, {"sed_extension": {"index": 1.2, "late_shape": True}})
+    )
+    state, p = _state(plain, z=0.0)
+    _, hi = plain.model_wave_range(p)
+    t = np.array([0.0, 165.0, 400.0])  # rest frame at z = 0: weight 0, 0.5, 1
+    w = np.array([hi - 500.0, hi + 2000.0, 35000.0, 44000.0])
+    f0 = plain.model.evaluate_sed(t, w, graph_state=state)
+    f1 = late.model.evaluate_sed(t, w, graph_state=state)
+    assert np.allclose(f0[0], f1[0])  # before late_start: unchanged
+    assert np.allclose(f0[:, 0], f1[:, 0])  # inside the model: unchanged
+    ex = late_excess("Ia", 1.2, w, max(hi, 20000.0))
+    assert np.allclose(f1[2], f0[2] * ex)
+    assert np.allclose(f1[1], f0[1] * (1 + 0.5 * (ex - 1)))

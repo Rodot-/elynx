@@ -2,6 +2,21 @@
 
 See PLAN.md for the approved plan.  This file records decisions, substitutions and status.
 
+## 2026-12-25: infrared tail vs JWST spectra; late-phase shape (issue #124)
+
+- Data: `<data>/jwst_sn_spectra/` (27 NIRSpec x1d files from MAST, 8.4 MB): SN 2021aefx (prism; +273, +390,
+  +778, +1042, +1170 d), SN 2022acko (+49, +369), SN 2023ixf (+34, +253, +374, +601, +724, +1067), SN 2024ggi
+  (+55, +286, +386); G235M + G395M for the Type IIs. Days after explosion (EXPLOSION in the build script).
+- Early Type II (33-55 d): f_nu ~ lambda^-1.2 matches F356W/F444W to ~0.05 mag (index 1.15-1.35 per band/SN).
+  User OK'd index 1.2 for the training run file (2026-12-25, #124).
+- Late shape: medians of the 240-400 d epochs, 2.0-5.1 micron, 1 at 2 micron. Leave-one-out on Type II: mean
+  |real - model| past 2.5 micron 1.3 mag (tail only) -> 0.6 mag (with shape), 30 band/epoch comparisons;
+  SN-to-SN scatter ~0.5 mag. SN Ia: only 2021aefx, in-sample within 0.2 mag.
+- Small run (100/class, Rubin + JWST, shape on vs off, same seed): only JWST late points change (about a quarter
+  of them, up to 2 mag); SNIIn-MOSFIT and all Rubin points identical; SNIa-Lensed gets it too.
+- Open: Pierel et al. 2018 templates (to 2.5 micron) as new classes or replacing the s11 classes (#124 Q2 of
+  2026-12-22, unanswered).
+
 ## 2026-12-23: T11 with T8's network (issue #163)
 
 - `elynx bench survey-model-transfer-nn` (report `T11nn`), JWST + Roman, 7 families, 3 seeds: 2 h on the main
