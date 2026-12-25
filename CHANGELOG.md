@@ -18,6 +18,11 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   stripped-envelope from SN 2022acko, 2023ixf and 2024ggi; `src/elynx/models/late_ir_shapes.csv`, built by
   `scripts/build_late_ir_shapes.py`). The training run file (ELYNX_FULL_01) uses both. Run files without
   `late_shape` give the same results as before.
+- **Pierel et al. 2018 templates replace the s11 classes (#124).** New classes SNII-P18 (24 II-P) and SNIbc-P18
+  (7 Ib, 8 Ic): the SDSS, SNLS and CSP templates extended to 2.5 micron with colours fitted to near-infrared
+  photometry (sncosmo `snana-*` version 2.0; `name@version` now picks a source version). They replace SNII-s11 and
+  SNIbc-s11, which stop at 1.49 micron and are now `retired: true`: left out of `transients` and `all`, but still
+  usable by name, so datasets made with them can still be extended. The class count stays 50.
 - **T11 with T8's network (#163).** New `elynx bench survey-model-transfer-nn` (report in `T11nn`): T11's four
   cells with T8's GRU on T8's export, for JWST and Roman by default (`survey_model_transfer_nn` section). On
   TRAIN_03_dev, trained on randomized surveys without the family, the network sorts Roman's other objects better

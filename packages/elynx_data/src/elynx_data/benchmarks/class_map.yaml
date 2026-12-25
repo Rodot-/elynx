@@ -42,11 +42,11 @@ groups:
     elasticc: [SNIax]
   SNIbc:
     elynx: [SNIb+HostXT_V19, SNIb-Templates, SNIc+HostXT_V19, SNIc-Templates, SNIcBL+HostXT_V19,
-            SNIcBL-Nugent, SNIbc-Nugent, SNIbc-s11, SNIb-CSMShock, SNIbn-CSM, SNIcn-CSM]
+            SNIcBL-Nugent, SNIbc-Nugent, SNIbc-s11, SNIbc-P18, SNIb-CSMShock, SNIbn-CSM, SNIcn-CSM]
     elasticc: [SNIb+HostXT_V19, SNIb-Templates, SNIc+HostXT_V19, SNIc-Templates, SNIcBL+HostXT_V19]
   SNII:
     elynx: [SNII+HostXT_V19, SNII-Templates, SNII-NMF, SNIIb+HostXT_V19, SNIIb-ShockCooling,
-            SNIIn+HostXT_V19, SNIIn-MOSFIT, SNIIn-Nugent, SNIIP-Nugent, SNIIL-Nugent, SNII-s11]
+            SNIIn+HostXT_V19, SNIIn-MOSFIT, SNIIn-Nugent, SNIIP-Nugent, SNIIL-Nugent, SNII-s11, SNII-P18]
     elasticc: [SNII+HostXT_V19, SNII-Templates, SNII-NMF, SNIIb+HostXT_V19, SNIIn+HostXT_V19,
                SNIIn-MOSFIT]
   Fast:

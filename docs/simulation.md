@@ -88,9 +88,9 @@ redshift, so nearby objects get no Roman F129-F184, Euclid J/H or JWST points fr
 | 0.92 micron | SNIa-SALT2 |
 | 1.1 micron | most ELAsTiCC SNANA libraries (SLSN-I, TDE, PISN, ILOT, CART, SNIIn-MOSFIT, the `+HostXT_V19` classes) |
 | 1.15-1.2 micron | SNII-NMF, SNII/SNIb/SNIc-Templates, SNIa-91bg |
-| 1.49 micron | SNII-s11, SNIbc-s11 |
+| 1.49 micron | SNII-s11, SNIbc-s11 (retired) |
 | 1.85-2.0 micron | SNIa-BayeSN, SNIa-SALT3, SNIa-SNEMO, SNIa-Lensed |
-| 2.3-3.0 micron | KN_B19, SNIax, the Nugent and Hsiao templates, the redback classes, KN_K17 |
+| 2.3-3.0 micron | KN_B19, SNIax, SNII-P18, SNIbc-P18 (2.5), the Nugent and Hsiao templates, the redback classes, KN_K17 |
 
 With `sed_extension: true` the spectrum continues past the red edge as a falling power law in f_nu,
 matched to the model's mean flux over its last 100 Angstrom:

@@ -56,11 +56,13 @@ Alternative models of populations already covered, for model-systematics studies
 | SNIa-SNEMO | 115 | 2222 | SNEMO7 ([Saunders et al. 2018](#ref-saunders2018); sncosmo `snemo7`), each object with the published shape coefficients of one of 171 SNfactory supernovae | M_B ~ N(-19.365, 0.1), A_V ~ Exp(0.329), R_V = 2.9; SNEMO covers 3305-8586 A, SALT3-NIR is joined on outside (`extend: none` for optical only) |
 | SNIbc-Nugent | 120 | 2223 | Nugent `nugent-sn1bc` | M_B ~ N(-17.5, 0.8), WV07 host dust |
 | SNIcBL-Nugent | 121 | 2223 | Nugent `nugent-hyper` | M_B ~ N(-18.3, 0.6) |
-| SNIbc-s11 | 125 | 2223 | [Sako et al. 2011](#ref-sako2011) SDSS templates (three Ib, one Ic; sncosmo `s11-*`) | as SNIbc-Nugent; 0.02 mag/day after +80 d |
+| SNIbc-P18 | 126 | 2223 | [Pierel et al. 2018](#ref-pierel2018) templates to 2.5 micron (7 Ib, 8 Ic; sncosmo `snana-*` 2.0) | as SNIbc-Nugent; 0.02 mag/day after +80 d |
+| SNIbc-s11 | 125 | 2223 | Retired (replaced by SNIbc-P18): [Sako et al. 2011](#ref-sako2011) SDSS templates (three Ib, one Ic; sncosmo `s11-*`) | as SNIbc-Nugent; 0.02 mag/day after +80 d |
 | SNIIP-Nugent | 130 | 2224 | Nugent `nugent-sn2p` | M_B ~ N(-16.75, 0.9) |
 | SNIIL-Nugent | 131 | 2224 | Nugent `nugent-sn2l` | M_B ~ N(-17.6, 0.8) |
 | SNIIn-Nugent | 132 | 2224 | Nugent `nugent-sn2n` | M_B ~ N(-18.5, 1.0) |
-| SNII-s11 | 134 | 2224 | [Sako et al. 2011](#ref-sako2011) SDSS templates (three II-P, one II-L/P; sncosmo `s11-*`) | as SNIIP-Nugent; Co-56 decline after +80 d |
+| SNII-P18 | 135 | 2224 | [Pierel et al. 2018](#ref-pierel2018) templates to 2.5 micron (24 II-P; sncosmo `snana-*` 2.0) | as SNIIP-Nugent; Co-56 decline after +80 d |
+| SNII-s11 | 134 | 2224 | Retired (replaced by SNII-P18): [Sako et al. 2011](#ref-sako2011) SDSS templates (three II-P, one II-L/P; sncosmo `s11-*`) | as SNIIP-Nugent; Co-56 decline after +80 d |
 | SNIa-Lensed | 150 | 2222 | SALT3 + strong lensing (unresolved images) | see below |
 | SNIa-03fg | 116 | 2222 | SALT3-NIR, x1 0 to 3, brighter peak ({ref}`model-snia-03fg`) | median M_B ≈ −20.0; rate 0.12% of SN Ia |
 | SNIa-CSM | 117 | 2222 | SALT3 SN Ia + MOSFiT SN IIn interaction template (kind `ia_csm`, {ref}`model-snia-csm`) | peak M_B −21 to −19.1; 29 per Gpc³ per year |
@@ -126,6 +128,7 @@ name: MyClass
 gentype: 99
 classid: 2200
 category: transient            # or e.g. "variable" (not selected by `classes: transients`)
+retired: false                 # true: replaced by another class; only used when a run file names it
 host_weighting: sfr            # mass | sfr | mass+sfr | none
 window_rest: [-50, 300]        # rest-frame days around t0 to simulate
 model:

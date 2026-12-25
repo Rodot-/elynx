@@ -119,7 +119,8 @@ model_transfer:           # T10: leave one model (or family) of a broad class ou
     SALT: [SNIa-SALT2, SNIa-SALT3, SNIa-Lensed, SNIa-03fg]
     Nugent: [SNIa-91T-Nugent, SNIa-91bg-Nugent, SNIbc-Nugent, SNIcBL-Nugent, SNIIn-Nugent, SNIIP-Nugent,
              SNIIL-Nugent]
-    s11: [SNIbc-s11, SNII-s11]
+    s11: [SNIbc-s11, SNII-s11]       # retired (#124); in datasets made before it
+    P18: [SNIbc-P18, SNII-P18]
     V19: [SNIb+HostXT_V19, SNIc+HostXT_V19, SNIcBL+HostXT_V19, SNII+HostXT_V19, SNIIb+HostXT_V19,
           SNIIn+HostXT_V19]
     Templates: [SNIb-Templates, SNIc-Templates, SNII-Templates]

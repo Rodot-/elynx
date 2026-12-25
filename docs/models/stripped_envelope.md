@@ -107,8 +107,29 @@ SNIcBL+HostXT_V19.
 ```{class-settings} SNIcBL-Nugent
 ```
 
+(model-snibc-p18)=
+## SNIbc-P18
+
+**What it is.** The 15 stripped-envelope templates of {ref}`Pierel et al. (2018) <ref-pierel2018>` (sncosmo
+`snana-*`, version 2.0; 7 Ib and 8 Ic), one drawn per object. They are the SDSS, SNLS and CSP templates (including
+the supernovae of SNIbc-s11) extended to 0.24-2.5 micron, with colours fitted to the best optical and
+near-infrared photometry of each type. It replaces SNIbc-s11 (issue #124).
+
+**Choices and why.** The same brightness, dust and rate as SNIbc-Nugent (and SNIbc-s11), so only the templates
+differ. The templates end at +80 days; after that the flux fades at 0.02 mag/day, a typical stripped-envelope
+late tail.
+
+**Limits.** The near-infrared part is fitted to the average colours of the type. Past 2.5 micron the run's
+`sed_extension` tail is used ({ref}`sed-extension`).
+
+```{class-settings} SNIbc-P18
+```
+
 (model-snibc-s11)=
 ## SNIbc-s11
+
+**Retired.** Replaced by {ref}`model-snibc-p18` (issue #124): it is no longer in `transients` or `all`, but a run file can
+still name it, and datasets made with it can still be extended.
 
 **What it is.** The four stripped-envelope templates of {ref}`Sako et al. (2011) <ref-sako2011>` from SDSS-II
 (sncosmo `s11-2005hl`, `s11-2005hm`, `s11-2006jo` (Ib) and `s11-2006fo` (Ic)), one drawn per object. A model
