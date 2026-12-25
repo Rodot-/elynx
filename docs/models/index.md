@@ -30,8 +30,8 @@ rare
 | Family | Classes |
 |---|---|
 | {doc}`sn_ia` | SNIa-SALT3, SNIa-SALT2, SNIa-BayeSN, SNIa-Hsiao, SNIa-SNEMO, SNIa-91T-Nugent, SNIa-03fg, SNIa-91bg, SNIa-91bg-Nugent, SNIax, SNIa-Lensed |
-| {doc}`stripped_envelope` | SNIb-Templates, SNIc-Templates, SNIb+HostXT_V19, SNIc+HostXT_V19, SNIcBL+HostXT_V19, SNIbc-Nugent, SNIcBL-Nugent, SNIbc-s11 |
-| {doc}`hydrogen_rich` | SNII-NMF, SNII-Templates, SNII+HostXT_V19, SNIIb+HostXT_V19, SNIIP-Nugent, SNIIL-Nugent, SNII-s11, SNIIb-ShockCooling |
+| {doc}`stripped_envelope` | SNIb-Templates, SNIc-Templates, SNIb+HostXT_V19, SNIc+HostXT_V19, SNIcBL+HostXT_V19, SNIbc-Nugent, SNIcBL-Nugent, SNIbc-P18, SNIbc-s11 (retired) |
+| {doc}`hydrogen_rich` | SNII-NMF, SNII-Templates, SNII+HostXT_V19, SNIIb+HostXT_V19, SNIIP-Nugent, SNIIL-Nugent, SNII-P18, SNII-s11 (retired), SNIIb-ShockCooling |
 | {doc}`interacting` | SNIIn-MOSFIT, SNIIn+HostXT_V19, SNIIn-Nugent, SNIbn-CSM, SNIcn-CSM, SNIb-CSMShock, SNIa-CSM |
 | {doc}`luminous_fast` | SLSN-I, SLSN-I-Magnetar, SLSN-II-CSM, SLSN-II-Magnetar, FBOT-Magnetar, LFBOT-Magnetar |
 | {doc}`tde` | TDE |

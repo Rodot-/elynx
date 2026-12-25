@@ -7,16 +7,26 @@ flux over the last ~100 Angstrom::
 
     f_nu(lambda) = f_nu(edge) * (lambda / edge) ** (-index)
 
-``index: 2`` (the default) is the Rayleigh-Jeans tail of a blackbody. Bands are then kept when
-enough of them lies inside [model's blue edge, ``max_wavelength``] (rest frame), and each point
-of PHOT gets ``SIM_SEDEXT``: the share of the band's transmission that fell past the model's red
-edge (0 = all inside the model). The blue edge is unchanged.
+``index: 2`` (the default) is the Rayleigh-Jeans tail of a blackbody; ``index: 1.2`` matches
+real Type II supernovae at 3-5 micron in their first two months (issue #124). Bands are then
+kept when enough of them lies inside [model's blue edge, ``max_wavelength``] (rest frame), and
+each point of PHOT gets ``SIM_SEDEXT``: the share of the band's transmission that fell past the
+model's red edge (0 = all inside the model). The blue edge is unchanged.
+
+With ``late_shape`` (issue #124), supernovae get a measured late-phase shape past 2 micron on top
+of the tail: the median JWST NIRSpec spectrum of SN 2021aefx (SN Ia) or of three Type II SNe at
+250-400 days (``late_ir_shapes.csv``, from ``scripts/build_late_ir_shapes.py``), blended in from
+``late_start`` to ``late_full`` rest-frame days after the model's t0. The tail's power law is
+kept as the reference, so the shape only adds the lines and bumps a smooth tail misses.
 
 Off by default; run files without the key give exactly the same results as before.
 """
 
 from __future__ import annotations
 
+import re
+from functools import lru_cache
+from importlib import resources
 from typing import Any
 
 import numpy as np
@@ -69,6 +79,134 @@ class RedPowerLawTail(FluxExtrapolationModel):
         return anchor[:, np.newaxis] * ratio[np.newaxis, :]
 
 
+#: The shape's reference wavelength [Angstrom]: the shapes are 1 there, and nothing changes bluer.
+LATE_REF = 20000.0
+#: Default late-shape ramp, rest-frame days after t0.
+LATE_START, LATE_FULL = 100.0, 230.0
+#: Which classes get which shape. Interacting SNe (IIn, Ibn, Icn, CSM) and non-SN classes get none.
+LATE_CLASSES = (
+    ("Ia", re.compile(r"^SNIa(?!.*CSM)|^SNIax")),
+    ("II", re.compile(r"^SNI(?:I|b|c)(?!n)(?!.*CSM)")),
+)
+
+
+@lru_cache(maxsize=1)
+def late_shapes() -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """The late-phase shapes shipped with elynx.
+
+    Returns
+    -------
+    dict
+        Shape name ("Ia", "II") -> (rest wavelength [Angstrom], f_nu relative to 2 micron).
+    """
+    text = resources.files("elynx.models").joinpath("late_ir_shapes.csv").read_text()
+    rows = [ln for ln in text.splitlines() if ln and not ln.startswith("#")]
+    head = rows[0].split(",")
+    data = np.array([[float(v) for v in ln.split(",")] for ln in rows[1:]])
+    return {name: (data[:, 0], data[:, i]) for i, name in enumerate(head) if i > 0}
+
+
+def late_shape_name(class_name: str) -> str | None:
+    """The late-phase shape a class gets, or None.
+
+    Parameters
+    ----------
+    class_name : str
+
+    Returns
+    -------
+    str or None
+        "Ia", "II" or None.
+    """
+    for shape, pattern in LATE_CLASSES:
+        if pattern.search(class_name):
+            return shape
+    return None
+
+
+def late_excess(shape: str, index: float, waves: np.ndarray, ref: float) -> np.ndarray:
+    """How much brighter the late shape is than the power-law tail, relative to ``ref``.
+
+    Parameters
+    ----------
+    shape : str
+        "Ia" or "II".
+    index : float
+        The tail's power-law index.
+    waves : ndarray
+        Rest wavelengths [Angstrom].
+    ref : float
+        Where the factor is 1: the larger of the model's red edge and 2 micron [Angstrom].
+
+    Returns
+    -------
+    ndarray
+        Factor for each wavelength: 1 at and below ``ref``; past the shape's last wavelength it
+        stays at its last value (the tail's power law continues).
+    """
+    w, f = late_shapes()[shape]
+
+    def e(x: np.ndarray) -> np.ndarray:
+        x = np.clip(x, LATE_REF, w[-1])
+        return np.interp(x, w, f) / (x / LATE_REF) ** (-index)
+
+    waves = np.asarray(waves, float)
+    out = e(waves) / e(np.array([ref]))
+    return np.where(waves > ref, out, 1.0)
+
+
+class LateShapeSED:
+    """``compute_sed_with_extrapolation`` with the late-phase shape on the red tail.
+
+    Parameters
+    ----------
+    model : object
+        The LightCurveLynx model (its own method is kept and called first).
+    shape : str
+        "Ia" or "II".
+    index : float
+        The tail's power-law index.
+    start, full : float
+        Rest-frame days after t0 where the shape starts to blend in and where it is fully in.
+    """
+
+    def __init__(self, model: Any, shape: str, index: float, start: float, full: float):
+        self.model = model
+        self.inner = model.compute_sed_with_extrapolation
+        self.shape, self.index, self.start, self.full = shape, index, start, full
+
+    def __call__(self, times: Any, wavelengths: Any, graph_state: Any, **kwargs: Any) -> Any:
+        """The model's SED, with the late shape past max(red edge, 2 micron).
+
+        Parameters
+        ----------
+        times : ndarray
+            Rest-frame times [MJD].
+        wavelengths : ndarray
+            Rest-frame wavelengths [Angstrom].
+        graph_state : GraphState
+        **kwargs
+            Passed on.
+
+        Returns
+        -------
+        ndarray
+            T x N fluxes [nJy].
+        """
+        flux = self.inner(times, wavelengths, graph_state, **kwargs)
+        edge = self.model.maxwave(graph_state=graph_state)
+        waves = np.asarray(wavelengths, float)
+        if edge is None or not np.any(waves > max(edge, LATE_REF)):
+            return flux
+        t0 = self.model.get_local_params(graph_state).get("t0") or 0.0
+        phase = np.asarray(times, float) - float(t0)
+        weight = np.clip((phase - self.start) / max(self.full - self.start, 1e-9), 0.0, 1.0)
+        if not np.any(weight > 0):
+            return flux
+        excess = late_excess(self.shape, self.index, waves, max(float(edge), LATE_REF))
+        return flux * (1.0 + weight[:, None] * (excess[None, :] - 1.0))
+
+
 def sed_extension_settings(cfg: dict) -> dict | None:
     """The run's ``sed_extension`` settings, with defaults filled in.
 
@@ -80,7 +218,8 @@ def sed_extension_settings(cfg: dict) -> dict | None:
     Returns
     -------
     dict or None
-        ``{"index": float, "max_wavelength": float or None}``, or None when the option is off.
+        ``{"index": float, "max_wavelength": float or None}``, plus ``late_shape``
+        (``{"start": days, "full": days}``) when that is on; None when the option is off.
 
     Raises
     ------
@@ -94,14 +233,26 @@ def sed_extension_settings(cfg: dict) -> dict | None:
         raw = {}
     if not isinstance(raw, dict):
         raise ValueError(f"sed_extension must be true, false or a mapping, not {raw!r}")
-    unknown = set(raw) - {"index", "max_wavelength"}
+    unknown = set(raw) - {"index", "max_wavelength", "late_shape"}
     if unknown:
         raise ValueError(f"sed_extension: unknown keys {sorted(unknown)}")
     index = float(raw.get("index", 2.0))
     if index <= 0:
         raise ValueError("sed_extension.index must be positive (the tail must fall)")
     wmax = raw.get("max_wavelength")
-    return {"index": index, "max_wavelength": None if wmax is None else float(wmax)}
+    out: dict[str, Any] = {"index": index, "max_wavelength": None if wmax is None else float(wmax)}
+    late = raw.get("late_shape")
+    if late is not None and late is not False:
+        # only added when on, so the settings (part of the dataset's fingerprint) of earlier
+        # runs are unchanged
+        late = {} if late is True else late
+        if not isinstance(late, dict) or set(late) - {"start", "full"}:
+            raise ValueError("sed_extension.late_shape must be true or {start: days, full: days}")
+        start, full = float(late.get("start", LATE_START)), float(late.get("full", LATE_FULL))
+        if full < start:
+            raise ValueError("sed_extension.late_shape: full must not be before start")
+        out["late_shape"] = {"start": start, "full": full}
+    return out
 
 
 def apply_sed_extension(spec: Any, cfg: dict) -> None:
@@ -125,6 +276,12 @@ def apply_sed_extension(spec: Any, cfg: dict) -> None:
     if settings is None:
         return
     spec.model._wave_extrap_after = RedPowerLawTail(settings["index"])
+    late = settings.get("late_shape")
+    shape = late_shape_name(spec.name) if late else None
+    if late and shape and hasattr(spec.model, "compute_sed_with_extrapolation"):
+        spec.model.compute_sed_with_extrapolation = LateShapeSED(
+            spec.model, shape, settings["index"], late["start"], late["full"]
+        )
     own = spec.wave_range
     top = settings["max_wavelength"] or np.inf
 

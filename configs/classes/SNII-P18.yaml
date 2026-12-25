@@ -1,0 +1,21 @@
+# Type II-P templates of Pierel et al. 2018 (sncosmo "snana-*" version 2.0: 24 II-P), one drawn per object. The SDSS,
+# SNLS and CSP templates (the same SNe as SNII-s11 and SNII-Templates) extended to 0.24-2.5 micron, with colours
+# fitted to the best optical + NIR photometry; used for JWST and Roman simulations. Replaces SNII-s11, which stops
+# at 1.49 micron (issue #124). Luminosity function and rate share as SNIIP-Nugent; WV07-like host extinction.
+# The templates end at +80 d; after that the flux fades at the cobalt-56 rate.
+name: SNII-P18
+gentype: 135
+classid: 2224
+category: transient
+host_weighting: sfr
+window_rest: [-20, 300]
+model:
+  kind: sncosmo_templates
+  sources: [snana-2004hx@2.0, snana-2005gi@2.0, snana-2006gq@2.0, snana-2006kn@2.0, snana-2006jl@2.0, snana-2006iw@2.0, snana-2006kv@2.0, snana-2006ns@2.0, snana-2007iz@2.0, snana-2007nr@2.0, snana-2007kw@2.0, snana-2007ky@2.0, snana-2007lj@2.0, snana-2007lb@2.0, snana-2007ll@2.0, snana-2007nw@2.0, snana-2007ld@2.0, snana-2007md@2.0, snana-2007lz@2.0, snana-2007lx@2.0, snana-2007og@2.0, snana-2007ny@2.0, snana-2007nv@2.0, snana-2007pg@2.0]   # 2007ms (II-pec) left out
+  normalize: {mean: -16.75, sigma: 0.9}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+time_extrapolation: {after_mag_per_day: 0.0098}   # Co-56 decay
+rate: {model: cc_s15, scale: 0.25}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: sfr, mass_power: 0.16, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

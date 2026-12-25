@@ -2,6 +2,25 @@
 
 See PLAN.md for the approved plan.  This file records decisions, substitutions and status.
 
+## 2026-12-25: infrared tail vs JWST spectra; late-phase shape (issue #124)
+
+- Data: `<data>/jwst_sn_spectra/` (27 NIRSpec x1d files from MAST, 8.4 MB): SN 2021aefx (prism; +273, +390,
+  +778, +1042, +1170 d), SN 2022acko (+49, +369), SN 2023ixf (+34, +253, +374, +601, +724, +1067), SN 2024ggi
+  (+55, +286, +386); G235M + G395M for the Type IIs. Days after explosion (EXPLOSION in the build script).
+- Early Type II (33-55 d): f_nu ~ lambda^-1.2 matches F356W/F444W to ~0.05 mag (index 1.15-1.35 per band/SN).
+  User OK'd index 1.2 for the training run file (2026-12-25, #124).
+- Late shape: medians of the 240-400 d epochs, 2.0-5.1 micron, 1 at 2 micron. Leave-one-out on Type II: mean
+  |real - model| past 2.5 micron 1.3 mag (tail only) -> 0.6 mag (with shape), 30 band/epoch comparisons;
+  SN-to-SN scatter ~0.5 mag. SN Ia: only 2021aefx, in-sample within 0.2 mag.
+- Small run (100/class, Rubin + JWST, shape on vs off, same seed): only JWST late points change (about a quarter
+  of them, up to 2 mag); SNIIn-MOSFIT and all Rubin points identical; SNIa-Lensed gets it too.
+- Pierel 2018 (user, PR #193, 2026-12-25: "Replace and do it in this PR"; Ib/c with the Type II shape: "Yes"):
+  SNII-P18 (24 II-P, gentype 135) and SNIbc-P18 (7 Ib + 8 Ic, gentype 126) replace SNII-s11 / SNIbc-s11, which
+  are `retired: true` (not in transients/all; hash unchanged so add-survey on TRAIN_03_dev still works).
+  Templates cached in `<data>/cache/sncosmo/models/pierel/`. 100/class test (Rubin+JWST+Roman, z 0.02-0.3):
+  JWST points mostly from the tail 0.67 (s11) -> 0.40 (P18); LSST detections SNII 2967 -> 2163, SNIbc 2152 ->
+  1803 (same normalize, different colours).
+
 ## 2026-12-23: T11 with T8's network (issue #163)
 
 - `elynx bench survey-model-transfer-nn` (report `T11nn`), JWST + Roman, 7 families, 3 seeds: 2 h on the main

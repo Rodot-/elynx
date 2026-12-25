@@ -383,7 +383,8 @@ def library_from_sncosmo(
     Parameters
     ----------
     sources : list of str
-        sncosmo source names.
+        sncosmo source names; ``name@version`` picks a version (for example ``snana-2004hx@2.0``,
+        Pierel et al. 2018).
     name : str, default "sncosmo"
     phase_range, wave_range : tuple of float, optional
         Cut the templates to these ranges.
@@ -396,7 +397,8 @@ def library_from_sncosmo(
     types = {m["name"]: m.get("type", "") for m in reg}
     phases, waves, fluxes, rows = [], [], [], []
     for k, src_name in enumerate(sources):
-        src = sncosmo.get_source(src_name)
+        base, _, version = src_name.partition("@")
+        src = sncosmo.get_source(base, version=version or None)
         ph = np.asarray(src._phase, float)
         wv = np.asarray(src._wave, float)
         if phase_range is not None:
@@ -408,7 +410,7 @@ def library_from_sncosmo(
         phases.append(ph)
         waves.append(wv)
         fluxes.append(fl / peak if peak > 0 else fl)  # arbitrary units: rescaled by ``normalize``
-        rows.append({"file": src_name, "index": k, "subtype": str(types.get(src_name, src_name))})
+        rows.append({"file": src_name, "index": k, "subtype": str(types.get(base, src_name))})
     lib = TemplateLibrary(name, phases, waves, fluxes, pd.DataFrame(rows), 1.0)
     lib.raw_flux_scale = 1.0
     lib.compute_peak_absmag()

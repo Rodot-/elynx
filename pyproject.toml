@@ -25,7 +25,7 @@ version = {attr = "elynx.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-elynx = ["output_format.txt", "ghost_grids.json"]
+elynx = ["output_format.txt", "ghost_grids.json", "models/late_ir_shapes.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,21 @@
+# Stripped-envelope templates of Pierel et al. 2018 (sncosmo "snana-*" version 2.0: 7 Ib, 8 Ic), one drawn per
+# object. The SDSS, SNLS and CSP templates (including the SNe of SNIbc-s11) extended to 0.24-2.5 micron, with
+# colours fitted to the best optical + NIR photometry. Replaces SNIbc-s11, which stops at 1.49 micron (issue #124).
+# Luminosity function and rate share as SNIbc-Nugent; WV07-like host extinction.
+# The templates end at +80 d; after that the flux fades at 0.02 mag/day (stripped-envelope late tail).
+name: SNIbc-P18
+gentype: 126
+classid: 2223
+category: transient
+host_weighting: sfr
+window_rest: [-20, 300]
+model:
+  kind: sncosmo_templates
+  sources: [snana-2004gv@2.0, snana-2006ep@2.0, snana-2007y@2.0, snana-2004ib@2.0, snana-2005hm@2.0, snana-2006jo@2.0, snana-2007nc@2.0, snana-2004fe@2.0, snana-2004gq@2.0, snana-sdss004012@2.0, snana-2006fo@2.0, snana-sdss014475@2.0, snana-2006lc@2.0, snana-04d1la@2.0, snana-04d4jv@2.0]   # 7 Ib, then 8 Ic
+  normalize: {mean: -17.5, sigma: 0.8}
+host_dust: {wv07: true, av_max: 3.0, rv: 3.1}
+time_extrapolation: {after_mag_per_day: 0.02}
+rate: {model: cc_s15, scale: 0.0915}
+# Per-class host model, used only with hosts.class_models: true (docs/hosts.md;
+# SCOTCH, Lokken et al. 2023). Existing run files leave it off.
+host_model: {base: sfr, mass_power: 0.36, ssfr_cut: -11.5, placement: {light_fraction: [0.0, 1.0], hostless_ddlr: 4.0}}

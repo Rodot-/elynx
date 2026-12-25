@@ -318,6 +318,12 @@ Opportunity program*, [arXiv:2411.04793](https://arxiv.org/abs/2411.04793).
 ApJ 923, 265, [arXiv:2104.07795](https://arxiv.org/abs/2104.07795).
 *Used in:* SNIa-SALT3, SNIa-Lensed ({doc}`classes`).
 
+(ref-pierel2018)=
+**Pierel, J. D. R., et al. 2018**, *Extending Supernova Spectral Templates for Next-generation Space Telescope
+Observations*, PASP 130, 114504, [arXiv:1808.02534](https://arxiv.org/abs/1808.02534). Templates in sncosmo
+(`snana-*`, version 2.0).
+*Used in:* classes SNII-P18 and SNIbc-P18 ({doc}`classes`).
+
 (ref-pierel2022)=
 **Pierel, J. D. R., et al. 2022**, *SALT3-NIR: Taking the Open-source Type Ia Supernova Model to Longer
 Wavelengths for Next-generation Cosmological Measurements*, ApJ 939, 11,
@@ -375,7 +381,7 @@ Files from SNANA's `SNDATA_ROOT` (Zenodo).
 (ref-sako2011)=
 **Sako, M., et al. 2011**, *Photometric Type Ia Supernova Candidates from the Three-year SDSS-II SN Survey Data*,
 ApJ 738, 162, [arXiv:1107.5106](https://arxiv.org/abs/1107.5106). Templates in sncosmo (`s11-*`).
-*Used in:* classes SNII-s11 and SNIbc-s11 ({doc}`classes`).
+*Used in:* classes SNII-s11 and SNIbc-s11 (retired; {doc}`classes`).
 
 (ref-saunders2018)=
 **Saunders, C., et al. 2018**, *SNEMO: Improved Empirical Models for Type Ia Supernovae*, ApJ 869, 167,

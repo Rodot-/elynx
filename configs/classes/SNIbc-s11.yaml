@@ -5,6 +5,7 @@ name: SNIbc-s11
 gentype: 125
 classid: 2223
 category: transient
+retired: true      # replaced by SNIbc-P18 (issue #124); kept so datasets made with it can still be extended
 host_weighting: sfr
 window_rest: [-20, 300]
 model:

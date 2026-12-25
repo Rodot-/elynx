@@ -63,9 +63,11 @@ window:
                                  # random_offset_days: 60 -> shift that span by up to +-60 d
 
 min_band_coverage: 0.95          # fraction of a passband that must lie in the model's rest-frame range
-sed_extension: null              # true or {index: 2, max_wavelength: null}: extend spectra past their red
-                                 # edge (f_nu ~ lambda^-index, 2 = Rayleigh-Jeans) so infrared bands are kept;
-                                 # PHOT gets SIM_SEDEXT, the band's share past the edge (issue #32; docs/simulation.md)
+sed_extension: null              # true or {index: 2, max_wavelength: null, late_shape: false}: extend spectra past
+                                 # their red edge (f_nu ~ lambda^-index, 2 = Rayleigh-Jeans; 1.2 fits JWST spectra)
+                                 # so infrared bands are kept; late_shape: true adds JWST's late-phase SN shape
+                                 # at 2-5 micron. PHOT gets SIM_SEDEXT, the band's share past the edge
+                                 # (issues #32, #124; docs/simulation.md)
 atmosphere_per_visit: false      # true: made-up ground surveys with an atmosphere get one per visit (airmass from
                                  # the site and the object's declination; calibrated on a G star). PHOT gets
                                  # SIM_AIRMASS, SIM_PWV_MM, SIM_ATM_DMAG (issue #57; docs/madeup_surveys.md)

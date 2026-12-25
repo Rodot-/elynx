@@ -1,4 +1,4 @@
-"""Model-variant classes from issue #32: s11 templates and SNEMO."""
+"""Model-variant classes from issue #32: s11 templates and SNEMO; Pierel 2018 templates (#124)."""
 
 import numpy as np
 import pytest
@@ -33,6 +33,27 @@ def test_snemo_sample_brightness():
 def test_s11_classes_build(cls):
     spec = build_model(load_class_config(cls))
     assert len(spec.meta["sncosmo_sources"]) == 4
+
+
+@pytest.mark.parametrize("cls,n", [("SNII-P18", 24), ("SNIbc-P18", 15)])
+def test_p18_classes_build(cls, n):
+    """Pierel et al. 2018 templates (sncosmo version 2.0), to 2.5 micron (issue #124)."""
+    spec = build_model(load_class_config(cls))
+    assert len(spec.meta["sncosmo_sources"]) == n
+    assert all(s.endswith("@2.0") for s in spec.meta["sncosmo_sources"])
+    lo, hi = spec.wave_range({"selected_template": 0})
+    assert lo < 3000 and hi >= 24900
+
+
+def test_retired_classes_only_by_name():
+    from elynx.pipeline import resolve_classes
+
+    for spec in ("transients", "all"):
+        names = resolve_classes(spec)
+        assert "SNII-P18" in names and "SNIbc-P18" in names
+        assert "SNII-s11" not in names and "SNIbc-s11" not in names
+    assert resolve_classes(["SNII-s11"]) == ["SNII-s11"]
+    assert load_class_config("SNII-s11")["retired"] is True
 
 
 @pytest.mark.skipif(not SNEMO_TABLE.exists(), reason="run scripts/fetch_snemo_coeffs.py")

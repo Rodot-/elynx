@@ -88,8 +88,30 @@ WV07 host dust; rate 7.5% of core-collapse SNe.
 ```{class-settings} SNIIL-Nugent
 ```
 
+(model-snii-p18)=
+## SNII-P18
+
+**What it is.** The 24 Type II-P templates of {ref}`Pierel et al. (2018) <ref-pierel2018>` (sncosmo `snana-*`,
+version 2.0), one drawn per object. They are the SDSS, SNLS and CSP templates (the same supernovae as SNII-s11 and
+SNII-Templates) extended to 0.24-2.5 micron, with colours fitted to the best optical and near-infrared photometry
+of each type; they were made for JWST and Roman simulations. It replaces SNII-s11 (issue #124).
+
+**Choices and why.** The same brightness, dust and rate as SNIIP-Nugent (and SNII-s11), so only the templates
+differ. The one peculiar template (`snana-2007ms`, II-pec) is left out. The templates end at +80 days; after that
+the flux fades at the cobalt-56 rate (0.0098 mag/day).
+
+**Limits.** The near-infrared part is fitted to the average colours of the type, not measured for each supernova;
+the fade after +80 days skips the drop at the end of the plateau. Past 2.5 micron the run's `sed_extension` tail
+is used ({ref}`sed-extension`).
+
+```{class-settings} SNII-P18
+```
+
 (model-snii-s11)=
 ## SNII-s11
+
+**Retired.** Replaced by {ref}`model-snii-p18` (issue #124): it is no longer in `transients` or `all`, but a run file can
+still name it, and datasets made with it can still be extended.
 
 **What it is.** The four Type II templates of {ref}`Sako et al. (2011) <ref-sako2011>` from SDSS-II (II-P:
 sncosmo `s11-2005lc`, `s11-2005gi`, `s11-2006jl`; II-L/P: `s11-2004hx`), one drawn per object. A model

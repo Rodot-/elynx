@@ -88,9 +88,9 @@ redshift, so nearby objects get no Roman F129-F184, Euclid J/H or JWST points fr
 | 0.92 micron | SNIa-SALT2 |
 | 1.1 micron | most ELAsTiCC SNANA libraries (SLSN-I, TDE, PISN, ILOT, CART, SNIIn-MOSFIT, the `+HostXT_V19` classes) |
 | 1.15-1.2 micron | SNII-NMF, SNII/SNIb/SNIc-Templates, SNIa-91bg |
-| 1.49 micron | SNII-s11, SNIbc-s11 |
+| 1.49 micron | SNII-s11, SNIbc-s11 (retired) |
 | 1.85-2.0 micron | SNIa-BayeSN, SNIa-SALT3, SNIa-SNEMO, SNIa-Lensed |
-| 2.3-3.0 micron | KN_B19, SNIax, the Nugent and Hsiao templates, the redback classes, KN_K17 |
+| 2.3-3.0 micron | KN_B19, SNIax, SNII-P18, SNIbc-P18 (2.5), the Nugent and Hsiao templates, the redback classes, KN_K17 |
 
 With `sed_extension: true` the spectrum continues past the red edge as a falling power law in f_nu,
 matched to the model's mean flux over its last 100 Angstrom:
@@ -111,12 +111,63 @@ red edge (0: the band is inside the model; 1: the flux is all from the tail).
 - **Changes the sample:** a run with the option gives the trigger survey more bands (for example LSST
   y for SALT2), so which objects pass the trigger and their random numbers can change. Runs without
   the key give exactly the same results as before.
-- **The training run file** (`configs/runs/training.yaml`, ELYNX_FULL_01) turns it on, with the default
-  index and no wavelength limit. No PHOTFLAG bit is set; cut on `SIM_SEDEXT` instead.
-- **Past about 3 micron** real supernovae have strong lines and sometimes dust emission that the tail
-  doesn't have. Issue #124 collects infrared data and models to replace the tail there.
-- **Same setting for every run of a dataset:** it is a compatibility key, so `add-survey` and appended
-  runs use the dataset's setting (and refuse a run file with a different one).
+- **The training run file** (`configs/runs/training.yaml`, ELYNX_FULL_01) turns it on with `index: 1.2`
+  and the late-phase shape (below), and no wavelength limit. No PHOTFLAG bit is set; cut on `SIM_SEDEXT`
+  instead.
+- **Same setting for every run of a dataset:** see the end of this section.
+
+### How far off the tail is: real JWST spectra
+
+Issue [#124](https://github.com/Rodot-/elynx/issues/124) compared the tail with every public JWST NIRSpec
+spectrum of four nearby supernovae: SN 2021aefx (SN Ia) and SN 2022acko, SN 2023ixf and SN 2024ggi (Type II).
+Each spectrum was cut at a model edge, continued as the tail, and the JWST band fluxes compared. With the edge at
+2.5 micron (real minus tail, in magnitudes; negative means the real supernova is brighter):
+
+| Supernova | Days after explosion | F277W | F356W | F444W |
+|---|---|---|---|---|
+| Type II (3 SNe) | 33-55 | −0.1 | −0.3 | −0.5 |
+| Type II (3 SNe) | 250-390 | −0.2 to +0.2 | −0.2 to −1.2 | −2.2 to −2.4 |
+| SN Ia (2021aefx) | 274, 390 | −1.6 | −2.9 | −3.1 |
+
+- **The λ⁻² tail is always too faint**, and much too faint at late phases.
+- **Early phases:** a shallower tail, `index: 1.2`, matches the three Type II SNe in F356W and F444W to about
+  0.05 mag. No early JWST spectrum of an SN Ia or Ib/c is public yet, so 1.2 is used for every class.
+- **Late phases:** no power law works: emission lines, the CO band at 4.6 micron and new dust make the SN
+  1-3 mag brighter at 3.5-5 micron.
+
+### Late-phase shape
+
+With `late_shape`, supernovae get a measured shape past 2 micron on top of the tail at late phases:
+
+```yaml
+sed_extension:
+  index: 1.2
+  late_shape: true           # or {start: 100, full: 230}: rest-frame days after the model's t0
+```
+
+- **The shapes** (`src/elynx/models/late_ir_shapes.csv`, made by `scripts/build_late_ir_shapes.py`) are the
+  median JWST spectra at 250-400 days after explosion, 2.0-5.1 micron: SN 2021aefx at +273 and +390 days for
+  SNe Ia, and SN 2022acko (+369), SN 2023ixf (+253, +374) and SN 2024ggi (+286, +386) for Type II.
+- **How it's applied:** past the larger of the model's red edge and 2 micron, the tail is multiplied by how much
+  brighter the shape is than the same power law (1 at that wavelength, so there's no jump). Past 5.1 micron the
+  power law continues. Nothing changes inside the model's own range.
+- **When:** blended in linearly from `start` (100 days after t0) to `full` (230 days). For most models t0 is
+  near peak, so that's about 115-250 days after explosion. Before `start` the tail is unchanged.
+- **Which classes:** SNe Ia (every `SNIa-*` class except SNIa-CSM, and SNIax) get the SN Ia shape. Type II and
+  stripped-envelope SNe (`SNII*`, `SNIb*`, `SNIc*`, except the interacting IIn, Ibn, Icn and CSM classes) get
+  the Type II shape; no late JWST spectrum of an SN Ib/c is public yet, so this is an approximation for them.
+  Other classes keep the plain tail.
+- **How good it is:** for Type II, building the shape without one supernova and testing it on that one, the
+  band error past 2.5 micron drops from 1.3 to 0.6 mag on average (30 band and epoch comparisons). The
+  supernova-to-supernova scatter (about 0.5 mag) stays. For SNe Ia there's only one supernova, so it can't be
+  tested this way.
+- **For ELYNX_FULL_01** the JWST follow-up ends 180 days after the trigger, so the shape is mostly partly
+  blended in.
+
+### Same setting for every run of a dataset
+
+`sed_extension` is a compatibility key, so `add-survey` and appended runs use the dataset's setting (and
+refuse a run file with a different one).
 
 
 ## False (bogus) detections

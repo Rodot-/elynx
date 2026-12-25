@@ -205,14 +205,16 @@ def resolve_classes(spec: str | Iterable[str] | None) -> list[str]:
     -------
     list of str
     """
+    # retired classes (replaced by another; issue #124) are only used when named
     if spec in (None, "transients", "transient"):
         return [
             c
             for c in available_classes()
             if load_class_config(c).get("category", "transient") == "transient"
+            and not load_class_config(c).get("retired", False)
         ]
     if spec == "all":
-        return available_classes()
+        return [c for c in available_classes() if not load_class_config(c).get("retired", False)]
     if isinstance(spec, str):
         return [s.strip() for s in spec.split(",")]
     return list(spec)
@@ -322,10 +324,11 @@ def zmax_cache_key(cfg: dict) -> str:
 def _class_hash(ccfg) -> str:
     """Short hash of a class config (cache keys must change when the model changes).
 
-    ``host_model`` is left out: it doesn't change the light-curve model, and leaving it out keeps
-    the keys (and the cached redshift limits) of datasets made before it existed.
+    ``host_model`` and ``retired`` are left out: they don't change the light-curve model, and
+    leaving them out keeps the keys (and the cached redshift limits) of datasets made before they
+    existed, so ``add-survey`` still works on a dataset with a class retired later.
     """
-    model_only = {k: v for k, v in ccfg.items() if k != "host_model"}
+    model_only = {k: v for k, v in ccfg.items() if k not in ("host_model", "retired")}
     return hashlib.md5(json.dumps(model_only, sort_keys=True, default=str).encode()).hexdigest()[
         :8
     ]
