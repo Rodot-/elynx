@@ -141,6 +141,8 @@ settings:
 - {key: hosts.class_models, type: bool, default: false, group: Hosts,
    help: "Use each class's host_model section (SCOTCH-style hosts, placement, hostless)"}
 - {key: hosts.sed, type: bool, default: false, group: Hosts, help: "Store each host's spectrum"}
+- {key: hosts.sed_model, type: choice, default: eazy, choices: [eazy, lephare], group: Hosts,
+   help: "Host spectra from EAZY templates, or from COSMOS2020's LePhare BC03 best fits"}
 - {key: hosts.safe_columns, type: bool, default: false, group: Hosts,
    help: "Extra host-truth columns (SIM_HOST_ZLIB, SIM_HOST_OBJID, REDSHIFT_FINAL_SOURCE)"}
 - {key: hosts.specz.model, type: choice, default: simple, choices: [simple, tides, elasticc], group: Hosts, common: true,

@@ -18,10 +18,10 @@ The templates are downloaded once from EAZY's public GitHub repository into
 from __future__ import annotations
 
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -487,7 +487,10 @@ def fit_info(path: str | None = None) -> dict:
 
 
 def object_columns(
-    head: pd.DataFrame, cosmo: object, fit: pd.DataFrame | None = None
+    head: pd.DataFrame,
+    cosmo: object,
+    fit: pd.DataFrame | None = None,
+    model: str = "eazy",
 ) -> pd.DataFrame:
     """HEAD columns with each object's host spectrum: 13 weights and the template redshift.
 
@@ -507,12 +510,20 @@ def object_columns(
         The dataset's cosmology.
     fit : pandas.DataFrame or None, default None
         Fitted weights (:func:`load_fit`); None: the default file.
+    model : {"eazy", "lephare"}, default "eazy"
+        ``lephare`` also adds the ``SIM_HOSTSED_LP_*`` columns: the host's LePhare BC03 best
+        fit from COSMOS2020 (:mod:`elynx.hostsed_lephare`, issue #115), used for the spectrum
+        where present. The EAZY columns are always written (hosts without a LePhare fit, such as
+        the NSA galaxies, use them).
 
     Returns
     -------
     pandas.DataFrame
-        ``SIM_HOSTSED_C00``..``C12`` and ``SIM_HOSTSED_ZTEMPL``, in the order of ``head``.
+        ``SIM_HOSTSED_C00``..``C12`` and ``SIM_HOSTSED_ZTEMPL`` (and, with ``lephare``,
+        ``SIM_HOSTSED_LP_*``), in the order of ``head``.
     """
+    if model not in ("eazy", "lephare"):
+        raise ValueError(f"hosts.sed_model must be 'eazy' or 'lephare', not {model!r}")
     import pandas as pd
 
     fit = load_fit() if fit is None else fit
@@ -541,7 +552,43 @@ def object_columns(
         ztempl[idx] = r["z"].to_numpy(float)
     out = pd.DataFrame(weights, columns=list(WEIGHT_COLUMNS), index=head.index)
     out[ZTEMPLATE_COLUMN] = ztempl
+    if model == "lephare":
+        from elynx import hostsed_lephare
+
+        all_ids = np.where(have, ids, -1)
+        lp = hostsed_lephare.object_columns(head, all_ids, cosmo)
+        out = pd.concat([out, lp], axis=1)
     return out
+
+
+def row_spectrum(row: Mapping[str, Any], wave: np.ndarray | None = None) -> np.ndarray | None:
+    """One object's observed host spectrum from its HEAD values.
+
+    Uses the LePhare columns (``SIM_HOSTSED_LP_*``) when the object has them, otherwise the
+    EAZY weights.
+
+    Parameters
+    ----------
+    row : mapping
+        HEAD values (dict or Series) with ``SIM_REDSHIFT_CMB`` and the HOSTSED columns.
+    wave : numpy.ndarray or None, default None
+        Observed wavelengths [Angstrom]; None: :data:`SPECTRUM_WAVE`.
+
+    Returns
+    -------
+    numpy.ndarray or None
+        f_nu [microjansky], or None if the object has no host spectrum.
+    """
+    from elynx import hostsed_lephare
+
+    z = float(row[REDSHIFT_COLUMN])
+    if hostsed_lephare.has_params(row):
+        return hostsed_lephare.host_sed(hostsed_lephare.row_params(row), z, wave)
+    zt = float(row.get(ZTEMPLATE_COLUMN, -999))
+    w = np.array([float(row.get(c, -999)) for c in WEIGHT_COLUMNS])
+    if zt <= -900 or not np.all(w > -900):
+        return None
+    return host_sed(w, z, wave, z_template=zt)
 
 
 def object_spectra(head: pd.DataFrame, wave: np.ndarray | None = None) -> np.ndarray:
@@ -551,7 +598,8 @@ def object_spectra(head: pd.DataFrame, wave: np.ndarray | None = None) -> np.nda
     ----------
     head : pandas.DataFrame
         HEAD rows with ``SIM_HOSTSED_C00``..``C12``, ``SIM_HOSTSED_ZTEMPL`` and
-        ``SIM_REDSHIFT_CMB``.
+        ``SIM_REDSHIFT_CMB``; the LePhare columns (``SIM_HOSTSED_LP_*``) are used instead of the
+        weights where present.
     wave : numpy.ndarray or None, default None
         Observed wavelengths [Angstrom]; None: :data:`SPECTRUM_WAVE`.
 
@@ -560,12 +608,20 @@ def object_spectra(head: pd.DataFrame, wave: np.ndarray | None = None) -> np.nda
     numpy.ndarray
         float32 f_nu [microjansky], shape (n_objects, n_wave); NaN for objects without a host.
     """
+    from elynx import hostsed_lephare
+
     wave = SPECTRUM_WAVE if wave is None else np.asarray(wave, float)
     w = head[list(WEIGHT_COLUMNS)].to_numpy(float)
     zt = head[ZTEMPLATE_COLUMN].to_numpy(float)
     z = head[REDSHIFT_COLUMN].to_numpy(float)
     out = np.full((len(head), len(wave)), np.nan, dtype=np.float32)
-    for i in np.flatnonzero((zt > -900) & np.all(w > -900, axis=1)):
+    lp = np.zeros(len(head), bool)
+    if all(c in head for c in hostsed_lephare.HEAD_COLUMNS):
+        v = head[list(hostsed_lephare.HEAD_COLUMNS)].to_numpy(float)
+        lp = (v[:, 0] >= 1) & (v[:, -1] > 0)
+        for i in np.flatnonzero(lp):
+            out[i] = hostsed_lephare.host_sed(tuple(v[i]), z[i], wave)
+    for i in np.flatnonzero((zt > -900) & np.all(w > -900, axis=1) & ~lp):
         out[i] = host_sed(w[i], z[i], wave, z_template=zt[i])
     return out
 

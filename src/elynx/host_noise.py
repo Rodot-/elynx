@@ -216,13 +216,7 @@ def host_info(head: dict, library, use_spectrum: bool = False) -> dict | None:
     if use_spectrum:
         from elynx import hostsed
 
-        zt = float(head.get(hostsed.ZTEMPLATE_COLUMN, -999))
-        w = np.array([float(head.get(c, -999)) for c in hostsed.WEIGHT_COLUMNS])
-        out["spectrum"] = (
-            hostsed.host_sed(w, float(head[hostsed.REDSHIFT_COLUMN]), SPECTRUM_GRID, z_template=zt)
-            if zt > -900 and np.all(w > -900)
-            else None
-        )
+        out["spectrum"] = hostsed.row_spectrum(head, SPECTRUM_GRID)
     return out
 
 
