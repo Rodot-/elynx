@@ -739,6 +739,7 @@ def add_host_seds(
     classes: list[str] | None = None,
     fit_path: Path | None = None,
     log: Callable[[str], object] = print,
+    model: str = "eazy",
 ) -> dict:
     """Add each object's host spectrum to an existing dataset (no other value changes).
 
@@ -756,6 +757,10 @@ def add_host_seds(
         Fitted weights; None: ``$ELYNX_DATA_DIR/hosts/cosmos2020_seds.parquet``.
     log : callable, default print
         Progress messages.
+    model : {"eazy", "lephare"}, default "eazy"
+        ``lephare`` also adds the ``SIM_HOSTSED_LP_*`` columns and makes the spectra from them
+        where a host has a LePhare fit (:mod:`elynx.hostsed_lephare`, issue #115). With ``eazy``,
+        LePhare columns left by an earlier run are set to -999.
 
     Returns
     -------
@@ -799,7 +804,13 @@ def add_host_seds(
         heads = []
         for stem in chunk_stems(mdir):
             head = read_chunk(mdir, stem)["head"]
-            cols = object_columns(head, cosmo, fit)
+            cols = object_columns(head, cosmo, fit, model=model)
+            if model == "eazy":
+                from elynx.hostsed_lephare import HEAD_COLUMNS as LP_COLUMNS
+
+                for c in LP_COLUMNS:
+                    if c in head:
+                        cols[c] = -999.0
             fmt = chunk_format(mdir, stem)
             if fmt in ("both", "parquet"):
                 _rewrite_head_parquet(mdir / "parquet" / f"{stem}_HEAD.parquet", cols)
@@ -826,6 +837,7 @@ def add_host_seds(
         "version": VERSION,
         "made": made,
         "template_set": TEMPLATE_SET,
+        "sed_model": model,
         "fit_file": FIT_FILE if fit_path is None else str(Path(fit_path).name),
         "fit": {
             k: v
@@ -842,12 +854,12 @@ def add_host_seds(
     with open(ddir / "A_HISTORY.TXT", "a") as fh:
         fh.write(
             f"{made} add-host-seds: {n_host} of {n_obj} objects with a host spectrum "
-            f"({TEMPLATE_SET}, version {VERSION})\n"
+            f"({TEMPLATE_SET}, {model}, version {VERSION})\n"
         )
     recipe.record_done(
         ddir,
         "host_seds",
-        {"classes": classes, "fit_file": summary["fit_file"], "version": VERSION},
+        {"classes": classes, "fit_file": summary["fit_file"], "version": VERSION, "model": model},
         made=done,
         log=log,
     )

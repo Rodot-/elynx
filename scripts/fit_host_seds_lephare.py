@@ -65,26 +65,42 @@ def band_fluxes(model: int, age: float, ebv: float, law: int, z: float) -> np.nd
     return out
 
 
-def _fit_chunk(args: tuple) -> tuple:
-    """Scale, chi2, band count and model fluxes for a chunk of galaxies."""
-    par, z, flux, err = args
-    n = len(z)
-    scale, chi2, nb = np.full(n, np.nan), np.full(n, np.nan), np.zeros(n, int)
-    model = np.full_like(flux, np.nan)
-    for i in range(n):
-        ok = np.isfinite(flux[i]) & np.isfinite(err[i])
-        nb[i] = ok.sum()
-        if nb[i] < 3 or not np.all(np.isfinite(par[i])):
-            continue
-        m = band_fluxes(int(par[i, 0]), par[i, 1], par[i, 2], int(par[i, 3]), z[i])
-        w = 1.0 / err[i, ok] ** 2
-        den = float(np.sum(w * m[ok] ** 2))
-        if den <= 0:
-            continue
-        scale[i] = max(float(np.sum(w * m[ok] * flux[i, ok])) / den, 0.0)
-        model[i] = scale[i] * m
-        chi2[i] = float(np.sum(((model[i, ok] - flux[i, ok]) / err[i, ok]) ** 2))
-    return scale, chi2, nb, model
+def _chunk_fluxes(args: tuple) -> np.ndarray:
+    """Unscaled band fluxes for a chunk of galaxies (NaN rows where a value is missing)."""
+    par, z = args
+    out = np.full((len(z), len(_FILTERS)), np.nan)
+    for i in range(len(z)):
+        if np.all(np.isfinite(par[i])) and np.isfinite(z[i]):
+            out[i] = band_fluxes(int(par[i, 0]), par[i, 1], par[i, 2], int(par[i, 3]), z[i])
+    return out
+
+
+def fit_scales(m: np.ndarray, flux: np.ndarray, err: np.ndarray) -> tuple:
+    """One non-negative scale per galaxy by weighted least squares (vectorized).
+
+    Parameters
+    ----------
+    m : numpy.ndarray
+        Unscaled model band fluxes, shape (n, n_bands).
+    flux, err : numpy.ndarray
+        Measured fluxes and errors, same shape (NaN: missing).
+
+    Returns
+    -------
+    scale, chi2 : numpy.ndarray
+    nb : numpy.ndarray
+        Bands used per galaxy.
+    """
+    ok = np.isfinite(flux) & np.isfinite(err) & np.isfinite(m)
+    w = np.where(ok, 1.0 / np.where(ok, err, 1.0) ** 2, 0.0)
+    mm, ff = np.where(ok, m, 0.0), np.where(ok, flux, 0.0)
+    den = np.sum(w * mm**2, axis=1)
+    nb = ok.sum(axis=1)
+    good = (den > 0) & (nb >= 3)
+    scale = np.full(len(m), np.nan)
+    scale[good] = np.clip(np.sum(w * mm * ff, axis=1)[good] / den[good], 0.0, None)
+    chi2 = np.where(good, np.sum(w * (scale[:, None] * mm - ff) ** 2, axis=1), np.nan)
+    return scale, chi2, nb
 
 
 def main() -> None:
@@ -96,6 +112,13 @@ def main() -> None:
     ap.add_argument("--hostsdir", default=str(data_dir() / "hosts"))
     ap.add_argument("--limit", type=int, default=0, help="fit only the first N galaxies (tests)")
     ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument(
+        "--zp-iterations",
+        type=int,
+        default=30,
+        help="most passes of per-band zero-point corrections (0: none; default 30)",
+    )
+    ap.add_argument("--zp-tol", type=float, default=0.002, help="stop below this change [mag]")
     a = ap.parse_args()
 
     hdir = Path(a.hostsdir)
@@ -123,11 +146,36 @@ def main() -> None:
     order = np.lexsort((par[:, 2], par[:, 1], par[:, 0]))
     chunks = np.array_split(order, max(1, len(order) // 2000))
     with Pool(a.jobs, initializer=_init, initargs=(bands,)) as pool:
-        parts = pool.map(_fit_chunk, [(par[c], z[c], flux[c], err[c]) for c in chunks])
-    scale, chi2 = np.full(len(z), np.nan), np.full(len(z), np.nan)
-    nb, model = np.zeros(len(z), int), np.full_like(flux, np.nan)
-    for c, (s, x, n, m) in zip(chunks, parts, strict=True):
-        scale[c], chi2[c], nb[c], model[c] = s, x, n, m
+        parts = pool.map(_chunk_fluxes, [(par[c], z[c]) for c in chunks])
+    m = np.full_like(flux, np.nan)
+    for c, part in zip(chunks, parts, strict=True):
+        m[c] = part
+    print(f"band fluxes of {len(z)} galaxies: {time.time() - t0:.0f}s", flush=True)
+
+    # per-band zero-point corrections, as fit_host_seds.py: COSMOS2020's own LePhare offsets
+    # are not published with the catalogue. Anchored so the HSC bands average zero (the flux
+    # scale of HOSTGAL_MAG_*); no smooth part is taken out, since only the brightness is free.
+    hsc = [k for k, b in enumerate(bands) if b.startswith("hsc_")]
+    zp, it, converged = np.ones(len(bands)), 0, a.zp_iterations == 0
+    for it in range(a.zp_iterations + 1):
+        scale, chi2, nb = fit_scales(m, flux * zp, err * zp)
+        if it == a.zp_iterations or converged:
+            break
+        model = scale[:, None] * m
+        ratio = np.full(len(bands), 1.0)
+        for k in range(len(bands)):
+            f, e = flux[:, k] * zp[k], err[:, k] * zp[k]
+            g = np.isfinite(model[:, k]) & np.isfinite(f) & (f > 10 * e) & (model[:, k] > 0)
+            if g.sum() >= 30:
+                ratio[k] = float(np.median(model[g, k] / f[g]))
+        dm = -2.5 * np.log10(zp * ratio)
+        dm -= dm[hsc].mean()
+        new = 10 ** (-0.4 * dm)
+        change = float(np.max(np.abs(2.5 * np.log10(new / zp))))
+        zp, converged = new, change < a.zp_tol
+    print(f"zero points: {it} passes" + ("" if converged else " (NOT converged)"), flush=True)
+    flux, err = flux * zp, err * zp
+    model = scale[:, None] * m
     print(f"fitted {np.isfinite(chi2).sum()}/{len(z)} galaxies in {time.time() - t0:.0f}s")
 
     # stellar mass implied by the scale: scale = M_formed (1 + z) (10 pc / D_L)^2
@@ -152,6 +200,10 @@ def main() -> None:
         "templates": "LePhare BC03COMB (COSMOS2020), lephare-data",
         "bands": bands,
         "sys_err": a.sys_err,
+        "zero_point_passes": it,
+        "zero_point_corrections_mag": {
+            b: float(-2.5 * np.log10(v)) for b, v in zip(bands, zp, strict=True)
+        },
         "units": "scale multiplies elynx.hostsed_lephare.rest_fnu to give observed f_nu in uJy",
     }
     table = pa.Table.from_pandas(out, preserve_index=False)
@@ -171,7 +223,9 @@ def main() -> None:
         r = -2.5 * np.log10(np.clip(model[good, k], 1e-30, None) / flux[good, k])
         med = float(np.median(r)) if good.any() else np.nan
         rows.append(
-            {"band": b, "n": int(good.sum()), "median_dmag": med,
+            {"band": b, "zp_correction_mag": float(-2.5 * np.log10(zp[k])),
+             "n": int(good.sum()), "median_dmag": med,
+             "raw_median_dmag": med + float(-2.5 * np.log10(zp[k])),
              "nmad_dmag": float(1.4826 * np.median(np.abs(r - med))) if good.any() else np.nan,
              "eazy_median_dmag": eazy.get(b, {}).get("median_dmag", np.nan),
              "eazy_nmad_dmag": eazy.get(b, {}).get("nmad_dmag", np.nan)}

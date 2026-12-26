@@ -28,7 +28,7 @@ Each planned feature has a GitHub issue, where the work is discussed:
 | [#36](https://github.com/Rodot-/elynx/issues/36) | More surveys: Argus, LS4, ULTRASAT/UVEX (ATLAS, SkyMapper and BlackGEM are done) |
 | [#42](https://github.com/Rodot-/elynx/issues/42) | SELDON compatibility: later steps |
 | [#77](https://github.com/Rodot-/elynx/issues/77) | SN Ia class from SUGAR fits |
-| [#115](https://github.com/Rodot-/elynx/issues/115) | Host spectra: rebuild the LePhare best fit |
+| [#115](https://github.com/Rodot-/elynx/issues/115) | Host spectra: rebuild the LePhare best fit (option `hosts.sed_model: lephare`) |
 | [#124](https://github.com/Rodot-/elynx/issues/124) | Model spectra beyond about 2.5 micron |
 | [#126](https://github.com/Rodot-/elynx/issues/126) | Silicon/sulfur-rich supernovae (SN 2021yfj-like) |
 | [#172](https://github.com/Rodot-/elynx/issues/172) | Per-visit atmosphere for real ground surveys |

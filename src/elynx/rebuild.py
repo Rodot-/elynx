@@ -347,7 +347,7 @@ def replay(task: dict) -> None:
     elif kind == "host_seds":
         from .hostsed import add_host_seds
 
-        add_host_seds(folder, classes=opts.get("classes"))
+        add_host_seds(folder, classes=opts.get("classes"), model=opts.get("model") or "eazy")
     elif kind == "spectra":
         from .spectra import add_spectra
 
