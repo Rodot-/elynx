@@ -865,6 +865,57 @@ Balanced accuracy, mean ± spread over seeds:
 - **Redshift:** for the 461 test objects, the host photo-z is off by a median of 0.021 (1 + z), with 15% off by
   more than 0.15. The 78% with a classifiable spectrum have a median error of 0.004 (1 + z) and no outliers.
 
+## T14: real ZTF transients
+
+```bash
+python scripts/fetch_ztf_bts.py                                   # once: about 6 hours, 32 MB
+elynx generate -c configs/runs/ztf_bts_dev.yaml --output-dir $ELYNX_OUTPUT_DIR/ELYNX_ZTFBTS_dev
+elynx bench real-ztf                                              # report in <out>/<name>/T14/
+```
+
+Every other test stays inside simulations. T14 asks how classifiers trained only on elynx do on real transients
+(issue [#143](https://github.com/Rodot-/elynx/issues/143)).
+
+- **Real objects:** the ZTF Bright Transient Survey ([Fremling et al. 2020](#ref-fremling2020),
+  [Perley et al. 2020](#ref-perley2020)): every transient that peaked at 19 mag or brighter and passes the BTS
+  purity and quality cuts, classified from a spectrum. Their ZTF alert light curves (g, r and i detections, plus the
+  limits of non-detections) come from ALeRCE's public API, from 100 days before the BTS peak to 250 days after.
+  7,149 of the 7,171 objects have a class elynx models; novae, LBVs, Ca-rich transients and "other" don't.
+- **Matching classes:** each BTS class is matched to an elynx model of the same kind, and its broad class is the
+  label. Broad classes with fewer than 20 real objects (`min_real`) are left out of training and both tests, so
+  the simulated and real scores cover the same classes: SNIa, SNII, SNIbc, SNIa-91bg, SNIax, SLSN, SLSN-II and TDE.
+- **The simulated ZTF sample:** ZTF sees few of the LSST-triggered objects in the benchmark dataset, so a separate
+  ZTF-only, ZTF-triggered sample is made (`configs/runs/ztf_bts_dev.yaml`: 600 objects per class, northern sky).
+  The benchmark applies the same 19 mag cut. For the paper, `configs/runs/ztf_bts.yaml` makes ELYNX_ZTFBTS_01 to
+  go with ELYNX_FULL_01: 1,000 per class with ELYNX_FULL_01's physics (hosts, real/bogus scores, per-visit
+  atmosphere, infrared tail); set `real_ztf.sim_dataset` to it.
+- **Alert photometry, not forced photometry:** ZTF's forced-photometry service needs an account and an email per
+  request, so the real light curves are the public alerts.
+- **Alert-like light curves:** alerts give a non-detection only a limit, no flux. So in the simulated sample the
+  flux of every point that isn't a detection is set to 0 too, as for the real objects, before computing features.
+- **Three classifiers** (T8's wavelength-grid features, LightGBM, broad classes, 3 seeds): `ztf_sim` (trained on
+  the simulated ZTF sample), `real_wo_ztf` (the benchmark dataset's real surveys except ZTF) and `randomized` (its
+  randomized surveys only). Each is scored on `sim` (the simulated ZTF sample's test objects) and `real` (the BTS
+  objects).
+
+**Results with TRAIN_03_dev (balanced accuracy over the 8 classes; chance is 0.125):**
+
+| Trained on | Simulated ZTF | Real ZTF (BTS) | Drop |
+|---|---|---|---|
+| Simulated ZTF | 0.34 | 0.23 | 0.10 |
+| Real surveys except ZTF | 0.27 | 0.25 | 0.02 |
+| Randomized surveys only | 0.30 | 0.26 | 0.04 |
+
+- **The simulation-to-reality drop is real but modest:** 0.10 for the classifier trained on simulated ZTF itself.
+- **Classifiers that never saw ZTF lose less,** and do slightly better on the real objects than the one trained on
+  simulated ZTF. Training on many surveys seems to keep them from learning details of elynx's ZTF that real ZTF
+  doesn't share.
+- **By class:** SNe Ia are found best (recall 0.45-0.71 on real data, depending on the classifier). SNIax, SLSN-II
+  and TDEs are mostly missed, in the simulations too.
+- **Scores are low overall** because T8's grid features are simple and the simulated ZTF sample is small. Run on
+  ELYNX_FULL_01 and with better classifiers, the absolute numbers will change; the drops are the result to watch.
+- **Time:** about 20 minutes, once the features are made.
+
 ## Caveats
 
 - elynx's transient classes use the same SED models as ELAsTiCC's, so these tests mostly measure

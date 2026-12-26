@@ -6,4 +6,7 @@ Every run needs `--output-dir DIR` (see docs/datasets.md).
 - `train_03.yaml`: ELYNX_TRAIN_03, as TRAIN_02 with new objects, DECam from the start and the redback classes
   (the dataset was deleted on 2026-12-22, issue #168; ELYNX_TRAIN_03_dev is a subset of it)
 - `training.yaml`: balanced preset for training data (tempered class sizes, mixed redshifts, one time span for all classes)
+- `ztf_bts_dev.yaml`: ELYNX_ZTFBTS_dev, 600 per transient class seen and triggered by ZTF only, for the real-data
+  benchmark T14 (issue #143)
+- `ztf_bts.yaml`: ELYNX_ZTFBTS_01, the same with 1,000 per class and ELYNX_FULL_01's physics, for T14 in the paper
 - `example_snia_rubin_lowz.yaml`: 400 SNe Ia, Rubin only, 0.1<z<0.5, 30/100-day windows

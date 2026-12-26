@@ -1,0 +1,25 @@
+# The ZTF-only, ZTF-triggered elynx sample that goes with ELYNX_FULL_01, for the real-data benchmark T14 in the paper
+# (issue #143). Same physics as configs/runs/training.yaml (ELYNX_FULL_01) where it applies to ZTF; 1,000 objects
+# per class. The BTS cut (peak at 19 mag or brighter in g or r) is applied by the benchmark.
+# Run:  elynx generate -c configs/runs/ztf_bts.yaml --output-dir $ELYNX_OUTPUT_DIR/ELYNX_ZTFBTS_01
+# Then: elynx bench real-ztf with real_ztf.sim_dataset = $ELYNX_OUTPUT_DIR/ELYNX_ZTFBTS_01
+seed: 20261226
+classes: transients
+class_sizes: {mode: fixed}
+n_per_class: 1000
+surveys: [ztf]
+trigger: {surveys: [ZTF]}
+sky: {dec_min: -30.0, dec_max: 90.0, min_abs_gal_lat: 7.0}   # ZTF's northern sky; BTS avoids the Galactic plane
+window: {baseline_days: [-100, 250]}   # the same span around peak that the benchmark keeps of the real light curves
+hosts: {safe_columns: true, class_models: true, nearby: nsa}   # as ELYNX_FULL_01 (docs/hosts.md)
+peculiar_velocity: {sigma: 300}   # km/s, as ELYNX_FULL_01
+rb_score: {}                      # real/bogus score of every ZTF detection, no cut (#176)
+host_noise: true
+weak_lensing: {map: PLANCKCOSMO}
+sed_extension: {index: 1.2, late_shape: true}
+atmosphere_per_visit_real: true   # an atmosphere per ZTF visit (#172)
+jobs: 16
+batch_size: 50
+max_attempt_factor: 1000
+objects_per_file: 1000
+format: both

@@ -1681,6 +1681,28 @@ def bench_survey_model_transfer_nn(
     typer.echo(run_survey_model_transfer_nn(cfg))
 
 
+@bench_app.command("real-ztf")
+def bench_real_ztf(
+    config: Path | None = typer.Option(
+        None, "--config", "-c", help="Run file (default: the one shipped with elynx_data)."
+    ),
+    name: str | None = typer.Option(None, "--name", help="Run name (overrides the run file)."),
+    niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
+) -> None:
+    """T14: trained on elynx, tested on real ZTF transients (BTS); report in .../T14."""
+    import logging
+
+    from elynx_data.benchmarks.config import load_config
+    from elynx_data.benchmarks.real_ztf import run_real_ztf
+
+    from elynx.config import apply_niceness
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    apply_niceness(niceness)
+    cfg = load_config(config, name=name)
+    typer.echo(run_real_ztf(cfg))
+
+
 @bench_app.command("model-transfer")
 def bench_model_transfer(
     config: Path | None = typer.Option(
