@@ -886,7 +886,11 @@ Every other test stays inside simulations. T14 asks how classifiers trained only
   the simulated and real scores cover the same classes: SNIa, SNII, SNIbc, SNIa-91bg, SNIax, SLSN, SLSN-II and TDE.
 - **The simulated ZTF sample:** ZTF sees few of the LSST-triggered objects in the benchmark dataset, so a separate
   ZTF-only, ZTF-triggered sample is made (`configs/runs/ztf_bts_dev.yaml`: 600 objects per class, northern sky).
-  The benchmark applies the same 19 mag cut.
+  The benchmark applies the same 19 mag cut. For the paper, `configs/runs/ztf_bts.yaml` makes ELYNX_ZTFBTS_01 to
+  go with ELYNX_FULL_01: 1,000 per class with ELYNX_FULL_01's physics (hosts, real/bogus scores, per-visit
+  atmosphere, infrared tail); set `real_ztf.sim_dataset` to it.
+- **Alert photometry, not forced photometry:** ZTF's forced-photometry service needs an account and an email per
+  request, so the real light curves are the public alerts.
 - **Alert-like light curves:** alerts give a non-detection only a limit, no flux. So in the simulated sample the
   flux of every point that isn't a detection is set to 0 too, as for the real objects, before computing features.
 - **Three classifiers** (T8's wavelength-grid features, LightGBM, broad classes, 3 seeds): `ztf_sim` (trained on

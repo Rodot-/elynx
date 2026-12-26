@@ -15,7 +15,8 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
   on the ZTF Bright Transient Survey (7,149 spectroscopically classified transients at 19 mag or brighter, with
   ZTF alert light curves from ALeRCE; `scripts/fetch_ztf_bts.py`). It compares the scores on simulated and real
   ZTF data for three training sets: a new ZTF-triggered elynx sample (`configs/runs/ztf_bts_dev.yaml`), the real
-  surveys except ZTF, and the randomized surveys only. With TRAIN_03_dev the classifier trained on simulated ZTF
+  surveys except ZTF, and the randomized surveys only. `configs/runs/ztf_bts.yaml` makes the paper-size sample
+  (ELYNX_ZTFBTS_01, 1,000 per class) to go with ELYNX_FULL_01. With TRAIN_03_dev the classifier trained on simulated ZTF
   drops from 0.34 to 0.23 balanced accuracy on real data; the ones that never saw ZTF drop only 0.02-0.04.
 - **Fix: very nearby objects with a peculiar velocity towards us (#143).** When the velocity made the observed
   redshift zero or negative the run stopped ("Redshift must be non-negative"); those objects now get the
