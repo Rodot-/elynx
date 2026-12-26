@@ -572,6 +572,11 @@ def add_host_seds_cmd(
         "--fit",
         help="Fitted weights (default: $ELYNX_DATA_DIR/hosts/cosmos2020_seds.parquet).",
     ),
+    model: str = typer.Option(
+        "eazy",
+        "--model",
+        help="eazy, or lephare: COSMOS2020's LePhare BC03 best fits where a host has one.",
+    ),
     niceness: int | None = typer.Option(None, help="Process niceness 0-19 (default 10)."),
 ) -> None:
     """Add each object's host-galaxy spectrum (13 template weights and a spectrum file)."""
@@ -582,7 +587,11 @@ def add_host_seds_cmd(
     try:
         apply_niceness(niceness)
         out = add_host_seds(
-            dataset, classes=list(classes) if classes else None, fit_path=fit, log=typer.echo
+            dataset,
+            classes=list(classes) if classes else None,
+            fit_path=fit,
+            log=typer.echo,
+            model=model,
         )
     except (FileNotFoundError, ValueError) as e:
         typer.echo(f"error: {e}", err=True)

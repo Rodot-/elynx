@@ -37,6 +37,9 @@ HEAD columns
   SIM_HOSTSED_C00..C12, SIM_HOSTSED_ZTEMPL
                       host spectrum (hosts.sed / add-host-seds): template weights and template
                       redshift; spectra in parquet/<stem>_HOSTSED.parquet (docs: hosts)
+  SIM_HOSTSED_LP_MODEL, _AGE, _EBV, _LAW, _SCALE
+                      with hosts.sed_model: lephare: the host's LePhare BC03 best fit from
+                      COSMOS2020 (template, age [yr], E(B-V), dust law, scale); -999 if none
 
 PHOT columns
   MJD                 common (reference-survey) time axis

@@ -1031,7 +1031,9 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         ids = pd.DataFrame(
             {"HOSTGAL_OBJID": hosts_first["HOSTGAL_OBJID"].to_numpy(), REDSHIFT_COLUMN: z_cos}
         )
-        sed_first = object_columns(ids, ctx.hosts.cosmo)
+        sed_first = object_columns(
+            ids, ctx.hosts.cosmo, model=cfg["hosts"].get("sed_model") or "eazy"
+        )
         sed_first[REDSHIFT_COLUMN] = z_cos
 
     # time shifts and location-free field groups
@@ -1471,7 +1473,11 @@ def simulate_batch(ctx: SimContext, n: int, seed: int, id_offset: int) -> dict:
         if cfg["hosts"].get("sed"):  # host spectra: 13 template weights per object (#78)
             from .hostsed import object_columns
 
-            sed = object_columns(pd.DataFrame([r["head"] for r in records]), ctx.hosts.cosmo)
+            sed = object_columns(
+                pd.DataFrame([r["head"] for r in records]),
+                ctx.hosts.cosmo,
+                model=cfg["hosts"].get("sed_model") or "eazy",
+            )
             for j, r in enumerate(records):
                 r["head"].update(sed.iloc[j].to_dict())
     else:

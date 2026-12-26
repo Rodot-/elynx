@@ -5,6 +5,11 @@
   one request at a time (about 6 hours), for benchmark T14 (issue #143).
 - `convert_possis.py`: converts the POSSIS kilonova grid to SNANA SIMSED format (KN_B19).
 - `fetch_cosmos2020_hosts.py`: COSMOS2020 host library from IRSA TAP.
+- `fetch_lephare_bc03.py`: COSMOS2020's LePhare BC03 templates and dust laws (LePhare data repository, one pinned
+  commit, 55 MB) and each host's LePhare best-fit values (IRSA, same rows and stripes as the host library), for
+  host spectra with `hosts.sed_model: lephare` (#115).
+- `fit_host_seds_lephare.py`: rebuilds each host's LePhare best fit and fits its brightness to the photometry;
+  writes `hosts/cosmos2020_lephare_seds.parquet` and a per-band residual table (#115).
 - `fetch_atmosphere.py`: the Rubin standard atmosphere and Gemini's ATRAN near-infrared curves (Cerro Pachón) for
   made-up ground surveys with an atmosphere, into `data/passbands/atmosphere/` (about 2 MB).
 - `build_late_ir_shapes.py`: the late-phase infrared shapes (`sed_extension.late_shape`) from public JWST NIRSpec

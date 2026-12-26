@@ -669,6 +669,31 @@ through GWTC-3*, Phys. Rev. X 13, 011048, [doi:10.1103/PhysRevX.13.011048](https
 catalogs*, ApJS 258, 11, [arXiv:2110.13923](https://arxiv.org/abs/2110.13923).
 *Used in:* the host-galaxy catalogue ({doc}`data`, `elynx.hosts`).
 
+(ref-laigle2016)=
+**Laigle, C., et al. 2016**, *The COSMOS2015 Catalog: Exploring the 1 < z < 6 Universe with Half a Million
+Galaxies*, ApJS 224, 24, [arXiv:1604.02350](https://arxiv.org/abs/1604.02350).
+*Used in:* the LePhare setup COSMOS2020 kept for its stellar masses, rebuilt for host spectra ({doc}`hosts`).
+
+(ref-bruzual2003)=
+**Bruzual, G., & Charlot, S. 2003**, *Stellar population synthesis at the resolution of 2003*, MNRAS 344, 1000,
+[arXiv:astro-ph/0309134](https://arxiv.org/abs/astro-ph/0309134).
+*Used in:* the BC03 templates of the LePhare host spectra ({doc}`hosts`).
+
+(ref-calzetti2000)=
+**Calzetti, D., et al. 2000**, *The Dust Content and Opacity of Actively Star-forming Galaxies*, ApJ 533, 682,
+[arXiv:astro-ph/9911459](https://arxiv.org/abs/astro-ph/9911459).
+*Used in:* one of the two dust laws of the LePhare host spectra ({doc}`hosts`).
+
+(ref-arnouts2013)=
+**Arnouts, S., et al. 2013**, *Encoding of the infrared excess in the NUVrK color diagram for star-forming
+galaxies*, A&A 558, A67, [arXiv:1309.0008](https://arxiv.org/abs/1309.0008).
+*Used in:* the λ^-0.9 dust law of the LePhare host spectra ({doc}`hosts`).
+
+(ref-ilbert2009)=
+**Ilbert, O., et al. 2009**, *COSMOS Photometric Redshifts with 30-Bands for 2-deg²*, ApJ 690, 1236,
+[arXiv:0809.2101](https://arxiv.org/abs/0809.2101).
+*Used in:* the emission lines of the LePhare host spectra ({doc}`hosts`).
+
 (ref-gagliano2021)=
 **Gagliano, A., Narayan, G., Engel, A., Carrasco Kind, M., & LSST Dark Energy Science Collaboration 2021**,
 *GHOST: Using Only Host Galaxy Information to Accurately Associate and Distinguish Supernovae*, ApJ 908, 170,

@@ -11,6 +11,14 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Host spectra from LePhare's own best fits (#115).** New run option `hosts: {sed: true, sed_model: lephare}`
+  (and `elynx add-host-seds --model lephare`) rebuilds each COSMOS2020 host's spectrum from the LePhare BC03 fit
+  COSMOS2020 made for its stellar masses (template, age, E(B-V), dust law; emission lines as LePhare adds them),
+  instead of the EAZY-template fit. Only the brightness is fitted to the photometry. New HEAD columns
+  `SIM_HOSTSED_LP_*`. Hosts without a LePhare fit (NSA galaxies) keep their EAZY spectrum. The rebuilt spectra
+  give back COSMOS2020's stellar masses to 0.014 dex (median; 68% within 0.002-0.024 dex). New scripts
+  `fetch_lephare_bc03.py` (templates from the LePhare data repository, values from IRSA) and
+  `fit_host_seds_lephare.py`. EAZY stays the default, so existing run files give the same results.
 - **Benchmark T14: real ZTF transients (#143).** New `elynx bench real-ztf` tests classifiers trained only on elynx
   on the ZTF Bright Transient Survey (7,149 spectroscopically classified transients at 19 mag or brighter, with
   ZTF alert light curves from ALeRCE; `scripts/fetch_ztf_bts.py`). It compares the scores on simulated and real

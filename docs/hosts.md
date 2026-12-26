@@ -237,8 +237,75 @@ fainter than `HOSTGAL_MAG_i` (scatter 0.08 and 0.07 mag). Without the zero-point
 | `parquet/<stem>_HOSTSED.parquet` | per object (`SNID`), `FNU_UJY`: the observed spectrum, f_nu in µJy, at 250 wavelengths evenly spaced in log from 1000 Å to 5 µm (listed in the file's metadata); NaN without a host |
 
 Hostless objects get the spectrum of their true host (`SIM_HOST_TRUE_OBJID`), since a hostless object has a host
-that just isn't matched. Rebuilding LePhare's own best fit instead is
-[issue #115](https://github.com/Rodot-/elynx/issues/115).
+that just isn't matched.
+
+### LePhare's own best fits (`sed_model: lephare`)
+
+With `hosts: {sed: true, sed_model: lephare}` (or `elynx add-host-seds --model lephare`), each COSMOS2020 host's
+spectrum is instead rebuilt from the fit COSMOS2020 itself made for its stellar masses
+([issue #115](https://github.com/Rodot-/elynx/issues/115)). EAZY stays the default.
+
+- **The templates COSMOS2020 used:** COSMOS2020 ({ref}`Weaver et al. 2022 <ref-weaver2022>`) made its stellar
+  masses with LePhare "with the same configuration as COSMOS2015" ({ref}`Laigle et al. 2016 <ref-laigle2016>`).
+  That is 12 {ref}`Bruzual & Charlot (2003) <ref-bruzual2003>` templates with a Chabrier IMF:
+  - star formation declining exponentially (τ from 0.1 to 30 Gyr) or delayed (τ = 1 and 3 Gyr);
+  - solar or sub-solar metallicity;
+  - 43 ages.
+
+  The template list and ages are the ones the LePhare data repository names for COSMOS2020.
+- **Dust:** the starburst law of {ref}`Calzetti et al. 2000 <ref-calzetti2000>` or a λ^-0.9 curve
+  ({ref}`Arnouts et al. 2013 <ref-arnouts2013>`), with E(B-V) from 0 to 0.7.
+- **Emission lines:** added from the UV light as in {ref}`Ilbert et al. 2009 <ref-ilbert2009>`: Lyα, [OII],
+  Hβ, [OIII], Hα and [NII], with LePhare's line ratios. Lines are added only for galaxies bluer than
+  NUV - r = 4, and they are dimmed by the same dust.
+- **What the catalogue gives:** each galaxy's best template (`lp_model`), age (`lp_age`), E(B-V) (`lp_dust`) and
+  dust law (`lp_attenuation`). elynx rebuilds that spectrum and fits only its brightness: one scale per galaxy,
+  against the same 37-band photometry as the EAZY fit.
+- **Zero-point corrections:** as for the EAZY fit, each band's flux is shifted by the median mismatch, anchored
+  so the HSC bands average zero (settled after 3 passes). COSMOS2020's own LePhare shifts aren't in the
+  catalogue. Only the brightness is fitted, so the shifts change only the scale, never the spectrum's shape. They
+  are similar in size to the EAZY ones: the near-infrared, IRAC and most Suprime-Cam bands measure 0.05-0.19 mag
+  fainter than the spectra predict, relative to HSC. `fit_host_seds_lephare.py --zp-iterations 0` turns them
+  off.
+- **Hosts without a LePhare fit** (the NSA galaxies below z = 0.12, and the few COSMOS2020 galaxies without one)
+  keep their EAZY spectrum, so every host still has one.
+
+All 591,181 galaxies (the host library and the galaxies above z = 4.6) have LePhare values. 591,120 get a
+spectrum. The other 61 have fewer than 3 good bands or a fitted brightness of zero, and keep their EAZY spectrum.
+The fit takes under 4 minutes on 12 cores.
+
+**How well it matches LePhare.** The fit's brightness gives a stellar mass through the template's
+mass-to-light ratio. That mass is 0.014 dex above the catalogue's `lp_mass_best` (median), and 68% of galaxies
+are within 0.002-0.024 dex of it, which confirms that the same spectra are being rebuilt. In each band, the
+spectra match the (shifted) photometry with a scatter of 0.05-0.10 mag (0.18 in IRAC 4.5 µm), close to the EAZY
+fit's 0.05-0.09 mag. For a 1,500-galaxy sample, the rebuilt rest-frame colours agree with LePhare's absolute magnitudes (`lp_mu` … `lp_mk`) to 0.01-0.06 mag in
+most bands (0.13 in u), as medians. The larger differences (about 0.3 mag for 5% of galaxies) come mostly from
+galaxies LePhare itself fitted poorly: its absolute magnitudes are taken from the measured photometry, not from
+the template alone.
+
+**Compared with the EAZY spectra.** In a test run (40 each of SN Ia, SN II and TDE, LSST and ZTF), every
+object's host had a LePhare fit. At rest-frame 4000 Å, 6200 Å and 1.6 µm, the LePhare spectra were within 0.03
+mag of the EAZY ones (median), with a scatter of 0.13, 0.05 and 0.08 mag.
+
+**What is stored.** The EAZY columns as above, plus:
+
+| Where | What |
+|---|---|
+| HEAD and DUMP: `SIM_HOSTSED_LP_MODEL` | template number (1-12, `lp_model`); -999: no LePhare fit |
+| HEAD and DUMP: `SIM_HOSTSED_LP_AGE` | age [yr] (`lp_age`) |
+| HEAD and DUMP: `SIM_HOSTSED_LP_EBV` | E(B-V) (`lp_dust`) |
+| HEAD and DUMP: `SIM_HOSTSED_LP_LAW` | dust law: 0 Calzetti et al. 2000, 1 λ^-0.9 (`lp_attenuation`) |
+| HEAD and DUMP: `SIM_HOSTSED_LP_SCALE` | brightness scale, already for the object's redshift |
+
+The `HOSTSED` file holds the LePhare spectrum where these columns are set, and the EAZY spectrum otherwise. In
+code, `elynx.hostsed.row_spectrum(row, wave)` does the same for one HEAD row.
+
+**Making the fit.** Once, after the EAZY fit's photometry is there:
+
+```bash
+python scripts/fetch_lephare_bc03.py      # templates (55 MB) and each galaxy's LePhare values from IRSA
+python scripts/fit_host_seds_lephare.py   # writes hosts/cosmos2020_lephare_seds.parquet
+```
 
 **Where the spectra are used** ([issue #116](https://github.com/Rodot-/elynx/issues/116)):
 
