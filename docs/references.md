@@ -330,6 +330,17 @@ Wavelengths for Next-generation Cosmological Measurements*, ApJ 939, 11,
 [arXiv:2209.05594](https://arxiv.org/abs/2209.05594).
 *Used in:* the SALT3-NIR model used by SNIa-SALT3 ({doc}`data`).
 
+(ref-fremling2020)=
+**Fremling, C., et al. 2020**, *The Zwicky Transient Facility Bright Transient Survey. I. Spectroscopic
+Classification and the Redshift Completeness of Local Galaxy Catalogs*, ApJ 895, 32,
+[arXiv:1910.12973](https://arxiv.org/abs/1910.12973).
+*Used in:* benchmark T14 ({doc}`benchmarks`).
+
+(ref-perley2020)=
+**Perley, D. A., et al. 2020**, *The Zwicky Transient Facility Bright Transient Survey. II. A Public Statistical
+Sample for Exploring Supernova Demographics*, ApJ 904, 35, [arXiv:2009.01242](https://arxiv.org/abs/2009.01242).
+*Used in:* benchmark T14 ({doc}`benchmarks`).
+
 (ref-guy2007)=
 **Guy, J., et al. 2007**, *SALT2: using distant supernovae to improve the use of type Ia supernovae as distance
 indicators*, A&A 466, 11, [arXiv:astro-ph/0701828](https://arxiv.org/abs/astro-ph/0701828); with the K21

@@ -2,6 +2,17 @@
 
 See PLAN.md for the approved plan.  This file records decisions, substitutions and status.
 
+## 2026-12-25: T14 real ZTF transients (issue #143)
+
+- BTS catalogue (subsample=trans, peak <= 19, purity + quality): 7,171 objects; ALeRCE light curves fetched in
+  ~5.5 h at 1 s pause, 0 failures, 32 MB in `<data>/ztf_bts/`. 7,149 have an elynx class.
+- ELYNX_ZTFBTS_dev (configs/runs/ztf_bts_dev.yaml): 600/class, ZTF only, 5 h CPU, 1.7 GB; 17,906 of 29,407
+  objects pass the 19 mag cut. First try crashed on ILRT (z_obs < 0 from peculiar velocity): fixed by flipping
+  the velocity's sign for those objects only.
+- First T14 runs were misleading: (1) sim scored over 13 classes, real over 8 -> now `min_real: 20` restricts
+  both; (2) sim non-detections had noisy fluxes, real ones 0 -> sim made alert-like (flux 0 unless detected).
+  Final: ztf_sim 0.34 -> 0.23, real_wo_ztf 0.27 -> 0.25, randomized 0.30 -> 0.26 (sim -> real).
+
 ## 2026-12-25: infrared tail vs JWST spectra; late-phase shape (issue #124)
 
 - Data: `<data>/jwst_sn_spectra/` (27 NIRSpec x1d files from MAST, 8.4 MB): SN 2021aefx (prism; +273, +390,

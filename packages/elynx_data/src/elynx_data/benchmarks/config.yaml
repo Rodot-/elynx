@@ -156,6 +156,16 @@ survey_model_transfer:    # T11: T8's survey transfer and T10's family-out folds
   rounds: 300             # LightGBM boosting rounds
   jobs: 16
   elasticc: true          # also test on ELAsTiCC's LSST objects of the shared models (needs tests.elasticc)
+real_ztf:                 # T14: trained on elynx, tested on real ZTF BTS transients (issue #143; scripts/fetch_ztf_bts.py)
+  data: null              # null: $ELYNX_DATA_DIR/ztf_bts
+  sim_dataset: $ELYNX_OUTPUT_DIR/ELYNX_ZTFBTS_dev   # the ZTF-triggered elynx sample (configs/runs/ztf_bts_dev.yaml)
+  peak_mag: 19.0          # the BTS cut, applied to the simulated sample too
+  window: [-100, 250]     # days around the BTS peak kept of each real light curve
+  min_real: 20            # broad classes with fewer real objects are left out of training and both tests
+  seeds: [0, 1, 2]
+  test_fraction: 0.2
+  rounds: 300             # LightGBM boosting rounds
+  jobs: 16
 survey_model_transfer_nn: # T11 with T8's network (issue #163; T8's export and split; training settings from surveys_nn)
   held_out: [JWST, ROMAN] # the surveys with enough test objects per family on TRAIN_03_dev
   families: null          # null: model_transfer's families

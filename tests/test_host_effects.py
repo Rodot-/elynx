@@ -28,6 +28,17 @@ def test_observed_redshift_and_distance():
     assert abs(zo[0] - z[0] - 0.00101) < 2e-5
 
 
+def test_blueshift_past_zero_flips_the_velocity():
+    """A very nearby object moving towards us keeps a positive redshift (issue #143)."""
+    cosmo = FlatLambdaCDM(H0=70, Om0=0.3)
+    z = np.array([0.0005, 0.0005, 0.01])
+    v = np.array([-600.0, 600.0, -600.0])
+    zo, d = observed_redshift_distance(cosmo, z, v)
+    assert np.all(zo > 0)
+    assert np.isclose(zo[0], zo[1])  # the flipped object is as if moving away at 600 km/s
+    assert np.isclose(zo[2], (1 + z[2]) * (1 - 600 / C_KMS) - 1)  # others unchanged
+
+
 def test_host_psf_flux_disk():
     """An exponential disk's light inside a PSF: centre value, fall-off, never above the total."""
     from elynx.host_noise import host_psf_flux_njy

@@ -1127,3 +1127,83 @@ def test_t11nn_cells_use_the_right_training_sets(tmp_path, monkeypatch):
     assert c["recall_ref"] == 1.0 and c["recall_t8"] == 1.0  # SNIa still known through 91T
     assert c["interaction"] == pytest.approx(c["drop_t11"] - c["drop_t8"] - c["drop_t10"])
     assert path.parent.name == "T11nn" and "T8's network" in path.read_text()
+
+
+def test_t14_alert_photometry_to_fluxcal():
+    """ZTF alert detections and limits become elynx-style points (issue #143)."""
+    from elynx_data.benchmarks.real_ztf import bright, to_fluxcal
+
+    lc = pd.DataFrame({
+        "mjd": [1.0, 2.0, 3.0, 4.0], "fid": [1, 2, 2, 3],
+        "magpsf": [17.5, 18.0, 18.0, np.nan], "sigmapsf": [0.1, 0.1, 0.1, np.nan],
+        "diffmaglim": [20.0, 20.0, 20.0, 20.5], "isdiffpos": [1, -1, 1, np.nan],
+        "detected": [True, True, True, False],
+    })  # fmt: skip
+    p = to_fluxcal(lc)
+    assert list(p["BAND"]) == ["g", "r", "i"]  # the negative difference detection is dropped
+    assert np.isclose(p["FLUXCAL"].iloc[0], 10 ** (-0.4 * (17.5 - 27.5)))
+    assert np.isclose(p["FLUXCALERR"].iloc[0], p["FLUXCAL"].iloc[0] * 0.1 * np.log(10) / 2.5)
+    assert list(p["PHOTFLAG"]) == [4096, 4096, 0]
+    assert p["FLUXCAL"].iloc[2] == 0 and np.isclose(
+        p["FLUXCALERR"].iloc[2], 10 ** (-0.4 * (20.5 - 27.5)) / 5
+    )
+    rows = pd.DataFrame({"peak_w0": [np.log10(10 ** (-0.4 * (18.9 - 27.5))), 3.0],
+                         "peak_w1": [np.nan, np.nan]})  # fmt: skip
+    assert list(bright(rows, 19.0)) == [True, False]
+
+
+def test_t14_end_to_end(tmp_path, monkeypatch):
+    """T14 with made-up real and simulated objects: classes matched, dropped ones listed."""
+    import json
+
+    from elynx_data.benchmarks.real_ztf import run_real_ztf
+
+    rng = np.random.default_rng(0)
+    data = tmp_path / "ztf_bts"
+    (data / "catalog").mkdir(parents=True)
+    (data / "lc").mkdir()
+    cat = []
+    for i in range(40):
+        typ = ["SN Ia", "SN II", "nova"][i % 3]
+        cat.append({"ZTFID": f"ZTF{i:03d}", "type": typ, "redshift": 0.05, "peakt": 100.0})
+        bright_ia = typ == "SN Ia"
+        t = 58099.5 + np.arange(-5, 40, 2.0)
+        mag = (
+            (17.0 if bright_ia else 18.5)
+            + 0.05 * np.abs(t - 58099.5)
+            + rng.normal(0, 0.05, len(t))
+        )
+        lc = pd.DataFrame({"mjd": t, "fid": np.where(np.arange(len(t)) % 2, 1, 2), "magpsf": mag,
+                           "sigmapsf": 0.05, "diffmaglim": 20.5, "isdiffpos": 1, "rb": 0.9,
+                           "drb": 0.9, "detected": True})  # fmt: skip
+        if i != 4:  # one SN II without a light curve
+            lc.to_csv(data / "lc" / f"ZTF{i:03d}.csv.gz", index=False)
+    pd.DataFrame(cat).to_csv(data / "catalog" / "bts_trans_19.csv", index=False)
+
+    def fake(n_obj, surveys):
+        rows = []
+        for m, g, pk in (("SNIa-SALT3", "SNIa", 4.0), ("SNII-NMF", "SNII", 3.5)):
+            for i in range(n_obj):
+                for s in surveys:
+                    f = {f"peak_w{k}": pk + rng.normal(0, 0.05) for k in range(8)}
+                    rows.append({"MODEL": m, "SNID": str(i), "SURVEY": s, "GROUP": g, "ndet": 10,
+                                 "SIM_REDSHIFT_CMB": 0.05, **f})  # fmt: skip
+        return pd.DataFrame(rows)
+
+    run_dir = tmp_path / "run"
+    (run_dir / "T14_sim").mkdir(parents=True)
+    fake(50, ["ZTF"]).to_parquet(run_dir / "T14_sim" / "alert_features.parquet")
+    fake(50, ["LSST", "ZTF", "MU001"]).to_parquet(run_dir / "survey_features.parquet")
+    cfg = {"run_dir": str(run_dir), "class_map": None, "train": str(tmp_path),
+           "subsample": {"seed": 0},
+           "real_ztf": {"data": str(data), "sim_dataset": str(tmp_path), "seeds": [0],
+                        "min_real": 5, "rounds": 20, "jobs": 1}}  # fmt: skip
+    path = run_real_ztf(cfg)
+    res = json.loads((path.parent / "results.json").read_text())["results"]
+    summ = {r["train"]: r for r in res["summary"]}
+    assert set(summ) == {"ztf_sim", "real_wo_ztf", "randomized"}
+    assert all(0 <= r["real"] <= 1 and 0 <= r["sim"] <= 1 for r in summ.values())
+    used = {r["TYPE"]: r["objects"] for r in res["real_counts"]}
+    assert used == {"SN Ia": 14, "SN II": 12}  # novae have no elynx model; one SN II has no curve
+    reasons = {(r["TYPE"], r["reason"]) for r in res["dropped"]}
+    assert reasons == {("nova", "no elynx model"), ("SN II", "no light curve")}

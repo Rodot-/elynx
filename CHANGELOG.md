@@ -11,6 +11,15 @@ Before the first tag, all code already called itself `0.1.0`. So TRAIN_02 and TR
 
 ## Unreleased
 
+- **Benchmark T14: real ZTF transients (#143).** New `elynx bench real-ztf` tests classifiers trained only on elynx
+  on the ZTF Bright Transient Survey (7,149 spectroscopically classified transients at 19 mag or brighter, with
+  ZTF alert light curves from ALeRCE; `scripts/fetch_ztf_bts.py`). It compares the scores on simulated and real
+  ZTF data for three training sets: a new ZTF-triggered elynx sample (`configs/runs/ztf_bts_dev.yaml`), the real
+  surveys except ZTF, and the randomized surveys only. With TRAIN_03_dev the classifier trained on simulated ZTF
+  drops from 0.34 to 0.23 balanced accuracy on real data; the ones that never saw ZTF drop only 0.02-0.04.
+- **Fix: very nearby objects with a peculiar velocity towards us (#143).** When the velocity made the observed
+  redshift zero or negative the run stopped ("Redshift must be non-negative"); those objects now get the
+  velocity's sign flipped. Runs that worked before give the same results.
 - **Infrared tail checked against JWST spectra, and a late-phase shape (#124).** Real JWST NIRSpec spectra of
   four nearby supernovae show the λ⁻² tail past a model's red edge is too faint. `sed_extension.index: 1.2`
   matches Type II SNe at 3-5 micron in their first two months. New `sed_extension.late_shape`: SNe get a

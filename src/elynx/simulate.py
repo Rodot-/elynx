@@ -901,7 +901,9 @@ def observed_redshift_distance(
     """Observed redshift and luminosity distance [pc] with a peculiar velocity.
 
     z_obs = (1 + z_cos)(1 + v / c) - 1, and d_L = d_L(z_cos) (1 + z_obs) / (1 + z_cos)
-    (Davis et al. 2011). Without velocities both are the cosmological values.
+    (Davis et al. 2011). Without velocities both are the cosmological values. A very nearby object
+    whose velocity towards us would make z_obs zero or negative (which the models can't take) gets
+    the velocity's sign flipped (issue #143); every other object is unchanged.
 
     Parameters
     ----------
@@ -918,7 +920,11 @@ def observed_redshift_distance(
     dist = cosmo.luminosity_distance(z_cos).to_value("pc")
     if vpec is None:
         return z_cos, dist
-    z_obs = (1.0 + z_cos) * (1.0 + np.asarray(vpec, float) / C_KMS) - 1.0
+    v = np.asarray(vpec, float)
+    z_obs = (1.0 + z_cos) * (1.0 + v / C_KMS) - 1.0
+    blue = z_obs <= 0.0
+    if np.any(blue):
+        z_obs = np.where(blue, (1.0 + z_cos) * (1.0 + np.abs(v) / C_KMS) - 1.0, z_obs)
     return z_obs, dist * (1.0 + z_obs) / (1.0 + z_cos)
 
 
